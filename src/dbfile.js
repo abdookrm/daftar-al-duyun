@@ -119,6 +119,16 @@ export async function exportDb(state) {
     const name = `DebtDB-v8--${new Date().toISOString().slice(2, 19).replace('T', '_').replace(/:/g, '-')}.db`;
     const uri = `${FS.cacheDirectory}${name}`;
     await step('حفظ الملف', () => FS.writeAsStringAsync(uri, toB64(bytes), { encoding: B64 }));
+    const info = await step('التحقق من الملف', () => FS.getInfoAsync(uri));
+    if (!info.exists || !info.size) throw new Error('تعذّر إنشاء ملف قاعدة البيانات');
+    if (FS.StorageAccessFramework?.requestDirectoryPermissionsAsync) {
+      const permission = await FS.StorageAccessFramework.requestDirectoryPermissionsAsync();
+      if (permission.granted) {
+        const target = await step('اختيار مكان الحفظ', () => FS.StorageAccessFramework.createFileAsync(permission.directoryUri, name, 'application/octet-stream'));
+        await step('نسخ الملف إلى المكان المختار', () => FS.writeAsStringAsync(target, toB64(bytes), { encoding: B64 }));
+        return target;
+      }
+    }
     if (!(await Sharing.isAvailableAsync())) throw new Error('مشاركة الملفات غير متاحة على هذا الجهاز');
     await Sharing.shareAsync(uri, { mimeType: 'application/octet-stream', dialogTitle: 'تصدير قاعدة بيانات دفتر الديون' });
     return uri;

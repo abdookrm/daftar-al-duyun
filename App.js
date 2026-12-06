@@ -214,7 +214,7 @@ function AppContent(){
   const Settings=<ScrollView contentContainerStyle={{padding:16}}><H t="الإعدادات"/>
     <Card><Text style={{fontWeight:'700'}}>قاعدة بيانات التطبيق الآخر (.db)</Text>
       <Btn t="استيراد .db" s={{marginTop:8}} on={async()=>{try{const d=await importDb();if(!d)return;Alert.alert('استيراد',`${d.contacts.length} زبون و${d.debts.length} دين و${d.pays.length} معاملة. استبدال البيانات الحالية؟`,[{text:'إلغاء'},{text:'استبدال',onPress:()=>{ref.current=d;setS(d);persist(d);run(d)}}])}catch(e){Alert.alert('خطأ',String(e.message||e))}}}/>
-      <Btn t="تصدير .db" c={C.mut} s={{marginTop:8}} on={()=>exportDb(S).catch(e=>Alert.alert('خطأ',String(e.message||e)))}/></Card>
+      <Btn t="تصدير .db" c={C.mut} s={{marginTop:8}} on={async()=>{try{await exportDb(S);Alert.alert('تم التصدير','تم حفظ ملف قاعدة البيانات أو فتح نافذة مشاركته.')}catch(e){Alert.alert('خطأ',String(e.message||e))}}}/></Card>
     <Card><Text style={{fontWeight:'700'}}>قوقل درايف</Text><M t={user?'متصل. تتم المزامنة بعد كل عملية، وعند عودة الإنترنت إن كنت دون اتصال.':'سجّل الدخول لحفظ بياناتك واستعادتها على أي جهاز.'} s={{marginVertical:6}}/>
       {user?<Btn t="تسجيل الخروج" c={R} on={async()=>{await Drive.signOut();U.current=false;setUser(false)}}/>:<Btn t="تسجيل الدخول بقوقل" on={async()=>{try{await Drive.signIn();U.current=true;setUser(true);await run(ref.current)}catch(e){Alert.alert('تعذّر تسجيل الدخول',String(e.message||e))}}}/>}</Card>
   </ScrollView>;

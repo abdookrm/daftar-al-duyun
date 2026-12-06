@@ -9,6 +9,10 @@
       "package": "com.abdookrm.debtsledger",
       "versionCode": 1,
       "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES"
+      ],
+      "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
       ]
     },
@@ -19,6 +23,12 @@
         {
           "cameraPermission": "يحتاج التطبيق إلى الكاميرا لتصوير إشعارات الدفع.",
           "photosPermission": "يحتاج التطبيق إلى الوصول للصور لاختيار إيصالات الدفع."
+        }
+      ],
+      [
+        "react-native-glyph-ocr",
+        {
+          "embedPacks": ["arabic"]
         }
       ],
       "@react-native-google-signin/google-signin"

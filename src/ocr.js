@@ -1,4 +1,4 @@
-import TextRecognition from '@react-native-ml-kit/text-recognition';
+import { recognize } from 'react-native-glyph-ocr';
 
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
@@ -76,7 +76,7 @@ function pickAmount(lines, reference) {
 }
 
 export async function scan(uri) {
-  const result = await TextRecognition.recognize(uri);
+  const result = await recognize(uri, { languages: ['ar', 'en'] });
   const text = nd(result?.text || '');
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const date = parseDate(text);

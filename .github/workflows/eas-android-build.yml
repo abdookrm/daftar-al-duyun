@@ -5,6 +5,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish the APK as a GitHub Release
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build:
@@ -47,9 +53,11 @@ jobs:
           echo "build_url=$BUILD_URL" >> "$GITHUB_OUTPUT"
 
       - name: Download APK from EAS
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         run: curl --fail --location --retry 3 --retry-all-errors "${{ steps.eas-build.outputs.build_url }}" --output daftar-al-duyun.apk
 
       - name: Create GitHub Release and upload APK
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
