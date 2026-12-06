@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "دفتر الديون",
+    "slug": "daftar-al-duyun",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.abdookrm.debtsledger",
+      "versionCode": 1
+    },
+    "plugins": [
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "يحتاج التطبيق إلى الكاميرا لتصوير إشعارات الدفع.",
+          "photosPermission": "يحتاج التطبيق إلى الوصول للصور لاختيار إيصالات الدفع."
+        }
+      ],
+      "@react-native-google-signin/google-signin"
+    ]
+  }
+}
