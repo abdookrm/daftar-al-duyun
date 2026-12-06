@@ -11,6 +11,16 @@ on:
         required: false
         default: false
         type: boolean
+      release_notes_ar:
+        description: What's new in Arabic
+        required: false
+        default: تحسينات وإصلاحات عامة.
+        type: string
+      release_notes_en:
+        description: What's new in English
+        required: false
+        default: General improvements and fixes.
+        type: string
 
 jobs:
   build:
@@ -39,6 +49,10 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
+      - name: Set release tag in the APK
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        run: node -e "const fs=require('fs');const p='app.json';const x=JSON.parse(fs.readFileSync(p));x.expo.extra={...(x.expo.extra||{}),releaseTag:'v${{ github.run_number }}'};fs.writeFileSync(p,JSON.stringify(x,null,2)+'\\n')"
+
       - name: Start cloud Android build
         id: eas-build
         run: |
@@ -60,11 +74,20 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES_AR: ${{ inputs.release_notes_ar }}
+          RELEASE_NOTES_EN: ${{ inputs.release_notes_en }}
         run: |
           set -euo pipefail
           TAG="v${{ github.run_number }}"
+          cat > release-notes.md <<EOF
+          ## ما الجديد
+          ${RELEASE_NOTES_AR}
+
+          ## What's new
+          ${RELEASE_NOTES_EN}
+          EOF
           gh release create "$TAG" daftar-al-duyun.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "دفتر الديون Android $TAG" \
-            --generate-notes
+            --notes-file release-notes.md

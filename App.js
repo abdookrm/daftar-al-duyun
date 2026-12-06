@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {View,Text,TouchableOpacity as T,FlatList,TextInput,Modal,Image,ScrollView,Alert,I18nManager,StatusBar,BackHandler} from 'react-native';
+import {View,Text,TouchableOpacity as T,FlatList,TextInput,Modal,Image,ScrollView,Alert,I18nManager,StatusBar,BackHandler,Linking,Platform} from 'react-native';
 import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
 import * as IP from 'expo-image-picker';
 import NetInfo from '@react-native-community/netinfo';
@@ -7,6 +7,7 @@ import {load,persist} from './src/store';
 import {importDb,exportDb} from './src/dbfile';
 import {scan,nd,dg,parseDate} from './src/ocr';
 import * as Drive from './src/drive';
+import {checkForUpdate} from './src/update';
 
 I18nManager.allowRTL(true);I18nManager.forceRTL(true);
 const G='#15803d',R='#dc2626',C={bg:'#f5f6f8',card:'#fff',bd:'#e3e6eb',tx:'#1c2430',mut:'#6b7686',pri:'#1e4fa3'};
@@ -143,6 +144,21 @@ function AppContent(){
   useEffect(()=>{
     (async()=>{Drive.cfg();const s=await load();ref.current=s;setS(s);if(await Drive.silent()){U.current=true;setUser(true);run(s)}})();
     return NetInfo.addEventListener(st=>{if(st.isConnected&&ref.current?.dirty)run(ref.current)});
+  },[]);
+  useEffect(()=>{
+    if(Platform.OS!=='android')return undefined;
+    checkForUpdate().then(update=>{
+      if(!update)return;
+      const notes=update.notes.replace(/^#+\s*/gm,'').trim().slice(0,1200);
+      Alert.alert(
+        `يتوفر إصدار جديد ${update.tag} / New version available`,
+        `${notes}\n\nهل تريد فتح صفحة التحميل؟\nWould you like to open the download page?`,
+        [
+          {text:'لاحقًا / Later',style:'cancel'},
+          {text:'فتح / Open',onPress:()=>Linking.openURL(update.url)},
+        ],
+      );
+    });
   },[]);
   useEffect(()=>{const h=BackHandler.addEventListener('hardwareBackPress',()=>{if(sub){setSub(null);return true}return false});return()=>h.remove()},[sub]);
   const commit=fn=>{const o=ref.current,s={...o,contacts:[...o.contacts],debts:[...o.debts],pays:[...o.pays]};fn(s);s.ts=Date.now();s.dirty=true;ref.current=s;setS(s);persist(s);run(s)};
