@@ -11,6 +11,8 @@ jobs:
     name: Build Android APK on EAS
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -32,4 +34,29 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Start cloud Android build
-        run: eas build --platform android --profile preview --non-interactive
+        id: eas-build
+        run: |
+          set -euo pipefail
+          eas build --platform android --profile preview --non-interactive --json > eas-build.json
+          BUILD_URL=$(jq -r 'if type == "array" then .[0].artifacts.buildUrl // .[0].artifacts.applicationArchiveUrl else .artifacts.buildUrl // .artifacts.applicationArchiveUrl end' eas-build.json)
+          if [ -z "$BUILD_URL" ] || [ "$BUILD_URL" = "null" ]; then
+            echo "EAS did not return an APK URL. Response:"
+            cat eas-build.json
+            exit 1
+          fi
+          echo "build_url=$BUILD_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Download APK from EAS
+        run: curl --fail --location --retry 3 --retry-all-errors "${{ steps.eas-build.outputs.build_url }}" --output daftar-al-duyun.apk
+
+      - name: Create GitHub Release and upload APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v${{ github.run_number }}"
+          gh release create "$TAG" daftar-al-duyun.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "دفتر الديون Android $TAG" \
+            --generate-notes
