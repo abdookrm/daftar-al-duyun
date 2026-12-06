@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {View,Text,TouchableOpacity as T,FlatList,TextInput,Modal,Image,ScrollView,Alert,I18nManager,StatusBar,BackHandler} from 'react-native';
+import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
 import * as IP from 'expo-image-picker';
 import NetInfo from '@react-native-community/netinfo';
 import {load,persist} from './src/store';
@@ -125,7 +126,8 @@ function Receipt({S,sg,commit}){
   </ScrollView>;
 }
 
-export default function App(){
+function AppContent(){
+  const insets=useSafeAreaInsets();
   const [S,setS]=useState(null),[tab,setTab]=useState('home'),[dt,setDt]=useState('to'),[sub,setSub]=useState(null),[m,setM]=useState(null),[user,setUser]=useState(false),[q,setQ]=useState(''),[sort,setSort]=useState('name'),[asc,setAsc]=useState(true);
   const ref=useRef(null),U=useRef(false);
 
@@ -221,9 +223,11 @@ export default function App(){
   const p=m?.k==='tx'&&m.p;
   return <View style={{flex:1,backgroundColor:C.bg,paddingTop:StatusBar.currentHeight||44}}>
     <View style={{flex:1}}>{body}</View>
-    <Row s={{backgroundColor:C.card,borderTopWidth:1,borderColor:C.bd}}>{[['home','الملخص'],['debts','الديون'],['rec','الإشعارات'],['set','الإعدادات']].map(([k,l])=><T key={k} style={{flex:1,padding:16,alignItems:'center'}} onPress={()=>{setTab(k);setSub(null)}}><Text style={{color:!sub&&tab===k?C.pri:C.mut,fontWeight:!sub&&tab===k?'700':'400'}}>{l}</Text></T>)}</Row>
+    <Row s={{backgroundColor:C.card,borderTopWidth:1,borderColor:C.bd,paddingBottom:insets.bottom}}>{[['home','الملخص'],['debts','الديون'],['rec','الإشعارات'],['set','الإعدادات']].map(([k,l])=><T key={k} style={{flex:1,padding:16,alignItems:'center'}} onPress={()=>{setTab(k);setSub(null)}}><Text style={{color:!sub&&tab===k?C.pri:C.mut,fontWeight:!sub&&tab===k?'700':'400'}}>{l}</Text></T>)}</Row>
     {m?.k==='debt'&&<DebtModal init={m.init} contacts={S.contacts} onClose={()=>setM(null)} onSave={v=>{saveDebt(v,m.id);setM(null)}}/>}
     {m?.k==='name'&&<NameModal init={m.c.n} onClose={()=>setM(null)} onSave={n=>{commit(x=>{x.contacts=x.contacts.map(k=>k.id===m.c.id?{...k,n}:k)});setM(null)}} onDel={()=>Alert.alert('حذف الزبون وكل ديونه؟','',[{text:'إلغاء'},{text:'حذف',style:'destructive',onPress:()=>{commit(x=>{const ids=new Set(x.debts.filter(d=>d.c===m.c.id).map(d=>d.id));x.contacts=x.contacts.filter(k=>k.id!==m.c.id);x.debts=x.debts.filter(d=>d.c!==m.c.id);x.pays=x.pays.filter(q=>!ids.has(q.d))});setM(null);setSub(null)}}])}/>}
     {p&&<TxModal init={p} onClose={()=>setM(null)} onSave={v=>{const dup=v.r&&S.pays.find(q=>q.r===v.r&&q.id!==p.id);commit(x=>{if(p.id)x.pays=x.pays.map(q=>q.id===p.id?{...q,...v}:q);else x.pays.push({id:x.nid++,d:p.d,...v,ty:v.a>0?3:0})});setM(null);if(dup)Alert.alert('⚠️ رقم العملية مكرر',`الرقم ${v.r} مسجل سابقاً بتاريخ ${dup.dt}`)}} onDel={p.id?()=>{commit(x=>{x.pays=x.pays.filter(q=>q.id!==p.id)});setM(null)}:null}/>}
   </View>;
 }
+
+export default function App(){return <SafeAreaProvider><AppContent/></SafeAreaProvider>}

@@ -3,51 +3,126 @@ import * as FS from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DP from 'expo-document-picker';
 import * as Crypto from 'expo-crypto';
-const iso=x=>{if(!x)return '';const d=new Date(+x);return isNaN(d)?'':d.toISOString().slice(0,10)};
-const ms=s=>s?String(new Date(s).getTime()):null;
-const sys=/system generated|من قبل النظام/;
-const SCHEMA=`CREATE TABLE android_metadata (locale TEXT);INSERT INTO android_metadata VALUES('en_SD');
+
+const B64 = FS.EncodingType?.Base64 || 'base64';
+const iso = x => {
+  if (!x) return '';
+  const d = typeof x === 'number' || /^\d+$/.test(String(x)) ? new Date(Number(x)) : new Date(String(x));
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+};
+const ms = x => {
+  if (!x) return null;
+  const d = typeof x === 'number' || /^\d+$/.test(String(x)) ? new Date(Number(x)) : new Date(String(x));
+  return Number.isNaN(d.getTime()) ? null : String(d.getTime());
+};
+const sys = /system generated|من قبل النظام/i;
+const SCHEMA = `CREATE TABLE android_metadata (locale TEXT);INSERT INTO android_metadata VALUES('en_SD');
 CREATE TABLE debts(_id integer primary key autoincrement, uuid TEXT, contact_uuid TEXT, name TEXT, description TEXT, currency TEXT, amount_owed TEXT, amount_paid TEXT, balance TEXT, date_incurred TEXT, date_due TEXT, event_id INTEGER, date_closed TEXT, debtor TEXT, settled TEXT );
 CREATE TABLE contacts( _id integer primary key autoincrement, contact_uuid TEXT, image_uri TEXT, name TEXT );
 CREATE TABLE payments(payment_id TEXT primary key, debt_id_fk TEXT, payment_date TEXT, amount TEXT, description TEXT, type TEXT);
 CREATE TABLE namePivot( _id integer primary key autoincrement, name TEXT, contact_uuid_fk TEXT, currency TEXT, amount_owed_to_me TEXT, amount_owed_by_me TEXT, amount_difference TEXT );
 PRAGMA user_version=8;`;
-const toB64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
-const fromB64=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
-const step=async(n,fn)=>{try{return await fn()}catch(e){throw new Error(n+': '+(e.message||e))}};
 
-// استيراد 1:1 من قاعدة التطبيق الآخر (جهات الاتصال، الديون، الدفعات)
-export async function importDb(){
-  const r=await DP.getDocumentAsync({type:'*/*',copyToCacheDirectory:true});if(r.canceled)return null;
-  const bytes=await step('قراءة الملف',async()=>fromB64(await FS.readAsStringAsync(r.assets[0].uri,{encoding:'base64'})));
-  if(String.fromCharCode(...bytes.slice(0,6))!=='SQLite')throw new Error('الملف ليس قاعدة SQLite');
-  const db=await step('فتح القاعدة',()=>SQLite.deserializeDatabaseAsync(bytes));
-  const q=s=>step('قراءة الجداول',()=>db.getAllAsync(s));
-  const cs=await q('select contact_uuid u,name n from contacts'),ds=await q('select * from debts'),ps=await q('select * from payments');
-  await db.closeAsync();
-  const map={},dm={},N=[],D=[],P=[];let nid=1;
-  cs.forEach(c=>{map[c.u]=nid;N.push({id:nid++,n:c.n||'بدون اسم',u:c.u})});
-  ds.forEach(d=>{if(!(d.contact_uuid in map))return;const id=nid++;dm[d.uuid]=id;D.push({id,u:d.uuid,c:map[d.contact_uuid],desc:d.description||'',debtor:d.debtor=='1'?1:0,ao:parseFloat(d.amount_owed)||0,di:iso(d.date_incurred),due:iso(d.date_due),settled:d.settled=='1',closed:iso(d.date_closed)})});
-  ps.forEach(p=>{const id=dm[p.debt_id_fk],a=parseFloat(p.amount)||0;if(!id||!a)return;P.push({id:nid++,d:id,a,dt:iso(p.payment_date),r:'',n:sys.test(p.description||'')?'':(p.description||''),ty:p.type})});
-  return {contacts:N,debts:D,pays:P,nid,ts:Date.now(),dirty:true};
+const toB64 = bytes => {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    const n = (a << 16) | (b << 8) | c;
+    out += alphabet[(n >> 18) & 63] + alphabet[(n >> 12) & 63]
+      + (i + 1 < bytes.length ? alphabet[(n >> 6) & 63] : '=')
+      + (i + 2 < bytes.length ? alphabet[n & 63] : '=');
+  }
+  return out;
+};
+
+const fromB64 = value => {
+  const clean = String(value || '').replace(/\s/g, '');
+  const binary = globalThis.atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+};
+const step = async (name, fn) => {
+  try { return await fn(); } catch (e) { throw new Error(`${name}: ${e.message || e}`); }
+};
+
+export async function importDb() {
+  const result = await DP.getDocumentAsync({ type: 'application/octet-stream', copyToCacheDirectory: true });
+  if (result.canceled) return null;
+  const asset = result.assets?.[0];
+  if (!asset?.uri) return null;
+  const bytes = await step('قراءة الملف', async () => fromB64(await FS.readAsStringAsync(asset.uri, { encoding: B64 })));
+  if (String.fromCharCode(...bytes.slice(0, 6)) !== 'SQLite') throw new Error('الملف ليس قاعدة SQLite صحيحة');
+  const db = await step('فتح القاعدة', () => SQLite.deserializeDatabaseAsync(bytes));
+  try {
+    const q = query => step('قراءة الجداول', () => db.getAllAsync(query));
+    const contacts = await q('select contact_uuid u,name n from contacts');
+    const debts = await q('select * from debts');
+    const payments = await q('select * from payments');
+    const map = {}, debtMap = {}, outContacts = [], outDebts = [], outPays = [];
+    let nid = 1;
+    contacts.forEach(c => { map[c.u] = nid; outContacts.push({ id: nid++, n: c.n || 'بدون اسم', u: c.u }); });
+    debts.forEach(d => {
+      if (!(d.contact_uuid in map)) return;
+      const id = nid++;
+      debtMap[d.uuid] = id;
+      outDebts.push({ id, u: d.uuid, c: map[d.contact_uuid], desc: d.description || '', debtor: d.debtor === '1' ? 1 : 0, ao: parseFloat(d.amount_owed) || 0, di: iso(d.date_incurred), due: iso(d.date_due), settled: d.settled === '1', closed: iso(d.date_closed) });
+    });
+    payments.forEach(p => {
+      const id = debtMap[p.debt_id_fk], amount = parseFloat(p.amount) || 0;
+      if (!id || !amount) return;
+      outPays.push({ id: nid++, d: id, a: amount, dt: iso(p.payment_date), r: '', n: sys.test(p.description || '') ? '' : (p.description || ''), ty: p.type });
+    });
+    return { contacts: outContacts, debts: outDebts, pays: outPays, nid, ts: Date.now(), dirty: true };
+  } finally {
+    await db.closeAsync();
+  }
 }
 
-export async function exportDb(S){
-  const db=await SQLite.openDatabaseAsync(':memory:');await db.execAsync(SCHEMA);
-  const id=()=>Crypto.randomUUID(),pb={},cu={},du={},piv={};
-  S.pays.forEach(p=>pb[p.d]=(pb[p.d]||0)+p.a);
-  await db.withTransactionAsync(async()=>{
-    for(const c of S.contacts){const u=c.u||(c.u=id());cu[c.id]=u;await db.runAsync('INSERT INTO contacts(contact_uuid,name) VALUES(?,?)',[u,c.n])}
-    for(const d of S.debts){
-      const u=d.u||(d.u=id()),b=(d.ao||0)+(pb[d.id]||0);du[d.id]=u;
-      const x=piv[d.c]||(piv[d.c]={to:0,by:0});if(d.debtor)x.to+=b;else x.by+=b;
-      await db.runAsync("INSERT INTO debts(uuid,contact_uuid,description,currency,amount_owed,date_incurred,date_due,date_closed,debtor,settled) VALUES(?,?,?,'SDG',?,?,?,?,?,?)",[u,cu[d.c],d.desc||null,String(d.ao||0),ms(d.di)||String(Date.now()),ms(d.due),ms(d.closed),d.debtor?'1':'0',d.settled?'1':'0']);
-    }
-    for(const p of S.pays)if(du[p.d])await db.runAsync('INSERT INTO payments VALUES(?,?,?,?,?,?)',[id(),du[p.d],ms(p.dt)||String(Date.now()),String(p.a),p.n||p.r||'',String(p.ty??(p.a>0?3:0))]);
-    for(const c of S.contacts){const x=piv[c.id];if(x&&(x.to||x.by))await db.runAsync("INSERT INTO namePivot(contact_uuid_fk,currency,amount_owed_to_me,amount_owed_by_me,amount_difference) VALUES(?,'SDG',?,?,?)",[cu[c.id],x.to+'.0',x.by+'.0',(x.to-x.by)+'.0'])}
-  });
-  const out=await db.serializeAsync();await db.closeAsync();
-  const name='DebtDB-v8--'+new Date().toISOString().slice(2,19).replace('T','_').replace(/:/g,'-')+'.db';
-  await FS.writeAsStringAsync(FS.cacheDirectory+name,toB64(out),{encoding:'base64'});
-  await Sharing.shareAsync(FS.cacheDirectory+name,{mimeType:'application/octet-stream'});
+export async function exportDb(state) {
+  const db = await step('إنشاء قاعدة البيانات', () => SQLite.openDatabaseAsync(':memory:'));
+  try {
+    await step('إنشاء الجداول', () => db.execAsync(SCHEMA));
+    const id = () => Crypto.randomUUID();
+    const balances = {}, contactUuids = {}, debtUuids = {}, pivots = {};
+    state.pays.forEach(p => { balances[p.d] = (balances[p.d] || 0) + p.a; });
+    await step('كتابة البيانات', () => db.withTransactionAsync(async () => {
+      for (const contact of state.contacts) {
+        const uuid = contact.u || id();
+        contactUuids[contact.id] = uuid;
+        await db.runAsync('INSERT INTO contacts(contact_uuid,name) VALUES(?,?)', [uuid, contact.n]);
+      }
+      for (const debt of state.debts) {
+        const uuid = debt.u || id();
+        const balance = (debt.ao || 0) + (balances[debt.id] || 0);
+        debtUuids[debt.id] = uuid;
+        const pivot = pivots[debt.c] || (pivots[debt.c] = { to: 0, by: 0 });
+        if (debt.debtor) pivot.to += balance; else pivot.by += balance;
+        await db.runAsync(
+          "INSERT INTO debts(uuid,contact_uuid,description,currency,amount_owed,date_incurred,date_due,date_closed,debtor,settled) VALUES(?,?,?,'SDG',?,?,?,?,?,?)",
+          [uuid, contactUuids[debt.c], debt.desc || null, String(debt.ao || 0), ms(debt.di) || String(Date.now()), ms(debt.due), ms(debt.closed), debt.debtor ? '1' : '0', debt.settled ? '1' : '0']
+        );
+      }
+      for (const payment of state.pays) {
+        if (debtUuids[payment.d]) await db.runAsync('INSERT INTO payments VALUES(?,?,?,?,?,?)', [id(), debtUuids[payment.d], ms(payment.dt) || String(Date.now()), String(payment.a), payment.n || payment.r || '', String(payment.ty ?? (payment.a > 0 ? 3 : 0))]);
+      }
+      for (const contact of state.contacts) {
+        const pivot = pivots[contact.id];
+        if (pivot && (pivot.to || pivot.by)) await db.runAsync("INSERT INTO namePivot(contact_uuid_fk,currency,amount_owed_to_me,amount_owed_by_me,amount_difference) VALUES(?,'SDG',?,?,?)", [contactUuids[contact.id], pivot.to + '.0', pivot.by + '.0', (pivot.to - pivot.by) + '.0']);
+      }
+    }));
+    const bytes = await step('تجهيز الملف', () => db.serializeAsync());
+    if (!bytes?.length) throw new Error('ملف قاعدة البيانات فارغ');
+    const name = `DebtDB-v8--${new Date().toISOString().slice(2, 19).replace('T', '_').replace(/:/g, '-')}.db`;
+    const uri = `${FS.cacheDirectory}${name}`;
+    await step('حفظ الملف', () => FS.writeAsStringAsync(uri, toB64(bytes), { encoding: B64 }));
+    if (!(await Sharing.isAvailableAsync())) throw new Error('مشاركة الملفات غير متاحة على هذا الجهاز');
+    await Sharing.shareAsync(uri, { mimeType: 'application/octet-stream', dialogTitle: 'تصدير قاعدة بيانات دفتر الديون' });
+    return uri;
+  } finally {
+    await db.closeAsync();
+  }
 }
