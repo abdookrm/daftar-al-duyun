@@ -7,6 +7,12 @@ const DIR = FS.documentDirectory || '';
 const P = `${DIR}data.json`;
 const TMP = `${DIR}data.json.tmp`;
 const BAK = `${DIR}data.json.bak`;
+const AUTO_PREFIX = "data-auto-";
+const AUTO_RE = /^data-auto-\d{4}-\d{2}-\d{2}\.json$/;
+const localDateKey = (date = new Date()) => {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
 
 // primaryOk يمنع استبدال النسخة الاحتياطية السليمة بملف تالف
 let primaryOk = false;
@@ -70,4 +76,35 @@ export async function backup(state, tag = 'before-import') {
   const uri = `${DIR}data-${tag}.json`;
   await FS.writeAsStringAsync(uri, JSON.stringify(state));
   return uri;
+}
+
+export async function autoBackup(state) {
+  if (!DIR) return null;
+  const uri = `${DIR}${AUTO_PREFIX}${localDateKey()}.json`;
+  await FS.writeAsStringAsync(uri, JSON.stringify(state));
+  const files = await FS.readDirectoryAsync(DIR).catch(() => []);
+  const autoFiles = files.filter((name) => AUTO_RE.test(name)).sort();
+  for (const name of autoFiles.slice(0, Math.max(0, autoFiles.length - 7)))
+    await FS.deleteAsync(`${DIR}${name}`, { idempotent: true }).catch(() => {});
+  return uri;
+}
+
+export async function listAutoBackups() {
+  if (!DIR) return [];
+  const files = await FS.readDirectoryAsync(DIR).catch(() => []);
+  return files
+    .filter((name) => AUTO_RE.test(name))
+    .sort()
+    .reverse()
+    .map((name) => ({
+      id: name,
+      name,
+      date: name.slice(AUTO_PREFIX.length, -5),
+    }));
+}
+
+export async function restoreAutoBackup(id) {
+  if (!DIR || !AUTO_RE.test(String(id))) throw new Error("نسخة احتياطية غير صالحة");
+  const raw = await FS.readAsStringAsync(`${DIR}${id}`);
+  return normalizeState(JSON.parse(raw));
 }

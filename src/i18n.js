@@ -150,7 +150,40 @@ const EN = {
   "وصف الدين": "Debt description",
   "المبلغ الابتدائي (اختياري)": "Initial amount (optional)",
   "تاريخ الدين YYYY-MM-DD": "Debt date YYYY-MM-DD",
+  "تاريخ الدين": "Debt date",
   "تاريخ الاستحقاق (اختياري)": "Due date (optional)",
+  "بدون تاريخ": "No date",
+  "مسح": "Clear",
+  "كتابة يدوية": "Manual entry",
+  "اختيار من التقويم": "Choose from calendar",
+  "أدخل التاريخ بصيغة YYYY-MM-DD.": "Enter the date as YYYY-MM-DD.",
+  "تاريخ غير صالح": "Invalid date",
+  "أدخل تاريخ الدين بصيغة YYYY-MM-DD.": "Enter the debt date as YYYY-MM-DD.",
+  "أدخل تاريخ الاستحقاق بصيغة YYYY-MM-DD.":
+    "Enter the due date as YYYY-MM-DD.",
+  "العملة": "Currency",
+  "تظهر العملة بجانب المبالغ في الشاشات والتقارير.":
+    "The currency appears beside amounts in screens and reports.",
+  "العملة الحالية: {currency}": "Current currency: {currency}",
+  "النسخ الاحتياطية التلقائية": "Automatic backups",
+  "تُحفظ نسخة يومية تلقائيًا، ويُحتفظ بآخر 7 نسخ. الاستعادة تستبدل البيانات الحالية بعد أخذ نسخة أمان.":
+    "A daily backup is saved automatically and the last 7 copies are kept. Restoring replaces current data after taking a safety copy.",
+  "عرض النسخ الاحتياطية": "Show backups",
+  "استعادة": "Restore",
+  "استعادة نسخة احتياطية": "Restore a backup",
+  "سيتم استبدال البيانات الحالية بنسخة {date}. هل تريد المتابعة؟":
+    "Current data will be replaced with the {date} backup. Continue?",
+  "تم الاسترجاع": "Restore complete",
+  "تم استبدال البيانات بالنسخة الاحتياطية المحددة.":
+    "Data was replaced with the selected backup.",
+  "تعذّر الاسترجاع": "Restore failed",
+  "لا توجد نسخ احتياطية تلقائية بعد.": "No automatic backups yet.",
+  "كشف حساب": "Account statement",
+  "كشف حساب CSV": "CSV statement",
+  "تعذّر إنشاء كشف الحساب": "Could not create the statement",
+  "تذكير قبل الاستحقاق": "Upcoming due reminder",
+  "الدين «{desc}» للزبون {name} مستحق بعد {n} يوم ({date}).":
+    'The debt "{desc}" for {name} is due in {n} days ({date}).',
   "رقم الهاتف (اختياري)": "Phone number (optional)",
   "رقم الهاتف": "Phone number",
   "أدخل الرقم مع رمز الدولة، مثال: +249912345678":

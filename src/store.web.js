@@ -1,9 +1,15 @@
-import { empty, normalizeState } from './state';
+import { empty, normalizeState } from './state.js';
 
 export { empty };
 
 const KEY = 'daftar-al-duyun:data';
 const BAK = `${KEY}:backup`;
+const AUTO_PREFIX = `${KEY}:auto:`;
+const AUTO_RE = /^daftar-al-duyun:data:auto:\d{4}-\d{2}-\d{2}$/;
+const localDateKey = (date = new Date()) => {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
 
 let primaryOk = false;
 
@@ -62,4 +68,40 @@ export async function backup(state, tag = 'before-import') {
   if (!store) return 'localStorage غير متاح';
   store.setItem(`${KEY}:${tag}`, JSON.stringify(state));
   return `متصفحك (localStorage: ${KEY}:${tag})`;
+}
+
+export async function autoBackup(state) {
+  const store = globalThis.localStorage;
+  if (!store) return null;
+  const key = `${AUTO_PREFIX}${localDateKey()}`;
+  store.setItem(key, JSON.stringify(state));
+  const keys = Object.keys(store)
+    .filter((name) => AUTO_RE.test(name))
+    .sort();
+  for (const name of keys.slice(0, Math.max(0, keys.length - 7)))
+    store.removeItem(name);
+  return key;
+}
+
+export async function listAutoBackups() {
+  const store = globalThis.localStorage;
+  if (!store) return [];
+  return Object.keys(store)
+    .filter((name) => AUTO_RE.test(name))
+    .sort()
+    .reverse()
+    .map((name) => ({
+      id: name,
+      name,
+      date: name.slice(AUTO_PREFIX.length),
+    }));
+}
+
+export async function restoreAutoBackup(id) {
+  const store = globalThis.localStorage;
+  if (!store || !AUTO_RE.test(String(id)))
+    throw new Error("نسخة احتياطية غير صالحة");
+  const raw = store.getItem(String(id));
+  if (!raw) throw new Error("النسخة الاحتياطية غير موجودة");
+  return normalizeState(JSON.parse(raw));
 }

@@ -22,7 +22,7 @@ const test = (name, fn) => tests.push({ name, fn });
 test('empty state has a schema version and defaults', () => {
   const state = empty();
   assert.equal(state.schemaVersion, SCHEMA_VERSION);
-  assert.deepEqual(state.settings, {});
+  assert.deepEqual(state.settings, { currency: 'SDG' });
   assert.deepEqual(state.contacts, []);
   assert.deepEqual(state.debts, []);
   assert.deepEqual(state.pays, []);

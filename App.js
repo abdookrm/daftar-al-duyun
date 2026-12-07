@@ -21,11 +21,26 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { load, persist, backup } from "./src/store";
+import {
+  load,
+  persist,
+  backup,
+  autoBackup,
+  listAutoBackups,
+  restoreAutoBackup,
+} from "./src/store";
 import { normalizeState, inspectState } from "./src/state";
 import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate, listReleases, currentReleaseTag } from "./src/update";
 import { countText, translate, translateError } from "./src/i18n";
+import {
+  currencyOf,
+  dateLabel,
+  formatAmount,
+  isIsoDate,
+} from "./src/format";
+import { shareContactStatement } from "./src/statement";
+import ErrorBoundary from "./src/ErrorBoundary";
 import {
   buildWeekSeries,
   buildMonthSeries,
@@ -136,7 +151,7 @@ const WEEKDAYS_EN = [
 ];
 const show = (n) => (n < 0 ? "-" : "") + f(n);
 const col = (n) => (n < 0 ? R : G);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDateKey();
 const nowIso = () => new Date().toISOString();
 const pad2 = (value) => String(value).padStart(2, "0");
 const localDateKey = (date = new Date()) =>
@@ -165,7 +180,10 @@ const stampForDate = (date, source) => {
   return Number.isNaN(local.getTime()) ? safe.toISOString() : local.toISOString();
 };
 const txStamp = (payment) =>
-  [payment.dt, payment.at ? timeLabel(payment.at) : ""]
+  [
+    dateLabel(payment.dt),
+    payment.at ? timeLabel(payment.at) : "",
+  ]
     .filter(Boolean)
     .join(" · ");
 const westernDigits = (value) =>
@@ -415,7 +433,7 @@ const Sheet = ({ children, footer, onClose, scrollRef }) => {
     </Modal>
   );
 };
-const BarChart = ({ data, width, t, height = 240, heading }) => {
+const BarChart = ({ data, width, t, height = 240, heading, currency }) => {
   const top = heading ? 34 : 18;
   const bottom = 34;
   const plotHeight = height - top - bottom;
@@ -599,7 +617,7 @@ const BarChart = ({ data, width, t, height = 240, heading }) => {
           fill={C.mut}
           textAnchor="start"
         >
-          {f(max)}
+          {`${f(max)}${currency ? ` ${currency}` : ""}`}
         </SvgText>
         <SvgText
           x={width - 8}
@@ -615,7 +633,7 @@ const BarChart = ({ data, width, t, height = 240, heading }) => {
   );
 };
 
-const ChartPager = ({ pages, width, t }) => {
+const ChartPager = ({ pages, width, t, currency }) => {
   const [page, setPage] = useState(0);
   const ref = useRef(null);
   const go = (index) => {
@@ -649,6 +667,7 @@ const ChartPager = ({ pages, width, t }) => {
               width={width}
               t={t}
               heading={item.heading}
+              currency={currency}
             />
           </View>
         ))}
@@ -778,7 +797,7 @@ const WheelColumn = ({ data, value, onChange, width }) => {
 };
 
 const DatePickerModal = ({ value, onSave, onClose, lang, t }) => {
-  const initial = /^\d{4}-\d{2}-\d{2}$/.test(String(value))
+  const initial = isIsoDate(value)
     ? new Date(`${value}T12:00:00`)
     : new Date();
   const [year, setYear] = useState(initial.getFullYear());
@@ -866,7 +885,7 @@ const DatePickerModal = ({ value, onSave, onClose, lang, t }) => {
             />
           </View>
           <M
-            t={`${year}-${pad2(month + 1)}-${pad2(day)}`}
+            t={dateLabel(`${year}-${pad2(month + 1)}-${pad2(day)}`)}
             s={{ textAlign: "center", marginTop: 10 }}
           />
           <Row s={{ marginTop: 12 }}>
@@ -888,16 +907,47 @@ const DatePickerModal = ({ value, onSave, onClose, lang, t }) => {
   );
 };
 
-const DateField = ({ value, onChange, lang, t }) => {
+const DateField = ({ value, onChange, lang, t, label, allowClear }) => {
   const [open, setOpen] = useState(false);
+  const [manual, setManual] = useState(false);
   return (
     <>
-      <M t={t("التاريخ")} />
+      <M t={label || t("التاريخ")} />
+      {manual ? (
+        <>
+          <In
+            value={value}
+            onChangeText={onChange}
+            placeholder="YYYY-MM-DD"
+          />
+          <M
+            t={t("أدخل التاريخ بصيغة YYYY-MM-DD.")}
+            s={{ fontSize: 11, marginBottom: 6 }}
+          />
+        </>
+      ) : (
+        <Row s={{ alignItems: "center", marginVertical: 6 }}>
+          <Btn
+            t={value ? dateLabel(value) : t("بدون تاريخ")}
+            c={C.mut}
+            on={() => setOpen(true)}
+            s={{ flex: 1, marginHorizontal: 3 }}
+          />
+          {allowClear && !!value && (
+            <Btn
+              t={t("مسح")}
+              c={C.mut}
+              on={() => onChange("")}
+              s={{ marginHorizontal: 3 }}
+            />
+          )}
+        </Row>
+      )}
       <Btn
-        t={value}
+        t={manual ? t("اختيار من التقويم") : t("كتابة يدوية")}
         c={C.mut}
-        on={() => setOpen(true)}
-        s={{ marginVertical: 6 }}
+        on={() => setManual((current) => !current)}
+        s={{ marginBottom: 6 }}
       />
       {open && (
         <DatePickerModal
@@ -938,6 +988,13 @@ function TxModal({ init, onSave, onDel, onClose, t, lang }) {
           ok={() => {
             const v = parseFloat(a);
             if (!v) return;
+            if (!isIsoDate(d)) {
+              Alert.alert(
+                t("تاريخ غير صالح"),
+                t("أدخل التاريخ بصيغة YYYY-MM-DD."),
+              );
+              return;
+            }
             onSave({
               a: k * v,
               r: r.trim(),
@@ -971,7 +1028,13 @@ function TxModal({ init, onSave, onDel, onClose, t, lang }) {
         value={r}
         onChangeText={setR}
       />
-      <DateField value={d} onChange={setD} lang={lang} t={t} />
+      <DateField
+        value={d}
+        onChange={setD}
+        lang={lang}
+        t={t}
+        label={t("التاريخ")}
+      />
       <M
         t={t("وقت التسجيل: {time}", {
           time: timeLabel(stampForDate(d, at)),
@@ -1070,6 +1133,20 @@ function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
         <Acts
           ok={() => {
             if (!q.trim()) return;
+            if (!isIsoDate(di)) {
+              Alert.alert(
+                t("تاريخ غير صالح"),
+                t("أدخل تاريخ الدين بصيغة YYYY-MM-DD."),
+              );
+              return;
+            }
+            if (due.trim() && !isIsoDate(due.trim())) {
+              Alert.alert(
+                t("تاريخ غير صالح"),
+                t("أدخل تاريخ الاستحقاق بصيغة YYYY-MM-DD."),
+              );
+              return;
+            }
             onSave({
               cid,
               name: q.trim(),
@@ -1142,15 +1219,20 @@ function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
         value={ao}
         onChangeText={setAo}
       />
-      <In
-        placeholder={t("تاريخ الدين YYYY-MM-DD")}
+      <DateField
         value={di}
-        onChangeText={setDi}
+        onChange={setDi}
+        lang={lang}
+        t={t}
+        label={t("تاريخ الدين")}
       />
-      <In
-        placeholder={t("تاريخ الاستحقاق (اختياري)")}
+      <DateField
         value={due}
-        onChangeText={setDue}
+        onChange={setDue}
+        lang={lang}
+        t={t}
+        label={t("تاريخ الاستحقاق (اختياري)")}
+        allowClear
       />
     </Sheet>
   );
@@ -1168,8 +1250,11 @@ function AppContent() {
     [view, setView] = useState("active"),
     [sort, setSort] = useState("name"),
     [asc, setAsc] = useState(true),
-    [about, setAbout] = useState(null);
+    [about, setAbout] = useState(null),
+    [backups, setBackups] = useState(null);
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
+  const currency = currencyOf(S);
+  const money = (value) => formatAmount(value, currency);
   const t = (text, vars) => translate(lang, text, vars);
   const dir = lang === "ar" ? "rtl" : "ltr";
   const ref = useRef(null);
@@ -1191,6 +1276,7 @@ function AppContent() {
       const tt = (text) => translate(loadedLang, text);
       ref.current = state;
       setS(state);
+      if (!error || recovered) autoBackup(state).catch(() => {});
       if (recovered)
         Alert.alert(
           tt("تم استرجاع نسخة احتياطية"),
@@ -1249,6 +1335,7 @@ function AppContent() {
     ref.current = s;
     setS(s);
     persistSafe(s);
+    autoBackup(s).catch(() => {});
   };
   const openWhatsApp = async (phone) => {
     const digits = phoneDigits(phone);
@@ -1749,11 +1836,11 @@ function AppContent() {
             marginBottom: 8,
           }}
         >
-          {show(to - by)}
+          {money(to - by)}
         </Text>
         <Row s={{ alignItems: "flex-end", height: 230, paddingHorizontal: 16 }}>
           <View style={{ flex: 1, alignItems: "center" }}>
-            <Text style={{ color: G, fontWeight: "700" }}>{f(to)}</Text>
+            <Text style={{ color: G, fontWeight: "700" }}>{money(to)}</Text>
             <View
               style={{
                 width: "70%",
@@ -1768,7 +1855,7 @@ function AppContent() {
             <M t={t("مطلوب من الزبائن")} />
           </View>
           <View style={{ flex: 1, alignItems: "center" }}>
-            <Text style={{ color: R, fontWeight: "700" }}>{show(-by)}</Text>
+            <Text style={{ color: R, fontWeight: "700" }}>{money(-by)}</Text>
             <View
               style={{
                 width: "70%",
@@ -1811,7 +1898,7 @@ function AppContent() {
                     <M t={d.desc || t("حساب بدون وصف")} />
                     <M
                       t={t("الاستحقاق: {date} · {status}", {
-                        date: d.due,
+                        date: dateLabel(d.due),
                         status: dueText(days),
                       })}
                       s={{ color: days <= 0 ? R : C.mut }}
@@ -1830,7 +1917,7 @@ function AppContent() {
                       marginHorizontal: 6,
                     }}
                   >
-                    {show(sg(d))}
+                    {money(sg(d))}
                   </Text>
                 </Row>
               </T>
@@ -1847,7 +1934,12 @@ function AppContent() {
             s={{ marginBottom: 6 }}
           />
           {chartPages.length > 0 && (
-            <ChartPager pages={chartPages} width={chartWidth} t={t} />
+            <ChartPager
+              pages={chartPages}
+              width={chartWidth}
+              t={t}
+              currency={currency}
+            />
           )}
         </Panel>
       </ScrollView>
@@ -2114,7 +2206,7 @@ function AppContent() {
                       fontSize: 18,
                     }}
                   >
-                    {show(x.val)}
+                    {money(x.val)}
                   </Text>
                 </View>
               </Row>
@@ -2125,14 +2217,14 @@ function AppContent() {
                 <View style={{ flex: 1, alignItems: "center" }}>
                   <M t={t("لي")} />
                   <Text style={{ color: G, fontWeight: "700", fontSize: 14 }}>
-                    {f(x.to)}
+                    {money(x.to)}
                   </Text>
                 </View>
                 <View style={{ width: 1, backgroundColor: C.bd }} />
                 <View style={{ flex: 1, alignItems: "center" }}>
                   <M t={t("عليّ")} />
                   <Text style={{ color: R, fontWeight: "700", fontSize: 14 }}>
-                    {show(-x.by)}
+                    {money(-x.by)}
                   </Text>
                 </View>
               </Row>
@@ -2154,7 +2246,7 @@ function AppContent() {
               color: col(rows.reduce((a, x) => a + x.val, 0)),
             }}
           >
-            {show(rows.reduce((a, x) => a + x.val, 0))}
+            {money(rows.reduce((a, x) => a + x.val, 0))}
           </Text>
         </Row>
         <Btn
@@ -2220,14 +2312,14 @@ function AppContent() {
               marginVertical: 6,
             }}
           >
-            {show(sg(dbt))}
+            {money(sg(dbt))}
           </Text>
           {dbt.settled && <M t={t("✔ مسدّد")} />}
         </Row>
         <M
           t={t("الدين: {di}  ·  الاستحقاق: {due}", {
-            di: dbt.di || "-",
-            due: dbt.due || "-",
+            di: dateLabel(dbt.di),
+            due: dateLabel(dbt.due),
           })}
         />
       </View>
@@ -2249,7 +2341,7 @@ function AppContent() {
               <Row>
                 <M t={txMeta(p)} s={{ flex: 1 }} />
                 <Text style={{ color: col(v), fontWeight: "700" }}>
-                  {show(v)}
+                  {money(v)}
                 </Text>
               </Row>
             </Card>
@@ -2298,7 +2390,7 @@ function AppContent() {
             {d.desc || t("حساب بدون وصف")}
           </Text>
           <M
-            t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${d.di || "-"} · ${d.due || "-"}`}
+            t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${dateLabel(d.di)} · ${dateLabel(d.due)}`}
           />
           {d.settled ? (
             <M t={t("✔ مسدّد")} />
@@ -2308,7 +2400,7 @@ function AppContent() {
         </View>
         <View style={{ alignItems: "flex-end" }}>
           <Text style={{ color: col(sg(d)), fontWeight: "700" }}>
-            {show(sg(d))}
+            {money(sg(d))}
           </Text>
           <M t={t("اضغط لعرض العمليات")} />
         </View>
@@ -2385,14 +2477,14 @@ function AppContent() {
           <View style={{ flex: 1, alignItems: "center" }}>
             <M t={t("لي")} />
             <Text style={{ color: G, fontWeight: "700", fontSize: 15 }}>
-              {f(contactSummary.to)}
+              {money(contactSummary.to)}
             </Text>
           </View>
           <View style={{ width: 1, backgroundColor: C.bd }} />
           <View style={{ flex: 1, alignItems: "center" }}>
             <M t={t("عليّ")} />
             <Text style={{ color: R, fontWeight: "700", fontSize: 15 }}>
-              {show(-contactSummary.by)}
+              {money(-contactSummary.by)}
             </Text>
           </View>
           <View style={{ width: 1, backgroundColor: C.bd }} />
@@ -2405,7 +2497,7 @@ function AppContent() {
                 fontSize: 15,
               }}
             >
-              {show(contactTotal)}
+              {money(contactTotal)}
             </Text>
           </View>
         </Row>
@@ -2444,6 +2536,25 @@ function AppContent() {
             s={{ flex: 1, marginHorizontal: 3 }}
           />
         </Row>
+        <Btn
+          t={t("كشف حساب CSV")}
+          c={C.pri}
+          on={async () => {
+            try {
+              await shareContactStatement(S, ct.id, {
+                lang,
+                dialogTitle: t("كشف حساب"),
+                t,
+              });
+            } catch (e) {
+              Alert.alert(
+                t("تعذّر إنشاء كشف الحساب"),
+                translateError(lang, e),
+              );
+            }
+          }}
+          s={{ marginTop: 8 }}
+        />
         <Row s={{ marginTop: 8 }}>
           <Btn
             t={t("تعديل البيانات")}
@@ -2469,6 +2580,48 @@ function AppContent() {
         lang: x.settings?.lang === "ar" ? "en" : "ar",
       };
     });
+  const setCurrency = (code) =>
+    commit((x) => {
+      x.settings = { ...(x.settings || {}), currency: code };
+    });
+  const refreshBackups = () =>
+    listAutoBackups()
+      .then(setBackups)
+      .catch(() => setBackups([]));
+  const restoreBackup = (item) =>
+    Alert.alert(
+      t("استعادة نسخة احتياطية"),
+      t("سيتم استبدال البيانات الحالية بنسخة {date}. هل تريد المتابعة؟", {
+        date: dateLabel(item.date),
+      }),
+      [
+        { text: t("إلغاء"), style: "cancel" },
+        {
+          text: t("استعادة"),
+          onPress: async () => {
+            const previous = ref.current;
+            try {
+              await backup(previous, "before-restore");
+              const next = await restoreAutoBackup(item.id);
+              await persist(next);
+              ref.current = next;
+              setS(next);
+              autoBackup(next).catch(() => {});
+              setBackups(await listAutoBackups());
+              Alert.alert(
+                t("تم الاسترجاع"),
+                t("تم استبدال البيانات بالنسخة الاحتياطية المحددة."),
+              );
+            } catch (e) {
+              Alert.alert(
+                t("تعذّر الاسترجاع"),
+                translateError(lang, e),
+              );
+            }
+          },
+        },
+      ],
+    );
   const openAbout = async () => {
     setAbout({ loading: true });
     setAbout({ releases: await listReleases() });
@@ -2516,6 +2669,25 @@ function AppContent() {
     <ScrollView contentContainerStyle={{ padding: 16 }}>
       <H t={t("الإعدادات")} />
       <Card>
+        <Text style={{ fontWeight: "700" }}>{t("العملة")}</Text>
+        <M
+          t={t("تظهر العملة بجانب المبالغ في الشاشات والتقارير.")}
+          s={{ marginVertical: 6 }}
+        />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {["SDG", "USD", "SAR", "AED", "EGP", "EUR"].map((code) => (
+            <Btn
+              key={code}
+              t={code}
+              c={currency === code ? C.pri : C.mut}
+              on={() => setCurrency(code)}
+              s={{ minWidth: 72, marginHorizontal: 0 }}
+            />
+          ))}
+        </View>
+        <M t={t("العملة الحالية: {currency}", { currency })} />
+      </Card>
+      <Card>
         <Text style={{ fontWeight: "700" }}>{t("اللغة / Language")}</Text>
         <Btn
           t={t(S.settings?.lang === "en" ? "العربية" : "English")}
@@ -2543,6 +2715,37 @@ function AppContent() {
             );
           }}
         />
+      </Card>
+      <Card>
+        <Text style={{ fontWeight: "700" }}>
+          {t("النسخ الاحتياطية التلقائية")}
+        </Text>
+        <M
+          t={t(
+            "تُحفظ نسخة يومية تلقائيًا، ويُحتفظ بآخر 7 نسخ. الاستعادة تستبدل البيانات الحالية بعد أخذ نسخة أمان.",
+          )}
+          s={{ marginVertical: 6 }}
+        />
+        <Btn
+          t={t("عرض النسخ الاحتياطية")}
+          c={C.mut}
+          on={refreshBackups}
+        />
+        {backups &&
+          (backups.length ? (
+            backups.map((item) => (
+              <Row key={item.id} s={{ marginTop: 8 }}>
+                <M t={dateLabel(item.date)} />
+                <Btn
+                  t={t("استعادة")}
+                  c={G}
+                  on={() => restoreBackup(item)}
+                />
+              </Row>
+            ))
+          ) : (
+            <M t={t("لا توجد نسخ احتياطية تلقائية بعد.")} s={{ marginTop: 8 }} />
+          ))}
       </Card>
       <Card>
         <Text style={{ fontWeight: "700" }}>
@@ -2832,7 +3035,9 @@ function AppContent() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AppContent />
+      <ErrorBoundary>
+        <AppContent />
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }

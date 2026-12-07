@@ -38,7 +38,7 @@ const validDate = (value) => {
 
 export const empty = () => ({
   schemaVersion: SCHEMA_VERSION,
-  settings: {},
+  settings: { currency: "SDG" },
   contacts: [],
   debts: [],
   pays: [],
@@ -52,10 +52,12 @@ export const migrateLegacy = (input) => {
     return input;
 
   const state = empty();
-  state.settings =
-    input.settings && typeof input.settings === "object"
-      ? { ...input.settings }
-      : {};
+  state.settings = {
+    currency: "SDG",
+    ...(input.settings && typeof input.settings === "object"
+      ? input.settings
+      : {}),
+  };
   const customerIds = input.customers
     .map((customer) => Number(customer?.id))
     .filter((id) => Number.isFinite(id));
@@ -193,10 +195,12 @@ export const normalizeState = (input) => {
   return {
     ...base,
     schemaVersion: Math.max(SCHEMA_VERSION, num(base.schemaVersion, SCHEMA_VERSION)),
-    settings:
-      base.settings && typeof base.settings === "object"
-        ? { ...base.settings }
-        : {},
+    settings: {
+      currency: "SDG",
+      ...(base.settings && typeof base.settings === "object"
+        ? base.settings
+        : {}),
+    },
     contacts,
     debts,
     pays,

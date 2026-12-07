@@ -89,6 +89,9 @@ export async function importDb() {
 
 export async function exportDb(input, dialogTitle = 'تصدير قاعدة بيانات دفتر الديون') {
   const state = normalizeState(input);
+  const currency = /^[A-Z]{3}$/.test(String(state.settings?.currency || '').toUpperCase())
+    ? String(state.settings.currency).toUpperCase()
+    : 'SDG';
   const allIds = [
     ...state.contacts.map(contact => contact.id),
     ...state.debts.map(debt => debt.id),
@@ -121,8 +124,8 @@ export async function exportDb(input, dialogTitle = 'تصدير قاعدة بي�
         const pivot = pivots[debt.c] || (pivots[debt.c] = { to: 0, by: 0 });
         if (debt.debtor) pivot.to += balance; else pivot.by += balance;
         await db.runAsync(
-          "INSERT INTO debts(uuid,contact_uuid,description,currency,amount_owed,date_incurred,date_due,date_closed,debtor,settled) VALUES(?,?,?,'SDG',?,?,?,?,?,?)",
-          [uuid, contactUuids[debt.c], debt.desc || null, String(debt.ao || 0), ms(debt.di) || String(Date.now()), ms(debt.due), ms(debt.closed), debt.debtor ? '1' : '0', debt.settled ? '1' : '0']
+          "INSERT INTO debts(uuid,contact_uuid,description,currency,amount_owed,date_incurred,date_due,date_closed,debtor,settled) VALUES(?,?,?,?,?,?,?,?,?,?)",
+          [uuid, contactUuids[debt.c], debt.desc || null, currency, String(debt.ao || 0), ms(debt.di) || String(Date.now()), ms(debt.due), ms(debt.closed), debt.debtor ? '1' : '0', debt.settled ? '1' : '0']
         );
       }
       for (const payment of state.pays) {
@@ -130,7 +133,7 @@ export async function exportDb(input, dialogTitle = 'تصدير قاعدة بي�
       }
       for (const contact of state.contacts) {
         const pivot = pivots[contact.id];
-        if (pivot && (pivot.to || pivot.by)) await db.runAsync("INSERT INTO namePivot(contact_uuid_fk,currency,amount_owed_to_me,amount_owed_by_me,amount_difference) VALUES(?,'SDG',?,?,?)", [contactUuids[contact.id], pivot.to + '.0', pivot.by + '.0', (pivot.to - pivot.by) + '.0']);
+        if (pivot && (pivot.to || pivot.by)) await db.runAsync("INSERT INTO namePivot(contact_uuid_fk,currency,amount_owed_to_me,amount_owed_by_me,amount_difference) VALUES(?,?,?,?,?)", [contactUuids[contact.id], currency, pivot.to + '.0', pivot.by + '.0', (pivot.to - pivot.by) + '.0']);
       }
     }));
     const check = await step('فحص سلامة القاعدة', () => db.getFirstAsync('PRAGMA quick_check'));
