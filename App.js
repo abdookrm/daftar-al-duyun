@@ -18,7 +18,7 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { load, persist } from "./src/store";
+import { load, persist, backup } from "./src/store";
 import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate, listReleases, currentReleaseTag } from "./src/update";
 
@@ -311,10 +311,30 @@ function AppContent() {
     [expanded, setExpanded] = useState({}),
     [about, setAbout] = useState(null);
   const ref = useRef(null);
+  const saveErrorShown = useRef(false);
+  const persistSafe = (state) =>
+    persist(state).catch(() => {
+      if (saveErrorShown.current) return;
+      saveErrorShown.current = true;
+      Alert.alert(
+        "تعذّر حفظ البيانات",
+        "لم يُحفظ آخر تعديل على الجهاز. تحقق من المساحة المتاحة ثم أعد المحاولة.",
+      );
+    });
   useEffect(() => {
-    load().then((s) => {
-      ref.current = s;
-      setS(s);
+    load().then(({ state, error, recovered }) => {
+      ref.current = state;
+      setS(state);
+      if (recovered)
+        Alert.alert(
+          "تم استرجاع نسخة احتياطية",
+          "تعذّر قراءة ملف البيانات الأساسي، وتم فتح آخر نسخة احتياطية سليمة.",
+        );
+      else if (error)
+        Alert.alert(
+          "تعذّر قراءة البيانات",
+          "ملف البيانات تالف ولا توجد نسخة احتياطية سليمة. سيُحفظ الملف التالف باسم data.corrupt قبل أي كتابة جديدة.",
+        );
     });
   }, []);
   useEffect(() => {
@@ -358,7 +378,7 @@ function AppContent() {
     s.dirty = true;
     ref.current = s;
     setS(s);
-    persist(s);
+    persistSafe(s);
   };
 
   const PB = useMemo(() => {
@@ -453,6 +473,10 @@ function AppContent() {
       if (id) x.debts = x.debts.map((d) => (d.id === id ? { ...d, ...o } : d));
       else x.debts.push({ id: x.nid++, ...o, settled: false });
     });
+  const isClosePay = (p, id) =>
+    p.d === id &&
+    (p.close === true ||
+      (String(p.ty) === "1" && p.n === "إغلاق الدين" && !p.r));
   const settle = (d, on) =>
     commit((x) => {
       const b = bal(d);
@@ -465,7 +489,9 @@ function AppContent() {
           r: "",
           n: "إغلاق الدين",
           ty: 1,
+          close: true,
         });
+      if (!on) x.pays = x.pays.filter((p) => !isClosePay(p, d.id));
       x.debts = x.debts.map((k) =>
         k.id === d.id ? { ...k, settled: on, closed: on ? today() : "" } : k,
       );
@@ -931,10 +957,25 @@ function AppContent() {
                   { text: "إلغاء" },
                   {
                     text: "استبدال",
-                    onPress: () => {
-                      ref.current = d;
-                      setS(d);
-                      persist(d);
+                    onPress: async () => {
+                      try {
+                        const backupUri = await backup(
+                          ref.current,
+                          "before-import",
+                        );
+                        ref.current = d;
+                        setS(d);
+                        persistSafe(d);
+                        Alert.alert(
+                          "تم الاستيراد",
+                          `تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n${backupUri}`,
+                        );
+                      } catch (e) {
+                        Alert.alert(
+                          "تعذّر إنشاء نسخة احتياطية",
+                          `لم تُستبدل البيانات الحالية. ${String(e.message || e)}`,
+                        );
+                      }
                     },
                   },
                 ],

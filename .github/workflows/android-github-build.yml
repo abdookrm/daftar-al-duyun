@@ -110,6 +110,94 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+
+          const base64 = process.env.ANDROID_KEYSTORE_BASE64 || '';
+          const storePassword = process.env.ANDROID_KEYSTORE_PASSWORD || '';
+          const keyAlias = process.env.ANDROID_KEY_ALIAS || '';
+          const keyPassword = process.env.ANDROID_KEY_PASSWORD || '';
+          const gradlePath = path.join('android', 'app', 'build.gradle');
+          if (!fs.existsSync(gradlePath)) {
+            console.error('android/app/build.gradle was not found. Check that expo prebuild generated the Groovy build file.');
+            process.exit(1);
+          }
+
+          if (!base64) {
+            console.log('::warning::ANDROID_KEYSTORE_BASE64 is not set. The APK will be signed with a throwaway debug key, so it cannot be installed as an update over a previous version. Configure the release signing secrets described in README.md.');
+            process.exit(0);
+          }
+          if (!storePassword || !keyAlias || !keyPassword) {
+            console.error('Release keystore secrets are incomplete: set ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.');
+            process.exit(1);
+          }
+
+          fs.writeFileSync(path.join('android', 'app', 'release.keystore'), Buffer.from(base64, 'base64'));
+          fs.writeFileSync(
+            path.join('android', 'keystore.properties'),
+            [
+              'storeFile=release.keystore',
+              `storePassword=${storePassword}`,
+              `keyAlias=${keyAlias}`,
+              `keyPassword=${keyPassword}`,
+              '',
+            ].join('\n'),
+          );
+
+          let gradle = fs.readFileSync(gradlePath, 'utf8');
+          if (gradle.includes('signingConfigs.release')) {
+            console.log('Release signing is already configured.');
+            process.exit(0);
+          }
+
+          const loader = `def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file('keystore.properties')
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
+
+          `;
+          const androidBlock = gradle.indexOf('android {');
+          if (androidBlock === -1) {
+            console.error('Could not find the android block in android/app/build.gradle.');
+            process.exit(1);
+          }
+          gradle = gradle.slice(0, androidBlock) + loader + gradle.slice(androidBlock);
+
+          const releaseConfig = `        release {
+                      storeFile file(keystoreProperties['storeFile'])
+                      storePassword keystoreProperties['storePassword']
+                      keyAlias keystoreProperties['keyAlias']
+                      keyPassword keystoreProperties['keyPassword']
+                  }
+          `;
+          const signingConfigs = gradle.indexOf('signingConfigs {');
+          if (signingConfigs === -1) {
+            console.error('Could not find the signingConfigs block in android/app/build.gradle.');
+            process.exit(1);
+          }
+          const insertAt = gradle.indexOf('\n', signingConfigs) + 1;
+          gradle = gradle.slice(0, insertAt) + releaseConfig + gradle.slice(insertAt);
+
+          const releaseBlock = /(release\s*\{[^}]*?)signingConfig signingConfigs\.debug/s;
+          if (!releaseBlock.test(gradle)) {
+            console.error('Could not find the release build type signing configuration.');
+            process.exit(1);
+          }
+          gradle = gradle.replace(releaseBlock, '$1signingConfig signingConfigs.release');
+
+          fs.writeFileSync(gradlePath, gradle);
+          console.log('Release signing configured with a stable keystore.');
+          NODE
+
       - name: Configure Gradle Android SDK path
         run: |
           set -euo pipefail
@@ -141,8 +229,15 @@ jobs:
           NOTES_FILE: ${{ steps.version.outputs.notes_file }}
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_VERSION" "daftar-al-duyun-${RELEASE_VERSION}.apk" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "دفتر الديون Android ${RELEASE_VERSION}" \
-            --notes-file "$NOTES_FILE"
+          APK="daftar-al-duyun-${RELEASE_VERSION}.apk"
+          if gh release view "$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_VERSION" "$APK" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$RELEASE_VERSION" "$APK" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "دفتر الديون Android ${RELEASE_VERSION}" \
+              --notes-file "$NOTES_FILE"
+          fi

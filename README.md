@@ -36,7 +36,7 @@ npx expo export --platform web
 
 ## البناء السحابي والإصدارات
 
-يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.1` و`1.0.2`.
+يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.2` و`1.0.3`.
 
 عند إنشاء إصدار جديد:
 
@@ -47,6 +47,31 @@ npx expo export --platform web
 5. ادفع التعديلات إلى `main`.
 
 بعد نجاح البناء، ينشئ GitHub Actions Release بنفس رقم الإصدار ويرفق ملف APK وسجل التغييرات.
+
+### مفتاح توقيع الإصدارات
+
+يجب أن تستخدم كل الإصدارات مفتاح التوقيع نفسه، وإلا رفض Android تثبيت الإصدار الجديد فوق القديم، ولن يبقى أمام المستخدم إلا حذف التطبيق وفقدان بياناته المحلية. أضف هذه الأسرار في `Settings → Secrets and variables → Actions`:
+
+| السر | القيمة |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | ملف `release.keystore` مشفّرًا بـbase64 |
+| `ANDROID_KEYSTORE_PASSWORD` | كلمة مرور المخزن |
+| `ANDROID_KEY_ALIAS` | اسم المفتاح داخل المخزن |
+| `ANDROID_KEY_PASSWORD` | كلمة مرور المفتاح |
+
+لإنشاء المفتاح مرة واحدة ثم ترميزه:
+
+```bash
+keytool -genkeypair -v -keystore release.keystore -alias release \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -storepass '<STORE_PASSWORD>' -keypass '<KEY_PASSWORD>' \
+  -dname "CN=Daftar Al-Duyun, O=Daftar Al-Duyun, C=SD"
+base64 -w0 release.keystore
+```
+
+احتفظ بـ`release.keystore` خارج المستودع ولا ترفعه. إذا لم يُضبط `ANDROID_KEYSTORE_BASE64` يبني الـworkflow APK بمفتاح debug مؤقت ويظهر تحذير في سجل البناء، وهذا لا يصلح للتحديث.
+
+ملاحظة: أول إصدار موقّع بالمفتاح الجديد لا يمكن تثبيته فوق النسخة القديمة. اطلب من المستخدم تصدير قاعدة البيانات قبل الإزالة ثم استيرادها بعد التثبيت، لأن البيانات محفوظة محليًا فقط.
 
 ## البيانات والخصوصية
 
@@ -59,5 +84,6 @@ npx expo export --platform web
 - `src/dbfile.js`: استيراد وتصدير قواعد SQLite.
 - `src/update.js`: فحص الإصدارات وقراءة سجل الإصدارات من GitHub.
 - `app.json`: إعدادات Expo ورقم إصدار التطبيق.
+- `assets/`: أيقونة التطبيق `icon.png` والأيقونة التكيفية `adaptive-icon.png`.
 - `.github/workflows/android-github-build.yml`: البناء السحابي ورفع GitHub Release.
 - `release-notes/`: سجل مستقل لكل إصدار.
