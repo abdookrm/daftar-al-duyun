@@ -18,7 +18,7 @@ const ms = x => {
 const sys = /system generated|من قبل النظام/i;
 const SCHEMA = `CREATE TABLE android_metadata (locale TEXT);INSERT INTO android_metadata VALUES('en_SD');
 CREATE TABLE debts(_id integer primary key autoincrement, uuid TEXT, contact_uuid TEXT, name TEXT, description TEXT, currency TEXT, amount_owed TEXT, amount_paid TEXT, balance TEXT, date_incurred TEXT, date_due TEXT, event_id INTEGER, date_closed TEXT, debtor TEXT, settled TEXT );
-CREATE TABLE contacts( _id integer primary key autoincrement, contact_uuid TEXT, image_uri TEXT, name TEXT );
+CREATE TABLE contacts( _id integer primary key autoincrement, contact_uuid TEXT, image_uri TEXT, name TEXT, phone TEXT );
 CREATE TABLE payments(payment_id TEXT primary key, debt_id_fk TEXT, payment_date TEXT, amount TEXT, description TEXT, type TEXT);
 CREATE TABLE namePivot( _id integer primary key autoincrement, name TEXT, contact_uuid_fk TEXT, currency TEXT, amount_owed_to_me TEXT, amount_owed_by_me TEXT, amount_difference TEXT );
 PRAGMA user_version=8;`;
@@ -59,12 +59,14 @@ export async function importDb() {
   const db = await step('فتح القاعدة', () => SQLite.deserializeDatabaseAsync(bytes));
   try {
     const q = query => step('قراءة الجداول', () => db.getAllAsync(query));
-    const contacts = await q('select contact_uuid u,name n from contacts');
+    const contactColumns = await q('PRAGMA table_info(contacts)');
+    const hasPhone = contactColumns.some(c => String(c.name).toLowerCase() === 'phone');
+    const contacts = await q(`select contact_uuid u,name n${hasPhone ? ',phone ph' : ''} from contacts`);
     const debts = await q('select * from debts');
     const payments = await q('select * from payments');
     const map = {}, debtMap = {}, outContacts = [], outDebts = [], outPays = [];
     let nid = 1;
-    contacts.forEach(c => { map[c.u] = nid; outContacts.push({ id: nid++, n: c.n || 'بدون اسم', u: c.u }); });
+    contacts.forEach(c => { map[c.u] = nid; outContacts.push({ id: nid++, n: c.n || 'بدون اسم', ph: String(c.ph || ''), u: c.u }); });
     debts.forEach(d => {
       if (!(d.contact_uuid in map)) return;
       const id = nid++;
@@ -82,7 +84,7 @@ export async function importDb() {
   }
 }
 
-export async function exportDb(state) {
+export async function exportDb(state, dialogTitle = 'تصدير قاعدة بيانات دفتر الديون') {
   const db = await step('إنشاء قاعدة البيانات', () => SQLite.openDatabaseAsync(':memory:'));
   try {
     await step('إنشاء الجداول', () => db.execAsync(SCHEMA));
@@ -93,7 +95,7 @@ export async function exportDb(state) {
       for (const contact of state.contacts) {
         const uuid = contact.u || id();
         contactUuids[contact.id] = uuid;
-        await db.runAsync('INSERT INTO contacts(contact_uuid,name) VALUES(?,?)', [uuid, contact.n]);
+        await db.runAsync('INSERT INTO contacts(contact_uuid,name,phone) VALUES(?,?,?)', [uuid, contact.n, contact.ph || null]);
       }
       for (const debt of state.debts) {
         const uuid = debt.u || id();
@@ -130,7 +132,7 @@ export async function exportDb(state) {
       }
     }
     if (!(await Sharing.isAvailableAsync())) throw new Error('مشاركة الملفات غير متاحة على هذا الجهاز');
-    await Sharing.shareAsync(uri, { mimeType: 'application/octet-stream', dialogTitle: 'تصدير قاعدة بيانات دفتر الديون' });
+    await Sharing.shareAsync(uri, { mimeType: 'application/octet-stream', dialogTitle });
     return { name, uri, location: `مجلد التخزين المؤقت للتطبيق: ${uri}` };
   } finally {
     await db.closeAsync();

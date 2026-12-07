@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
-  Text,
+  Text as RNText,
   TouchableOpacity as T,
   FlatList,
   TextInput,
@@ -21,9 +21,26 @@ import {
 import { load, persist, backup } from "./src/store";
 import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate, listReleases, currentReleaseTag } from "./src/update";
+import { countText, translate, translateError } from "./src/i18n";
 
 I18nManager.allowRTL(true);
-I18nManager.forceRTL(true);
+const nativeRTL = I18nManager.isRTL;
+const DirContext = React.createContext("rtl");
+const Text = ({ style, ...props }) => {
+  const dir = useContext(DirContext);
+  return (
+    <RNText
+      {...props}
+      style={[
+        {
+          textAlign: dir === "rtl" ? "right" : "left",
+          writingDirection: dir,
+        },
+        style,
+      ]}
+    />
+  );
+};
 const G = "#15803d",
   R = "#dc2626",
   C = {
@@ -39,6 +56,20 @@ const f = (n) =>
 const show = (n) => (n < 0 ? "-" : "") + f(n);
 const col = (n) => (n < 0 ? R : G);
 const today = () => new Date().toISOString().slice(0, 10);
+const westernDigits = (value) =>
+  String(value || "")
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+const phoneDigits = (value) =>
+  westernDigits(value)
+    .replace(/\D/g, "")
+    .replace(/^00/, "");
+const telNumber = (value) => {
+  const raw = westernDigits(value).replace(/[^\d+]/g, "");
+  return raw.startsWith("+")
+    ? `+${raw.slice(1).replace(/\+/g, "")}`
+    : raw.replace(/\+/g, "");
+};
 
 const Btn = ({ t, on, c = C.pri, s }) => (
   <T
@@ -92,36 +123,44 @@ const Panel = ({ children, s }) => (
     {children}
   </View>
 );
-const Row = ({ children, s }) => (
-  <View
-    style={[
-      {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-      },
-      s,
-    ]}
-  >
-    {children}
-  </View>
-);
-const In = (p) => (
-  <TextInput
-    {...p}
-    style={{
-      borderWidth: 1,
-      borderColor: C.bd,
-      borderRadius: 10,
-      padding: 10,
-      marginVertical: 6,
-      textAlign: "right",
-      backgroundColor: "#fff",
-      color: C.tx,
-    }}
-    placeholderTextColor={C.mut}
-  />
-);
+const Row = ({ children, s }) => {
+  const dir = useContext(DirContext);
+  const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  return (
+    <View
+      style={[
+        {
+          flexDirection: rowDirection,
+          justifyContent: "space-between",
+          alignItems: "center",
+        },
+        s,
+      ]}
+    >
+      {children}
+    </View>
+  );
+};
+const In = (p) => {
+  const dir = useContext(DirContext);
+  return (
+    <TextInput
+      {...p}
+      style={{
+        borderWidth: 1,
+        borderColor: C.bd,
+        borderRadius: 10,
+        padding: 10,
+        marginVertical: 6,
+        textAlign: dir === "rtl" ? "right" : "left",
+        writingDirection: dir,
+        backgroundColor: "#fff",
+        color: C.tx,
+      }}
+      placeholderTextColor={C.mut}
+    />
+  );
+};
 const H = ({ t }) => (
   <Text
     style={{ fontSize: 20, fontWeight: "700", color: C.tx, marginBottom: 12 }}
@@ -137,6 +176,7 @@ const Sheet = ({ children, onClose }) => (
     <ScrollView
       style={{ backgroundColor: "#0008" }}
       contentContainerStyle={{ flexGrow: 1, justifyContent: "flex-end" }}
+      keyboardShouldPersistTaps="handled"
     >
       <View
         style={{
@@ -151,52 +191,67 @@ const Sheet = ({ children, onClose }) => (
     </ScrollView>
   </Modal>
 );
-const Tog = ({ v, set, o }) => (
-  <Row>
-    {o.map(([k, l], i) => (
-      <Btn
-        key={k}
-        t={l}
-        c={v === k ? C.pri : C.mut}
-        on={() => set(k)}
-        s={{ flex: 1, marginStart: i ? 6 : 0 }}
-      />
-    ))}
-  </Row>
-);
-const Acts = ({ ok, del, close }) => (
+const Tog = ({ v, set, o }) => {
+  const dir = useContext(DirContext);
+  const rtl = dir === "rtl";
+  return (
+    <Row>
+      {o.map(([k, l], i) => (
+        <Btn
+          key={k}
+          t={l}
+          c={v === k ? C.pri : C.mut}
+          on={() => set(k)}
+          s={{
+            flex: 1,
+            ...(i ? (rtl ? { marginRight: 6 } : { marginLeft: 6 }) : {}),
+          }}
+        />
+      ))}
+    </Row>
+  );
+};
+const Acts = ({ ok, del, close, t }) => (
   <Row s={{ marginTop: 6 }}>
-    <Btn t="حفظ" on={ok} />
-    {del && <Btn t="حذف" c={R} on={del} />}
-    <Btn t="إلغاء" c={C.mut} on={close} />
+    <Btn t={t("حفظ")} on={ok} />
+    {del && <Btn t={t("حذف")} c={R} on={del} />}
+    <Btn t={t("إلغاء")} c={C.mut} on={close} />
   </Row>
 );
 
-function TxModal({ init, onSave, onDel, onClose }) {
+function TxModal({ init, onSave, onDel, onClose, t }) {
   const [k, setK] = useState(init.a > 0 ? 1 : -1),
     [a, setA] = useState(init.a ? String(Math.abs(init.a)) : ""),
-    [r, setR] = useState(init.r || ""),
-    [d, setD] = useState(init.dt || today()),
-    [n, setN] = useState(init.n || "");
+    [r, setR] = useState(String(init.r || "")),
+    [d, setD] = useState(String(init.dt || today())),
+    [n, setN] = useState(String(init.n || ""));
   return (
     <Sheet onClose={onClose}>
       <Tog
         v={k}
         set={setK}
         o={[
-          [-1, "دفعة (تُنقص الدين)"],
-          [1, "زيادة (تُضاف للدين)"],
+          [-1, t("دفعة (تُنقص الدين)")],
+          [1, t("زيادة (تُضاف للدين)")],
         ]}
       />
       <In
-        placeholder="المبلغ"
+        placeholder={t("المبلغ")}
         keyboardType="decimal-pad"
         value={a}
         onChangeText={setA}
       />
-      <In placeholder="رقم العملية (اختياري)" value={r} onChangeText={setR} />
-      <In placeholder="التاريخ YYYY-MM-DD" value={d} onChangeText={setD} />
-      <In placeholder="ملاحظة" value={n} onChangeText={setN} />
+      <In
+        placeholder={t("رقم العملية (اختياري)")}
+        value={r}
+        onChangeText={setR}
+      />
+      <In
+        placeholder={t("التاريخ YYYY-MM-DD")}
+        value={d}
+        onChangeText={setD}
+      />
+      <In placeholder={t("ملاحظة")} value={n} onChangeText={setN} />
       <Acts
         ok={() => {
           const v = parseFloat(a);
@@ -205,49 +260,70 @@ function TxModal({ init, onSave, onDel, onClose }) {
         }}
         del={onDel}
         close={onClose}
+        t={t}
       />
     </Sheet>
   );
 }
-function NameModal({ init, onSave, onDel, onClose }) {
-  const [n, setN] = useState(init || "");
+function ContactModal({ init, onSave, onDel, onClose, t }) {
+  const [n, setN] = useState(String(init?.n || ""));
+  const [ph, setPh] = useState(String(init?.ph || ""));
   return (
     <Sheet onClose={onClose}>
-      <In placeholder="اسم الزبون" value={n} onChangeText={setN} />
+      <In placeholder={t("اسم الزبون")} value={n} onChangeText={setN} />
+      <In
+        placeholder={t("رقم الهاتف (اختياري)")}
+        keyboardType="phone-pad"
+        value={ph}
+        onChangeText={setPh}
+      />
+      <M t={t("أدخل الرقم مع رمز الدولة، مثال: +249912345678")} />
       <Acts
-        ok={() => n.trim() && onSave(n.trim())}
+        ok={() => n.trim() && onSave({ n: n.trim(), ph: ph.trim() })}
         del={onDel}
         close={onClose}
+        t={t}
       />
     </Sheet>
   );
 }
-function DebtModal({ init, contacts, onSave, onClose }) {
-  const [q, setQ] = useState(init.name || ""),
+function DebtModal({ init, contacts, onSave, onClose, t }) {
+  const initialPh = String(
+    init.ph ?? (contacts.find((c) => c.id === init.c)?.ph || ""),
+  );
+  const [q, setQ] = useState(String(init.name || "")),
     [cid, setCid] = useState(init.c || null),
+    [ph, setPh] = useState(initialPh),
+    [phTouched, setPhTouched] = useState(false),
     [deb, setDeb] = useState(init.debtor ?? 1),
-    [desc, setDesc] = useState(init.desc || ""),
+    [desc, setDesc] = useState(String(init.desc || "")),
     [ao, setAo] = useState(init.ao ? String(init.ao) : ""),
-    [di, setDi] = useState(init.di || today()),
-    [due, setDue] = useState(init.due || "");
+    [di, setDi] = useState(String(init.di || today())),
+    [due, setDue] = useState(String(init.due || ""));
   const hits =
-    !cid && q ? contacts.filter((c) => c.n.includes(q)).slice(0, 5) : [];
+    !cid && q
+      ? contacts
+          .filter((c) => String(c.n || "").includes(q))
+          .slice(0, 5)
+      : [];
   return (
     <Sheet onClose={onClose}>
       <Tog
         v={deb}
         set={setDeb}
         o={[
-          [1, "لي عند الزبون"],
-          [0, "عليّ للزبون"],
+          [1, t("لي عند الزبون")],
+          [0, t("عليّ للزبون")],
         ]}
       />
       <In
-        placeholder="اسم الزبون"
+        placeholder={t("اسم الزبون")}
         value={q}
-        onChangeText={(t) => {
-          setQ(t);
+        onChangeText={(text) => {
+          setQ(text);
           setCid(null);
+          setPh("");
+          setPhTouched(false);
         }}
       />
       {hits.map((c) => (
@@ -255,27 +331,40 @@ function DebtModal({ init, contacts, onSave, onClose }) {
           key={c.id}
           onPress={() => {
             setCid(c.id);
-            setQ(c.n);
+            setQ(String(c.n || ""));
+            setPh(String(c.ph || ""));
+            setPhTouched(false);
           }}
           style={{ padding: 6 }}
         >
           <Text style={{ color: C.pri }}>{c.n}</Text>
+          {!!c.ph && <M t={c.ph} />}
         </T>
       ))}
-      <In placeholder="وصف الدين" value={desc} onChangeText={setDesc} />
       <In
-        placeholder="المبلغ الابتدائي (اختياري)"
+        placeholder={t("رقم الهاتف (اختياري)")}
+        keyboardType="phone-pad"
+        value={ph}
+        onChangeText={(text) => {
+          setPh(text);
+          setPhTouched(true);
+        }}
+      />
+      <M t={t("أدخل الرقم مع رمز الدولة، مثال: +249912345678")} />
+      <In placeholder={t("وصف الدين")} value={desc} onChangeText={setDesc} />
+      <In
+        placeholder={t("المبلغ الابتدائي (اختياري)")}
         keyboardType="decimal-pad"
         value={ao}
         onChangeText={setAo}
       />
       <In
-        placeholder="تاريخ الدين YYYY-MM-DD"
+        placeholder={t("تاريخ الدين YYYY-MM-DD")}
         value={di}
         onChangeText={setDi}
       />
       <In
-        placeholder="تاريخ الاستحقاق (اختياري)"
+        placeholder={t("تاريخ الاستحقاق (اختياري)")}
         value={due}
         onChangeText={setDue}
       />
@@ -285,6 +374,7 @@ function DebtModal({ init, contacts, onSave, onClose }) {
           onSave({
             cid,
             name: q.trim(),
+            ph: phTouched ? ph.trim() : undefined,
             debtor: deb,
             desc: desc.trim(),
             ao: parseFloat(ao) || 0,
@@ -293,6 +383,7 @@ function DebtModal({ init, contacts, onSave, onClose }) {
           });
         }}
         close={onClose}
+        t={t}
       />
     </Sheet>
   );
@@ -310,6 +401,9 @@ function AppContent() {
     [asc, setAsc] = useState(true),
     [expanded, setExpanded] = useState({}),
     [about, setAbout] = useState(null);
+  const lang = S?.settings?.lang === "en" ? "en" : "ar";
+  const t = (text, vars) => translate(lang, text, vars);
+  const dir = lang === "ar" ? "rtl" : "ltr";
   const ref = useRef(null);
   const saveErrorShown = useRef(false);
   const persistSafe = (state) =>
@@ -317,28 +411,36 @@ function AppContent() {
       if (saveErrorShown.current) return;
       saveErrorShown.current = true;
       Alert.alert(
-        "تعذّر حفظ البيانات",
-        "لم يُحفظ آخر تعديل على الجهاز. تحقق من المساحة المتاحة ثم أعد المحاولة.",
+        t("تعذّر حفظ البيانات"),
+        t(
+          "لم يُحفظ آخر تعديل على الجهاز. تحقق من المساحة المتاحة ثم أعد المحاولة.",
+        ),
       );
     });
   useEffect(() => {
     load().then(({ state, error, recovered }) => {
+      const loadedLang = state.settings?.lang === "en" ? "en" : "ar";
+      const tt = (text) => translate(loadedLang, text);
       ref.current = state;
       setS(state);
       if (recovered)
         Alert.alert(
-          "تم استرجاع نسخة احتياطية",
-          "تعذّر قراءة ملف البيانات الأساسي، وتم فتح آخر نسخة احتياطية سليمة.",
+          tt("تم استرجاع نسخة احتياطية"),
+          tt(
+            "تعذّر قراءة ملف البيانات الأساسي، وتم فتح آخر نسخة احتياطية سليمة.",
+          ),
         );
       else if (error)
         Alert.alert(
-          "تعذّر قراءة البيانات",
-          "ملف البيانات تالف ولا توجد نسخة احتياطية سليمة. سيُحفظ الملف التالف باسم data.corrupt قبل أي كتابة جديدة.",
+          tt("تعذّر قراءة البيانات"),
+          tt(
+            "ملف البيانات تالف ولا توجد نسخة احتياطية سليمة. سيُحفظ الملف التالف باسم data.corrupt قبل أي كتابة جديدة.",
+          ),
         );
     });
   }, []);
   useEffect(() => {
-    if (Platform.OS !== "android") return undefined;
+    if (Platform.OS !== "android" || !S) return undefined;
     checkForUpdate().then((update) => {
       if (!update) return;
       const notes = update.notes
@@ -346,15 +448,15 @@ function AppContent() {
         .trim()
         .slice(0, 1200);
       Alert.alert(
-        `يتوفر إصدار جديد ${update.tag} / New version available`,
-        `${notes}\n\nهل تريد فتح صفحة التحميل؟\nWould you like to open the download page?`,
+        t("يتوفر إصدار جديد {tag}", { tag: update.tag }),
+        `${notes}\n\n${t("هل تريد فتح صفحة التحميل؟")}`,
         [
-          { text: "لاحقًا / Later", style: "cancel" },
-          { text: "فتح / Open", onPress: () => Linking.openURL(update.url) },
+          { text: t("لاحقًا"), style: "cancel" },
+          { text: t("فتح"), onPress: () => Linking.openURL(update.url) },
         ],
       );
     });
-  }, []);
+  }, [S ? lang : null]);
   useEffect(() => {
     const h = BackHandler.addEventListener("hardwareBackPress", () => {
       if (sub) {
@@ -380,19 +482,50 @@ function AppContent() {
     setS(s);
     persistSafe(s);
   };
+  const openWhatsApp = async (phone) => {
+    const digits = phoneDigits(phone);
+    if (digits.length < 6) {
+      Alert.alert(
+        t("رقم الهاتف غير صالح"),
+        t("أدخل الرقم مع رمز الدولة، مثال: +249912345678"),
+      );
+      return;
+    }
+    try {
+      await Linking.openURL(`whatsapp://send?phone=${digits}`);
+    } catch (e) {
+      try {
+        await Linking.openURL(`https://wa.me/${digits}`);
+      } catch (e2) {
+        Alert.alert(t("تعذّر فتح واتساب"), "");
+      }
+    }
+  };
+  const callPhone = async (phone) => {
+    const number = telNumber(phone);
+    if (number.replace(/\D/g, "").length < 3) {
+      Alert.alert(t("رقم الهاتف غير صالح"), "");
+      return;
+    }
+    try {
+      await Linking.openURL(`tel:${number}`);
+    } catch (e) {
+      Alert.alert(t("تعذّر فتح تطبيق الاتصال"), "");
+    }
+  };
 
   const PB = useMemo(() => {
     const b = {};
-    S && S.pays.forEach((p) => (b[p.d] = (b[p.d] || 0) + p.a));
+    S && S.pays.forEach((p) => (b[p.d] = (b[p.d] || 0) + (Number(p.a) || 0)));
     return b;
   }, [S]);
   const CM = useMemo(
     () => Object.fromEntries((S?.contacts || []).map((c) => [c.id, c])),
     [S],
   );
-  const bal = (d) => (d.ao || 0) + (PB[d.id] || 0),
+  const bal = (d) => (Number(d.ao) || 0) + (PB[d.id] || 0),
     sg = (d) => (d.debtor ? 1 : -1) * bal(d),
-    cn = (d) => CM[d.c]?.n || "";
+    cn = (d) => String(CM[d.c]?.n || "");
   const open = useMemo(
     () => (S ? S.debts.filter((d) => !d.settled) : []),
     [S, PB],
@@ -408,7 +541,8 @@ function AppContent() {
         (g[d.c] = {
           k: "c",
           c: d.c,
-          name: CM[d.c]?.n || "",
+          name: String(CM[d.c]?.n || ""),
+          ph: String(CM[d.c]?.ph || ""),
           to: 0,
           by: 0,
           debts: [],
@@ -428,13 +562,14 @@ function AppContent() {
         ? (a, b) => Math.abs(a.val) - Math.abs(b.val)
         : sort === "date"
           ? (a, b) => a.di.localeCompare(b.di)
-          : (a, b) => a.name.localeCompare(b.name, "ar");
+          : (a, b) =>
+              a.name.localeCompare(b.name, lang === "ar" ? "ar" : "en");
     return r.sort((a, b) => (asc ? cmp(a, b) : cmp(b, a)));
-  }, [S, PB, dt, q, sort, asc]);
+  }, [S, PB, dt, q, sort, asc, lang]);
   if (!S)
     return (
       <View style={{ flex: 1, justifyContent: "center" }}>
-        <Text style={{ textAlign: "center" }}>جارٍ التحميل…</Text>
+        <Text style={{ textAlign: "center" }}>{t("جارٍ التحميل…")}</Text>
       </View>
     );
 
@@ -450,17 +585,28 @@ function AppContent() {
     setTab("debts");
   };
   const newDebt = (c) =>
-    setM({ k: "debt", init: c ? { c, name: CM[c]?.n } : {} });
+    setM({
+      k: "debt",
+      init: c ? { c, name: String(CM[c]?.n || ""), ph: String(CM[c]?.ph || "") } : {},
+    });
   const saveDebt = (v, id) =>
     commit((x) => {
       let c = v.cid;
+      const ph = v.ph === undefined ? undefined : String(v.ph || "").trim();
       if (!c) {
-        const e = x.contacts.find((k) => k.n === v.name);
-        if (e) c = e.id;
-        else {
+        const e = x.contacts.find((k) => String(k.n || "") === v.name);
+        if (e) {
+          c = e.id;
+          if (ph !== undefined)
+            x.contacts = x.contacts.map((k) =>
+              k.id === c ? { ...k, ph } : k,
+            );
+        } else {
           c = x.nid++;
-          x.contacts.push({ id: c, n: v.name });
+          x.contacts.push({ id: c, n: v.name, ph: ph || "" });
         }
+      } else if (ph !== undefined) {
+        x.contacts = x.contacts.map((k) => (k.id === c ? { ...k, ph } : k));
       }
       const o = {
         c,
@@ -497,10 +643,10 @@ function AppContent() {
       );
     });
   const delDebt = (d) =>
-    Alert.alert("حذف هذا الدين وكل معاملاته؟", "", [
-      { text: "إلغاء" },
+    Alert.alert(t("حذف هذا الدين وكل معاملاته؟"), "", [
+      { text: t("إلغاء") },
       {
-        text: "حذف",
+        text: t("حذف"),
         style: "destructive",
         onPress: () => {
           commit((x) => {
@@ -522,8 +668,13 @@ function AppContent() {
               {cn(d)}
             </Text>
             {!!d.desc && <M t={d.desc} />}
-            <M t={`الدين: ${d.di || "-"}  ·  الاستحقاق: ${d.due || "-"}`} />
-            {d.settled && <M t="✔ مسدّد" />}
+            <M
+              t={t("الدين: {di}  ·  الاستحقاق: {due}", {
+                di: d.di || "-",
+                due: d.due || "-",
+              })}
+            />
+            {d.settled && <M t={t("✔ مسدّد")} />}
           </View>
           <Text style={{ color: col(v), fontWeight: "700", fontSize: 16 }}>
             {show(v)}
@@ -535,8 +686,8 @@ function AppContent() {
 
   const Home = (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <H t="ملخص الديون" />
-      <M t="الرصيد" s={{ textAlign: "center" }} />
+      <H t={t("ملخص الديون")} />
+      <M t={t("الرصيد")} s={{ textAlign: "center" }} />
       <Text
         style={{
           textAlign: "center",
@@ -562,7 +713,7 @@ function AppContent() {
           <Text style={{ color: G, fontWeight: "700", fontSize: 18 }}>
             {pg}%
           </Text>
-          <M t="مطلوب من الزبائن" />
+          <M t={t("مطلوب من الزبائن")} />
         </View>
         <View style={{ flex: 1, alignItems: "center" }}>
           <Text style={{ color: R, fontWeight: "700" }}>{show(-by)}</Text>
@@ -577,32 +728,35 @@ function AppContent() {
           <Text style={{ color: R, fontWeight: "700", fontSize: 18 }}>
             {tot > 0 ? 100 - pg : 0}%
           </Text>
-          <M t="مطلوب مني" />
+          <M t={t("مطلوب مني")} />
         </View>
       </Row>
-      <M t="عرض الديون حسب:" s={{ textAlign: "center", marginVertical: 12 }} />
+      <M
+        t={t("عرض الديون حسب:")}
+        s={{ textAlign: "center", marginVertical: 12 }}
+      />
       <Btn
-        t="لي (مطلوب من الزبائن)"
+        t={t("لي (مطلوب من الزبائن)")}
         c={G}
         on={() => go("to")}
         s={{ marginBottom: 8 }}
       />
       <Btn
-        t="عليّ (مطلوب مني)"
+        t={t("عليّ (مطلوب مني)")}
         c={R}
         on={() => go("by")}
         s={{ marginBottom: 8 }}
       />
-      <Btn t="الأفراد" on={() => go("ind")} />
+      <Btn t={t("الأفراد")} on={() => go("ind")} />
     </ScrollView>
   );
 
   const Tabs = (
     <Row s={{ backgroundColor: C.pri }}>
       {[
-        ["to", "لي"],
-        ["by", "عليّ"],
-        ["ind", "الأفراد"],
+        ["to", t("لي")],
+        ["by", t("عليّ")],
+        ["ind", t("الأفراد")],
       ].map(([k, l]) => (
         <T
           key={k}
@@ -623,7 +777,7 @@ function AppContent() {
     </Row>
   );
   const next = { name: "date", date: "amt", amt: "name" },
-    sl = { name: "الاسم", date: "التاريخ", amt: "المبلغ" };
+    sl = { name: t("الاسم"), date: t("التاريخ"), amt: t("المبلغ") };
   const editDebt = (d) =>
     setM({
       k: "debt",
@@ -631,6 +785,7 @@ function AppContent() {
       init: {
         c: d.c,
         name: cn(d),
+        ph: String(CM[d.c]?.ph || ""),
         debtor: d.debtor,
         desc: d.desc,
         ao: d.ao,
@@ -639,25 +794,32 @@ function AppContent() {
       },
     });
   const addPayment = (d) => setM({ k: "tx", p: { d: d.id } });
+  const txMeta = (p) =>
+    [p.dt, p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
+      .filter(Boolean)
+      .join(" · ");
   const Debts = (
     <View style={{ flex: 1 }}>
       {Tabs}
       <View style={{ padding: 12, flex: 1 }}>
         <Row>
           <Btn
-            t={"ترتيب: " + sl[sort]}
+            t={t("ترتيب: {label}", { label: sl[sort] })}
             c={C.mut}
             on={() => setSort(next[sort])}
-            s={{ flex: 1, marginEnd: 6 }}
+            s={{
+              flex: 1,
+              ...(dir === "rtl" ? { marginLeft: 6 } : { marginRight: 6 }),
+            }}
           />
           <Btn
-            t={asc ? "تصاعدي ↑" : "تنازلي ↓"}
+            t={t(asc ? "تصاعدي ↑" : "تنازلي ↓")}
             c={C.mut}
             on={() => setAsc(!asc)}
             s={{ flex: 1 }}
           />
         </Row>
-        <In placeholder="بحث بالاسم" value={q} onChangeText={setQ} />
+        <In placeholder={t("بحث بالاسم")} value={q} onChangeText={setQ} />
         <FlatList
           data={rows}
           keyExtractor={(x) => "c" + x.c}
@@ -670,10 +832,20 @@ function AppContent() {
                   >
                     {x.name}
                   </Text>
-                  <Text style={{ color: G }}>لي: {f(x.to)}</Text>
-                  <Text style={{ color: R }}>عليّ: {show(-x.by)}</Text>
+                  {!!x.ph && <M t={x.ph} />}
+                  <Text style={{ color: G }}>
+                    {t("لي: {amount}", { amount: f(x.to) })}
+                  </Text>
+                  <Text style={{ color: R }}>
+                    {t("عليّ: {amount}", { amount: show(-x.by) })}
+                  </Text>
                   <M
-                    t={`${x.debts.length} ${x.debts.length === 1 ? "حساب" : "حسابات"} · اضغط لعرض الحسابات والعمليات`}
+                    t={countText(
+                      lang,
+                      x.debts.length,
+                      "حساب واحد · اضغط لعرض الحسابات والعمليات",
+                      "{n} حسابات · اضغط لعرض الحسابات والعمليات",
+                    )}
                   />
                 </View>
                 <Text
@@ -693,7 +865,7 @@ function AppContent() {
             marginTop: 6,
           }}
         >
-          <Text style={{ fontWeight: "700" }}>الإجمالي</Text>
+          <Text style={{ fontWeight: "700" }}>{t("الإجمالي")}</Text>
           <Text
             style={{
               fontWeight: "700",
@@ -703,7 +875,11 @@ function AppContent() {
             {show(rows.reduce((a, x) => a + x.val, 0))}
           </Text>
         </Row>
-        <Btn t="+ دين جديد" on={() => newDebt(null)} s={{ marginTop: 8 }} />
+        <Btn
+          t={t("+ دين جديد")}
+          on={() => newDebt(null)}
+          s={{ marginTop: 8 }}
+        />
       </View>
     </View>
   );
@@ -713,9 +889,9 @@ function AppContent() {
   const Debt = dbt && (
     <View style={{ flex: 1, padding: 16 }}>
       <Row>
-        <Btn t="→ رجوع" c={C.mut} on={() => setSub(null)} />
+        <Btn t={t("→ رجوع")} c={C.mut} on={() => setSub(null)} />
         <Btn
-          t="تعديل"
+          t={t("تعديل")}
           c={C.mut}
           on={() =>
             setM({
@@ -724,6 +900,7 @@ function AppContent() {
               init: {
                 c: dbt.c,
                 name: cn(dbt),
+                ph: String(CM[dbt.c]?.ph || ""),
                 debtor: dbt.debtor,
                 desc: dbt.desc,
                 ao: dbt.ao,
@@ -733,7 +910,7 @@ function AppContent() {
             })
           }
         />
-        <Btn t="حذف" c={R} on={() => delDebt(dbt)} />
+        <Btn t={t("حذف")} c={R} on={() => delDebt(dbt)} />
       </Row>
       <T onPress={() => setSub({ k: "contact", id: dbt.c })}>
         <Text
@@ -744,11 +921,11 @@ function AppContent() {
             color: C.tx,
           }}
         >
-          {cn(dbt)} ›
+          {cn(dbt)} {dir === "rtl" ? "‹" : "›"}
         </Text>
       </T>
       <M
-        t={`${dbt.debtor ? "لي عند الزبون" : "عليّ للزبون"}${dbt.desc ? " · " + dbt.desc : ""}`}
+        t={`${dbt.debtor ? t("لي عند الزبون") : t("عليّ للزبون")}${dbt.desc ? " · " + dbt.desc : ""}`}
       />
       <Text
         style={{
@@ -762,12 +939,15 @@ function AppContent() {
       </Text>
       <Row s={{ marginBottom: 8 }}>
         <Btn
-          t="+ معاملة"
+          t={t("+ معاملة")}
           on={() => setM({ k: "tx", p: { d: dbt.id } })}
-          s={{ flex: 1, marginEnd: 6 }}
+          s={{
+            flex: 1,
+            ...(dir === "rtl" ? { marginLeft: 6 } : { marginRight: 6 }),
+          }}
         />
         <Btn
-          t={dbt.settled ? "إعادة فتح" : "إغلاق الدين"}
+          t={t(dbt.settled ? "إعادة فتح" : "إغلاق الدين")}
           c={dbt.settled ? C.mut : G}
           on={() => settle(dbt, !dbt.settled)}
           s={{ flex: 1 }}
@@ -783,10 +963,7 @@ function AppContent() {
           return (
             <Card on={() => setM({ k: "tx", p })}>
               <Row>
-                <M
-                  t={`${p.dt}${p.r ? " · رقم " + p.r : ""}${p.n ? " · " + p.n : ""}`}
-                  s={{ flex: 1 }}
-                />
+                <M t={txMeta(p)} s={{ flex: 1 }} />
                 <Text style={{ color: col(v), fontWeight: "700" }}>
                   {show(v)}
                 </Text>
@@ -826,10 +1003,10 @@ function AppContent() {
         <Row>
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: "700", color: C.tx }}>
-              {d.desc || "حساب بدون وصف"}
+              {d.desc || t("حساب بدون وصف")}
             </Text>
             <M
-              t={`${d.debtor ? "لي عند الزبون" : "عليّ للزبون"} · ${d.di || "-"} · ${d.due || "-"}`}
+              t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${d.di || "-"} · ${d.due || "-"}`}
             />
           </View>
           <Text style={{ color: col(sg(d)), fontWeight: "700" }}>
@@ -847,10 +1024,7 @@ function AppContent() {
             renderItem={({ item: p }) => (
               <Card on={() => setM({ k: "tx", p })} s={{ padding: 10 }}>
                 <Row>
-                  <M
-                    t={`${p.dt}${p.r ? " · رقم " + p.r : ""}${p.n ? " · " + p.n : ""}`}
-                    s={{ flex: 1 }}
-                  />
+                  <M t={txMeta(p)} s={{ flex: 1 }} />
                   <Text
                     style={{
                       color: col((d.debtor ? 1 : -1) * p.a),
@@ -865,21 +1039,29 @@ function AppContent() {
           />
           <Row s={{ marginTop: 6 }}>
             <Btn
-              t="تعديل الحساب"
+              t={t("تعديل الحساب")}
               c={C.mut}
               on={() => editDebt(d)}
-              s={{ flex: 1, marginEnd: 4, padding: 8 }}
+              s={{
+                flex: 1,
+                padding: 8,
+                ...(dir === "rtl" ? { marginLeft: 4 } : { marginRight: 4 }),
+              }}
             />
             <Btn
-              t="+ عملية"
+              t={t("+ عملية")}
               on={() => addPayment(d)}
               s={{ flex: 1, marginHorizontal: 2, padding: 8 }}
             />
             <Btn
-              t="حذف"
+              t={t("حذف")}
               c={R}
               on={() => delDebt(d)}
-              s={{ flex: 1, marginStart: 4, padding: 8 }}
+              s={{
+                flex: 1,
+                padding: 8,
+                ...(dir === "rtl" ? { marginRight: 4 } : { marginLeft: 4 }),
+              }}
             />
           </Row>
         </View>
@@ -889,14 +1071,36 @@ function AppContent() {
   const Contact = ct && (
     <View style={{ flex: 1, padding: 16 }}>
       <Row>
-        <Btn t="→ رجوع" c={C.mut} on={() => setSub(null)} />
-        <Btn t="تعديل الاسم" c={C.mut} on={() => setM({ k: "name", c: ct })} />
+        <Btn t={t("→ رجوع")} c={C.mut} on={() => setSub(null)} />
+        <Btn
+          t={t("تعديل البيانات")}
+          c={C.mut}
+          on={() => setM({ k: "name", c: ct })}
+        />
       </Row>
       <Text
         style={{ fontSize: 20, fontWeight: "700", marginTop: 12, color: C.tx }}
       >
         {ct.n}
       </Text>
+      <Text style={{ color: C.mut, marginBottom: 8 }}>
+        {ct.ph ? `${t("رقم الهاتف")}: ${ct.ph}` : t("لا يوجد رقم هاتف")}
+      </Text>
+      {!!ct.ph && (
+        <Row s={{ marginBottom: 10, gap: 8 }}>
+          <Btn
+            t={t("واتساب")}
+            c="#25D366"
+            on={() => openWhatsApp(ct.ph)}
+            s={{ flex: 1 }}
+          />
+          <Btn
+            t={t("اتصال")}
+            on={() => callPhone(ct.ph)}
+            s={{ flex: 1 }}
+          />
+        </Row>
+      )}
       <Text
         style={{
           fontSize: 24,
@@ -912,7 +1116,10 @@ function AppContent() {
         keyExtractor={(d) => String(d.id)}
         renderItem={({ item }) => contactDebtCard(item)}
       />
-      <Btn t="+ حساب دين جديد لهذا الزبون" on={() => newDebt(ct.id)} />
+      <Btn
+        t={t("+ حساب دين جديد لهذا الزبون")}
+        on={() => newDebt(ct.id)}
+      />
     </View>
   );
 
@@ -929,11 +1136,11 @@ function AppContent() {
   };
   const Settings = (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <H t="الإعدادات" />
+      <H t={t("الإعدادات")} />
       <Card>
-        <Text style={{ fontWeight: "700" }}>اللغة / Language</Text>
+        <Text style={{ fontWeight: "700" }}>{t("اللغة / Language")}</Text>
         <Btn
-          t={S.settings?.lang === "en" ? "العربية" : "English"}
+          t={t(S.settings?.lang === "en" ? "العربية" : "English")}
           c={C.mut}
           s={{ marginTop: 8 }}
           on={toggleLanguage}
@@ -941,39 +1148,55 @@ function AppContent() {
       </Card>
       <Card>
         <Text style={{ fontWeight: "700" }}>
-          قاعدة بيانات التطبيق الآخر (.db)
+          {t("قاعدة بيانات التطبيق الآخر (.db)")}
         </Text>
         <Btn
-          t="استيراد .db"
+          t={t("استيراد .db")}
           s={{ marginTop: 8 }}
           on={async () => {
             try {
               const d = await importDb();
               if (!d) return;
               Alert.alert(
-                "استيراد",
-                `${d.contacts.length} زبون و${d.debts.length} دين و${d.pays.length} معاملة. استبدال البيانات الحالية؟`,
-                [
-                  { text: "إلغاء" },
+                t("استيراد"),
+                t(
+                  "{c} زبون و{d} دين و{p} معاملة. استبدال البيانات الحالية؟",
                   {
-                    text: "استبدال",
+                    c: d.contacts.length,
+                    d: d.debts.length,
+                    p: d.pays.length,
+                  },
+                ),
+                [
+                  { text: t("إلغاء") },
+                  {
+                    text: t("استبدال"),
                     onPress: async () => {
                       try {
                         const backupUri = await backup(
                           ref.current,
                           "before-import",
                         );
-                        ref.current = d;
-                        setS(d);
-                        persistSafe(d);
+                        const next = {
+                          ...d,
+                          settings: ref.current.settings,
+                        };
+                        ref.current = next;
+                        setS(next);
+                        persistSafe(next);
                         Alert.alert(
-                          "تم الاستيراد",
-                          `تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n${backupUri}`,
+                          t("تم الاستيراد"),
+                          t(
+                            "تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n{uri}",
+                            { uri: backupUri },
+                          ),
                         );
                       } catch (e) {
                         Alert.alert(
-                          "تعذّر إنشاء نسخة احتياطية",
-                          `لم تُستبدل البيانات الحالية. ${String(e.message || e)}`,
+                          t("تعذّر إنشاء نسخة احتياطية"),
+                          t("لم تُستبدل البيانات الحالية. {error}", {
+                            error: translateError(lang, e),
+                          }),
                         );
                       }
                     },
@@ -981,34 +1204,40 @@ function AppContent() {
                 ],
               );
             } catch (e) {
-              Alert.alert("خطأ", String(e.message || e));
+              Alert.alert(t("خطأ"), translateError(lang, e));
             }
           }}
         />
         <Btn
-          t="تصدير .db"
+          t={t("تصدير .db")}
           c={C.mut}
           s={{ marginTop: 8 }}
           on={async () => {
             try {
-              const result = await exportDb(S);
+              const result = await exportDb(
+                S,
+                t("تصدير قاعدة بيانات دفتر الديون"),
+              );
               Alert.alert(
-                "تم تصدير قاعدة البيانات",
-                `اسم الملف: ${result.name}\nالموقع: ${result.location}`,
+                t("تم تصدير قاعدة البيانات"),
+                t("اسم الملف: {name}\nالموقع: {location}", {
+                  name: result.name,
+                  location: translateError(lang, result.location),
+                }),
               );
             } catch (e) {
-              Alert.alert("فشل التصدير", String(e.message || e));
+              Alert.alert(t("فشل التصدير"), translateError(lang, e));
             }
           }}
         />
       </Card>
       <Card>
-        <Text style={{ fontWeight: "700" }}>حول التطبيق</Text>
+        <Text style={{ fontWeight: "700" }}>{t("حول التطبيق")}</Text>
         <M
-          t="معلومات الإصدار الحالي والإصدارات السابقة"
+          t={t("معلومات الإصدار الحالي والإصدارات السابقة")}
           s={{ marginVertical: 6 }}
         />
-        <Btn t="عرض معلومات الإصدار" c={C.mut} on={openAbout} />
+        <Btn t={t("عرض معلومات الإصدار")} c={C.mut} on={openAbout} />
       </Card>
     </ScrollView>
   );
@@ -1017,46 +1246,47 @@ function AppContent() {
     Debt || Contact || { home: Home, debts: Debts, set: Settings }[tab];
   const p = m?.k === "tx" && m.p;
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: C.bg,
-        paddingTop: StatusBar.currentHeight || 44,
-      }}
-    >
-      <View style={{ flex: 1 }}>{body}</View>
-      <Row
-        s={{
-          backgroundColor: C.card,
-          borderTopWidth: 1,
-          borderColor: C.bd,
-          paddingBottom: insets.bottom,
+    <DirContext.Provider value={dir}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: C.bg,
+          paddingTop: StatusBar.currentHeight || 44,
         }}
       >
-        {[
-          ["home", "الملخص"],
-          ["debts", "الديون"],
-          ["set", "الإعدادات"],
-        ].map(([k, l]) => (
-          <T
-            key={k}
-            style={{ flex: 1, padding: 16, alignItems: "center" }}
-            onPress={() => {
-              setTab(k);
-              setSub(null);
-            }}
-          >
-            <Text
-              style={{
-                color: !sub && tab === k ? C.pri : C.mut,
-                fontWeight: !sub && tab === k ? "700" : "400",
+        <View style={{ flex: 1 }}>{body}</View>
+        <Row
+          s={{
+            backgroundColor: C.card,
+            borderTopWidth: 1,
+            borderColor: C.bd,
+            paddingBottom: insets.bottom,
+          }}
+        >
+          {[
+            ["home", t("الملخص")],
+            ["debts", t("الديون")],
+            ["set", t("الإعدادات")],
+          ].map(([k, l]) => (
+            <T
+              key={k}
+              style={{ flex: 1, padding: 16, alignItems: "center" }}
+              onPress={() => {
+                setTab(k);
+                setSub(null);
               }}
             >
-              {l}
-            </Text>
-          </T>
-        ))}
-      </Row>
+              <Text
+                style={{
+                  color: !sub && tab === k ? C.pri : C.mut,
+                  fontWeight: !sub && tab === k ? "700" : "400",
+                }}
+              >
+                {l}
+              </Text>
+            </T>
+          ))}
+        </Row>
       {m?.k === "debt" && (
         <DebtModal
           init={m.init}
@@ -1066,25 +1296,26 @@ function AppContent() {
             saveDebt(v, m.id);
             setM(null);
           }}
+          t={t}
         />
       )}
       {m?.k === "name" && (
-        <NameModal
-          init={m.c.n}
+        <ContactModal
+          init={{ n: m.c.n, ph: m.c.ph || "" }}
           onClose={() => setM(null)}
-          onSave={(n) => {
+          onSave={({ n, ph }) => {
             commit((x) => {
               x.contacts = x.contacts.map((k) =>
-                k.id === m.c.id ? { ...k, n } : k,
+                k.id === m.c.id ? { ...k, n, ph } : k,
               );
             });
             setM(null);
           }}
           onDel={() =>
-            Alert.alert("حذف الزبون وكل ديونه؟", "", [
-              { text: "إلغاء" },
+            Alert.alert(t("حذف الزبون وكل ديونه؟"), "", [
+              { text: t("إلغاء") },
               {
-                text: "حذف",
+                text: t("حذف"),
                 style: "destructive",
                 onPress: () => {
                   commit((x) => {
@@ -1101,6 +1332,7 @@ function AppContent() {
               },
             ])
           }
+          t={t}
         />
       )}
       {p && (
@@ -1120,8 +1352,11 @@ function AppContent() {
             setM(null);
             if (dup)
               Alert.alert(
-                "⚠️ رقم العملية مكرر",
-                `الرقم ${v.r} مسجل سابقاً بتاريخ ${dup.dt}`,
+                t("⚠️ رقم العملية مكرر"),
+                t("الرقم {r} مسجل سابقاً بتاريخ {dt}", {
+                  r: v.r,
+                  dt: dup.dt,
+                }),
               );
           }}
           onDel={
@@ -1134,16 +1369,17 @@ function AppContent() {
                 }
               : null
           }
+          t={t}
         />
       )}
       {about && (
         <Sheet onClose={() => setAbout(null)}>
-          <H t="حول التطبيق" />
+          <H t={t("حول التطبيق")} />
           <Text style={{ fontSize: 18, fontWeight: "700", color: C.tx }}>
-            الإصدار الحالي: {currentReleaseTag}
+            {t("الإصدار الحالي: {tag}", { tag: currentReleaseTag })}
           </Text>
           {about.loading ? (
-            <M t="جارٍ تحميل سجل الإصدارات…" s={{ marginTop: 10 }} />
+            <M t={t("جارٍ تحميل سجل الإصدارات…")} s={{ marginTop: 10 }} />
           ) : (
             <>
               {(about.releases || []).map((r) => (
@@ -1152,11 +1388,11 @@ function AppContent() {
                     {r.name || r.tag}
                   </Text>
                   <M
-                    t={
+                    t={t(
                       r.tag === currentReleaseTag
                         ? "الإصدار الحالي"
-                        : "إصدار سابق"
-                    }
+                        : "إصدار سابق",
+                    )}
                   />
                   <M
                     t={(r.body || "")
@@ -1169,10 +1405,11 @@ function AppContent() {
               ))}
             </>
           )}
-          <Btn t="إغلاق" c={C.mut} on={() => setAbout(null)} />
+          <Btn t={t("إغلاق")} c={C.mut} on={() => setAbout(null)} />
         </Sheet>
       )}
-    </View>
+      </View>
+    </DirContext.Provider>
   );
 }
 
