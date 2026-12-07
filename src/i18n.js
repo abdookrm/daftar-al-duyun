@@ -89,6 +89,14 @@ const EN = {
   "رقم الهاتف": "Phone number",
   "أدخل الرقم مع رمز الدولة، مثال: +249912345678":
     "Enter the number with its country code, for example: +249912345678",
+  "اختيار من جهات الاتصال": "Choose from contacts",
+  "تعذّر الوصول إلى جهات الاتصال": "Could not access contacts",
+  "امنح التطبيق صلاحية الوصول إلى جهات الاتصال من إعدادات الهاتف.":
+    "Allow the app to access contacts from your phone settings.",
+  "فتح الإعدادات": "Open settings",
+  "تعذّر فتح جهات الاتصال": "Could not open contacts",
+  "لا يوجد رقم هاتف في جهة الاتصال المختارة.":
+    "The selected contact has no phone number.",
 
   // Customer screen
   "تعديل البيانات": "Edit details",

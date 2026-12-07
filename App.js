@@ -13,6 +13,9 @@ import {
   BackHandler,
   Linking,
   Platform,
+  Dimensions,
+  Keyboard,
+  useWindowDimensions,
 } from "react-native";
 import {
   SafeAreaProvider,
@@ -22,6 +25,7 @@ import { load, persist, backup } from "./src/store";
 import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate, listReleases, currentReleaseTag } from "./src/update";
 import { countText, translate, translateError } from "./src/i18n";
+import * as Contacts from "expo-contacts";
 
 I18nManager.allowRTL(true);
 const nativeRTL = I18nManager.isRTL;
@@ -69,6 +73,53 @@ const telNumber = (value) => {
   return raw.startsWith("+")
     ? `+${raw.slice(1).replace(/\+/g, "")}`
     : raw.replace(/\+/g, "");
+};
+
+const pickPhoneContact = async (t, lang, onPick) => {
+  try {
+    const permission = await Contacts.requestPermissionsAsync();
+    if (permission.status !== "granted") {
+      Alert.alert(
+        t("تعذّر الوصول إلى جهات الاتصال"),
+        t("امنح التطبيق صلاحية الوصول إلى جهات الاتصال من إعدادات الهاتف."),
+        [
+          { text: t("إلغاء"), style: "cancel" },
+          {
+            text: t("فتح الإعدادات"),
+            onPress: () => Linking.openSettings(),
+          },
+        ],
+      );
+      return;
+    }
+    const contact = await Contacts.Contact.presentPicker();
+    if (!contact) return;
+    const details = await contact.getDetails([
+      Contacts.ContactField.FULL_NAME,
+      Contacts.ContactField.GIVEN_NAME,
+      Contacts.ContactField.FAMILY_NAME,
+      Contacts.ContactField.PHONES,
+    ]);
+    const name = String(
+      details.fullName ||
+        [details.givenName, details.familyName].filter(Boolean).join(" "),
+    ).trim();
+    const phone = telNumber(
+      (details.phones || []).find((item) => item?.number)?.number || "",
+    );
+    onPick({ name, phone });
+    if (!phone) {
+      Alert.alert(
+        t("لا يوجد رقم هاتف"),
+        t("لا يوجد رقم هاتف في جهة الاتصال المختارة."),
+      );
+    }
+  } catch (error) {
+    Alert.alert(
+      t("تعذّر فتح جهات الاتصال"),
+      translateError(lang, error),
+    );
+  }
 };
 
 const Btn = ({ t, on, c = C.pri, s }) => (
@@ -171,26 +222,91 @@ const H = ({ t }) => (
 const M = ({ t, s }) => (
   <Text style={[{ color: C.mut, fontSize: 13 }, s]}>{t}</Text>
 );
-const Sheet = ({ children, onClose }) => (
-  <Modal transparent animationType="slide" onRequestClose={onClose}>
-    <ScrollView
-      style={{ backgroundColor: "#0008" }}
-      contentContainerStyle={{ flexGrow: 1, justifyContent: "flex-end" }}
-      keyboardShouldPersistTaps="handled"
+const Sheet = ({ children, footer, onClose, scrollRef }) => {
+  const insets = useSafeAreaInsets();
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (event) =>
+      setKeyboardHeight(event.endCoordinates.height),
+    );
+    const hide = Keyboard.addListener("keyboardDidHide", () =>
+      setKeyboardHeight(0),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const close = () => {
+    Keyboard.dismiss();
+    onClose?.();
+  };
+  const screenHeight = Dimensions.get("screen").height;
+  const { height: windowHeight } = useWindowDimensions();
+  const windowAlreadyResized =
+    keyboardHeight > 0 && windowHeight < screenHeight - 120;
+  const keyboardOffset = windowAlreadyResized ? 0 : keyboardHeight;
+  const availableHeight = windowAlreadyResized
+    ? windowHeight
+    : screenHeight - keyboardHeight;
+  const maxHeight = Math.max(240, availableHeight - insets.top - 24);
+  const bottomInset = Math.max(insets.bottom, 12);
+  return (
+    <Modal
+      transparent
+      animationType="slide"
+      onRequestClose={close}
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <View
         style={{
-          backgroundColor: C.card,
-          padding: 18,
-          borderTopLeftRadius: 18,
-          borderTopRightRadius: 18,
+          flex: 1,
+          backgroundColor: "#0008",
+          justifyContent: "flex-end",
         }}
       >
-        {children}
+        <View
+          style={{
+            maxHeight,
+            marginBottom: keyboardOffset,
+            backgroundColor: C.card,
+            borderTopLeftRadius: 18,
+            borderTopRightRadius: 18,
+            overflow: "hidden",
+          }}
+        >
+          <ScrollView
+            ref={scrollRef}
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{
+              padding: 18,
+              paddingBottom: footer ? 12 : bottomInset,
+            }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
+            {children}
+          </ScrollView>
+          {footer ? (
+            <View
+              style={{
+                paddingHorizontal: 18,
+                paddingTop: 8,
+                paddingBottom: bottomInset,
+                borderTopWidth: 1,
+                borderColor: C.bd,
+                backgroundColor: C.card,
+              }}
+            >
+              {footer}
+            </View>
+          ) : null}
+        </View>
       </View>
-    </ScrollView>
-  </Modal>
-);
+    </Modal>
+  );
+};
 const Tog = ({ v, set, o }) => {
   const dir = useContext(DirContext);
   const rtl = dir === "rtl";
@@ -226,7 +342,21 @@ function TxModal({ init, onSave, onDel, onClose, t }) {
     [d, setD] = useState(String(init.dt || today())),
     [n, setN] = useState(String(init.n || ""));
   return (
-    <Sheet onClose={onClose}>
+    <Sheet
+      onClose={onClose}
+      footer={
+        <Acts
+          ok={() => {
+            const v = parseFloat(a);
+            if (!v) return;
+            onSave({ a: k * v, r: r.trim(), dt: d, n: n.trim() });
+          }}
+          del={onDel}
+          close={onClose}
+          t={t}
+        />
+      }
+    >
       <Tog
         v={k}
         set={setK}
@@ -252,42 +382,61 @@ function TxModal({ init, onSave, onDel, onClose, t }) {
         onChangeText={setD}
       />
       <In placeholder={t("ملاحظة")} value={n} onChangeText={setN} />
-      <Acts
-        ok={() => {
-          const v = parseFloat(a);
-          if (!v) return;
-          onSave({ a: k * v, r: r.trim(), dt: d, n: n.trim() });
-        }}
-        del={onDel}
-        close={onClose}
-        t={t}
-      />
     </Sheet>
   );
 }
-function ContactModal({ init, onSave, onDel, onClose, t }) {
+function ContactModal({ init, onSave, onDel, onClose, t, lang }) {
   const [n, setN] = useState(String(init?.n || ""));
   const [ph, setPh] = useState(String(init?.ph || ""));
+  const scrollRef = useRef(null);
+  const focusField = (end) =>
+    setTimeout(() => {
+      if (!scrollRef.current) return;
+      if (end) scrollRef.current.scrollToEnd({ animated: true });
+      else scrollRef.current.scrollTo({ y: 0, animated: true });
+    }, 120);
+  const chooseContact = () =>
+    pickPhoneContact(t, lang, ({ name, phone }) => {
+      if (name) setN(name);
+      if (phone) setPh(phone);
+    });
   return (
-    <Sheet onClose={onClose}>
-      <In placeholder={t("اسم الزبون")} value={n} onChangeText={setN} />
+    <Sheet
+      onClose={onClose}
+      scrollRef={scrollRef}
+      footer={
+        <Acts
+          ok={() => n.trim() && onSave({ n: n.trim(), ph: ph.trim() })}
+          del={onDel}
+          close={onClose}
+          t={t}
+        />
+      }
+    >
+      <In
+        placeholder={t("اسم الزبون")}
+        value={n}
+        onChangeText={setN}
+        onFocus={() => focusField(false)}
+      />
       <In
         placeholder={t("رقم الهاتف (اختياري)")}
         keyboardType="phone-pad"
         value={ph}
         onChangeText={setPh}
+        onFocus={() => focusField(true)}
       />
       <M t={t("أدخل الرقم مع رمز الدولة، مثال: +249912345678")} />
-      <Acts
-        ok={() => n.trim() && onSave({ n: n.trim(), ph: ph.trim() })}
-        del={onDel}
-        close={onClose}
-        t={t}
+      <Btn
+        t={t("اختيار من جهات الاتصال")}
+        c={C.mut}
+        on={chooseContact}
+        s={{ marginTop: 8 }}
       />
     </Sheet>
   );
 }
-function DebtModal({ init, contacts, onSave, onClose, t }) {
+function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
   const initialPh = String(
     init.ph ?? (contacts.find((c) => c.id === init.c)?.ph || ""),
   );
@@ -306,8 +455,40 @@ function DebtModal({ init, contacts, onSave, onClose, t }) {
           .filter((c) => String(c.n || "").includes(q))
           .slice(0, 5)
       : [];
+  const chooseContact = () =>
+    pickPhoneContact(t, lang, ({ name, phone }) => {
+      if (name) {
+        setQ(name);
+        setCid(null);
+      }
+      if (phone) {
+        setPh(phone);
+        setPhTouched(true);
+      }
+    });
   return (
-    <Sheet onClose={onClose}>
+    <Sheet
+      onClose={onClose}
+      footer={
+        <Acts
+          ok={() => {
+            if (!q.trim()) return;
+            onSave({
+              cid,
+              name: q.trim(),
+              ph: phTouched ? ph.trim() : undefined,
+              debtor: deb,
+              desc: desc.trim(),
+              ao: parseFloat(ao) || 0,
+              di,
+              due: due.trim(),
+            });
+          }}
+          close={onClose}
+          t={t}
+        />
+      }
+    >
       <Tog
         v={deb}
         set={setDeb}
@@ -351,6 +532,12 @@ function DebtModal({ init, contacts, onSave, onClose, t }) {
         }}
       />
       <M t={t("أدخل الرقم مع رمز الدولة، مثال: +249912345678")} />
+      <Btn
+        t={t("اختيار من جهات الاتصال")}
+        c={C.mut}
+        on={chooseContact}
+        s={{ marginTop: 8 }}
+      />
       <In placeholder={t("وصف الدين")} value={desc} onChangeText={setDesc} />
       <In
         placeholder={t("المبلغ الابتدائي (اختياري)")}
@@ -367,23 +554,6 @@ function DebtModal({ init, contacts, onSave, onClose, t }) {
         placeholder={t("تاريخ الاستحقاق (اختياري)")}
         value={due}
         onChangeText={setDue}
-      />
-      <Acts
-        ok={() => {
-          if (!q.trim()) return;
-          onSave({
-            cid,
-            name: q.trim(),
-            ph: phTouched ? ph.trim() : undefined,
-            debtor: deb,
-            desc: desc.trim(),
-            ao: parseFloat(ao) || 0,
-            di,
-            due: due.trim(),
-          });
-        }}
-        close={onClose}
-        t={t}
       />
     </Sheet>
   );
@@ -1297,6 +1467,7 @@ function AppContent() {
             setM(null);
           }}
           t={t}
+          lang={lang}
         />
       )}
       {m?.k === "name" && (
@@ -1333,6 +1504,7 @@ function AppContent() {
             ])
           }
           t={t}
+          lang={lang}
         />
       )}
       {p && (
