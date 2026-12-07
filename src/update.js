@@ -12,6 +12,10 @@ const versionNumber = tag => {
 };
 
 const isNewer = (candidate, current) => {
+  const candidateLegacy = /^v\d+$/i.test(String(candidate || ''));
+  const currentLegacy = /^v\d+$/i.test(String(current || ''));
+  if (currentLegacy && !candidateLegacy) return true;
+  if (!currentLegacy && candidateLegacy) return false;
   const a = versionNumber(candidate);
   const b = versionNumber(current);
   if (!a.length || !b.length) return String(candidate) !== String(current);

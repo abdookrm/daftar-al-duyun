@@ -12,9 +12,9 @@ on:
         default: false
         type: boolean
       release_tag:
-        description: Release tag; use v8 for this release, then numbers only such as 9 or 10
+        description: Release tag; use v8 for this release, then Semantic Versioning such as 0.0.1 or 1.0.0
         required: false
-        default: 8
+        default: 0.0.1
         type: string
       release_notes_ar:
         description: What's new in Arabic
