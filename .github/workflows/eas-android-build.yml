@@ -12,9 +12,9 @@ on:
         default: false
         type: boolean
       release_tag:
-        description: Release tag, for example v7
+        description: Release tag; use v8 for this release, then numbers only such as 9 or 10
         required: false
-        default: v7
+        default: 8
         type: string
       release_notes_ar:
         description: What's new in Arabic
