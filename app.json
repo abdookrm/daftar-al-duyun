@@ -2,13 +2,13 @@
   "expo": {
     "name": "دفتر الديون",
     "slug": "daftar-al-duyun",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.abdookrm.debtsledger",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#15803d"
@@ -26,10 +26,17 @@
           "contactsPermission": "Allow دفتر الديون to access contacts to add customer names and phone numbers."
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "color": "#15803d",
+          "defaultChannel": "due-dates"
+        }
+      ],
       "./plugins/withAbiSplits"
     ],
     "extra": {
-      "releaseTag": "1.0.6",
+      "releaseTag": "1.0.7",
       "eas": {
         "projectId": "d4568175-f371-44a6-bc00-caab11f4088d"
       }

@@ -37,6 +37,22 @@ const EN = {
   "الأفراد": "People",
   "لي": "Owed to me",
   "عليّ": "I owe",
+  "آخر أسبوع": "Last week",
+  "آخر شهر": "Last month",
+  "آخر سنة": "Last year",
+  "حركة الأرصدة": "Balance movement",
+  "اسحب يمينًا أو يسارًا لعرض آخر أسبوع وآخر شهر وآخر سنة":
+    "Swipe left or right to view the last week, last month, and last year",
+  "تنبيهات الاستحقاق": "Due reminders",
+  "{n} استحقاق": "{n} due",
+  "الاستحقاق: {date} · {status}": "Due: {date} · {status}",
+  "متأخر {n} يوم": "Overdue by {n} days",
+  "مستحق اليوم": "Due today",
+  "بعد {n} يوم": "Due in {n} days",
+  "تذكير بموعد استحقاق": "Due date reminder",
+  "الدين «{desc}» للزبون {name} مستحق بتاريخ {date}.":
+    "The debt “{desc}” for {name} is due on {date}.",
+  "زبون": "Customer",
 
   // Sorting and search
   "الاسم": "Name",
@@ -69,6 +85,24 @@ const EN = {
   "رقم {r}": "No. {r}",
   "حذف هذا الدين وكل معاملاته؟": "Delete this debt and all its transactions?",
   "حذف الزبون وكل ديونه؟": "Delete the customer and all their debts?",
+  "حذف الدين": "Delete debt",
+  "حذف الزبون": "Delete customer",
+  "سداد الدين": "Settle debt",
+  "سداد": "Settle",
+  "سداد الدين الكلي": "Settle all debt",
+  "الدين مسدد بالفعل": "The debt is already settled",
+  "لا يوجد رصيد متبقٍ لهذا الدين.": "There is no remaining balance for this debt.",
+  "سيتم تصفير رصيد هذا الدين وتسجيل عملية سداد. هل تريد المتابعة؟":
+    "This debt will be reduced to zero and a settlement transaction will be recorded. Continue?",
+  "لا يوجد رصيد مستحق": "No outstanding balance",
+  "كل حسابات هذا الزبون مسددة بالفعل.":
+    "All accounts for this customer are already settled.",
+  "سيتم تصفير كل حسابات هذا الزبون وتسجيل عملية سداد لكل حساب. هل تريد المتابعة؟":
+    "All accounts for this customer will be reduced to zero and a settlement transaction will be recorded for each. Continue?",
+  "اضغط لعرض العمليات": "Tap to view transactions",
+  "لا توجد عمليات بعد": "No transactions yet",
+  "لا توجد حسابات دين": "No debt accounts",
+  "إجمالي الحسابات": "Total accounts",
 
   // Transaction modal
   "دفعة (تُنقص الدين)": "Payment (reduces debt)",

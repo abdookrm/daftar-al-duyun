@@ -25,10 +25,17 @@ import { load, persist, backup } from "./src/store";
 import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate, listReleases, currentReleaseTag } from "./src/update";
 import { countText, translate, translateError } from "./src/i18n";
+import { buildDailySeries, buildMonthlySeries, daysUntil } from "./src/charts";
+import { setupNotifications, syncDueNotifications } from "./src/notifications";
 import * as Contacts from "expo-contacts";
+import Svg, {
+  Line as SvgLine,
+  Polyline,
+  Text as SvgText,
+} from "react-native-svg";
 
 I18nManager.allowRTL(true);
-const nativeRTL = I18nManager.isRTL;
+const nativeRTL = Platform.OS !== "web" && I18nManager.isRTL;
 const DirContext = React.createContext("rtl");
 const Text = ({ style, ...props }) => {
   const dir = useContext(DirContext);
@@ -57,6 +64,34 @@ const G = "#15803d",
   };
 const f = (n) =>
   Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const MONTHS_AR = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+const MONTHS_EN = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 const show = (n) => (n < 0 ? "-" : "") + f(n);
 const col = (n) => (n < 0 ? R : G);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -307,6 +342,164 @@ const Sheet = ({ children, footer, onClose, scrollRef }) => {
     </Modal>
   );
 };
+const LineChart = ({ data, width, t, height = 176 }) => {
+  const pad = { left: 8, right: 8, top: 12, bottom: 24 };
+  const values = data.flatMap((point) => [point.to, point.by]);
+  const min = Math.min(0, ...values);
+  const max = Math.max(1, ...values);
+  const span = max - min || 1;
+  const x = (index) =>
+    pad.left +
+    (data.length <= 1
+      ? 0
+      : (index / (data.length - 1)) * (width - pad.left - pad.right));
+  const y = (value) =>
+    pad.top +
+    (1 - (value - min) / span) * (height - pad.top - pad.bottom);
+  const points = (key) =>
+    data.map((point, index) => `${x(index)},${y(point[key])}`).join(" ");
+  const labelEvery = data.length > 15 ? 5 : data.length > 10 ? 2 : 1;
+  return (
+    <View>
+      <Svg width={width} height={height}>
+        {[0, 0.5, 1].map((ratio) => {
+          const lineY = pad.top + ratio * (height - pad.top - pad.bottom);
+          return (
+            <SvgLine
+              key={ratio}
+              x1={pad.left}
+              x2={width - pad.right}
+              y1={lineY}
+              y2={lineY}
+              stroke={C.bd}
+              strokeWidth={1}
+            />
+          );
+        })}
+        {min < 0 && (
+          <SvgLine
+            x1={pad.left}
+            x2={width - pad.right}
+            y1={y(0)}
+            y2={y(0)}
+            stroke={C.mut}
+            strokeWidth={1}
+            strokeDasharray="4 4"
+          />
+        )}
+        <Polyline
+          points={points("to")}
+          fill="none"
+          stroke={G}
+          strokeWidth={2.5}
+        />
+        <Polyline
+          points={points("by")}
+          fill="none"
+          stroke={R}
+          strokeWidth={2.5}
+        />
+        {data.map((point, index) =>
+          index % labelEvery === 0 || index === data.length - 1 ? (
+            <SvgText
+              key={`${point.label}-${index}`}
+              x={x(index)}
+              y={height - 6}
+              fontSize={9}
+              fill={C.mut}
+              textAnchor="middle"
+            >
+              {point.label}
+            </SvgText>
+          ) : null,
+        )}
+      </Svg>
+      <Row s={{ justifyContent: "center", marginTop: 4 }}>
+        <Row s={{ marginHorizontal: 8 }}>
+          <View
+            style={{
+              width: 9,
+              height: 9,
+              borderRadius: 5,
+              backgroundColor: G,
+              marginHorizontal: 4,
+            }}
+          />
+          <M t={t("مطلوب من الزبائن")} />
+        </Row>
+        <Row s={{ marginHorizontal: 8 }}>
+          <View
+            style={{
+              width: 9,
+              height: 9,
+              borderRadius: 5,
+              backgroundColor: R,
+              marginHorizontal: 4,
+            }}
+          />
+          <M t={t("مطلوب مني")} />
+        </Row>
+      </Row>
+    </View>
+  );
+};
+
+const ChartPager = ({ pages, width, t }) => {
+  const [page, setPage] = useState(0);
+  const ref = useRef(null);
+  const go = (index) => {
+    setPage(index);
+    ref.current?.scrollTo({ x: index * width, animated: true });
+  };
+  return (
+    <View>
+      <ScrollView
+        ref={ref}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        style={{ width }}
+        onMomentumScrollEnd={(event) =>
+          setPage(
+            Math.max(
+              0,
+              Math.min(
+                pages.length - 1,
+                Math.round(event.nativeEvent.contentOffset.x / width),
+              ),
+            ),
+          )
+        }
+      >
+        {pages.map((item) => (
+          <View key={item.key} style={{ width }}>
+            <LineChart data={item.data} width={width} t={t} />
+          </View>
+        ))}
+      </ScrollView>
+      <Row s={{ justifyContent: "center", marginTop: 6 }}>
+        {pages.map((item, index) => (
+          <T
+            key={item.key}
+            onPress={() => go(index)}
+            style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+          >
+            <Text
+              style={{
+                color: page === index ? C.pri : C.mut,
+                fontWeight: page === index ? "700" : "400",
+                fontSize: 13,
+              }}
+            >
+              {item.title}
+            </Text>
+          </T>
+        ))}
+      </Row>
+    </View>
+  );
+};
+
 const Tog = ({ v, set, o }) => {
   const dir = useContext(DirContext);
   const rtl = dir === "rtl";
@@ -569,7 +762,6 @@ function AppContent() {
     [q, setQ] = useState(""),
     [sort, setSort] = useState("name"),
     [asc, setAsc] = useState(true),
-    [expanded, setExpanded] = useState({}),
     [about, setAbout] = useState(null);
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
   const t = (text, vars) => translate(lang, text, vars);
@@ -693,18 +885,48 @@ function AppContent() {
     () => Object.fromEntries((S?.contacts || []).map((c) => [c.id, c])),
     [S],
   );
+  const syncDue = (state, ask = false) => {
+    const paid = {};
+    (state.pays || []).forEach((p) => {
+      paid[p.d] = (paid[p.d] || 0) + (Number(p.a) || 0);
+    });
+    return syncDueNotifications({
+      debts: state.debts.filter(
+        (d) =>
+          !d.settled &&
+          Math.abs((Number(d.ao) || 0) + (paid[d.id] || 0)) >= 0.005,
+      ),
+      customerName: (id) =>
+        String((state.contacts || []).find((c) => c.id === id)?.n || ""),
+      t,
+      ask,
+    }).catch(() => {});
+  };
+  const dueSignature = S
+    ? `${S.debts
+        .map(
+          (d) =>
+            `${d.id}:${d.due || ""}:${d.settled ? 1 : 0}:${d.desc || ""}:${d.ao || 0}:${PB[d.id] || 0}`,
+        )
+        .join("|")}::${S.contacts
+        .map((c) => `${c.id}:${c.n || ""}`)
+        .join("|")}`
+    : "";
+  useEffect(() => {
+    setupNotifications();
+  }, []);
+  useEffect(() => {
+    if (S) syncDue(S);
+  }, [dueSignature, lang]);
   const bal = (d) => (Number(d.ao) || 0) + (PB[d.id] || 0),
     sg = (d) => (d.debtor ? 1 : -1) * bal(d),
     cn = (d) => String(CM[d.c]?.n || "");
-  const open = useMemo(
-    () => (S ? S.debts.filter((d) => !d.settled) : []),
-    [S, PB],
-  );
+  const allDebts = S ? S.debts : [];
 
   const rows = useMemo(() => {
     if (!S) return [];
     const g = {};
-    open.forEach((d) => {
+    allDebts.forEach((d) => {
       if (dt !== "ind" && d.debtor !== (dt === "to" ? 1 : 0)) return;
       const x =
         g[d.c] ||
@@ -743,8 +965,8 @@ function AppContent() {
       </View>
     );
 
-  const to = open.filter((d) => d.debtor).reduce((a, d) => a + bal(d), 0),
-    by = open.filter((d) => !d.debtor).reduce((a, d) => a + bal(d), 0),
+  const to = allDebts.filter((d) => d.debtor).reduce((a, d) => a + bal(d), 0),
+    by = allDebts.filter((d) => !d.debtor).reduce((a, d) => a + bal(d), 0),
     tot = to + by,
     pg = tot > 0 ? Math.round((to / tot) * 100) : 0,
     mx = Math.max(to, by, 1);
@@ -759,7 +981,7 @@ function AppContent() {
       k: "debt",
       init: c ? { c, name: String(CM[c]?.n || ""), ph: String(CM[c]?.ph || "") } : {},
     });
-  const saveDebt = (v, id) =>
+  const saveDebt = (v, id) => {
     commit((x) => {
       let c = v.cid;
       const ph = v.ph === undefined ? undefined : String(v.ph || "").trim();
@@ -789,29 +1011,91 @@ function AppContent() {
       if (id) x.debts = x.debts.map((d) => (d.id === id ? { ...d, ...o } : d));
       else x.debts.push({ id: x.nid++, ...o, settled: false });
     });
-  const isClosePay = (p, id) =>
-    p.d === id &&
-    (p.close === true ||
-      (String(p.ty) === "1" && p.n === "إغلاق الدين" && !p.r));
-  const settle = (d, on) =>
-    commit((x) => {
-      const b = bal(d);
-      if (on && b)
-        x.pays.push({
-          id: x.nid++,
-          d: d.id,
-          a: -b,
-          dt: today(),
-          r: "",
-          n: "إغلاق الدين",
-          ty: 1,
-          close: true,
-        });
-      if (!on) x.pays = x.pays.filter((p) => !isClosePay(p, d.id));
-      x.debts = x.debts.map((k) =>
-        k.id === d.id ? { ...k, settled: on, closed: on ? today() : "" } : k,
+    syncDue(ref.current, !!v.due);
+  };
+  const settleDebt = (d) => {
+    const b = bal(d);
+    if (Math.abs(b) < 0.005) {
+      Alert.alert(t("الدين مسدد بالفعل"), t("لا يوجد رصيد متبقٍ لهذا الدين."));
+      return;
+    }
+    Alert.alert(
+      t("سداد الدين"),
+      t(
+        "سيتم تصفير رصيد هذا الدين وتسجيل عملية سداد. هل تريد المتابعة؟",
+      ),
+      [
+        { text: t("إلغاء"), style: "cancel" },
+        {
+          text: t("سداد"),
+          onPress: () =>
+            commit((x) => {
+              x.pays.push({
+                id: x.nid++,
+                d: d.id,
+                a: -b,
+                dt: today(),
+                r: "",
+                n: "سداد الدين",
+                ty: 1,
+                close: true,
+              });
+              x.debts = x.debts.map((k) =>
+                k.id === d.id
+                  ? { ...k, settled: true, closed: today() }
+                  : k,
+              );
+            }),
+        },
+      ],
+    );
+  };
+  const settleContact = (c) => {
+    const debts = allDebts.filter(
+      (d) => d.c === c.id && Math.abs(bal(d)) >= 0.005,
+    );
+    if (!debts.length) {
+      Alert.alert(
+        t("لا يوجد رصيد مستحق"),
+        t("كل حسابات هذا الزبون مسددة بالفعل."),
       );
-    });
+      return;
+    }
+    Alert.alert(
+      t("سداد الدين الكلي"),
+      t(
+        "سيتم تصفير كل حسابات هذا الزبون وتسجيل عملية سداد لكل حساب. هل تريد المتابعة؟",
+      ),
+      [
+        { text: t("إلغاء"), style: "cancel" },
+        {
+          text: t("سداد"),
+          onPress: () =>
+            commit((x) => {
+              const balances = debts.map((d) => ({ d, b: bal(d) }));
+              balances.forEach(({ d, b }) => {
+                x.pays.push({
+                  id: x.nid++,
+                  d: d.id,
+                  a: -b,
+                  dt: today(),
+                  r: "",
+                  n: "سداد الدين",
+                  ty: 1,
+                  close: true,
+                });
+              });
+              const ids = new Set(debts.map((d) => d.id));
+              x.debts = x.debts.map((d) =>
+                ids.has(d.id)
+                  ? { ...d, settled: true, closed: today() }
+                  : d,
+              );
+            }),
+        },
+      ],
+    );
+  };
   const delDebt = (d) =>
     Alert.alert(t("حذف هذا الدين وكل معاملاته؟"), "", [
       { text: t("إلغاء") },
@@ -823,102 +1107,207 @@ function AppContent() {
             x.debts = x.debts.filter((k) => k.id !== d.id);
             x.pays = x.pays.filter((p) => p.d !== d.id);
           });
-          setSub(null);
+          setSub(d.c ? { k: "contact", id: d.c } : null);
+        },
+      },
+    ]);
+  const removeContact = (c, after) =>
+    Alert.alert(t("حذف الزبون وكل ديونه؟"), "", [
+      { text: t("إلغاء") },
+      {
+        text: t("حذف"),
+        style: "destructive",
+        onPress: () => {
+          commit((x) => {
+            const ids = new Set(
+              x.debts.filter((d) => d.c === c.id).map((d) => d.id),
+            );
+            x.contacts = x.contacts.filter((k) => k.id !== c.id);
+            x.debts = x.debts.filter((d) => d.c !== c.id);
+            x.pays = x.pays.filter((q) => !ids.has(q.d));
+          });
+          after?.();
         },
       },
     ]);
 
-  const debtCard = (d) => {
-    const v = sg(d);
-    return (
-      <Card key={d.id} on={() => setSub({ k: "debt", id: d.id })}>
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: "700", color: C.tx }}>
-              {cn(d)}
-            </Text>
-            {!!d.desc && <M t={d.desc} />}
-            <M
-              t={t("الدين: {di}  ·  الاستحقاق: {due}", {
-                di: d.di || "-",
-                due: d.due || "-",
-              })}
-            />
-            {d.settled && <M t={t("✔ مسدّد")} />}
-          </View>
-          <Text style={{ color: col(v), fontWeight: "700", fontSize: 16 }}>
-            {show(v)}
-          </Text>
-        </Row>
-      </Card>
-    );
-  };
+  const chartWidth = Math.max(240, Dimensions.get("window").width - 64);
+  const chartPages = S
+    ? [
+        {
+          key: "week",
+          title: t("آخر أسبوع"),
+          data: buildDailySeries(S.debts, S.pays, 7, new Date()),
+        },
+        {
+          key: "month",
+          title: t("آخر شهر"),
+          data: buildDailySeries(S.debts, S.pays, 30, new Date()),
+        },
+        {
+          key: "year",
+          title: t("آخر سنة"),
+          data: buildMonthlySeries(
+            S.debts,
+            S.pays,
+            12,
+            new Date(),
+            lang === "ar" ? MONTHS_AR : MONTHS_EN,
+          ),
+        },
+      ]
+    : [];
+  const dueAlerts = allDebts
+    .filter((d) => d.due && Math.abs(bal(d)) >= 0.005)
+    .map((d) => ({ d, days: daysUntil(d.due) }))
+    .filter((item) => item.days !== null)
+    .sort((a, b) => a.days - b.days)
+    .slice(0, 5);
+  const dueText = (days) =>
+    days < 0
+      ? t("متأخر {n} يوم", { n: Math.abs(days) })
+      : days === 0
+        ? t("مستحق اليوم")
+        : t("بعد {n} يوم", { n: days });
 
   const Home = (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <H t={t("ملخص الديون")} />
-      <M t={t("الرصيد")} s={{ textAlign: "center" }} />
-      <Text
-        style={{
-          textAlign: "center",
-          fontSize: 28,
-          fontWeight: "700",
-          color: col(to - by),
-          marginBottom: 8,
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <H t={t("ملخص الديون")} />
+        <M t={t("الرصيد")} s={{ textAlign: "center" }} />
+        <Text
+          style={{
+            textAlign: "center",
+            fontSize: 28,
+            fontWeight: "700",
+            color: col(to - by),
+            marginBottom: 8,
+          }}
+        >
+          {show(to - by)}
+        </Text>
+        <Row s={{ alignItems: "flex-end", height: 230, paddingHorizontal: 16 }}>
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <Text style={{ color: G, fontWeight: "700" }}>{f(to)}</Text>
+            <View
+              style={{
+                width: "70%",
+                height: Math.max(4, (150 * to) / mx),
+                backgroundColor: G,
+                borderRadius: 6,
+              }}
+            />
+            <Text style={{ color: G, fontWeight: "700", fontSize: 18 }}>
+              {pg}%
+            </Text>
+            <M t={t("مطلوب من الزبائن")} />
+          </View>
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <Text style={{ color: R, fontWeight: "700" }}>{show(-by)}</Text>
+            <View
+              style={{
+                width: "70%",
+                height: Math.max(4, (150 * by) / mx),
+                backgroundColor: R,
+                borderRadius: 6,
+              }}
+            />
+            <Text style={{ color: R, fontWeight: "700", fontSize: 18 }}>
+              {tot > 0 ? 100 - pg : 0}%
+            </Text>
+            <M t={t("مطلوب مني")} />
+          </View>
+        </Row>
+
+        {dueAlerts.length > 0 && (
+          <Panel s={{ marginTop: 12, borderColor: C.bd }}>
+            <Row>
+              <Text style={{ fontWeight: "700", color: C.tx }}>
+                {t("تنبيهات الاستحقاق")}
+              </Text>
+              <M t={t("{n} استحقاق", { n: dueAlerts.length })} />
+            </Row>
+            {dueAlerts.map(({ d, days }) => (
+              <T
+                key={d.id}
+                onPress={() => setSub({ k: "debt", id: d.id })}
+                style={{
+                  paddingVertical: 9,
+                  borderTopWidth: 1,
+                  borderColor: C.bd,
+                  marginTop: 8,
+                }}
+              >
+                <Row>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontWeight: "700", color: C.tx }}>
+                      {cn(d)}
+                    </Text>
+                    <M t={d.desc || t("حساب بدون وصف")} />
+                    <M
+                      t={t("الاستحقاق: {date} · {status}", {
+                        date: d.due,
+                        status: dueText(days),
+                      })}
+                      s={{ color: days <= 0 ? R : C.mut }}
+                    />
+                  </View>
+                  <Text
+                    style={{
+                      color: col(sg(d)),
+                      fontWeight: "700",
+                      marginHorizontal: 6,
+                    }}
+                  >
+                    {show(sg(d))}
+                  </Text>
+                </Row>
+              </T>
+            ))}
+          </Panel>
+        )}
+
+        <Panel s={{ marginTop: 12, padding: 10 }}>
+          <Text style={{ fontWeight: "700", color: C.tx }}>
+            {t("حركة الأرصدة")}
+          </Text>
+          <M
+            t={t("اسحب يمينًا أو يسارًا لعرض آخر أسبوع وآخر شهر وآخر سنة")}
+            s={{ marginBottom: 6 }}
+          />
+          {chartPages.length > 0 && (
+            <ChartPager pages={chartPages} width={chartWidth} t={t} />
+          )}
+        </Panel>
+      </ScrollView>
+      <Row
+        s={{
+          paddingHorizontal: 10,
+          paddingVertical: 10,
+          borderTopWidth: 1,
+          borderColor: C.bd,
+          backgroundColor: C.card,
         }}
       >
-        {show(to - by)}
-      </Text>
-      <Row s={{ alignItems: "flex-end", height: 230, paddingHorizontal: 16 }}>
-        <View style={{ flex: 1, alignItems: "center" }}>
-          <Text style={{ color: G, fontWeight: "700" }}>{f(to)}</Text>
-          <View
-            style={{
-              width: "70%",
-              height: Math.max(4, (150 * to) / mx),
-              backgroundColor: G,
-              borderRadius: 6,
-            }}
-          />
-          <Text style={{ color: G, fontWeight: "700", fontSize: 18 }}>
-            {pg}%
-          </Text>
-          <M t={t("مطلوب من الزبائن")} />
-        </View>
-        <View style={{ flex: 1, alignItems: "center" }}>
-          <Text style={{ color: R, fontWeight: "700" }}>{show(-by)}</Text>
-          <View
-            style={{
-              width: "70%",
-              height: Math.max(4, (150 * by) / mx),
-              backgroundColor: R,
-              borderRadius: 6,
-            }}
-          />
-          <Text style={{ color: R, fontWeight: "700", fontSize: 18 }}>
-            {tot > 0 ? 100 - pg : 0}%
-          </Text>
-          <M t={t("مطلوب مني")} />
-        </View>
+        <Btn
+          t={t("لي")}
+          c={G}
+          on={() => go("to")}
+          s={{ flex: 1, marginHorizontal: 3, padding: 10 }}
+        />
+        <Btn
+          t={t("عليّ")}
+          c={R}
+          on={() => go("by")}
+          s={{ flex: 1, marginHorizontal: 3, padding: 10 }}
+        />
+        <Btn
+          t={t("الأفراد")}
+          on={() => go("ind")}
+          s={{ flex: 1, marginHorizontal: 3, padding: 10 }}
+        />
       </Row>
-      <M
-        t={t("عرض الديون حسب:")}
-        s={{ textAlign: "center", marginVertical: 12 }}
-      />
-      <Btn
-        t={t("لي (مطلوب من الزبائن)")}
-        c={G}
-        on={() => go("to")}
-        s={{ marginBottom: 8 }}
-      />
-      <Btn
-        t={t("عليّ (مطلوب مني)")}
-        c={R}
-        on={() => go("by")}
-        s={{ marginBottom: 8 }}
-      />
-      <Btn t={t("الأفراد")} on={() => go("ind")} />
-    </ScrollView>
+    </View>
   );
 
   const Tabs = (
@@ -948,21 +1337,6 @@ function AppContent() {
   );
   const next = { name: "date", date: "amt", amt: "name" },
     sl = { name: t("الاسم"), date: t("التاريخ"), amt: t("المبلغ") };
-  const editDebt = (d) =>
-    setM({
-      k: "debt",
-      id: d.id,
-      init: {
-        c: d.c,
-        name: cn(d),
-        ph: String(CM[d.c]?.ph || ""),
-        debtor: d.debtor,
-        desc: d.desc,
-        ao: d.ao,
-        di: d.di,
-        due: d.due,
-      },
-    });
   const addPayment = (d) => setM({ k: "tx", p: { d: d.id } });
   const txMeta = (p) =>
     [p.dt, p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
@@ -1057,81 +1431,87 @@ function AppContent() {
   const dbt = sub?.k === "debt" && S.debts.find((x) => x.id === sub.id),
     ct = sub?.k === "contact" && CM[sub.id];
   const Debt = dbt && (
-    <View style={{ flex: 1, padding: 16 }}>
-      <Row>
-        <Btn t={t("→ رجوع")} c={C.mut} on={() => setSub(null)} />
-        <Btn
-          t={t("تعديل")}
-          c={C.mut}
-          on={() =>
-            setM({
-              k: "debt",
-              id: dbt.id,
-              init: {
-                c: dbt.c,
-                name: cn(dbt),
-                ph: String(CM[dbt.c]?.ph || ""),
-                debtor: dbt.debtor,
-                desc: dbt.desc,
-                ao: dbt.ao,
-                di: dbt.di,
-                due: dbt.due,
-              },
-            })
-          }
+    <View style={{ flex: 1 }}>
+      <View style={{ padding: 16, paddingBottom: 8 }}>
+        <Row>
+          <Btn
+            t={t("→ رجوع")}
+            c={C.mut}
+            on={() => setSub(dbt.c ? { k: "contact", id: dbt.c } : null)}
+          />
+          <Btn
+            t={t("تعديل")}
+            c={C.mut}
+            on={() =>
+              setM({
+                k: "debt",
+                id: dbt.id,
+                init: {
+                  c: dbt.c,
+                  name: cn(dbt),
+                  ph: String(CM[dbt.c]?.ph || ""),
+                  debtor: dbt.debtor,
+                  desc: dbt.desc,
+                  ao: dbt.ao,
+                  di: dbt.di,
+                  due: dbt.due,
+                },
+              })
+            }
+          />
+        </Row>
+        <T onPress={() => setSub({ k: "contact", id: dbt.c })}>
+          <Text
+            style={{
+              fontSize: 20,
+              fontWeight: "700",
+              marginTop: 12,
+              color: C.tx,
+            }}
+          >
+            {cn(dbt)} {dir === "rtl" ? "‹" : "›"}
+          </Text>
+        </T>
+        <M
+          t={`${dbt.debtor ? t("لي عند الزبون") : t("عليّ للزبون")}${dbt.desc ? " · " + dbt.desc : ""}`}
         />
-        <Btn t={t("حذف")} c={R} on={() => delDebt(dbt)} />
-      </Row>
-      <T onPress={() => setSub({ k: "contact", id: dbt.c })}>
-        <Text
-          style={{
-            fontSize: 20,
-            fontWeight: "700",
-            marginTop: 12,
-            color: C.tx,
-          }}
-        >
-          {cn(dbt)} {dir === "rtl" ? "‹" : "›"}
-        </Text>
-      </T>
-      <M
-        t={`${dbt.debtor ? t("لي عند الزبون") : t("عليّ للزبون")}${dbt.desc ? " · " + dbt.desc : ""}`}
-      />
-      <Text
-        style={{
-          fontSize: 26,
-          fontWeight: "700",
-          color: col(sg(dbt)),
-          marginVertical: 6,
-        }}
-      >
-        {show(sg(dbt))}
-      </Text>
-      <Row s={{ marginBottom: 8 }}>
-        <Btn
-          t={t("+ معاملة")}
-          on={() => setM({ k: "tx", p: { d: dbt.id } })}
-          s={{
-            flex: 1,
-            ...(dir === "rtl" ? { marginLeft: 6 } : { marginRight: 6 }),
-          }}
+        <Row>
+          <Text
+            style={{
+              fontSize: 26,
+              fontWeight: "700",
+              color: col(sg(dbt)),
+              marginVertical: 6,
+            }}
+          >
+            {show(sg(dbt))}
+          </Text>
+          {dbt.settled && <M t={t("✔ مسدّد")} />}
+        </Row>
+        <M
+          t={t("الدين: {di}  ·  الاستحقاق: {due}", {
+            di: dbt.di || "-",
+            due: dbt.due || "-",
+          })}
         />
-        <Btn
-          t={t(dbt.settled ? "إعادة فتح" : "إغلاق الدين")}
-          c={dbt.settled ? C.mut : G}
-          on={() => settle(dbt, !dbt.settled)}
-          s={{ flex: 1 }}
-        />
-      </Row>
+      </View>
       <FlatList
+        style={{ flex: 1 }}
         data={S.pays
           .filter((p) => p.d === dbt.id)
           .sort((x, y) => y.dt.localeCompare(x.dt) || y.id - x.id)}
         keyExtractor={(p) => String(p.id)}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}
+        ListEmptyComponent={
+          <M
+            t={t("لا توجد عمليات بعد")}
+            s={{ textAlign: "center", marginTop: 16 }}
+          />
+        }
         renderItem={({ item: p }) => {
           const v = (dbt.debtor ? 1 : -1) * p.a;
           return (
-            <Card on={() => setM({ k: "tx", p })}>
+            <Card on={() => setM({ k: "tx", p })} s={{ padding: 10 }}>
               <Row>
                 <M t={txMeta(p)} s={{ flex: 1 }} />
                 <Text style={{ color: col(v), fontWeight: "700" }}>
@@ -1142,6 +1522,34 @@ function AppContent() {
           );
         }}
       />
+      <View
+        style={{
+          padding: 12,
+          borderTopWidth: 1,
+          borderColor: C.bd,
+          backgroundColor: C.card,
+        }}
+      >
+        <Row>
+          <Btn
+            t={t("+ عملية")}
+            on={() => addPayment(dbt)}
+            s={{ flex: 1, marginHorizontal: 3 }}
+          />
+          <Btn
+            t={t("سداد الدين")}
+            c={G}
+            on={() => settleDebt(dbt)}
+            s={{ flex: 1, marginHorizontal: 3 }}
+          />
+        </Row>
+        <Btn
+          t={t("حذف الدين")}
+          c={R}
+          on={() => delDebt(dbt)}
+          s={{ marginTop: 8 }}
+        />
+      </View>
     </View>
   );
   const cds = ct
@@ -1154,142 +1562,129 @@ function AppContent() {
     : [];
   const contactTotal = cds.reduce((a, d) => a + sg(d), 0);
   const contactDebtCard = (d) => (
-    <View
+    <Card
       key={d.id}
-      style={{
-        backgroundColor: C.card,
-        borderColor: C.bd,
-        borderWidth: 1,
-        borderRadius: 12,
-        padding: 10,
-        marginBottom: 8,
-      }}
+      on={() => setSub({ k: "debt", id: d.id })}
+      s={{ marginBottom: 8 }}
     >
-      <T
-        onPress={() =>
-          setExpanded((e) => ({ ...e, ["debt" + d.id]: !e["debt" + d.id] }))
-        }
-      >
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: "700", color: C.tx }}>
-              {d.desc || t("حساب بدون وصف")}
-            </Text>
-            <M
-              t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${d.di || "-"} · ${d.due || "-"}`}
-            />
-          </View>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: "700", color: C.tx }}>
+            {d.desc || t("حساب بدون وصف")}
+          </Text>
+          <M
+            t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${d.di || "-"} · ${d.due || "-"}`}
+          />
+          {d.settled && <M t={t("✔ مسدّد")} />}
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
           <Text style={{ color: col(sg(d)), fontWeight: "700" }}>
             {show(sg(d))}
           </Text>
-        </Row>
-      </T>
-      {expanded["debt" + d.id] && (
-        <View style={{ marginTop: 8 }}>
-          <FlatList
-            data={S.pays
-              .filter((p) => p.d === d.id)
-              .sort((x, y) => y.dt.localeCompare(x.dt) || y.id - x.id)}
-            keyExtractor={(p) => String(p.id)}
-            renderItem={({ item: p }) => (
-              <Card on={() => setM({ k: "tx", p })} s={{ padding: 10 }}>
-                <Row>
-                  <M t={txMeta(p)} s={{ flex: 1 }} />
-                  <Text
-                    style={{
-                      color: col((d.debtor ? 1 : -1) * p.a),
-                      fontWeight: "700",
-                    }}
-                  >
-                    {show((d.debtor ? 1 : -1) * p.a)}
-                  </Text>
-                </Row>
-              </Card>
-            )}
-          />
-          <Row s={{ marginTop: 6 }}>
-            <Btn
-              t={t("تعديل الحساب")}
-              c={C.mut}
-              on={() => editDebt(d)}
-              s={{
-                flex: 1,
-                padding: 8,
-                ...(dir === "rtl" ? { marginLeft: 4 } : { marginRight: 4 }),
-              }}
-            />
-            <Btn
-              t={t("+ عملية")}
-              on={() => addPayment(d)}
-              s={{ flex: 1, marginHorizontal: 2, padding: 8 }}
-            />
-            <Btn
-              t={t("حذف")}
-              c={R}
-              on={() => delDebt(d)}
-              s={{
-                flex: 1,
-                padding: 8,
-                ...(dir === "rtl" ? { marginRight: 4 } : { marginLeft: 4 }),
-              }}
-            />
-          </Row>
+          <M t={t("اضغط لعرض العمليات")} />
         </View>
-      )}
-    </View>
+      </Row>
+    </Card>
   );
   const Contact = ct && (
-    <View style={{ flex: 1, padding: 16 }}>
-      <Row>
-        <Btn t={t("→ رجوع")} c={C.mut} on={() => setSub(null)} />
+    <View style={{ flex: 1 }}>
+      <View style={{ padding: 16, paddingBottom: 8 }}>
         <Btn
-          t={t("تعديل البيانات")}
+          t={t("→ رجوع")}
           c={C.mut}
-          on={() => setM({ k: "name", c: ct })}
+          on={() => setSub(null)}
+          s={{ alignSelf: "flex-start" }}
         />
-      </Row>
-      <Text
-        style={{ fontSize: 20, fontWeight: "700", marginTop: 12, color: C.tx }}
-      >
-        {ct.n}
-      </Text>
-      <Text style={{ color: C.mut, marginBottom: 8 }}>
-        {ct.ph ? `${t("رقم الهاتف")}: ${ct.ph}` : t("لا يوجد رقم هاتف")}
-      </Text>
-      {!!ct.ph && (
-        <Row s={{ marginBottom: 10, gap: 8 }}>
-          <Btn
-            t={t("واتساب")}
-            c="#25D366"
-            on={() => openWhatsApp(ct.ph)}
-            s={{ flex: 1 }}
-          />
-          <Btn
-            t={t("اتصال")}
-            on={() => callPhone(ct.ph)}
-            s={{ flex: 1 }}
-          />
+        <Text
+          style={{
+            fontSize: 20,
+            fontWeight: "700",
+            marginTop: 12,
+            color: C.tx,
+          }}
+        >
+          {ct.n}
+        </Text>
+        <Text style={{ color: C.mut, marginBottom: 8 }}>
+          {ct.ph ? `${t("رقم الهاتف")}: ${ct.ph}` : t("لا يوجد رقم هاتف")}
+        </Text>
+        {!!ct.ph && (
+          <Row s={{ marginBottom: 10, gap: 8 }}>
+            <Btn
+              t={t("واتساب")}
+              c="#25D366"
+              on={() => openWhatsApp(ct.ph)}
+              s={{ flex: 1 }}
+            />
+            <Btn
+              t={t("اتصال")}
+              on={() => callPhone(ct.ph)}
+              s={{ flex: 1 }}
+            />
+          </Row>
+        )}
+        <Row>
+          <M t={t("إجمالي الحسابات")} />
+          <Text
+            style={{
+              fontSize: 24,
+              fontWeight: "700",
+              color: col(contactTotal),
+            }}
+          >
+            {show(contactTotal)}
+          </Text>
         </Row>
-      )}
-      <Text
-        style={{
-          fontSize: 24,
-          fontWeight: "700",
-          color: col(contactTotal),
-          marginBottom: 10,
-        }}
-      >
-        {show(contactTotal)}
-      </Text>
+      </View>
       <FlatList
+        style={{ flex: 1 }}
         data={cds}
         keyExtractor={(d) => String(d.id)}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}
+        ListEmptyComponent={
+          <M
+            t={t("لا توجد حسابات دين")}
+            s={{ textAlign: "center", marginTop: 16 }}
+          />
+        }
         renderItem={({ item }) => contactDebtCard(item)}
       />
-      <Btn
-        t={t("+ حساب دين جديد لهذا الزبون")}
-        on={() => newDebt(ct.id)}
-      />
+      <View
+        style={{
+          padding: 12,
+          borderTopWidth: 1,
+          borderColor: C.bd,
+          backgroundColor: C.card,
+        }}
+      >
+        <Row>
+          <Btn
+            t={t("+ دين جديد")}
+            on={() => newDebt(ct.id)}
+            s={{ flex: 1, marginHorizontal: 3 }}
+          />
+          <Btn
+            t={t("سداد الدين الكلي")}
+            c={G}
+            on={() => settleContact(ct)}
+            s={{ flex: 1, marginHorizontal: 3 }}
+          />
+        </Row>
+        <Row s={{ marginTop: 8 }}>
+          <Btn
+            t={t("تعديل البيانات")}
+            c={C.mut}
+            on={() => setM({ k: "name", c: ct })}
+            s={{ flex: 1, marginHorizontal: 3 }}
+          />
+          <Btn
+            t={t("حذف الزبون")}
+            c={R}
+            on={() => removeContact(ct, () => setSub(null))}
+            s={{ flex: 1, marginHorizontal: 3 }}
+          />
+        </Row>
+      </View>
     </View>
   );
 
@@ -1483,25 +1878,10 @@ function AppContent() {
             setM(null);
           }}
           onDel={() =>
-            Alert.alert(t("حذف الزبون وكل ديونه؟"), "", [
-              { text: t("إلغاء") },
-              {
-                text: t("حذف"),
-                style: "destructive",
-                onPress: () => {
-                  commit((x) => {
-                    const ids = new Set(
-                      x.debts.filter((d) => d.c === m.c.id).map((d) => d.id),
-                    );
-                    x.contacts = x.contacts.filter((k) => k.id !== m.c.id);
-                    x.debts = x.debts.filter((d) => d.c !== m.c.id);
-                    x.pays = x.pays.filter((q) => !ids.has(q.d));
-                  });
-                  setM(null);
-                  setSub(null);
-                },
-              },
-            ])
+            removeContact(m.c, () => {
+              setM(null);
+              setSub(null);
+            })
           }
           t={t}
           lang={lang}
@@ -1520,6 +1900,10 @@ function AppContent() {
                 );
               else
                 x.pays.push({ id: x.nid++, d: p.d, ...v, ty: v.a > 0 ? 3 : 0 });
+              if (p.d)
+                x.debts = x.debts.map((d) =>
+                  d.id === p.d ? { ...d, settled: false, closed: "" } : d,
+                );
             });
             setM(null);
             if (dup)
@@ -1536,6 +1920,10 @@ function AppContent() {
               ? () => {
                   commit((x) => {
                     x.pays = x.pays.filter((q) => q.id !== p.id);
+                    if (p.d)
+                      x.debts = x.debts.map((d) =>
+                        d.id === p.d ? { ...d, settled: false, closed: "" } : d,
+                      );
                   });
                   setM(null);
                 }
