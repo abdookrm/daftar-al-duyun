@@ -64,6 +64,8 @@ const EN = {
   // Sorting and search
   "الاسم": "Name",
   "التاريخ": "Date",
+  "اختيار التاريخ": "Select date",
+  "تم": "Done",
   "وقت التسجيل: {time}": "Recorded at: {time}",
   "المبلغ": "Amount",
   "ترتيب: {label}": "Sort: {label}",
@@ -79,6 +81,9 @@ const EN = {
   "اليوم": "Today",
   "هذا الأسبوع": "This week",
   "مسدد": "Settled",
+  "مصفرة": "Zero balance",
+  "النشطة": "Active",
+  "المسددة والمصفرة": "Settled & zero",
   "{n} نتيجة": "Results: {n}",
   "مسح الفلاتر": "Clear filters",
   "الإجمالي": "Total",
@@ -87,6 +92,11 @@ const EN = {
   // Customer rows and debts
   "لي: {amount}": "Owed to me: {amount}",
   "عليّ: {amount}": "I owe: {amount}",
+  "الصافي": "Net",
+  "حساب واحد": "1 account",
+  "{n} حسابات": "{n} accounts",
+  "لا توجد حسابات نشطة.": "No active accounts.",
+  "لا توجد حسابات مسددة أو مصفرة.": "No settled or zero accounts.",
   "حساب واحد · اضغط لعرض الحسابات والعمليات":
     "1 account · tap to view accounts and transactions",
   "{n} حسابات · اضغط لعرض الحسابات والعمليات":

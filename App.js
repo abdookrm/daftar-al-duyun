@@ -27,7 +27,7 @@ import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate, listReleases, currentReleaseTag } from "./src/update";
 import { countText, translate, translateError } from "./src/i18n";
 import {
-  buildDailySeries,
+  buildWeekSeries,
   buildMonthSeries,
   buildYearSeries,
   daysUntil,
@@ -116,8 +116,24 @@ const MONTHS_AR_SHORT = [
   "نوف",
   "ديس",
 ];
-const WEEKDAYS_AR = ["أحد", "اثن", "ثلا", "أرب", "خمي", "جمع", "سبت"];
-const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS_AR = [
+  "الأحد",
+  "الاثنين",
+  "الثلاثاء",
+  "الأربعاء",
+  "الخميس",
+  "الجمعة",
+  "السبت",
+];
+const WEEKDAYS_EN = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
 const show = (n) => (n < 0 ? "-" : "") + f(n);
 const col = (n) => (n < 0 ? R : G);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -680,6 +696,225 @@ const Tog = ({ v, set, o }) => {
     </Row>
   );
 };
+const WHEEL_ITEM_HEIGHT = 42;
+const WheelColumn = ({ data, value, onChange, width }) => {
+  const ref = useRef(null);
+  const selectedIndex = Math.max(
+    0,
+    data.findIndex((item) => item.value === value),
+  );
+  const commit = (event) => {
+    const offset = event.nativeEvent.contentOffset.y;
+    const index = Math.max(
+      0,
+      Math.min(data.length - 1, Math.round(offset / WHEEL_ITEM_HEIGHT)),
+    );
+    if (data[index] && data[index].value !== value)
+      onChange(data[index].value);
+  };
+  useEffect(() => {
+    ref.current?.scrollToOffset({
+      offset: selectedIndex * WHEEL_ITEM_HEIGHT,
+      animated: false,
+    });
+  }, [selectedIndex]);
+  return (
+    <View
+      style={{ height: WHEEL_ITEM_HEIGHT * 3, width, overflow: "hidden" }}
+    >
+      <FlatList
+        ref={ref}
+        data={data}
+        keyExtractor={(item) => String(item.value)}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={WHEEL_ITEM_HEIGHT}
+        decelerationRate="fast"
+        nestedScrollEnabled
+        getItemLayout={(_, index) => ({
+          length: WHEEL_ITEM_HEIGHT,
+          offset: WHEEL_ITEM_HEIGHT * index,
+          index,
+        })}
+        initialScrollIndex={selectedIndex}
+        contentContainerStyle={{ paddingVertical: WHEEL_ITEM_HEIGHT }}
+        onMomentumScrollEnd={commit}
+        onScrollEndDrag={commit}
+        renderItem={({ item, index }) => (
+          <View
+            style={{
+              height: WHEEL_ITEM_HEIGHT,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              style={{
+                textAlign: "center",
+                fontSize: index === selectedIndex ? 18 : 16,
+                color: index === selectedIndex ? C.tx : C.mut,
+                fontWeight: index === selectedIndex ? "700" : "400",
+              }}
+            >
+              {item.label}
+            </Text>
+          </View>
+        )}
+      />
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: WHEEL_ITEM_HEIGHT,
+          left: 0,
+          right: 0,
+          height: WHEEL_ITEM_HEIGHT,
+          borderTopWidth: 1,
+          borderBottomWidth: 1,
+          borderColor: "#9aa3af",
+        }}
+      />
+    </View>
+  );
+};
+
+const DatePickerModal = ({ value, onSave, onClose, lang, t }) => {
+  const initial = /^\d{4}-\d{2}-\d{2}$/.test(String(value))
+    ? new Date(`${value}T12:00:00`)
+    : new Date();
+  const [year, setYear] = useState(initial.getFullYear());
+  const [month, setMonth] = useState(initial.getMonth());
+  const [day, setDay] = useState(initial.getDate());
+  const maxDay = new Date(year, month + 1, 0).getDate();
+  useEffect(() => {
+    if (day > maxDay) setDay(maxDay);
+  }, [maxDay, day]);
+  const currentYear = new Date().getFullYear();
+  const years = [];
+  for (let item = 2000; item <= currentYear + 5; item += 1)
+    years.push({ value: item, label: String(item) });
+  if (!years.some((item) => item.value === year))
+    years.push({ value: year, label: String(year) });
+  years.sort((left, right) => left.value - right.value);
+  const months = (lang === "ar" ? MONTHS_AR : MONTHS_EN).map(
+    (label, index) => ({ value: index, label }),
+  );
+  const days = Array.from({ length: maxDay }, (_, index) => ({
+    value: index + 1,
+    label: pad2(index + 1),
+  }));
+  const columnWidth = Math.min(
+    104,
+    Math.max(76, (Dimensions.get("window").width - 120) / 3),
+  );
+  return (
+    <Modal
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#0008",
+          justifyContent: "center",
+          padding: 24,
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: C.card,
+            borderRadius: 18,
+            padding: 18,
+          }}
+        >
+          <Text
+            style={{
+              textAlign: "center",
+              fontSize: 18,
+              fontWeight: "700",
+              color: C.tx,
+              marginBottom: 12,
+            }}
+          >
+            {t("اختيار التاريخ")}
+          </Text>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "center",
+              alignItems: "center",
+            }}
+          >
+            <WheelColumn
+              data={days}
+              value={day}
+              onChange={setDay}
+              width={columnWidth}
+            />
+            <WheelColumn
+              data={months}
+              value={month}
+              onChange={setMonth}
+              width={columnWidth}
+            />
+            <WheelColumn
+              data={years}
+              value={year}
+              onChange={setYear}
+              width={columnWidth}
+            />
+          </View>
+          <M
+            t={`${year}-${pad2(month + 1)}-${pad2(day)}`}
+            s={{ textAlign: "center", marginTop: 10 }}
+          />
+          <Row s={{ marginTop: 12 }}>
+            <Btn
+              t={t("إلغاء")}
+              c={C.mut}
+              on={onClose}
+              s={{ flex: 1, marginHorizontal: 3 }}
+            />
+            <Btn
+              t={t("تم")}
+              on={() => onSave(`${year}-${pad2(month + 1)}-${pad2(day)}`)}
+              s={{ flex: 1, marginHorizontal: 3 }}
+            />
+          </Row>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const DateField = ({ value, onChange, lang, t }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <M t={t("التاريخ")} />
+      <Btn
+        t={value}
+        c={C.mut}
+        on={() => setOpen(true)}
+        s={{ marginVertical: 6 }}
+      />
+      {open && (
+        <DatePickerModal
+          value={value}
+          onClose={() => setOpen(false)}
+          onSave={(next) => {
+            onChange(next);
+            setOpen(false);
+          }}
+          lang={lang}
+          t={t}
+        />
+      )}
+    </>
+  );
+};
+
 const Acts = ({ ok, del, close, t }) => (
   <Row s={{ marginTop: 6 }}>
     <Btn t={t("حفظ")} on={ok} />
@@ -688,7 +923,7 @@ const Acts = ({ ok, del, close, t }) => (
   </Row>
 );
 
-function TxModal({ init, onSave, onDel, onClose, t }) {
+function TxModal({ init, onSave, onDel, onClose, t, lang }) {
   const [k, setK] = useState(init.a > 0 ? 1 : -1),
     [a, setA] = useState(init.a ? String(Math.abs(init.a)) : ""),
     [r, setR] = useState(String(init.r || "")),
@@ -736,11 +971,7 @@ function TxModal({ init, onSave, onDel, onClose, t }) {
         value={r}
         onChangeText={setR}
       />
-      <In
-        placeholder={t("التاريخ YYYY-MM-DD")}
-        value={d}
-        onChangeText={setD}
-      />
+      <DateField value={d} onChange={setD} lang={lang} t={t} />
       <M
         t={t("وقت التسجيل: {time}", {
           time: timeLabel(stampForDate(d, at)),
@@ -934,6 +1165,7 @@ function AppContent() {
     [m, setM] = useState(null),
     [q, setQ] = useState(""),
     [filter, setFilter] = useState("all"),
+    [view, setView] = useState("active"),
     [sort, setSort] = useState("name"),
     [asc, setAsc] = useState(true),
     [about, setAbout] = useState(null);
@@ -1119,6 +1351,15 @@ function AppContent() {
     sg = (d) => (d.debtor ? 1 : -1) * bal(d),
     cn = (d) => String(CM[d.c]?.n || "");
   const allDebts = S ? S.debts : [];
+  const accountCounts = useMemo(() => {
+    const relevant = allDebts.filter(
+      (debt) => dt === "ind" || debt.debtor === (dt === "to" ? 1 : 0),
+    );
+    const settled = relevant.filter(
+      (debt) => debt.settled || Math.abs(bal(debt)) < 0.005,
+    ).length;
+    return { settled, active: relevant.length - settled };
+  }, [S, PB, dt]);
 
   const rows = useMemo(() => {
     if (!S) return [];
@@ -1134,13 +1375,19 @@ function AppContent() {
     const matchesStatus = (d) => {
       const amount = bal(d);
       const open = !d.settled && Math.abs(amount) >= 0.005;
+      const closed = d.settled || !open;
+      if (view === "settled") {
+        if (!closed) return false;
+        if (filter === "settled") return d.settled;
+        if (filter === "zero") return !d.settled && !open;
+        return true;
+      }
+      if (closed) return false;
       const days = daysUntil(d.due);
       if (filter === "overdue") return open && days !== null && days < 0;
       if (filter === "today") return open && days === 0;
       if (filter === "week")
         return open && days !== null && days >= 0 && days <= 7;
-      if (filter === "settled")
-        return d.settled || Math.abs(amount) < 0.005;
       if (filter === "open") return open;
       return true;
     };
@@ -1197,7 +1444,7 @@ function AppContent() {
         return asc ? a.due.localeCompare(b.due) : b.due.localeCompare(a.due);
       });
     return r.sort((a, b) => (asc ? cmp(a, b) : cmp(b, a)));
-  }, [S, PB, dt, filter, q, sort, asc, lang]);
+  }, [S, PB, dt, filter, q, sort, asc, lang, view]);
   const totals = useMemo(() => {
     let to = 0;
     let by = 0;
@@ -1227,10 +1474,13 @@ function AppContent() {
         key: "week",
         title: translate(lang, "هذا الأسبوع"),
         heading: translate(lang, "هذا الأسبوع"),
-        data: buildDailySeries(S.debts, S.pays, 7, now).map((point) => ({
-          ...point,
-          label: weekdays[point.weekday],
-        })),
+        data: (() => {
+          const data = buildWeekSeries(S.debts, S.pays, now).map((point) => ({
+            ...point,
+            label: weekdays[point.weekday],
+          }));
+          return lang === "ar" ? data.reverse() : data;
+        })(),
       },
       {
         key: "month",
@@ -1249,7 +1499,7 @@ function AppContent() {
   const dueAlerts = useMemo(() => {
     const alerts = [];
     for (const debt of allDebts) {
-      if (!debt.due || Math.abs(bal(debt)) < 0.005) continue;
+      if (!debt.due || debt.settled || Math.abs(bal(debt)) < 0.005) continue;
       const days = daysUntil(debt.due);
       if (days !== null)
         alerts.push({ d: debt, days, last: lastActivity[debt.id]?.label || "" });
@@ -1284,6 +1534,15 @@ function AppContent() {
     () => cds.reduce((sum, debt) => sum + sg(debt), 0),
     [cds, PB],
   );
+  const contactSummary = useMemo(() => {
+    let to = 0;
+    let by = 0;
+    for (const debt of cds) {
+      if (debt.debtor) to += bal(debt);
+      else by += bal(debt);
+    }
+    return { to, by };
+  }, [cds, PB]);
   const debtPays = useMemo(
     () =>
       dbt
@@ -1308,6 +1567,7 @@ function AppContent() {
     setDt(k);
     setQ("");
     setFilter("all");
+    setView("active");
     setSub(null);
     setTab("debts");
   };
@@ -1653,14 +1913,24 @@ function AppContent() {
       amt: t("المبلغ"),
       due: t("الاستحقاق"),
     };
-  const filterOptions = [
-    ["all", t("الكل")],
-    ["open", t("غير مسدد")],
-    ["overdue", t("متأخر")],
-    ["today", t("اليوم")],
-    ["week", t("هذا الأسبوع")],
-    ["settled", t("مسدد")],
+  const viewOptions = [
+    ["active", t("النشطة"), accountCounts.active],
+    ["settled", t("المسددة والمصفرة"), accountCounts.settled],
   ];
+  const filterOptions =
+    view === "settled"
+      ? [
+          ["all", t("الكل")],
+          ["settled", t("مسدد")],
+          ["zero", t("مصفرة")],
+        ]
+      : [
+          ["all", t("الكل")],
+          ["open", t("غير مسدد")],
+          ["overdue", t("متأخر")],
+          ["today", t("اليوم")],
+          ["week", t("هذا الأسبوع")],
+        ];
   const addPayment = (d) => setM({ k: "tx", p: { d: d.id } });
   const txMeta = (p) =>
     [txStamp(p), p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
@@ -1669,6 +1939,44 @@ function AppContent() {
   const Debts = (
     <View style={{ flex: 1 }}>
       {Tabs}
+      <Row
+        s={{
+          backgroundColor: C.card,
+          borderBottomWidth: 1,
+          borderColor: C.bd,
+          padding: 8,
+          gap: 6,
+        }}
+      >
+        {viewOptions.map(([key, label, count]) => (
+          <T
+            key={key}
+            onPress={() => {
+              setView(key);
+              setFilter("all");
+              setQ("");
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 9,
+              paddingHorizontal: 8,
+              borderRadius: 9,
+              alignItems: "center",
+              backgroundColor: view === key ? C.soft : "transparent",
+            }}
+          >
+            <Text
+              style={{
+                color: view === key ? C.pri : C.mut,
+                fontWeight: view === key ? "700" : "400",
+                fontSize: 12,
+              }}
+            >
+              {label} · {count}
+            </Text>
+          </T>
+        ))}
+      </Row>
       <View style={{ padding: 12, flex: 1 }}>
         <Row>
           <Btn
@@ -1751,9 +2059,36 @@ function AppContent() {
         <FlatList
           data={rows}
           keyExtractor={(x) => "c" + x.c}
+          ListEmptyComponent={
+            <M
+              t={t(
+                view === "settled"
+                  ? "لا توجد حسابات مسددة أو مصفرة."
+                  : "لا توجد حسابات نشطة.",
+              )}
+              s={{ textAlign: "center", marginTop: 24 }}
+            />
+          }
           renderItem={({ item: x }) => (
             <Card on={() => setSub({ k: "contact", id: x.c })}>
-              <Row>
+              <Row s={{ alignItems: "flex-start" }}>
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: C.soft,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginHorizontal: 6,
+                  }}
+                >
+                  <Text
+                    style={{ fontSize: 18, fontWeight: "700", color: C.pri }}
+                  >
+                    {String(x.name || "?").trim().charAt(0)}
+                  </Text>
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text
                     style={{ fontSize: 16, fontWeight: "700", color: C.tx }}
@@ -1761,26 +2096,45 @@ function AppContent() {
                     {x.name}
                   </Text>
                   {!!x.ph && <M t={x.ph} />}
-                  <Text style={{ color: G }}>
-                    {t("لي: {amount}", { amount: f(x.to) })}
-                  </Text>
-                  <Text style={{ color: R }}>
-                    {t("عليّ: {amount}", { amount: show(-x.by) })}
-                  </Text>
                   <M
                     t={countText(
                       lang,
                       x.debts.length,
-                      "حساب واحد · اضغط لعرض الحسابات والعمليات",
-                      "{n} حسابات · اضغط لعرض الحسابات والعمليات",
+                      "حساب واحد",
+                      "{n} حسابات",
                     )}
                   />
                 </View>
-                <Text
-                  style={{ color: col(x.val), fontWeight: "700", fontSize: 16 }}
-                >
-                  {show(x.val)}
-                </Text>
+                <View style={{ alignItems: "flex-end", marginHorizontal: 6 }}>
+                  <M t={t("الصافي")} />
+                  <Text
+                    style={{
+                      color: col(x.val),
+                      fontWeight: "700",
+                      fontSize: 18,
+                    }}
+                  >
+                    {show(x.val)}
+                  </Text>
+                </View>
+              </Row>
+              <View
+                style={{ height: 1, backgroundColor: C.bd, marginVertical: 8 }}
+              />
+              <Row s={{ justifyContent: "space-between" }}>
+                <View style={{ flex: 1, alignItems: "center" }}>
+                  <M t={t("لي")} />
+                  <Text style={{ color: G, fontWeight: "700", fontSize: 14 }}>
+                    {f(x.to)}
+                  </Text>
+                </View>
+                <View style={{ width: 1, backgroundColor: C.bd }} />
+                <View style={{ flex: 1, alignItems: "center" }}>
+                  <M t={t("عليّ")} />
+                  <Text style={{ color: R, fontWeight: "700", fontSize: 14 }}>
+                    {show(-x.by)}
+                  </Text>
+                </View>
               </Row>
             </Card>
           )}
@@ -1946,7 +2300,11 @@ function AppContent() {
           <M
             t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${d.di || "-"} · ${d.due || "-"}`}
           />
-          {d.settled && <M t={t("✔ مسدّد")} />}
+          {d.settled ? (
+            <M t={t("✔ مسدّد")} />
+          ) : Math.abs(bal(d)) < 0.005 ? (
+            <M t={t("مصفرة")} />
+          ) : null}
         </View>
         <View style={{ alignItems: "flex-end" }}>
           <Text style={{ color: col(sg(d)), fontWeight: "700" }}>
@@ -1966,21 +2324,43 @@ function AppContent() {
           on={() => setSub(null)}
           s={{ alignSelf: "flex-start" }}
         />
-        <Text
-          style={{
-            fontSize: 20,
-            fontWeight: "700",
-            marginTop: 12,
-            color: C.tx,
-          }}
-        >
-          {ct.n}
-        </Text>
-        <Text style={{ color: C.mut, marginBottom: 8 }}>
-          {ct.ph ? `${t("رقم الهاتف")}: ${ct.ph}` : t("لا يوجد رقم هاتف")}
-        </Text>
+        <Row s={{ alignItems: "flex-start", marginTop: 12 }}>
+          <View
+            style={{
+              width: 46,
+              height: 46,
+              borderRadius: 23,
+              backgroundColor: C.soft,
+              alignItems: "center",
+              justifyContent: "center",
+              marginHorizontal: 6,
+            }}
+          >
+            <Text style={{ fontSize: 20, fontWeight: "700", color: C.pri }}>
+              {String(ct.n || "?").trim().charAt(0)}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 20, fontWeight: "700", color: C.tx }}>
+              {ct.n}
+            </Text>
+            <M
+              t={
+                ct.ph ? `${t("رقم الهاتف")}: ${ct.ph}` : t("لا يوجد رقم هاتف")
+              }
+            />
+            <M
+              t={countText(
+                lang,
+                cds.length,
+                "حساب واحد",
+                "{n} حسابات",
+              )}
+            />
+          </View>
+        </Row>
         {!!ct.ph && (
-          <Row s={{ marginBottom: 10, gap: 8 }}>
+          <Row s={{ marginVertical: 10, gap: 8 }}>
             <Btn
               t={t("واتساب")}
               c="#25D366"
@@ -1994,17 +2374,40 @@ function AppContent() {
             />
           </Row>
         )}
-        <Row>
-          <M t={t("إجمالي الحسابات")} />
-          <Text
-            style={{
-              fontSize: 24,
-              fontWeight: "700",
-              color: col(contactTotal),
-            }}
-          >
-            {show(contactTotal)}
-          </Text>
+        <Row
+          s={{
+            backgroundColor: C.soft,
+            borderRadius: 10,
+            paddingVertical: 10,
+            marginBottom: 10,
+          }}
+        >
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <M t={t("لي")} />
+            <Text style={{ color: G, fontWeight: "700", fontSize: 15 }}>
+              {f(contactSummary.to)}
+            </Text>
+          </View>
+          <View style={{ width: 1, backgroundColor: C.bd }} />
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <M t={t("عليّ")} />
+            <Text style={{ color: R, fontWeight: "700", fontSize: 15 }}>
+              {show(-contactSummary.by)}
+            </Text>
+          </View>
+          <View style={{ width: 1, backgroundColor: C.bd }} />
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <M t={t("الصافي")} />
+            <Text
+              style={{
+                color: col(contactTotal),
+                fontWeight: "700",
+                fontSize: 15,
+              }}
+            >
+              {show(contactTotal)}
+            </Text>
+          </View>
         </Row>
       </View>
       <FlatList
@@ -2326,6 +2729,7 @@ function AppContent() {
       {p && (
         <TxModal
           init={p}
+          lang={lang}
           onClose={() => setM(null)}
           onSave={(v) => {
             const dup = v.r && S.pays.find((q) => q.r === v.r && q.id !== p.id);

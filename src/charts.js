@@ -84,6 +84,33 @@ export const buildDailySeries = (debts, pays, days, endDate = new Date()) => {
   return aggregate(debts, pays, points);
 };
 
+
+export const buildWeekSeries = (debts, pays, endDate = new Date()) => {
+  const offset = (endDate.getDay() + 1) % 7;
+  const start = new Date(
+    endDate.getFullYear(),
+    endDate.getMonth(),
+    endDate.getDate() - offset,
+  );
+  const points = [];
+  for (let index = 0; index < 7; index += 1) {
+    const date = new Date(
+      start.getFullYear(),
+      start.getMonth(),
+      start.getDate() + index,
+    );
+    const isFuture = date > endDate;
+    points.push({
+      end: isFuture ? new Date(endDate) : endOfDay(date),
+      date: dateKey(date),
+      label: String(date.getDate()),
+      weekday: date.getDay(),
+      future: isFuture,
+    });
+  }
+  return aggregate(debts, pays, points);
+};
+
 export const buildMonthSeries = (debts, pays, endDate = new Date()) => {
   const year = endDate.getFullYear();
   const month = endDate.getMonth();

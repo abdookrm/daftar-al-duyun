@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   buildDailySeries,
+  buildWeekSeries,
   buildMonthSeries,
   buildYearSeries,
 } from '../src/charts.js';
@@ -26,6 +27,19 @@ test('week has seven daily bars ending today', () => {
   assert.equal(series[4].to, 800);
   assert.equal(series[6].date, '2026-12-07');
   assert.equal(series[6].to, 800);
+});
+
+test('week starts on Saturday and uses seven days', () => {
+  const series = buildWeekSeries(debts, pays, new Date(2026, 11, 7));
+  assert.equal(series.length, 7);
+  assert.equal(series[0].date, '2026-12-05');
+  assert.equal(series[0].weekday, 6);
+  assert.equal(series[2].date, '2026-12-07');
+  assert.equal(series[2].weekday, 1);
+  assert.equal(series[6].date, '2026-12-11');
+  assert.equal(series[6].weekday, 5);
+  assert.equal(series[2].to, 800);
+  assert.equal(series[2].by, 500);
 });
 
 test('month uses the full calendar month', () => {
