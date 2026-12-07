@@ -55,17 +55,17 @@ export async function importDb() {
   try {
     const q = query => step('قراءة الجداول', () => db.getAllAsync(query));
     const tables = new Set((await q("select name from sqlite_master where type='table'")).map(row => String(row.name).toLowerCase()));
-    ['contacts', 'debts', 'payments'].forEach(table => {
-      if (!tables.has(table)) throw new Error('الجدول المطلوب غير موجود في الملف');
-    });
+    if (!tables.has('debts')) throw new Error('الجدول المطلوب غير موجود في الملف');
     const check = await step('فحص سلامة القاعدة', () => db.getFirstAsync('PRAGMA quick_check'));
     if (check && String(check.quick_check || '').toLowerCase() !== 'ok')
       throw new Error('قاعدة البيانات تحتوي تلفًا، ولم يتم استيرادها');
 
-    const contacts = await q('select * from contacts');
+    const contacts = tables.has('contacts') ? await q('select * from contacts') : [];
     const debts = await q('select * from debts');
-    const payments = await q('select * from payments');
+    const payments = tables.has('payments') ? await q('select * from payments') : [];
     const mapped = mapLegacyRows({ contacts, debts, payments });
+    mapped.warnings.missingContactsTable = tables.has('contacts') ? 0 : 1;
+    mapped.warnings.missingPaymentsTable = tables.has('payments') ? 0 : 1;
     return { ...mapped.state, warnings: mapped.warnings };
   } finally {
     await db.closeAsync();

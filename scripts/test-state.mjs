@@ -107,17 +107,81 @@ test('v8 rows map with defaults and warnings', () => {
     ],
   });
   assert.equal(warnings.duplicateContacts, 1);
-  assert.equal(warnings.orphanDebts, 1);
+  assert.equal(warnings.createdContacts, 1);
+  assert.equal(warnings.orphanDebts, 0);
   assert.equal(warnings.orphanPayments, 1);
   assert.equal(warnings.skippedPayments, 1);
   assert.equal(warnings.invalidDates, 1);
-  assert.equal(state.contacts.length, 1);
-  assert.equal(state.debts.length, 2);
+  assert.equal(state.contacts.length, 2);
+  assert.equal(state.debts.length, 3);
   assert.equal(state.debts[0].settled, false);
   assert.equal(state.debts[1].settled, true);
   assert.equal(state.debts[1].closed, '2026-12-02');
   assert.equal(balance(state, state.debts[0].id), 800);
+  assert.equal(state.debts[2].c, state.contacts[1].id);
+  assert.equal(balance(state, state.debts[2].id), 100);
   assert.equal(state.pays[0].ty, 3);
+});
+
+test('v8 rows recover missing contacts, true flags, formatted amounts, and paid balances', () => {
+  const { state, warnings } = mapLegacyRows({
+    contacts: [],
+    debts: [
+      {
+        _id: 7,
+        uuid: 'd7',
+        name: 'خالد',
+        amount_owed: '1,000.50',
+        amount_paid: '200',
+        debtor: 'true',
+        settled: 'false',
+        date_incurred: '2026-12-01',
+      },
+      {
+        _id: 8,
+        uuid: 'd8',
+        name: 'خالد',
+        amount_owed: '500',
+        balance: '0',
+        debtor: 'false',
+        settled: 'true',
+        date_closed: '2026-12-05',
+      },
+    ],
+    payments: [],
+  });
+  assert.equal(warnings.createdContacts, 1);
+  assert.equal(warnings.syntheticPayments, 2);
+  assert.equal(state.contacts.length, 1);
+  assert.equal(state.contacts[0].n, 'خالد');
+  assert.equal(state.debts.length, 2);
+  assert.equal(state.debts[0].debtor, 1);
+  assert.equal(state.debts[1].debtor, 0);
+  assert.equal(state.debts[0].ao, 1000.5);
+  assert.equal(balance(state, state.debts[0].id), 800.5);
+  assert.equal(balance(state, state.debts[1].id), 0);
+  assert.equal(state.debts[1].settled, true);
+});
+
+test('legacy payments can reference a debt numeric row id', () => {
+  const { state } = mapLegacyRows({
+    contacts: [{ _id: 1, contact_uuid: 'c1', name: 'A' }],
+    debts: [
+      {
+        _id: 10,
+        uuid: 'd10',
+        contact_uuid: 'c1',
+        amount_owed: '100',
+        debtor: '1',
+      },
+    ],
+    payments: [
+      { payment_id: 'p10', debt_id_fk: '10', amount: '-40', type: '3' },
+    ],
+  });
+  assert.equal(state.debts.length, 1);
+  assert.equal(state.debts[0].debtor, 1);
+  assert.equal(balance(state, state.debts[0].id), 60);
 });
 
 test('integrity report finds duplicates, orphans, settled balances, and dates', () => {

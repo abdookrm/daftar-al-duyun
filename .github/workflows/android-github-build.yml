@@ -74,7 +74,7 @@ jobs:
             echo "Add Arabic and English notes for every new version before merging it."
             exit 1
           fi
-          VERSION_CODE=$(node -e "const [a,b,c]='${VERSION}'.split('.').map(Number); console.log(a*1000000+b*1000+c+1)")
+          VERSION_CODE=$(node -e "const cfg=require('./app.json').expo; const [a,b,c]='${VERSION}'.split('.').map(Number); const formula=a*1000000+b*1000+c+1; const configured=Number(cfg.android?.versionCode||0); console.log(Math.max(formula, configured))")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
@@ -296,6 +296,11 @@ jobs:
             gh release upload "$RELEASE_VERSION" "${apks[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
+            gh release edit "$RELEASE_VERSION" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$title" \
+              --notes-file "$NOTES_FILE" \
+              "${release_flags[@]}"
           else
             gh release create "$RELEASE_VERSION" "${apks[@]}" \
               --repo "$GITHUB_REPOSITORY" \

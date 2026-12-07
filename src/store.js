@@ -57,7 +57,7 @@ async function writeAtomic(data) {
 export const persist = S => {
   let data;
   try {
-    data = JSON.stringify(normalizeState(S));
+    data = JSON.stringify(S);
   } catch (e) {
     return Promise.reject(e);
   }

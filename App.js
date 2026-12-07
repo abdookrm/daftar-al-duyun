@@ -26,12 +26,17 @@ import { normalizeState, inspectState } from "./src/state";
 import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate, listReleases, currentReleaseTag } from "./src/update";
 import { countText, translate, translateError } from "./src/i18n";
-import { buildDailySeries, buildMonthlySeries, daysUntil } from "./src/charts";
+import {
+  buildDailySeries,
+  buildMonthSeries,
+  buildYearSeries,
+  daysUntil,
+} from "./src/charts";
 import { setupNotifications, syncDueNotifications } from "./src/notifications";
 import * as Contacts from "expo-contacts";
 import Svg, {
   Line as SvgLine,
-  Polyline,
+  Rect,
   Text as SvgText,
 } from "react-native-svg";
 
@@ -93,6 +98,22 @@ const MONTHS_EN = [
   "Nov",
   "Dec",
 ];
+const MONTHS_AR_SHORT = [
+  "ينا",
+  "فبر",
+  "مار",
+  "أبر",
+  "ماي",
+  "يون",
+  "يول",
+  "أغس",
+  "سبت",
+  "أكت",
+  "نوف",
+  "ديس",
+];
+const WEEKDAYS_AR = ["أحد", "اثن", "ثلا", "أرب", "خمي", "جمع", "سبت"];
+const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const show = (n) => (n < 0 ? "-" : "") + f(n);
 const col = (n) => (n < 0 ? R : G);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -343,33 +364,45 @@ const Sheet = ({ children, footer, onClose, scrollRef }) => {
     </Modal>
   );
 };
-const LineChart = ({ data, width, t, height = 176 }) => {
-  const pad = { left: 8, right: 8, top: 12, bottom: 24 };
-  const values = data.flatMap((point) => [point.to, point.by]);
-  const min = Math.min(0, ...values);
-  const max = Math.max(1, ...values);
-  const span = max - min || 1;
-  const x = (index) =>
-    pad.left +
-    (data.length <= 1
-      ? 0
-      : (index / (data.length - 1)) * (width - pad.left - pad.right));
-  const y = (value) =>
-    pad.top +
-    (1 - (value - min) / span) * (height - pad.top - pad.bottom);
-  const points = (key) =>
-    data.map((point, index) => `${x(index)},${y(point[key])}`).join(" ");
-  const labelEvery = data.length > 15 ? 5 : data.length > 10 ? 2 : 1;
+const BarChart = ({ data, width, t, height = 220, heading }) => {
+  const top = heading ? 30 : 12;
+  const bottom = 30;
+  const plotHeight = height - top - bottom;
+  const middle = top + plotHeight / 2;
+  const max = Math.max(
+    1,
+    ...data.flatMap((point) => [Math.abs(point.to), Math.abs(point.by)]),
+  );
+  const step = (width - 16) / Math.max(1, data.length);
+  const barWidth = Math.max(2, Math.min(24, step * 0.58));
+  const x = (index) => 8 + (index + 0.5) * step;
+  const barHeight = (value) =>
+    (Math.abs(Number(value) || 0) / max) * (plotHeight / 2 - 6);
+  const labelSize = data.length > 24 ? 7 : 9;
+  const percentSize = data.length > 12 ? 6 : 8;
   return (
     <View>
+      {!!heading && (
+        <Text
+          style={{
+            textAlign: "center",
+            fontSize: 12,
+            fontWeight: "700",
+            color: C.tx,
+            marginBottom: 4,
+          }}
+        >
+          {heading}
+        </Text>
+      )}
       <Svg width={width} height={height}>
-        {[0, 0.5, 1].map((ratio) => {
-          const lineY = pad.top + ratio * (height - pad.top - pad.bottom);
+        {[0.25, 0.75].map((ratio) => {
+          const lineY = top + ratio * plotHeight;
           return (
             <SvgLine
               key={ratio}
-              x1={pad.left}
-              x2={width - pad.right}
+              x1={8}
+              x2={width - 8}
               y1={lineY}
               y2={lineY}
               stroke={C.bd}
@@ -377,43 +410,73 @@ const LineChart = ({ data, width, t, height = 176 }) => {
             />
           );
         })}
-        {min < 0 && (
-          <SvgLine
-            x1={pad.left}
-            x2={width - pad.right}
-            y1={y(0)}
-            y2={y(0)}
-            stroke={C.mut}
-            strokeWidth={1}
-            strokeDasharray="4 4"
-          />
-        )}
-        <Polyline
-          points={points("to")}
-          fill="none"
-          stroke={G}
-          strokeWidth={2.5}
+        <SvgLine
+          x1={8}
+          x2={width - 8}
+          y1={middle}
+          y2={middle}
+          stroke={C.mut}
+          strokeWidth={1}
         />
-        <Polyline
-          points={points("by")}
-          fill="none"
-          stroke={R}
-          strokeWidth={2.5}
-        />
-        {data.map((point, index) =>
-          index % labelEvery === 0 || index === data.length - 1 ? (
-            <SvgText
-              key={`${point.label}-${index}`}
-              x={x(index)}
-              y={height - 6}
-              fontSize={9}
-              fill={C.mut}
-              textAnchor="middle"
-            >
-              {point.label}
-            </SvgText>
-          ) : null,
-        )}
+        {data.map((point, index) => {
+          const toHeight = barHeight(point.to);
+          const byHeight = barHeight(point.by);
+          return (
+            <React.Fragment key={`${point.label}-${index}`}>
+              {toHeight > 0 && (
+                <Rect
+                  x={x(index) - barWidth / 2}
+                  y={middle - toHeight}
+                  width={barWidth}
+                  height={toHeight}
+                  fill={G}
+                  rx={2}
+                />
+              )}
+              {byHeight > 0 && (
+                <Rect
+                  x={x(index) - barWidth / 2}
+                  y={middle}
+                  width={barWidth}
+                  height={byHeight}
+                  fill={R}
+                  rx={2}
+                />
+              )}
+              {data.length <= 12 && toHeight > 10 && (
+                <SvgText
+                  x={x(index)}
+                  y={Math.max(top + 7, middle - toHeight - 3)}
+                  fontSize={percentSize}
+                  fill={G}
+                  textAnchor="middle"
+                >
+                  {`${point.toPct}%`}
+                </SvgText>
+              )}
+              {data.length <= 12 && byHeight > 10 && (
+                <SvgText
+                  x={x(index)}
+                  y={Math.min(height - bottom - 2, middle + byHeight + 8)}
+                  fontSize={percentSize}
+                  fill={R}
+                  textAnchor="middle"
+                >
+                  {`${point.byPct}%`}
+                </SvgText>
+              )}
+              <SvgText
+                x={x(index)}
+                y={height - 8}
+                fontSize={labelSize}
+                fill={C.mut}
+                textAnchor="middle"
+              >
+                {point.label}
+              </SvgText>
+            </React.Fragment>
+          );
+        })}
       </Svg>
       <Row s={{ justifyContent: "center", marginTop: 4 }}>
         <Row s={{ marginHorizontal: 8 }}>
@@ -421,7 +484,7 @@ const LineChart = ({ data, width, t, height = 176 }) => {
             style={{
               width: 9,
               height: 9,
-              borderRadius: 5,
+              borderRadius: 2,
               backgroundColor: G,
               marginHorizontal: 4,
             }}
@@ -433,7 +496,7 @@ const LineChart = ({ data, width, t, height = 176 }) => {
             style={{
               width: 9,
               height: 9,
-              borderRadius: 5,
+              borderRadius: 2,
               backgroundColor: R,
               marginHorizontal: 4,
             }}
@@ -474,7 +537,12 @@ const ChartPager = ({ pages, width, t }) => {
       >
         {pages.map((item) => (
           <View key={item.key} style={{ width }}>
-            <LineChart data={item.data} width={width} t={t} />
+            <BarChart
+              data={item.data}
+              width={width}
+              t={t}
+              heading={item.heading}
+            />
           </View>
         ))}
       </ScrollView>
@@ -892,28 +960,34 @@ function AppContent() {
     (state.pays || []).forEach((p) => {
       paid[p.d] = (paid[p.d] || 0) + (Number(p.a) || 0);
     });
+    const names = Object.fromEntries(
+      (state.contacts || []).map((contact) => [contact.id, contact.n]),
+    );
     return syncDueNotifications({
       debts: state.debts.filter(
         (d) =>
           !d.settled &&
           Math.abs((Number(d.ao) || 0) + (paid[d.id] || 0)) >= 0.005,
       ),
-      customerName: (id) =>
-        String((state.contacts || []).find((c) => c.id === id)?.n || ""),
+      customerName: (id) => String(names[id] || ""),
       t,
       ask,
     }).catch(() => {});
   };
-  const dueSignature = S
-    ? `${S.debts
-        .map(
-          (d) =>
-            `${d.id}:${d.due || ""}:${d.settled ? 1 : 0}:${d.desc || ""}:${d.ao || 0}:${PB[d.id] || 0}`,
-        )
-        .join("|")}::${S.contacts
-        .map((c) => `${c.id}:${c.n || ""}`)
-        .join("|")}`
-    : "";
+  const dueSignature = useMemo(
+    () =>
+      S
+        ? `${S.debts
+            .map(
+              (d) =>
+                `${d.id}:${d.due || ""}:${d.settled ? 1 : 0}:${d.desc || ""}:${d.ao || 0}:${PB[d.id] || 0}`,
+            )
+            .join("|")}::${S.contacts
+            .map((c) => `${c.id}:${c.n || ""}`)
+            .join("|")}`
+        : "",
+    [S, PB],
+  );
   useEffect(() => {
     setupNotifications();
   }, []);
@@ -928,11 +1002,14 @@ function AppContent() {
   const rows = useMemo(() => {
     if (!S) return [];
     const query = q.trim().toLowerCase();
-    const paymentText = {};
-    (S.pays || []).forEach((p) => {
-      paymentText[p.d] =
-        `${paymentText[p.d] || ""} ${p.r || ""} ${p.n || ""}`;
-    });
+    let paymentText = null;
+    if (query) {
+      paymentText = {};
+      (S.pays || []).forEach((p) => {
+        paymentText[p.d] =
+          `${paymentText[p.d] || ""} ${p.r || ""} ${p.n || ""}`;
+      });
+    }
     const matchesStatus = (d) => {
       const amount = bal(d);
       const open = !d.settled && Math.abs(amount) >= 0.005;
@@ -953,7 +1030,7 @@ function AppContent() {
       if (query) {
         const customerText = `${CM[d.c]?.n || ""} ${CM[d.c]?.ph || ""}`;
         const debtText = `${d.desc || ""} ${bal(d)} ${f(bal(d))} ${
-          paymentText[d.id] || ""
+          paymentText?.[d.id] || ""
         }`;
         const customerHit = customerText.toLowerCase().includes(query);
         const debtHit = debtText.toLowerCase().includes(query);
@@ -1000,6 +1077,100 @@ function AppContent() {
       });
     return r.sort((a, b) => (asc ? cmp(a, b) : cmp(b, a)));
   }, [S, PB, dt, filter, q, sort, asc, lang]);
+  const totals = useMemo(() => {
+    let to = 0;
+    let by = 0;
+    for (const debt of allDebts) {
+      const amount = bal(debt);
+      if (debt.debtor) to += amount;
+      else by += amount;
+    }
+    const tot = to + by;
+    return {
+      to,
+      by,
+      tot,
+      pg: tot > 0 ? Math.round((to / tot) * 100) : 0,
+      mx: Math.max(to, by, 1),
+    };
+  }, [S, PB]);
+  const chartWidth = Math.max(240, Dimensions.get("window").width - 64);
+  const chartPages = useMemo(() => {
+    if (!S) return [];
+    const now = new Date();
+    const weekdays = lang === "ar" ? WEEKDAYS_AR : WEEKDAYS_EN;
+    const months = lang === "ar" ? MONTHS_AR : MONTHS_EN;
+    const shortMonths = lang === "ar" ? MONTHS_AR_SHORT : MONTHS_EN;
+    return [
+      {
+        key: "week",
+        title: translate(lang, "آخر أسبوع"),
+        heading: translate(lang, "آخر أسبوع"),
+        data: buildDailySeries(S.debts, S.pays, 7, now).map((point) => ({
+          ...point,
+          label: weekdays[point.weekday],
+        })),
+      },
+      {
+        key: "month",
+        title: translate(lang, "هذا الشهر"),
+        heading: `${months[now.getMonth()]} ${now.getFullYear()}`,
+        data: buildMonthSeries(S.debts, S.pays, now),
+      },
+      {
+        key: "year",
+        title: translate(lang, "هذه السنة"),
+        heading: String(now.getFullYear()),
+        data: buildYearSeries(S.debts, S.pays, now, shortMonths),
+      },
+    ];
+  }, [S, lang, chartWidth]);
+  const dueAlerts = useMemo(() => {
+    const alerts = [];
+    for (const debt of allDebts) {
+      if (!debt.due || Math.abs(bal(debt)) < 0.005) continue;
+      const days = daysUntil(debt.due);
+      if (days !== null) alerts.push({ d: debt, days });
+    }
+    return alerts.sort((a, b) => a.days - b.days).slice(0, 5);
+  }, [S, PB]);
+  const dbt = useMemo(
+    () =>
+      sub?.k === "debt" && S
+        ? S.debts.find((item) => item.id === sub.id) || null
+        : null,
+    [S, sub],
+  );
+  const ct = useMemo(
+    () => (sub?.k === "contact" && S ? CM[sub.id] || null : null),
+    [S, sub, CM],
+  );
+  const cds = useMemo(
+    () =>
+      ct
+        ? S.debts
+            .filter((debt) => debt.c === ct.id)
+            .sort(
+              (a, b) =>
+                a.settled - b.settled ||
+                (b.di || "").localeCompare(a.di || ""),
+            )
+        : [],
+    [S, ct],
+  );
+  const contactTotal = useMemo(
+    () => cds.reduce((sum, debt) => sum + sg(debt), 0),
+    [cds, PB],
+  );
+  const debtPays = useMemo(
+    () =>
+      dbt
+        ? S.pays
+            .filter((payment) => payment.d === dbt.id)
+            .sort((a, b) => b.dt.localeCompare(a.dt) || b.id - a.id)
+        : [],
+    [S, dbt],
+  );
   if (!S)
     return (
       <View style={{ flex: 1, justifyContent: "center" }}>
@@ -1007,11 +1178,7 @@ function AppContent() {
       </View>
     );
 
-  const to = allDebts.filter((d) => d.debtor).reduce((a, d) => a + bal(d), 0),
-    by = allDebts.filter((d) => !d.debtor).reduce((a, d) => a + bal(d), 0),
-    tot = to + by,
-    pg = tot > 0 ? Math.round((to / tot) * 100) : 0,
-    mx = Math.max(to, by, 1);
+  const { to, by, tot, pg, mx } = totals;
   const go = (k) => {
     setDt(k);
     setQ("");
@@ -1174,38 +1341,6 @@ function AppContent() {
       },
     ]);
 
-  const chartWidth = Math.max(240, Dimensions.get("window").width - 64);
-  const chartPages = S
-    ? [
-        {
-          key: "week",
-          title: t("آخر أسبوع"),
-          data: buildDailySeries(S.debts, S.pays, 7, new Date()),
-        },
-        {
-          key: "month",
-          title: t("آخر شهر"),
-          data: buildDailySeries(S.debts, S.pays, 30, new Date()),
-        },
-        {
-          key: "year",
-          title: t("آخر سنة"),
-          data: buildMonthlySeries(
-            S.debts,
-            S.pays,
-            12,
-            new Date(),
-            lang === "ar" ? MONTHS_AR : MONTHS_EN,
-          ),
-        },
-      ]
-    : [];
-  const dueAlerts = allDebts
-    .filter((d) => d.due && Math.abs(bal(d)) >= 0.005)
-    .map((d) => ({ d, days: daysUntil(d.due) }))
-    .filter((item) => item.days !== null)
-    .sort((a, b) => a.days - b.days)
-    .slice(0, 5);
   const dueText = (days) =>
     days < 0
       ? t("متأخر {n} يوم", { n: Math.abs(days) })
@@ -1315,7 +1450,7 @@ function AppContent() {
             {t("حركة الأرصدة")}
           </Text>
           <M
-            t={t("اسحب يمينًا أو يسارًا لعرض آخر أسبوع وآخر شهر وآخر سنة")}
+            t={t("اسحب يمينًا أو يسارًا لعرض الأسبوع والشهر والسنة")}
             s={{ marginBottom: 6 }}
           />
           {chartPages.length > 0 && (
@@ -1544,8 +1679,6 @@ function AppContent() {
     </View>
   );
 
-  const dbt = sub?.k === "debt" && S.debts.find((x) => x.id === sub.id),
-    ct = sub?.k === "contact" && CM[sub.id];
   const Debt = dbt && (
     <View style={{ flex: 1 }}>
       <View style={{ padding: 16, paddingBottom: 8 }}>
@@ -1613,9 +1746,7 @@ function AppContent() {
       </View>
       <FlatList
         style={{ flex: 1 }}
-        data={S.pays
-          .filter((p) => p.d === dbt.id)
-          .sort((x, y) => y.dt.localeCompare(x.dt) || y.id - x.id)}
+        data={debtPays}
         keyExtractor={(p) => String(p.id)}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}
         ListEmptyComponent={
@@ -1668,15 +1799,6 @@ function AppContent() {
       </View>
     </View>
   );
-  const cds = ct
-    ? S.debts
-        .filter((d) => d.c === ct.id)
-        .sort(
-          (a, b) =>
-            a.settled - b.settled || (b.di || "").localeCompare(a.di || ""),
-        )
-    : [];
-  const contactTotal = cds.reduce((a, d) => a + sg(d), 0);
   const contactDebtCard = (d) => (
     <Card
       key={d.id}
@@ -1820,11 +1942,15 @@ function AppContent() {
     const lines = [
       ["skippedContacts", "جهات اتصال تم تجاهلها: {n}"],
       ["duplicateContacts", "جهات اتصال مكررة: {n}"],
+      ["createdContacts", "جهات اتصال أُنشئت من الديون: {n}"],
       ["orphanDebts", "ديون مرتبطة بزبون مفقود: {n}"],
       ["duplicateDebts", "ديون مكررة: {n}"],
       ["skippedDebts", "ديون تم تجاهلها: {n}"],
       ["orphanPayments", "دفعات مرتبطة بدين مفقود: {n}"],
       ["skippedPayments", "دفعات تم تجاهلها: {n}"],
+      ["syntheticPayments", "دفعات مستنتجة من amount_paid/balance: {n}"],
+      ["missingContactsTable", "جدول جهات الاتصال غير موجود؛ استُخدمت أسماء الديون: {n}"],
+      ["missingPaymentsTable", "جدول الدفعات غير موجود؛ استُخدم amount_paid/balance: {n}"],
       ["invalidDates", "تواريخ غير صالحة: {n}"],
     ]
       .filter(([key]) => Number(warnings[key]) > 0)

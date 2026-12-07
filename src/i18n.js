@@ -38,9 +38,13 @@ const EN = {
   "لي": "Owed to me",
   "عليّ": "I owe",
   "آخر أسبوع": "Last week",
+  "هذا الشهر": "This month",
+  "هذه السنة": "This year",
   "آخر شهر": "Last month",
   "آخر سنة": "Last year",
   "حركة الأرصدة": "Balance movement",
+  "اسحب يمينًا أو يسارًا لعرض الأسبوع والشهر والسنة":
+    "Swipe left or right to view the week, month, and year",
   "اسحب يمينًا أو يسارًا لعرض آخر أسبوع وآخر شهر وآخر سنة":
     "Swipe left or right to view the last week, last month, and last year",
   "تنبيهات الاستحقاق": "Due reminders",
@@ -191,11 +195,19 @@ const EN = {
   "تنبيهات الاستيراد": "Import warnings",
   "جهات اتصال تم تجاهلها: {n}": "Skipped contacts: {n}",
   "جهات اتصال مكررة: {n}": "Duplicate contacts: {n}",
+  "جهات اتصال أُنشئت من الديون: {n}":
+    "Contacts created from debts: {n}",
   "ديون مرتبطة بزبون مفقود: {n}": "Debts linked to a missing customer: {n}",
   "ديون مكررة: {n}": "Duplicate debts: {n}",
   "ديون تم تجاهلها: {n}": "Skipped debts: {n}",
   "دفعات مرتبطة بدين مفقود: {n}": "Payments linked to a missing debt: {n}",
   "دفعات تم تجاهلها: {n}": "Skipped payments: {n}",
+  "دفعات مستنتجة من amount_paid/balance: {n}":
+    "Payments inferred from amount_paid/balance: {n}",
+  "جدول جهات الاتصال غير موجود؛ استُخدمت أسماء الديون: {n}":
+    "Contacts table is missing; debt names were used: {n}",
+  "جدول الدفعات غير موجود؛ استُخدم amount_paid/balance: {n}":
+    "Payments table is missing; amount_paid/balance was used: {n}",
   "تعذّر إنشاء نسخة احتياطية": "Could not create a backup",
   "لم تُستبدل البيانات الحالية. {error}":
     "The current data was not replaced. {error}",

@@ -7,7 +7,19 @@ const num = (value, fallback = 0) => {
 
 const text = (value) => (value == null ? "" : String(value));
 
-const flag = (value) => value === true || value === 1 || value === "1";
+const flag = (value) =>
+  value === true ||
+  value === 1 ||
+  value === "1" ||
+  (typeof value === "string" &&
+    ["true", "yes", "y", "نعم", "مسدد"].includes(value.trim().toLowerCase()));
+
+const isFalse = (value) =>
+  value === false ||
+  value === 0 ||
+  value === "0" ||
+  (typeof value === "string" &&
+    ["false", "no", "n", "لا", "0"].includes(value.trim().toLowerCase()));
 
 const validDate = (value) => {
   if (!value) return true;
@@ -47,11 +59,21 @@ export const migrateLegacy = (input) => {
   const customerIds = input.customers
     .map((customer) => Number(customer?.id))
     .filter((id) => Number.isFinite(id));
-  state.nid = Math.max(1, num(input.nid, 1), ...customerIds.map((id) => id + 1));
+  state.nid = customerIds.reduce(
+    (max, id) => Math.max(max, id + 1),
+    Math.max(1, num(input.nid, 1)),
+  );
   state.ts = num(input.ts);
   state.dirty = flag(input.dirty);
 
   const transactions = Array.isArray(input.tx) ? input.tx : [];
+  const byCustomer = new Map();
+  transactions.forEach((tx) => {
+    const key = String(tx?.c);
+    const list = byCustomer.get(key) || [];
+    list.push(tx);
+    byCustomer.set(key, list);
+  });
   input.customers.forEach((customer) => {
     const source = customer && typeof customer === "object" ? customer : {};
     const customerId = Number.isFinite(Number(source.id))
@@ -64,9 +86,7 @@ export const migrateLegacy = (input) => {
       ph: text(source.ph || source.phone),
     });
 
-    const own = transactions.filter(
-      (tx) => String(tx?.c) === String(source.id),
-    );
+    const own = byCustomer.get(String(source.id)) || [];
     if (!own.length) return;
 
     const total = own.reduce((sum, tx) => sum + num(tx?.a), 0);
@@ -139,7 +159,7 @@ export const normalizeState = (input) => {
       ...source,
       id,
       c: num(source.c),
-      debtor: source.debtor === 0 || source.debtor === "0" ? 0 : 1,
+      debtor: isFalse(source.debtor) ? 0 : 1,
       desc: text(source.desc),
       ao: num(source.ao),
       di: text(source.di),
@@ -185,121 +205,229 @@ export const normalizeState = (input) => {
 };
 
 export const mapLegacyRows = ({ contacts, debts, payments }) => {
+  const clean = (value) => (value == null ? "" : String(value).trim());
+  const numberValue = (value, fallback = 0) => {
+    if (value == null || value === "") return fallback;
+    if (typeof value === "number")
+      return Number.isFinite(value) ? value : fallback;
+    const raw = clean(value);
+    if (!raw) return fallback;
+    const negative = /^\(.*\)$/.test(raw);
+    const parsed = Number.parseFloat(
+      raw.replace(/[^\d.,-]/g, "").replace(/,/g, ""),
+    );
+    if (!Number.isFinite(parsed)) return fallback;
+    return negative ? -Math.abs(parsed) : parsed;
+  };
+  const booleanValue = (value, fallback = false) => {
+    if (value == null || value === "") return fallback;
+    if (typeof value === "boolean") return value;
+    const normalized = clean(value).toLowerCase();
+    return ["1", "true", "yes", "y", "نعم", "مسدد", "paid", "settled"].includes(
+      normalized,
+    );
+  };
   const isoDate = (value) => {
-    if (!value || String(value) === "0") return "";
+    const raw = clean(value);
+    if (!raw || raw === "0") return "";
+    if (/^\d{8}$/.test(raw)) {
+      const formatted = `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
+      const date = new Date(formatted);
+      return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+    }
+    const numeric = Number(raw);
     const date =
-      typeof value === "number" || /^\d+$/.test(String(value))
-        ? new Date(Number(value))
-        : new Date(String(value));
+      Number.isFinite(numeric) && /^-?\d+(?:\.\d+)?$/.test(raw)
+        ? new Date(Math.abs(numeric) < 1e12 ? numeric * 1000 : numeric)
+        : new Date(raw);
     return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
   };
   const system = /system generated|من قبل النظام/i;
-  const map = {};
-  const debtMap = {};
-  const outContacts = [];
-  const outDebts = [];
-  const outPays = [];
+  const nameKey = (value) => clean(value).toLowerCase();
   const warnings = {
     skippedContacts: 0,
     duplicateContacts: 0,
+    createdContacts: 0,
     orphanDebts: 0,
     duplicateDebts: 0,
     skippedDebts: 0,
     orphanPayments: 0,
     skippedPayments: 0,
+    syntheticPayments: 0,
     invalidDates: 0,
   };
   const readDate = (value) => {
-    if (!value) return "";
-    const parsed = isoDate(value);
+    const raw = clean(value);
+    if (!raw || raw === "0") return "";
+    const parsed = isoDate(raw);
     if (!parsed) warnings.invalidDates += 1;
     return parsed;
   };
+  const contactByKey = new Map();
+  const contactByName = new Map();
+  const outContacts = [];
+  const outDebts = [];
+  const outPays = [];
+  const debtMap = new Map();
+  const debtMeta = new Map();
   let nid = 1;
+  let fallbackContactId = null;
 
-  (Array.isArray(contacts) ? contacts : []).forEach((row) => {
+  const addContact = (row, source = "contacts") => {
     const c = row && typeof row === "object" ? row : {};
-    const key = c.contact_uuid || c.u || (c._id != null ? String(c._id) : "");
+    const uuid = clean(c.contact_uuid ?? c.u);
+    const rowId = c._id != null ? clean(c._id) : "";
+    const name = clean(c.name ?? c.n) || "بدون اسم";
+    const phone = clean(c.phone ?? c.ph);
+    const key = uuid || rowId || (source === "debt" ? nameKey(name) : "");
     if (!key) {
       warnings.skippedContacts += 1;
-      return;
+      return null;
     }
-    if (map[key]) {
+    if (contactByKey.has(key)) {
       warnings.duplicateContacts += 1;
-      return;
+      return contactByKey.get(key);
     }
     const id = nid++;
-    map[key] = id;
-    if (c._id != null) map[String(c._id)] = id;
+    contactByKey.set(key, id);
+    if (rowId) contactByKey.set(rowId, id);
+    if (uuid && uuid !== rowId) contactByKey.set(uuid, id);
+    if (!contactByName.has(nameKey(name)))
+      contactByName.set(nameKey(name), id);
+    contactByKey.set(nameKey(name), id);
     outContacts.push({
       id,
-      n: c.name || c.n || "بدون اسم",
-      ph: String(c.phone || c.ph || ""),
-      u: c.contact_uuid || c.u || undefined,
+      n: name,
+      ph: phone,
+      ...(uuid ? { u: uuid } : {}),
     });
-  });
+    if (source === "debt") warnings.createdContacts += 1;
+    return id;
+  };
+
+  (Array.isArray(contacts) ? contacts : []).forEach((row) => addContact(row));
+
+  const resolveContact = (d) => {
+    const keys = [
+      d.contact_uuid,
+      d.contact_uuid_fk,
+      d.contact_id,
+      d.contact,
+      d.c,
+    ]
+      .map(clean)
+      .filter(Boolean);
+    for (const key of keys) {
+      if (contactByKey.has(key)) return contactByKey.get(key);
+    }
+    const name = clean(d.name ?? d.contact_name ?? d.customer_name);
+    if (name && contactByName.has(nameKey(name)))
+      return contactByName.get(nameKey(name));
+    if (name) return addContact({ name }, "debt");
+    if (!fallbackContactId) {
+      fallbackContactId = nid++;
+      outContacts.push({ id: fallbackContactId, n: "بدون اسم", ph: "" });
+      contactByName.set(nameKey("بدون اسم"), fallbackContactId);
+      warnings.createdContacts += 1;
+    }
+    return fallbackContactId;
+  };
 
   (Array.isArray(debts) ? debts : []).forEach((row) => {
     const d = row && typeof row === "object" ? row : {};
-    const contactKey =
-      d.contact_uuid ||
-      d.contact ||
-      (d.contact_uuid_fk != null ? String(d.contact_uuid_fk) : "");
-    const contactId = map[contactKey] || map[String(contactKey)];
-    if (!contactId) {
-      warnings.orphanDebts += 1;
-      return;
-    }
-    const key = d.uuid || (d._id != null ? String(d._id) : "");
+    const uuid = clean(d.uuid);
+    const rowId = d._id != null ? clean(d._id) : "";
+    const key = uuid || rowId;
     if (!key) {
       warnings.skippedDebts += 1;
       return;
     }
-    if (debtMap[key]) {
+    if (debtMap.has(key)) {
       warnings.duplicateDebts += 1;
       return;
     }
+    const contactId = resolveContact(d);
     const id = nid++;
-    debtMap[key] = id;
-    if (d._id != null) debtMap[String(d._id)] = id;
-    const amount = parseFloat(d.amount_owed ?? d.amount ?? d.balance ?? 0);
+    debtMap.set(key, id);
+    if (rowId) debtMap.set(rowId, id);
+    const rawAmount = d.amount_owed ?? d.amount ?? d.ao;
+    const rawBalance = d.balance ?? d.bal;
+    const amount =
+      rawAmount != null ? numberValue(rawAmount) : numberValue(rawBalance);
+    const amountPaid = numberValue(d.amount_paid ?? d.paid);
+    const balanceValue =
+      rawBalance != null ? numberValue(rawBalance, Number.NaN) : Number.NaN;
     outDebts.push({
       id,
-      u: d.uuid || undefined,
+      u: uuid || undefined,
       c: contactId,
-      desc: d.description || d.desc || "",
-      debtor: String(d.debtor ?? "1") === "1" ? 1 : 0,
-      ao: Number.isFinite(amount) ? amount : 0,
-      di: readDate(d.date_incurred || d.di),
-      due: readDate(d.date_due || d.due),
-      settled: String(d.settled ?? "0") === "1",
-      closed: readDate(d.date_closed || d.closed),
+      desc: clean(d.description ?? d.desc),
+      debtor: booleanValue(d.debtor, true) ? 1 : 0,
+      ao: amount,
+      di: readDate(d.date_incurred ?? d.di),
+      due: readDate(d.date_due ?? d.due),
+      settled: booleanValue(d.settled, false),
+      closed: readDate(d.date_closed ?? d.closed),
+    });
+    debtMeta.set(id, {
+      amountPaid,
+      balanceValue,
+      amount,
+      closed: clean(d.date_closed ?? d.closed),
     });
   });
 
+  const paymentCount = new Map();
   (Array.isArray(payments) ? payments : []).forEach((row) => {
     const p = row && typeof row === "object" ? row : {};
-    const debtKey = p.debt_id_fk || p.debt_id || p.d;
-    const debtId = debtMap[debtKey] || debtMap[String(debtKey)];
+    const debtKey =
+      [p.debt_id_fk, p.debt_uuid, p.debt_id, p.debt, p.d]
+        .map(clean)
+        .find(Boolean) || "";
+    const debtId = debtMap.get(debtKey);
     if (!debtId) {
       warnings.orphanPayments += 1;
       return;
     }
-    const amount = parseFloat(p.amount ?? p.a);
+    const amount = numberValue(p.amount ?? p.a);
     if (!Number.isFinite(amount) || amount === 0) {
       warnings.skippedPayments += 1;
       return;
     }
-    const description = p.description || p.n || "";
+    const description = clean(p.description ?? p.n);
+    const type = Number(p.type ?? p.ty);
     outPays.push({
       id: nid++,
       d: debtId,
       a: amount,
-      dt: readDate(p.payment_date || p.dt),
-      r: "",
+      dt: readDate(p.payment_date ?? p.dt),
+      r: clean(p.reference ?? p.r),
       n: system.test(description) ? "" : description,
-      ty: p.type ?? p.ty,
+      ...(Number.isFinite(type) ? { ty: type } : {}),
     });
+    paymentCount.set(debtId, (paymentCount.get(debtId) || 0) + 1);
+  });
+
+  debtMeta.forEach((meta, debtId) => {
+    if (paymentCount.get(debtId)) return;
+    const adjustment =
+      Math.abs(meta.amountPaid) > 0.005
+        ? -Math.abs(meta.amountPaid)
+        : Number.isFinite(meta.balanceValue) &&
+            Math.abs(meta.amount - meta.balanceValue) > 0.005
+          ? meta.balanceValue - meta.amount
+          : 0;
+    if (!adjustment) return;
+    outPays.push({
+      id: nid++,
+      d: debtId,
+      a: adjustment,
+      dt: meta.closed ? isoDate(meta.closed) : "",
+      r: "",
+      n: "سداد الدين",
+      ty: 1,
+    });
+    warnings.syntheticPayments += 1;
   });
 
   return {

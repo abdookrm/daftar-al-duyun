@@ -51,6 +51,12 @@ npx expo export --platform web
 npm run test:state
 ```
 
+لاختبار تجميع المخططات الأسبوعية والشهرية والسنوية:
+
+```bash
+npm run test:charts
+```
+
 ## البناء السحابي والإصدارات
 
 يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.6` و`1.0.7`.
