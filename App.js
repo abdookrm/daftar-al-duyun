@@ -2070,6 +2070,8 @@ function AppContent() {
     setAbout({ loading: true });
     setAbout({ releases: await listReleases() });
   };
+  const importAdapterText = (adapter) =>
+    adapter ? `\n\n${t("محول الاستيراد: {adapter}", { adapter })}` : "";
   const importWarningText = (warnings) => {
     if (!warnings) return "";
     const lines = [
@@ -2084,6 +2086,9 @@ function AppContent() {
       ["syntheticPayments", "دفعات مستنتجة من amount_paid/balance: {n}"],
       ["missingContactsTable", "جدول جهات الاتصال غير موجود؛ استُخدمت أسماء الديون: {n}"],
       ["missingPaymentsTable", "جدول الدفعات غير موجود؛ استُخدم amount_paid/balance: {n}"],
+      ["legacyCustomerTransactions", "معاملات قديمة حُوّلت إلى حسابات: {n}"],
+      ["syntheticDebts", "حسابات أُنشئت من المعاملات القديمة: {n}"],
+      ["skippedTransactions", "معاملات قديمة تم تجاهلها: {n}"],
       ["invalidDates", "تواريخ غير صالحة: {n}"],
     ]
       .filter(([key]) => Number(warnings[key]) > 0)
@@ -2156,7 +2161,9 @@ function AppContent() {
                     d: d.debts.length,
                     p: d.pays.length,
                   },
-                ) + importWarningText(d.warnings),
+                ) +
+                  importAdapterText(d.adapter) +
+                  importWarningText(d.warnings),
                 [
                   { text: t("إلغاء") },
                   {
@@ -2168,7 +2175,7 @@ function AppContent() {
                           previous,
                           "before-import",
                         );
-                        const { warnings, ...imported } = d;
+                        const { warnings, adapter, ...imported } = d;
                         const next = normalizeState({
                           ...imported,
                           settings: previous.settings,

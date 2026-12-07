@@ -212,6 +212,12 @@ const EN = {
     "Contacts table is missing; debt names were used: {n}",
   "جدول الدفعات غير موجود؛ استُخدم amount_paid/balance: {n}":
     "Payments table is missing; amount_paid/balance was used: {n}",
+  "معاملات قديمة حُوّلت إلى حسابات: {n}":
+    "Legacy transactions converted to accounts: {n}",
+  "حسابات أُنشئت من المعاملات القديمة: {n}":
+    "Accounts created from legacy transactions: {n}",
+  "معاملات قديمة تم تجاهلها: {n}": "Skipped legacy transactions: {n}",
+  "محول الاستيراد: {adapter}": "Import adapter: {adapter}",
   "تعذّر إنشاء نسخة احتياطية": "Could not create a backup",
   "لم تُستبدل البيانات الحالية. {error}":
     "The current data was not replaced. {error}",

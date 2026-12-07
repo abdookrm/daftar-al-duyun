@@ -295,10 +295,24 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
 
   const addContact = (row, source = "contacts") => {
     const c = row && typeof row === "object" ? row : {};
-    const uuid = clean(c.contact_uuid ?? c.u);
-    const rowId = c._id != null ? clean(c._id) : "";
-    const name = clean(c.name ?? c.n) || "بدون اسم";
-    const phone = clean(c.phone ?? c.ph);
+    const uuid = clean(
+      c.contact_uuid ??
+        c.customer_uuid ??
+        c.client_uuid ??
+        c.u ??
+        c.uuid,
+    );
+    const rowId =
+      c._id != null ? clean(c._id) : c.id != null ? clean(c.id) : "";
+    const name =
+      clean(
+        c.name ??
+          c.n ??
+          c.full_name ??
+          c.customer_name ??
+          c.contact_name,
+      ) || "بدون اسم";
+    const phone = clean(c.phone ?? c.ph ?? c.mobile ?? c.phone_number);
     const key = uuid || rowId || (source === "debt" ? nameKey(name) : "");
     if (!key) {
       warnings.skippedContacts += 1;
@@ -331,6 +345,10 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     const keys = [
       d.contact_uuid,
       d.contact_uuid_fk,
+      d.customer_uuid,
+      d.customer_id,
+      d.client_uuid,
+      d.client_id,
       d.contact_id,
       d.contact,
       d.c,
@@ -340,7 +358,9 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     for (const key of keys) {
       if (contactByKey.has(key)) return contactByKey.get(key);
     }
-    const name = clean(d.name ?? d.contact_name ?? d.customer_name);
+    const name = clean(
+      d.name ?? d.contact_name ?? d.customer_name ?? d.full_name,
+    );
     if (name && contactByName.has(nameKey(name)))
       return contactByName.get(nameKey(name));
     if (name) return addContact({ name }, "debt");
@@ -355,8 +375,19 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
 
   (Array.isArray(debts) ? debts : []).forEach((row) => {
     const d = row && typeof row === "object" ? row : {};
-    const uuid = clean(d.uuid);
-    const rowId = d._id != null ? clean(d._id) : "";
+    const uuid = clean(
+      d.uuid ?? d.debt_uuid ?? d.account_uuid ?? d.loan_uuid,
+    );
+    const rowId =
+      d._id != null
+        ? clean(d._id)
+        : d.id != null
+          ? clean(d.id)
+          : d.debt_id != null
+            ? clean(d.debt_id)
+            : d.account_id != null
+              ? clean(d.account_id)
+              : "";
     const key = uuid || rowId;
     if (!key) {
       warnings.skippedDebts += 1;
@@ -370,24 +401,26 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     const id = nid++;
     debtMap.set(key, id);
     if (rowId) debtMap.set(rowId, id);
-    const rawAmount = d.amount_owed ?? d.amount ?? d.ao;
-    const rawBalance = d.balance ?? d.bal;
+    const rawAmount = d.amount_owed ?? d.amount ?? d.ao ?? d.value;
+    const rawBalance = d.balance ?? d.bal ?? d.remaining;
     const amount =
       rawAmount != null ? numberValue(rawAmount) : numberValue(rawBalance);
-    const amountPaid = numberValue(d.amount_paid ?? d.paid);
+    const amountPaid = numberValue(
+      d.amount_paid ?? d.paid ?? d.paid_amount,
+    );
     const balanceValue =
       rawBalance != null ? numberValue(rawBalance, Number.NaN) : Number.NaN;
     outDebts.push({
       id,
       u: uuid || undefined,
       c: contactId,
-      desc: clean(d.description ?? d.desc),
-      debtor: booleanValue(d.debtor, true) ? 1 : 0,
+      desc: clean(d.description ?? d.desc ?? d.note ?? d.memo),
+      debtor: booleanValue(d.debtor ?? d.is_debtor, true) ? 1 : 0,
       ao: amount,
-      di: readDate(d.date_incurred ?? d.di),
-      due: readDate(d.date_due ?? d.due),
+      di: readDate(d.date_incurred ?? d.di ?? d.date ?? d.created_at),
+      due: readDate(d.date_due ?? d.due ?? d.due_date),
       settled: booleanValue(d.settled, false),
-      closed: readDate(d.date_closed ?? d.closed),
+      closed: readDate(d.date_closed ?? d.closed ?? d.closed_at),
     });
     debtMeta.set(id, {
       amountPaid,
@@ -401,7 +434,17 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
   (Array.isArray(payments) ? payments : []).forEach((row) => {
     const p = row && typeof row === "object" ? row : {};
     const debtKey =
-      [p.debt_id_fk, p.debt_uuid, p.debt_id, p.debt, p.d]
+      [
+        p.debt_id_fk,
+        p.debt_uuid,
+        p.debt_id,
+        p.debt,
+        p.d,
+        p.account_id,
+        p.account_uuid,
+        p.loan_id,
+        p.loan_uuid,
+      ]
         .map(clean)
         .find(Boolean) || "";
     const debtId = debtMap.get(debtKey);
@@ -409,21 +452,24 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
       warnings.orphanPayments += 1;
       return;
     }
-    const amount = numberValue(p.amount ?? p.a);
+    const amount = numberValue(p.amount ?? p.a ?? p.value);
     if (!Number.isFinite(amount) || amount === 0) {
       warnings.skippedPayments += 1;
       return;
     }
-    const description = clean(p.description ?? p.n);
+    const description = clean(
+      p.description ?? p.n ?? p.note ?? p.memo,
+    );
     const type = Number(p.type ?? p.ty);
-    const paymentDate = p.payment_date ?? p.dt;
+    const paymentDate =
+      p.payment_date ?? p.dt ?? p.date ?? p.created_at ?? p.timestamp;
     outPays.push({
       id: nid++,
       d: debtId,
       a: amount,
       dt: readDate(paymentDate),
       at: isoDateTime(paymentDate),
-      r: clean(p.reference ?? p.r),
+      r: clean(p.reference ?? p.r ?? p.ref),
       n: system.test(description) ? "" : description,
       ...(Number.isFinite(type) ? { ty: type } : {}),
     });

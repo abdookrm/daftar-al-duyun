@@ -10,7 +10,8 @@
     "check": "expo-doctor",
     "export:android": "expo export --platform android",
     "test:state": "node scripts/test-state.mjs",
-    "test:charts": "node scripts/test-charts.mjs"
+    "test:charts": "node scripts/test-charts.mjs",
+    "test:legacy": "node scripts/test-legacy-adapter.mjs"
   },
   "dependencies": {
     "expo": "^58.1.1",

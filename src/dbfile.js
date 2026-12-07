@@ -3,7 +3,8 @@ import * as FS from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DP from 'expo-document-picker';
 import * as Crypto from 'expo-crypto';
-import { normalizeState, mapLegacyRows } from './state';
+import { normalizeState } from './state';
+import { mapLegacyTables, legacyTableNames } from './legacy';
 
 const B64 = FS.EncodingType?.Base64 || 'base64';
 const ms = x => {
@@ -45,7 +46,7 @@ const step = async (name, fn) => {
 };
 
 export async function importDb() {
-  const result = await DP.getDocumentAsync({ type: 'application/octet-stream', copyToCacheDirectory: true });
+  const result = await DP.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
   if (result.canceled) return null;
   const asset = result.assets?.[0];
   if (!asset?.uri) return null;
@@ -54,19 +55,33 @@ export async function importDb() {
   const db = await step('فتح القاعدة', () => SQLite.deserializeDatabaseAsync(bytes));
   try {
     const q = query => step('قراءة الجداول', () => db.getAllAsync(query));
-    const tables = new Set((await q("select name from sqlite_master where type='table'")).map(row => String(row.name).toLowerCase()));
-    if (!tables.has('debts')) throw new Error('الجدول المطلوب غير موجود في الملف');
+    const tableNames = (
+      await q("select name from sqlite_master where type='table'")
+    ).map(row => String(row.name));
+    const knownTables = new Set(
+      Object.values(legacyTableNames).flat().map(name => name.toLowerCase()),
+    );
+    const rows = {};
+    const columns = {};
+    for (const table of tableNames) {
+      const key = table.toLowerCase();
+      if (!knownTables.has(key)) continue;
+      const quoted = `"${table.replace(/"/g, '""')}"`;
+      columns[key] = (
+        await q(`PRAGMA table_info(${quoted})`)
+      ).map(column => String(column.name).toLowerCase());
+      rows[key] = await q(`select * from ${quoted}`);
+    }
     const check = await step('فحص سلامة القاعدة', () => db.getFirstAsync('PRAGMA quick_check'));
     if (check && String(check.quick_check || '').toLowerCase() !== 'ok')
       throw new Error('قاعدة البيانات تحتوي تلفًا، ولم يتم استيرادها');
 
-    const contacts = tables.has('contacts') ? await q('select * from contacts') : [];
-    const debts = await q('select * from debts');
-    const payments = tables.has('payments') ? await q('select * from payments') : [];
-    const mapped = mapLegacyRows({ contacts, debts, payments });
-    mapped.warnings.missingContactsTable = tables.has('contacts') ? 0 : 1;
-    mapped.warnings.missingPaymentsTable = tables.has('payments') ? 0 : 1;
-    return { ...mapped.state, warnings: mapped.warnings };
+    const mapped = mapLegacyTables({ tables: tableNames, rows, columns });
+    if (!mapped)
+      throw new Error(
+        `لم يتعرف المحول على جداول قاعدة البيانات. الجداول الموجودة: ${tableNames.join(', ') || 'لا يوجد'}`,
+      );
+    return { ...mapped.state, warnings: mapped.warnings, adapter: mapped.adapter };
   } finally {
     await db.closeAsync();
   }
