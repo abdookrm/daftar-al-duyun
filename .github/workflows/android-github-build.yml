@@ -205,37 +205,71 @@ jobs:
           test -n "$SDK_PATH"
           printf 'sdk.dir=%s\n' "$SDK_PATH" > android/local.properties
 
-      - name: Build APK with Gradle
+      - name: Build APKs with Gradle
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Rename APK
+      - name: Rename APKs
+        shell: bash
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: cp android/app/build/outputs/apk/release/app-release.apk "daftar-al-duyun-${VERSION}.apk"
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(android/app/build/outputs/apk/release/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "No APK files were produced."
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            name="$(basename "$apk" .apk)"
+            case "$name" in
+              app-release|app-universal-release)
+                abi="universal"
+                ;;
+              app-*-release)
+                abi="${name#app-}"
+                abi="${abi%-release}"
+                ;;
+              *)
+                echo "Unrecognized APK name: $name"
+                exit 1
+                ;;
+            esac
+            out="daftar-al-duyun-${VERSION}-${abi}.apk"
+            cp "$apk" "$out"
+            echo "Created $out ($(du -h "$out" | cut -f1))"
+          done
+          ls -lh daftar-al-duyun-"${VERSION}"-*.apk
 
-      - name: Upload APK artifact
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: daftar-al-duyun-${{ steps.version.outputs.version }}
-          path: daftar-al-duyun-${{ steps.version.outputs.version }}.apk
+          path: daftar-al-duyun-${{ steps.version.outputs.version }}-*.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create GitHub Release and upload APK
+      - name: Create GitHub Release and upload APKs
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
           NOTES_FILE: ${{ steps.version.outputs.notes_file }}
         run: |
           set -euo pipefail
-          APK="daftar-al-duyun-${RELEASE_VERSION}.apk"
+          shopt -s nullglob
+          apks=(daftar-al-duyun-"${RELEASE_VERSION}"-*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "No APK files found for release ${RELEASE_VERSION}."
+            exit 1
+          fi
           if gh release view "$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_VERSION" "$APK" \
+            gh release upload "$RELEASE_VERSION" "${apks[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
           else
-            gh release create "$RELEASE_VERSION" "$APK" \
+            gh release create "$RELEASE_VERSION" "${apks[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "دفتر الديون Android ${RELEASE_VERSION}" \

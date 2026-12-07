@@ -16,7 +16,7 @@
 - تغيير اللغة من الإعدادات بين العربية والإنجليزية.
 - صفحة حول التطبيق تعرض الإصدار الحالي والإصدارات السابقة وسجل تغييراتها.
 - إشعار عند توفر إصدار أحدث على GitHub.
-- بناء APK سحابيًا عبر GitHub Actions، ورفع APK تلقائيًا كـGitHub Release بعد نجاح البناء.
+- بناء APK سحابيًا عبر GitHub Actions لكل معمارية معالج على حدة، ورفع الملفات تلقائيًا كـGitHub Release بعد نجاح البناء.
 
 ## التشغيل المحلي
 
@@ -36,7 +36,7 @@ npx expo export --platform web
 
 ## البناء السحابي والإصدارات
 
-يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.2` و`1.0.3`.
+يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.3` و`1.0.4`.
 
 عند إنشاء إصدار جديد:
 
@@ -46,7 +46,20 @@ npx expo export --platform web
 4. اكتب في الملف تغييرات ذلك الإصدار فقط، بالعربية والإنجليزية.
 5. ادفع التعديلات إلى `main`.
 
-بعد نجاح البناء، ينشئ GitHub Actions Release بنفس رقم الإصدار ويرفق ملف APK وسجل التغييرات.
+بعد نجاح البناء، ينشئ GitHub Actions Release بنفس رقم الإصدار ويرفق ملفات APK وسجل التغييرات.
+
+### ملفات APK حسب المعمارية
+
+يضيف `plugins/withAbiSplits.js` تقسيم ABI إلى `android/app/build.gradle` أثناء `expo prebuild`، فينتج لكل معمارية ملف APK مستقل بدل ملف شامل واحد. يرفع الـworkflow الملفات الأربعة مع كل إصدار:
+
+| الملف | الجهاز المناسب |
+|---|---|
+| `daftar-al-duyun-<version>-arm64-v8a.apk` | معظم هواتف Android الحديثة (2015 وما بعدها) |
+| `daftar-al-duyun-<version>-armeabi-v7a.apk` | الهواتف القديمة ذات المعالج 32-بت |
+| `daftar-al-duyun-<version>-x86_64.apk` | المحاكيات وأجهزة Chromebook الحديثة |
+| `daftar-al-duyun-<version>-x86.apk` | المحاكيات القديمة |
+
+إذا لم تكن متأكدًا من معمارية الجهاز، ابدأ بـ`arm64-v8a`، وإن رفض الجهاز التثبيت جرّب `armeabi-v7a`. لا يُنشأ ملف universal افتراضيًا؛ لإضافته غيّر `universalApk false` إلى `true` في `plugins/withAbiSplits.js`.
 
 ### مفتاح توقيع الإصدارات
 
@@ -85,5 +98,6 @@ base64 -w0 release.keystore
 - `src/update.js`: فحص الإصدارات وقراءة سجل الإصدارات من GitHub.
 - `app.json`: إعدادات Expo ورقم إصدار التطبيق.
 - `assets/`: أيقونة التطبيق `icon.png` والأيقونة التكيفية `adaptive-icon.png`.
+- `plugins/withAbiSplits.js`: إضافة تقسيم APK حسب معمارية المعالج أثناء `expo prebuild`.
 - `.github/workflows/android-github-build.yml`: البناء السحابي ورفع GitHub Release.
 - `release-notes/`: سجل مستقل لكل إصدار.
