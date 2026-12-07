@@ -11,6 +11,11 @@ on:
         required: false
         default: false
         type: boolean
+      release_tag:
+        description: Release tag, for example v7
+        required: false
+        default: v7
+        type: string
       release_notes_ar:
         description: What's new in Arabic
         required: false
@@ -51,7 +56,7 @@ jobs:
 
       - name: Set release tag in the APK
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
-        run: node -e "const fs=require('fs');const p='app.json';const x=JSON.parse(fs.readFileSync(p));x.expo.extra={...(x.expo.extra||{}),releaseTag:'v${{ github.run_number }}'};fs.writeFileSync(p,JSON.stringify(x,null,2)+'\\n')"
+        run: node -e "const fs=require('fs');const p='app.json';const x=JSON.parse(fs.readFileSync(p));x.expo.extra={...(x.expo.extra||{}),releaseTag:'${{ inputs.release_tag }}'};fs.writeFileSync(p,JSON.stringify(x,null,2)+'\\n')"
 
       - name: Start cloud Android build
         id: eas-build
@@ -76,9 +81,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_NOTES_AR: ${{ inputs.release_notes_ar }}
           RELEASE_NOTES_EN: ${{ inputs.release_notes_en }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          TAG="v${{ github.run_number }}"
+          TAG="$RELEASE_TAG"
           cat > release-notes.md <<EOF
           ## ما الجديد
           ${RELEASE_NOTES_AR}
