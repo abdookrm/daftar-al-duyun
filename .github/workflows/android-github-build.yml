@@ -1,0 +1,177 @@
+name: Android GitHub Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish the APK as a GitHub Release
+        required: false
+        default: false
+        type: boolean
+      release_version:
+        description: Semantic Version, for example 0.0.1 or 1.0.0
+        required: false
+        default: 0.0.1
+        type: string
+      release_notes_ar:
+        description: What's new in Arabic
+        required: false
+        default: تحسينات وإصلاحات عامة.
+        type: string
+      release_notes_en:
+        description: What's new in English
+        required: false
+        default: General improvements and fixes.
+        type: string
+
+jobs:
+  build:
+    name: Build Android APK on GitHub
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.1.12297006"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve build version
+        id: version
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="$INPUT_VERSION"
+          else
+            VERSION=$(node -p "require('./app.json').expo.version")
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid Semantic Version: $VERSION"
+            echo "Use a version such as 0.0.1, 0.1.0, or 1.0.0."
+            exit 1
+          fi
+          VERSION_CODE=$(node -e "const [a,b,c]='${VERSION}'.split('.').map(Number); console.log(a*1000000+b*1000+c+1)")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Building version $VERSION (versionCode $VERSION_CODE)"
+
+      - name: Set Android app version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = 'app.json';
+          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
+          config.expo.version = process.env.VERSION;
+          config.expo.android = {
+            ...(config.expo.android || {}),
+            versionCode: Number(process.env.VERSION_CODE),
+          };
+          config.expo.extra = {
+            ...(config.expo.extra || {}),
+            releaseTag: process.env.VERSION,
+          };
+          fs.writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`);
+          NODE
+
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --no-install --non-interactive
+
+      - name: Ensure Android debug signing key
+        run: |
+          set -euo pipefail
+          if [ ! -f android/app/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore android/app/debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Configure Gradle Android SDK path
+        run: |
+          set -euo pipefail
+          SDK_PATH="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$SDK_PATH"
+          printf 'sdk.dir=%s\n' "$SDK_PATH" > android/local.properties
+
+      - name: Build APK with Gradle
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Rename APK
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: cp android/app/build/outputs/apk/release/app-release.apk "daftar-al-duyun-${VERSION}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daftar-al-duyun-${{ steps.version.outputs.version }}
+          path: daftar-al-duyun-${{ steps.version.outputs.version }}.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create GitHub Release and upload APK
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_NOTES_AR: ${{ inputs.release_notes_ar }}
+          RELEASE_NOTES_EN: ${{ inputs.release_notes_en }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<EOF
+          ## ما الجديد
+          ${RELEASE_NOTES_AR}
+
+          ## What's new
+          ${RELEASE_NOTES_EN}
+          EOF
+          gh release create "$RELEASE_VERSION" "daftar-al-duyun-${RELEASE_VERSION}.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "دفتر الديون Android ${RELEASE_VERSION}" \
+            --notes-file release-notes.md
