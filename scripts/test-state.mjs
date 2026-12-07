@@ -240,6 +240,31 @@ test('normalization is idempotent', () => {
   assert.deepEqual(normalizeState(once), once);
 });
 
+test('payment timestamps survive v8 import and normalization', () => {
+  const when = '2026-12-04T14:35:00.000Z';
+  const stamp = String(new Date(when).getTime());
+  const { state } = mapLegacyRows({
+    contacts: [{ _id: 1, contact_uuid: 'c1', name: 'A' }],
+    debts: [
+      {
+        _id: 10,
+        uuid: 'd10',
+        contact_uuid: 'c1',
+        amount_owed: '100',
+        debtor: '1',
+      },
+    ],
+    payments: [
+      { payment_id: 'p10', debt_id_fk: 'd10', payment_date: stamp, amount: '-40' },
+    ],
+  });
+  assert.equal(state.pays[0].dt, new Date(when).toISOString().slice(0, 10));
+  assert.equal(state.pays[0].at, when);
+  const normalized = normalizeState(state);
+  assert.equal(normalized.pays[0].at, when);
+  assert.equal(normalized.pays[0].dt, state.pays[0].dt);
+});
+
 let failed = 0;
 for (const { name, fn } of tests) {
   try {

@@ -35,8 +35,11 @@ import {
 import { setupNotifications, syncDueNotifications } from "./src/notifications";
 import * as Contacts from "expo-contacts";
 import Svg, {
+  Defs,
+  LinearGradient,
   Line as SvgLine,
   Rect,
+  Stop,
   Text as SvgText,
 } from "react-native-svg";
 
@@ -66,6 +69,7 @@ const G = "#15803d",
     bd: "#e3e6eb",
     tx: "#1c2430",
     mut: "#6b7686",
+    soft: "#eef1f5",
     pri: "#1e4fa3",
   };
 const f = (n) =>
@@ -117,6 +121,37 @@ const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const show = (n) => (n < 0 ? "-" : "") + f(n);
 const col = (n) => (n < 0 ? R : G);
 const today = () => new Date().toISOString().slice(0, 10);
+const nowIso = () => new Date().toISOString();
+const pad2 = (value) => String(value).padStart(2, "0");
+const localDateKey = (date = new Date()) =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+const timeLabel = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+};
+const stampForDate = (date, source) => {
+  const base = source ? new Date(source) : new Date();
+  const safe = Number.isNaN(base.getTime()) ? new Date() : base;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ""));
+  if (!match) return safe.toISOString();
+  const [, year, month, day] = match.map(Number);
+  const local = new Date(
+    year,
+    month - 1,
+    day,
+    safe.getHours(),
+    safe.getMinutes(),
+    safe.getSeconds(),
+    safe.getMilliseconds(),
+  );
+  return Number.isNaN(local.getTime()) ? safe.toISOString() : local.toISOString();
+};
+const txStamp = (payment) =>
+  [payment.dt, payment.at ? timeLabel(payment.at) : ""]
+    .filter(Boolean)
+    .join(" · ");
 const westernDigits = (value) =>
   String(value || "")
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
@@ -364,9 +399,9 @@ const Sheet = ({ children, footer, onClose, scrollRef }) => {
     </Modal>
   );
 };
-const BarChart = ({ data, width, t, height = 220, heading }) => {
-  const top = heading ? 30 : 12;
-  const bottom = 30;
+const BarChart = ({ data, width, t, height = 240, heading }) => {
+  const top = heading ? 34 : 18;
+  const bottom = 34;
   const plotHeight = height - top - bottom;
   const middle = top + plotHeight / 2;
   const max = Math.max(
@@ -374,12 +409,24 @@ const BarChart = ({ data, width, t, height = 220, heading }) => {
     ...data.flatMap((point) => [Math.abs(point.to), Math.abs(point.by)]),
   );
   const step = (width - 16) / Math.max(1, data.length);
-  const barWidth = Math.max(2, Math.min(24, step * 0.58));
+  const barWidth = Math.max(3, Math.min(26, step * 0.6));
   const x = (index) => 8 + (index + 0.5) * step;
-  const barHeight = (value) =>
-    (Math.abs(Number(value) || 0) / max) * (plotHeight / 2 - 6);
-  const labelSize = data.length > 24 ? 7 : 9;
+  const barHeight = (value) => {
+    const valueHeight = (Math.abs(Number(value) || 0) / max) * (plotHeight / 2 - 8);
+    return valueHeight > 0 ? Math.max(2, valueHeight) : 0;
+  };
+  const labelSize = data.length > 24 ? 6.5 : 9;
   const percentSize = data.length > 12 ? 6 : 8;
+  const now = new Date();
+  const currentDate = localDateKey(now);
+  const showPercent = data.length <= 12;
+  const isCurrent = (point) =>
+    data.length === 12
+      ? point.month === now.getMonth() && point.year === now.getFullYear()
+      : point.date === currentDate;
+  const gradientKey = `${data.length}-${Math.round(max)}`;
+  const toFill = `toFill-${gradientKey}`;
+  const byFill = `byFill-${gradientKey}`;
   return (
     <View>
       {!!heading && (
@@ -395,90 +442,7 @@ const BarChart = ({ data, width, t, height = 220, heading }) => {
           {heading}
         </Text>
       )}
-      <Svg width={width} height={height}>
-        {[0.25, 0.75].map((ratio) => {
-          const lineY = top + ratio * plotHeight;
-          return (
-            <SvgLine
-              key={ratio}
-              x1={8}
-              x2={width - 8}
-              y1={lineY}
-              y2={lineY}
-              stroke={C.bd}
-              strokeWidth={1}
-            />
-          );
-        })}
-        <SvgLine
-          x1={8}
-          x2={width - 8}
-          y1={middle}
-          y2={middle}
-          stroke={C.mut}
-          strokeWidth={1}
-        />
-        {data.map((point, index) => {
-          const toHeight = barHeight(point.to);
-          const byHeight = barHeight(point.by);
-          return (
-            <React.Fragment key={`${point.label}-${index}`}>
-              {toHeight > 0 && (
-                <Rect
-                  x={x(index) - barWidth / 2}
-                  y={middle - toHeight}
-                  width={barWidth}
-                  height={toHeight}
-                  fill={G}
-                  rx={2}
-                />
-              )}
-              {byHeight > 0 && (
-                <Rect
-                  x={x(index) - barWidth / 2}
-                  y={middle}
-                  width={barWidth}
-                  height={byHeight}
-                  fill={R}
-                  rx={2}
-                />
-              )}
-              {data.length <= 12 && toHeight > 10 && (
-                <SvgText
-                  x={x(index)}
-                  y={Math.max(top + 7, middle - toHeight - 3)}
-                  fontSize={percentSize}
-                  fill={G}
-                  textAnchor="middle"
-                >
-                  {`${point.toPct}%`}
-                </SvgText>
-              )}
-              {data.length <= 12 && byHeight > 10 && (
-                <SvgText
-                  x={x(index)}
-                  y={Math.min(height - bottom - 2, middle + byHeight + 8)}
-                  fontSize={percentSize}
-                  fill={R}
-                  textAnchor="middle"
-                >
-                  {`${point.byPct}%`}
-                </SvgText>
-              )}
-              <SvgText
-                x={x(index)}
-                y={height - 8}
-                fontSize={labelSize}
-                fill={C.mut}
-                textAnchor="middle"
-              >
-                {point.label}
-              </SvgText>
-            </React.Fragment>
-          );
-        })}
-      </Svg>
-      <Row s={{ justifyContent: "center", marginTop: 4 }}>
+      <Row s={{ justifyContent: "center", marginBottom: 2 }}>
         <Row s={{ marginHorizontal: 8 }}>
           <View
             style={{
@@ -504,6 +468,133 @@ const BarChart = ({ data, width, t, height = 220, heading }) => {
           <M t={t("مطلوب مني")} />
         </Row>
       </Row>
+      <Svg width={width} height={height}>
+        <Defs>
+          <LinearGradient id={toFill} x1="0" y1="1" x2="0" y2="0">
+            <Stop offset="0" stopColor={G} stopOpacity="0.55" />
+            <Stop offset="1" stopColor={G} stopOpacity="1" />
+          </LinearGradient>
+          <LinearGradient id={byFill} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={R} stopOpacity="0.55" />
+            <Stop offset="1" stopColor={R} stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        {data.map((point, index) =>
+          isCurrent(point) ? (
+            <Rect
+              key={`today-${point.label}-${index}`}
+              x={x(index) - step / 2}
+              y={top}
+              width={step}
+              height={plotHeight}
+              fill={C.soft}
+            />
+          ) : null,
+        )}
+        {[0.25, 0.75].map((ratio) => {
+          const lineY = top + ratio * plotHeight;
+          return (
+            <SvgLine
+              key={ratio}
+              x1={8}
+              x2={width - 8}
+              y1={lineY}
+              y2={lineY}
+              stroke={C.bd}
+              strokeWidth={1}
+              strokeDasharray="3 4"
+            />
+          );
+        })}
+        <SvgLine
+          x1={8}
+          x2={width - 8}
+          y1={middle}
+          y2={middle}
+          stroke={C.mut}
+          strokeWidth={1.5}
+        />
+        {data.map((point, index) => {
+          const toHeight = barHeight(point.to);
+          const byHeight = barHeight(point.by);
+          return (
+            <React.Fragment key={`${point.label}-${index}`}>
+              {toHeight > 0 && (
+                <Rect
+                  x={x(index) - barWidth / 2}
+                  y={middle - toHeight}
+                  width={barWidth}
+                  height={toHeight}
+                  fill={`url(#${toFill})`}
+                  rx={3}
+                />
+              )}
+              {byHeight > 0 && (
+                <Rect
+                  x={x(index) - barWidth / 2}
+                  y={middle}
+                  width={barWidth}
+                  height={byHeight}
+                  fill={`url(#${byFill})`}
+                  rx={3}
+                />
+              )}
+              {showPercent && toHeight > 10 && (
+                <SvgText
+                  x={x(index)}
+                  y={Math.max(top + 7, middle - toHeight - 4)}
+                  fontSize={percentSize}
+                  fill={G}
+                  fontWeight="700"
+                  textAnchor="middle"
+                >
+                  {`${point.toPct}%`}
+                </SvgText>
+              )}
+              {showPercent && byHeight > 10 && (
+                <SvgText
+                  x={x(index)}
+                  y={Math.min(height - bottom - 2, middle + byHeight + 9)}
+                  fontSize={percentSize}
+                  fill={R}
+                  fontWeight="700"
+                  textAnchor="middle"
+                >
+                  {`${point.byPct}%`}
+                </SvgText>
+              )}
+              <SvgText
+                x={x(index)}
+                y={height - 8}
+                fontSize={labelSize}
+                fill={isCurrent(point) ? C.tx : C.mut}
+                fontWeight={isCurrent(point) ? "700" : "400"}
+                textAnchor="middle"
+              >
+                {point.label}
+              </SvgText>
+            </React.Fragment>
+          );
+        })}
+        <SvgText
+          x={8}
+          y={top - 5}
+          fontSize={8}
+          fill={C.mut}
+          textAnchor="start"
+        >
+          {f(max)}
+        </SvgText>
+        <SvgText
+          x={width - 8}
+          y={middle - 4}
+          fontSize={8}
+          fill={C.mut}
+          textAnchor="end"
+        >
+          0
+        </SvgText>
+      </Svg>
     </View>
   );
 };
@@ -602,6 +693,7 @@ function TxModal({ init, onSave, onDel, onClose, t }) {
     [a, setA] = useState(init.a ? String(Math.abs(init.a)) : ""),
     [r, setR] = useState(String(init.r || "")),
     [d, setD] = useState(String(init.dt || today())),
+    [at] = useState(String(init.at || nowIso())),
     [n, setN] = useState(String(init.n || ""));
   return (
     <Sheet
@@ -611,7 +703,13 @@ function TxModal({ init, onSave, onDel, onClose, t }) {
           ok={() => {
             const v = parseFloat(a);
             if (!v) return;
-            onSave({ a: k * v, r: r.trim(), dt: d, n: n.trim() });
+            onSave({
+              a: k * v,
+              r: r.trim(),
+              dt: d,
+              at: stampForDate(d, at),
+              n: n.trim(),
+            });
           }}
           del={onDel}
           close={onClose}
@@ -642,6 +740,12 @@ function TxModal({ init, onSave, onDel, onClose, t }) {
         placeholder={t("التاريخ YYYY-MM-DD")}
         value={d}
         onChangeText={setD}
+      />
+      <M
+        t={t("وقت التسجيل: {time}", {
+          time: timeLabel(stampForDate(d, at)),
+        })}
+        s={{ marginTop: -2, marginBottom: 8 }}
       />
       <In placeholder={t("ملاحظة")} value={n} onChangeText={setN} />
     </Sheet>
@@ -1104,8 +1208,8 @@ function AppContent() {
     return [
       {
         key: "week",
-        title: translate(lang, "آخر أسبوع"),
-        heading: translate(lang, "آخر أسبوع"),
+        title: translate(lang, "هذا الأسبوع"),
+        heading: translate(lang, "هذا الأسبوع"),
         data: buildDailySeries(S.debts, S.pays, 7, now).map((point) => ({
           ...point,
           label: weekdays[point.weekday],
@@ -1167,7 +1271,10 @@ function AppContent() {
       dbt
         ? S.pays
             .filter((payment) => payment.d === dbt.id)
-            .sort((a, b) => b.dt.localeCompare(a.dt) || b.id - a.id)
+            .sort(
+              (a, b) =>
+                (b.at || b.dt).localeCompare(a.at || a.dt) || b.id - a.id,
+            )
         : [],
     [S, dbt],
   );
@@ -1245,6 +1352,7 @@ function AppContent() {
                 d: d.id,
                 a: -b,
                 dt: today(),
+                at: nowIso(),
                 r: "",
                 n: "سداد الدين",
                 ty: 1,
@@ -1289,6 +1397,7 @@ function AppContent() {
                   d: d.id,
                   a: -b,
                   dt: today(),
+                  at: nowIso(),
                   r: "",
                   n: "سداد الدين",
                   ty: 1,
@@ -1530,7 +1639,7 @@ function AppContent() {
   ];
   const addPayment = (d) => setM({ k: "tx", p: { d: d.id } });
   const txMeta = (p) =>
-    [p.dt, p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
+    [txStamp(p), p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
       .filter(Boolean)
       .join(" · ");
   const Debts = (
@@ -2207,7 +2316,7 @@ function AppContent() {
                 t("⚠️ رقم العملية مكرر"),
                 t("الرقم {r} مسجل سابقاً بتاريخ {dt}", {
                   r: v.r,
-                  dt: dup.dt,
+                  dt: txStamp(dup),
                 }),
               );
           }}

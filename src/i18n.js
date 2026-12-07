@@ -61,6 +61,7 @@ const EN = {
   // Sorting and search
   "الاسم": "Name",
   "التاريخ": "Date",
+  "وقت التسجيل: {time}": "Recorded at: {time}",
   "المبلغ": "Amount",
   "ترتيب: {label}": "Sort: {label}",
   "تصاعدي ↑": "Ascending ↑",

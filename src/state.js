@@ -109,6 +109,7 @@ export const migrateLegacy = (input) => {
         d: debtId,
         a: amount,
         dt: text(tx?.d),
+        at: text(tx?.at),
         r: text(tx?.r),
         n: text(tx?.n),
         ty: amount > 0 ? 3 : 0,
@@ -182,6 +183,7 @@ export const normalizeState = (input) => {
       d: num(source.d),
       a: num(source.a),
       dt: text(source.dt),
+      at: text(source.at),
       r: text(source.r),
       n: text(source.n),
       ...(Number.isFinite(type) ? { ty: type } : {}),
@@ -241,6 +243,24 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
         ? new Date(Math.abs(numeric) < 1e12 ? numeric * 1000 : numeric)
         : new Date(raw);
     return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+  };
+  const isoDateTime = (value) => {
+    const raw = clean(value);
+    if (!raw || raw === "0") return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return "";
+    if (/^\d{8}$/.test(raw)) return "";
+    const numeric = Number(raw);
+    const date =
+      Number.isFinite(numeric) && /^-?\d+(?:\.\d+)?$/.test(raw)
+        ? new Date(Math.abs(numeric) < 1e12 ? numeric * 1000 : numeric)
+        : new Date(raw);
+    if (Number.isNaN(date.getTime())) return "";
+    const hasTime =
+      date.getHours() ||
+      date.getMinutes() ||
+      date.getSeconds() ||
+      date.getMilliseconds();
+    return hasTime ? date.toISOString() : "";
   };
   const system = /system generated|من قبل النظام/i;
   const nameKey = (value) => clean(value).toLowerCase();
@@ -396,11 +416,13 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     }
     const description = clean(p.description ?? p.n);
     const type = Number(p.type ?? p.ty);
+    const paymentDate = p.payment_date ?? p.dt;
     outPays.push({
       id: nid++,
       d: debtId,
       a: amount,
-      dt: readDate(p.payment_date ?? p.dt),
+      dt: readDate(paymentDate),
+      at: isoDateTime(paymentDate),
       r: clean(p.reference ?? p.r),
       n: system.test(description) ? "" : description,
       ...(Number.isFinite(type) ? { ty: type } : {}),
@@ -423,6 +445,7 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
       d: debtId,
       a: adjustment,
       dt: meta.closed ? isoDate(meta.closed) : "",
+      at: meta.closed ? isoDateTime(meta.closed) : "",
       r: "",
       n: "سداد الدين",
       ty: 1,

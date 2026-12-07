@@ -111,7 +111,7 @@ export async function exportDb(input, dialogTitle = 'تصدير قاعدة بي�
         );
       }
       for (const payment of state.pays) {
-        if (debtUuids[payment.d]) await db.runAsync('INSERT INTO payments VALUES(?,?,?,?,?,?)', [id(), debtUuids[payment.d], ms(payment.dt) || String(Date.now()), String(payment.a), payment.n || payment.r || '', String(payment.ty ?? (payment.a > 0 ? 3 : 0))]);
+        if (debtUuids[payment.d]) await db.runAsync('INSERT INTO payments VALUES(?,?,?,?,?,?)', [id(), debtUuids[payment.d], ms(payment.at || payment.dt) || String(Date.now()), String(payment.a), payment.n || payment.r || '', String(payment.ty ?? (payment.a > 0 ? 3 : 0))]);
       }
       for (const contact of state.contacts) {
         const pivot = pivots[contact.id];

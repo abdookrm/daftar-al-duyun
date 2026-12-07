@@ -280,10 +280,10 @@ jobs:
             echo "No APK files found for release ${RELEASE_VERSION}."
             exit 1
           fi
-          release_flags=()
+          release_flags=(--prerelease=false --latest)
           title="دفتر الديون Android ${RELEASE_VERSION}"
           if [ "${PRERELEASE:-false}" = "true" ]; then
-            release_flags+=(--prerelease)
+            release_flags=(--prerelease --latest=false)
             title="${title} Beta"
             {
               printf '%s\n\n' '> ⚠️ **Beta release:** Back up your data before installing. This build is for testing and may contain bugs.'
