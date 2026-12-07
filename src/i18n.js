@@ -1,0 +1,196 @@
+const EN = {
+  // Shared
+  "حفظ": "Save",
+  "حذف": "Delete",
+  "إلغاء": "Cancel",
+  "تعديل": "Edit",
+  "إغلاق": "Close",
+  "→ رجوع": "← Back",
+  "جارٍ التحميل…": "Loading…",
+  "خطأ": "Error",
+
+  // App load and save errors
+  "تعذّر حفظ البيانات": "Could not save data",
+  "لم يُحفظ آخر تعديل على الجهاز. تحقق من المساحة المتاحة ثم أعد المحاولة.":
+    "The last change was not saved on this device. Check available storage and try again.",
+  "تم استرجاع نسخة احتياطية": "Backup restored",
+  "تعذّر قراءة ملف البيانات الأساسي، وتم فتح آخر نسخة احتياطية سليمة.":
+    "The main data file could not be read. The last healthy backup was opened.",
+  "تعذّر قراءة البيانات": "Could not read data",
+  "ملف البيانات تالف ولا توجد نسخة احتياطية سليمة. سيُحفظ الملف التالف باسم data.corrupt قبل أي كتابة جديدة.":
+    "The data file is corrupt and no healthy backup exists. The corrupt file will be saved as data.corrupt before any new write.",
+
+  // Update prompt
+  "يتوفر إصدار جديد {tag}": "New version available: {tag}",
+  "هل تريد فتح صفحة التحميل؟": "Do you want to open the download page?",
+  "لاحقًا": "Later",
+  "فتح": "Open",
+
+  // Home
+  "ملخص الديون": "Debt summary",
+  "الرصيد": "Balance",
+  "مطلوب من الزبائن": "Owed to me",
+  "مطلوب مني": "I owe",
+  "عرض الديون حسب:": "View debts by:",
+  "لي (مطلوب من الزبائن)": "Owed to me",
+  "عليّ (مطلوب مني)": "I owe",
+  "الأفراد": "People",
+  "لي": "Owed to me",
+  "عليّ": "I owe",
+
+  // Sorting and search
+  "الاسم": "Name",
+  "التاريخ": "Date",
+  "المبلغ": "Amount",
+  "ترتيب: {label}": "Sort: {label}",
+  "تصاعدي ↑": "Ascending ↑",
+  "تنازلي ↓": "Descending ↓",
+  "بحث بالاسم": "Search by name",
+  "الإجمالي": "Total",
+  "+ دين جديد": "+ New debt",
+
+  // Customer rows and debts
+  "لي: {amount}": "Owed to me: {amount}",
+  "عليّ: {amount}": "I owe: {amount}",
+  "حساب واحد · اضغط لعرض الحسابات والعمليات":
+    "1 account · tap to view accounts and transactions",
+  "{n} حسابات · اضغط لعرض الحسابات والعمليات":
+    "{n} accounts · tap to view accounts and transactions",
+  "الدين: {di}  ·  الاستحقاق: {due}": "Debt: {di}  ·  Due: {due}",
+  "✔ مسدّد": "✔ Settled",
+  "لي عند الزبون": "Customer owes me",
+  "عليّ للزبون": "I owe the customer",
+  "+ معاملة": "+ Transaction",
+  "إعادة فتح": "Reopen",
+  "إغلاق الدين": "Settle debt",
+  "حساب بدون وصف": "Account without description",
+  "تعديل الحساب": "Edit account",
+  "+ عملية": "+ Transaction",
+  "رقم {r}": "No. {r}",
+  "حذف هذا الدين وكل معاملاته؟": "Delete this debt and all its transactions?",
+  "حذف الزبون وكل ديونه؟": "Delete the customer and all their debts?",
+
+  // Transaction modal
+  "دفعة (تُنقص الدين)": "Payment (reduces debt)",
+  "زيادة (تُضاف للدين)": "Increase (adds to debt)",
+  "رقم العملية (اختياري)": "Transaction number (optional)",
+  "التاريخ YYYY-MM-DD": "Date YYYY-MM-DD",
+  "ملاحظة": "Note",
+  "⚠️ رقم العملية مكرر": "⚠️ Duplicate transaction number",
+  "الرقم {r} مسجل سابقاً بتاريخ {dt}": "Number {r} was already recorded on {dt}",
+
+  // Customer and debt forms
+  "اسم الزبون": "Customer name",
+  "وصف الدين": "Debt description",
+  "المبلغ الابتدائي (اختياري)": "Initial amount (optional)",
+  "تاريخ الدين YYYY-MM-DD": "Debt date YYYY-MM-DD",
+  "تاريخ الاستحقاق (اختياري)": "Due date (optional)",
+  "رقم الهاتف (اختياري)": "Phone number (optional)",
+  "رقم الهاتف": "Phone number",
+  "أدخل الرقم مع رمز الدولة، مثال: +249912345678":
+    "Enter the number with its country code, for example: +249912345678",
+
+  // Customer screen
+  "تعديل البيانات": "Edit details",
+  "لا يوجد رقم هاتف": "No phone number",
+  "واتساب": "WhatsApp",
+  "اتصال": "Call",
+  "+ حساب دين جديد لهذا الزبون": "+ New debt account for this customer",
+  "رقم الهاتف غير صالح": "Invalid phone number",
+  "تعذّر فتح واتساب": "Could not open WhatsApp",
+  "تعذّر فتح تطبيق الاتصال": "Could not open the phone app",
+
+  // Settings
+  "الإعدادات": "Settings",
+  "اللغة / Language": "Language",
+  "العربية": "Arabic",
+  "English": "English",
+  "قاعدة بيانات التطبيق الآخر (.db)": "Other app database (.db)",
+  "استيراد .db": "Import .db",
+  "تصدير .db": "Export .db",
+  "حول التطبيق": "About",
+  "معلومات الإصدار الحالي والإصدارات السابقة":
+    "Current version and previous releases",
+  "عرض معلومات الإصدار": "View version info",
+
+  // Import and export
+  "استيراد": "Import",
+  "{c} زبون و{d} دين و{p} معاملة. استبدال البيانات الحالية؟":
+    "Customers: {c}, debts: {d}, transactions: {p}. Replace the current data?",
+  "استبدال": "Replace",
+  "تم الاستيراد": "Import complete",
+  "تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n{uri}":
+    "Data replaced. A backup of your previous data was saved to:\n{uri}",
+  "تعذّر إنشاء نسخة احتياطية": "Could not create a backup",
+  "لم تُستبدل البيانات الحالية. {error}":
+    "The current data was not replaced. {error}",
+  "تم تصدير قاعدة البيانات": "Database exported",
+  "اسم الملف: {name}\nالموقع: {location}":
+    "File name: {name}\nLocation: {location}",
+  "فشل التصدير": "Export failed",
+
+  // About
+  "الإصدار الحالي: {tag}": "Current version: {tag}",
+  "جارٍ تحميل سجل الإصدارات…": "Loading release history…",
+  "الإصدار الحالي": "Current version",
+  "إصدار سابق": "Previous release",
+
+  // Bottom navigation
+  "الملخص": "Summary",
+  "الديون": "Debts",
+
+  // Database layer messages
+  "قراءة الملف": "Read file",
+  "فتح القاعدة": "Open database",
+  "قراءة الجداول": "Read tables",
+  "إنشاء قاعدة البيانات": "Create database",
+  "إنشاء الجداول": "Create tables",
+  "كتابة البيانات": "Write data",
+  "تجهيز الملف": "Prepare file",
+  "حفظ الملف": "Save file",
+  "التحقق من الملف": "Verify file",
+  "اختيار مكان الحفظ": "Choose save location",
+  "نسخ الملف إلى المكان المختار": "Copy file to the selected location",
+  "الملف ليس قاعدة SQLite صحيحة": "The file is not a valid SQLite database",
+  "ملف قاعدة البيانات فارغ": "The database file is empty",
+  "تعذّر إنشاء ملف قاعدة البيانات": "Could not create the database file",
+  "مشاركة الملفات غير متاحة على هذا الجهاز":
+    "File sharing is not available on this device",
+  "استيراد SQLite متاح في نسخة Android فقط.":
+    "SQLite import is available in the Android app only.",
+  "تصدير قاعدة بيانات دفتر الديون": "Export debt ledger database",
+  "المجلد الذي اخترته في الهاتف": "The folder you selected on the phone",
+  "مجلد التخزين المؤقت للتطبيق": "App cache folder",
+  "مجلد التنزيلات في المتصفح": "Browser downloads folder",
+  "localStorage غير متاح": "localStorage is not available",
+};
+
+export const normalizeLang = (lang) => (lang === "en" ? "en" : "ar");
+
+export const translate = (lang, text, vars) => {
+  const source = String(text ?? "");
+  let out = normalizeLang(lang) === "en" ? EN[source] ?? source : source;
+  if (vars) {
+    for (const [key, value] of Object.entries(vars)) {
+      out = out.split(`{${key}}`).join(String(value));
+    }
+  }
+  return out;
+};
+
+export const countText = (lang, n, one, many) =>
+  translate(lang, n === 1 ? one : many, { n });
+
+export const translateError = (lang, error) => {
+  const text = String(error?.message || error || "");
+  if (normalizeLang(lang) !== "en") return text;
+  const web = text.match(/^متصفحك \(localStorage: (.+)\)$/);
+  if (web) return `Your browser (localStorage: ${web[1]})`;
+  const index = text.indexOf(": ");
+  if (index > 0) {
+    const head = text.slice(0, index);
+    const translated = EN[head];
+    if (translated) return `${translated}: ${text.slice(index + 2)}`;
+  }
+  return translate(lang, text);
+};
