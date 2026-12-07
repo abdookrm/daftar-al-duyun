@@ -1,11 +1,9 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {View,Text,TouchableOpacity as T,FlatList,TextInput,Modal,Image,ScrollView,Alert,I18nManager,StatusBar,BackHandler,Linking,Platform} from 'react-native';
+import {View,Text,TouchableOpacity as T,FlatList,TextInput,Modal,ScrollView,Alert,I18nManager,StatusBar,BackHandler,Linking,Platform} from 'react-native';
 import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
-import * as IP from 'expo-image-picker';
 import NetInfo from '@react-native-community/netinfo';
 import {load,persist} from './src/store';
 import {importDb,exportDb} from './src/dbfile';
-import {scan,nd,dg,parseDate} from './src/ocr';
 import * as Drive from './src/drive';
 import {checkForUpdate} from './src/update';
 
@@ -18,6 +16,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 
 const Btn=({t,on,c=C.pri,s})=><T onPress={on} style={[{backgroundColor:c,padding:12,borderRadius:10,alignItems:'center'},s]}><Text style={{color:'#fff',fontWeight:'700'}}>{t}</Text></T>;
 const Card=({children,on,s})=><T disabled={!on} onPress={on} style={[{backgroundColor:C.card,borderColor:C.bd,borderWidth:1,borderRadius:14,padding:14,marginBottom:10},s]}>{children}</T>;
+const Panel=({children,s})=><View style={[{backgroundColor:C.card,borderColor:C.bd,borderWidth:1,borderRadius:14,padding:14,marginBottom:10},s]}>{children}</View>;
 const Row=({children,s})=><View style={[{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},s]}>{children}</View>;
 const In=p=><TextInput {...p} style={{borderWidth:1,borderColor:C.bd,borderRadius:10,padding:10,marginVertical:6,textAlign:'right',backgroundColor:'#fff',color:C.tx}} placeholderTextColor={C.mut}/>;
 const H=({t})=><Text style={{fontSize:20,fontWeight:'700',color:C.tx,marginBottom:12}}>{t}</Text>;
@@ -53,83 +52,9 @@ function DebtModal({init,contacts,onSave,onClose}){
     <Acts ok={()=>{if(!q.trim())return;onSave({cid,name:q.trim(),debtor:deb,desc:desc.trim(),ao:parseFloat(ao)||0,di,due:due.trim()})}} close={onClose}/></Sheet>;
 }
 
-const FB=[['a','ك مبلغ'],['r','ك رقم عملية'],['d','ك تاريخ العملية'],['fa','ك رقم الحساب المحوَّل منه'],['ta','ك رقم الحساب المحوَّل إليه'],['rn','ك اسم صاحب الحساب المحوَّل إليه']];
-const LB={a:'المبلغ',r:'رقم العملية',d:'تاريخ العملية YYYY-MM-DD',fa:'رقم الحساب المحوَّل منه',ta:'رقم الحساب المحوَّل إليه',rn:'اسم صاحب الحساب المحوَّل إليه'};
-const E0={a:'',r:'',d:'',fa:'',ta:'',rn:''};
-const mkItems=t=>{const out=[];dg(t||'').split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{out.push(l);(l.match(/\d[\d,\s]*\d|\d/g)||[]).forEach(n=>{n=n.trim();if(n.length>=3&&n!==l)out.push(n)})});return [...new Set(out)]};
-
-function Receipt({S,sg,commit}){
-  const [img,setImg]=useState(null),[items,setItems]=useState([]),[sel,setSel]=useState(null),[F,setF]=useState(E0),[cid,setCid]=useState(null),[did,setDid]=useState(null),[nn,setNn]=useState(''),[dir,setDir]=useState(1),[k,setK]=useState(-1),[busy,setBusy]=useState(false),[pk,setPk]=useState(false),[pq,setPq]=useState('');
-  const setf=(key,v)=>setF(o=>({...o,[key]:v}));
-  const cname=p=>{const d=S.debts.find(x=>x.id===p.d);return S.contacts.find(c=>c.id===d?.c)?.n||''};
-  const dmsg=p=>`الرقم ${p.r} مسجل سابقاً للزبون ${cname(p)} بتاريخ ${p.dt}`;
-  const dup=F.r.trim()&&S.pays.find(p=>p.r===F.r.trim());
-  const pick=async cam=>{
-    const p=await (cam?IP.requestCameraPermissionsAsync():IP.requestMediaLibraryPermissionsAsync());if(!p.granted)return;
-    const res=await (cam?IP.launchCameraAsync({quality:.8}):IP.launchImageLibraryAsync({mediaTypes:['images'],quality:.8}));
-    if(res.canceled)return;const u=res.assets[0].uri;setImg(u);setBusy(true);
-    try{const o=await scan(u);setItems(mkItems(o.text));setSel(null);setF(x=>({...x,a:o.amount||x.a,r:o.ref||x.r,d:o.date||x.d}))}catch(e){Alert.alert('تعذّر قراءة الصورة','أدخل البيانات يدوياً')}
-    setBusy(false);
-  };
-  const put=key=>{
-    if(sel==null)return Alert.alert('اختر عنصراً من البيانات المستخرجة أولاً');
-    const t=items[sel];let v=t;
-    if(key==='a'){const m=nd(t).replace(/,/g,'').match(/\d+(\.\d+)?/);v=m?m[0]:''}
-    else if(key==='d'){v=parseDate(t);if(!v)return Alert.alert('تعذّر قراءة التاريخ من هذا العنصر')}
-    else if(key==='r'||key==='fa'||key==='ta')v=nd(t).replace(/[\s-]/g,'');
-    setf(key,v);
-    if(key==='r'){const h=S.pays.find(p=>p.r===v);if(h)Alert.alert('⚠️ رقم العملية مكرر',dmsg(h))}
-  };
-  const od=cid&&cid!=='new'?S.debts.filter(x=>x.c===cid&&!x.settled):[];
-  const isNew=cid==='new'||did==='new'||(cid&&!od.length);
-  const chooseC=id=>{setCid(id);setPk(false);setPq('');if(id==='new'){setNn(F.rn);setDid('new')}else{const o=S.debts.filter(x=>x.c===id&&!x.settled);setDid(o.length===1?o[0].id:o.length?null:'new')}};
-  const save=()=>{
-    const v=parseFloat(F.a);if(!v)return Alert.alert('أدخل المبلغ');
-    if(!cid)return Alert.alert('اختر زبوناً من القائمة أو سجّل زبوناً جديداً');
-    if(cid==='new'&&!nn.trim())return Alert.alert('اكتب اسم الزبون الجديد');
-    if(cid!=='new'&&!did)return Alert.alert('اختر الدين');
-    const r=F.r.trim(),note=[F.fa&&'من حساب '+F.fa,F.ta&&'إلى حساب '+F.ta,F.rn&&'باسم '+F.rn].filter(Boolean).join(' · ');
-    const go=()=>{
-      commit(x=>{
-        let c=cid;if(cid==='new'){const nm=nn.trim(),e=x.contacts.find(z=>z.n===nm);if(e)c=e.id;else{c=x.nid++;x.contacts.push({id:c,n:nm})}}
-        let d=did;if(cid==='new'||did==='new'){d=x.nid++;x.debts.push({id:d,c,debtor:dir,desc:'',ao:0,di:F.d||today(),due:'',settled:false})}
-        x.pays.push({id:x.nid++,d,a:k*v,dt:F.d||today(),r,n:note,ty:k>0?3:0});
-      });
-      setImg(null);setItems([]);setSel(null);setF(E0);setCid(null);setDid(null);setNn('');Alert.alert('تم الحفظ');
-    };
-    const h=r&&S.pays.find(p=>p.r===r);
-    if(h)Alert.alert('⚠️ رقم العملية مكرر',dmsg(h),[{text:'إلغاء'},{text:'حفظ رغم التكرار',onPress:go}]);else go();
-  };
-  const cl=S.contacts.filter(c=>c.n.includes(pq)).slice(0,60),cur=cid==='new'?'＋ زبون جديد':S.contacts.find(c=>c.id===cid)?.n;
-  return <ScrollView contentContainerStyle={{padding:16}} keyboardShouldPersistTaps="handled"><H t="إشعار جديد"/>
-    <Row><Btn t="📷 الكاميرا" on={()=>pick(true)} s={{flex:1,marginEnd:6}}/><Btn t="🖼️ من الهاتف" on={()=>pick(false)} c={C.mut} s={{flex:1}}/></Row>
-    {img&&<Image source={{uri:img}} style={{height:180,borderRadius:10,marginTop:10}} resizeMode="contain"/>}
-    {busy&&<M t="جارٍ قراءة الصورة…" s={{marginTop:8}}/>}
-    {items.length>0&&<View style={{marginTop:12}}>
-      <M t="البيانات المستخرجة: اختر عنصراً ثم اضغط الزر المناسب"/>
-      <View style={{flexDirection:'row',flexWrap:'wrap',marginVertical:6}}>{items.map((t,i)=><T key={i} onPress={()=>setSel(i)} style={{backgroundColor:sel===i?C.pri:C.bd,paddingHorizontal:10,paddingVertical:6,borderRadius:16,margin:3}}><Text style={{color:sel===i?'#fff':C.tx,fontSize:13}}>{t}</Text></T>)}</View>
-      <View style={{flexDirection:'row',flexWrap:'wrap',marginBottom:10}}>{FB.map(([key,l])=><Btn key={key} t={l} on={()=>put(key)} c={C.mut} s={{margin:3,paddingVertical:8,paddingHorizontal:10}}/>)}</View>
-    </View>}
-    {Object.keys(LB).map(key=><View key={key}><M t={LB[key]} s={{marginTop:6}}/><In value={F[key]} onChangeText={v=>setf(key,v)} keyboardType={key==='a'?'decimal-pad':'default'}/>
-      {key==='r'&&dup&&<View style={{backgroundColor:'#fef3c7',borderColor:'#f59e0b',borderWidth:1,borderRadius:12,padding:10,marginBottom:6}}><Text style={{color:'#78350f'}}>⚠️ رقم العملية مسجل سابقاً للزبون {cname(dup)} (بتاريخ {dup.dt})</Text></View>}</View>)}
-    <M t="الزبون" s={{marginTop:6}}/>
-    <T onPress={()=>setPk(true)} style={{borderWidth:1,borderColor:C.bd,borderRadius:10,padding:12,backgroundColor:'#fff',marginVertical:6}}><Text style={{color:cur?C.tx:C.mut}}>{cur||'اختيار زبون من الموجودين أو تسجيل زبون جديد ▾'}</Text></T>
-    {cid==='new'&&<In placeholder="اسم الزبون الجديد" value={nn} onChangeText={setNn}/>}
-    {od.length>0&&<View>{od.map(x=><Card key={x.id} on={()=>setDid(x.id)} s={{borderColor:did===x.id?C.pri:C.bd,borderWidth:2}}><Row><Text>{x.debtor?'لي':'عليّ'} · {x.desc||x.di}</Text><Text style={{color:col(sg(x)),fontWeight:'700'}}>{show(sg(x))}</Text></Row></Card>)}
-      <Card on={()=>setDid('new')} s={{borderColor:did==='new'?C.pri:C.bd,borderWidth:2}}><Text>＋ دين جديد</Text></Card></View>}
-    {isNew&&<Tog v={dir} set={setDir} o={[[1,'دين جديد: لي عند الزبون'],[0,'دين جديد: عليّ للزبون']]}/>}
-    <View style={{height:8}}/><Tog v={k} set={setK} o={[[-1,'دفعة (تُنقص الدين)'],[1,'زيادة (تُضاف للدين)']]}/>
-    <Btn t="حفظ الإشعار" on={save} s={{marginTop:12}}/>
-    <Modal visible={pk} animationType="slide" onRequestClose={()=>setPk(false)}><View style={{flex:1,backgroundColor:C.bg,padding:16,paddingTop:(StatusBar.currentHeight||44)+8}}>
-      <In placeholder="بحث عن زبون" value={pq} onChangeText={setPq}/><Btn t="＋ تسجيل زبون جديد" on={()=>chooseC('new')} c={G} s={{marginBottom:8}}/>
-      <FlatList data={cl} keyExtractor={c=>String(c.id)} keyboardShouldPersistTaps="handled" renderItem={({item:c})=><Card on={()=>chooseC(c.id)}><Text style={{fontSize:16,color:C.tx}}>{c.n}</Text></Card>}/>
-      <Btn t="إغلاق" c={C.mut} on={()=>setPk(false)}/></View></Modal>
-  </ScrollView>;
-}
-
 function AppContent(){
   const insets=useSafeAreaInsets();
-  const [S,setS]=useState(null),[tab,setTab]=useState('home'),[dt,setDt]=useState('to'),[sub,setSub]=useState(null),[m,setM]=useState(null),[user,setUser]=useState(false),[q,setQ]=useState(''),[sort,setSort]=useState('name'),[asc,setAsc]=useState(true);
+  const [S,setS]=useState(null),[tab,setTab]=useState('home'),[dt,setDt]=useState('to'),[sub,setSub]=useState(null),[m,setM]=useState(null),[user,setUser]=useState(false),[q,setQ]=useState(''),[sort,setSort]=useState('name'),[asc,setAsc]=useState(true),[expanded,setExpanded]=useState({});
   const ref=useRef(null),U=useRef(false);
 
   async function run(s0){
@@ -170,13 +95,16 @@ function AppContent(){
 
   const rows=useMemo(()=>{
     if(!S)return[];
-    let r;
-    if(dt==='ind'){
-      const g={};open.forEach(d=>{const x=g[d.c]||(g[d.c]={k:'c',c:d.c,name:CM[d.c]?.n||'',to:0,by:0});if(d.debtor)x.to+=bal(d);else x.by+=bal(d)});
-      r=Object.values(g).map(x=>({...x,val:x.to-x.by}));
-    }else r=open.filter(d=>d.debtor===(dt==='to'?1:0)).map(d=>({k:'d',d,name:CM[d.c]?.n||'',val:sg(d),di:d.di||''}));
+    const g={};
+    open.forEach(d=>{
+      if(dt!=='ind'&&d.debtor!==(dt==='to'?1:0))return;
+      const x=g[d.c]||(g[d.c]={k:'c',c:d.c,name:CM[d.c]?.n||'',to:0,by:0,debts:[]});
+      if(d.debtor)x.to+=bal(d);else x.by+=bal(d);
+      x.debts.push(d);
+    });
+    let r=Object.values(g).map(x=>({...x,val:x.to-x.by,di:x.debts.map(d=>d.di||'').sort()[0]||''}));
     r=r.filter(x=>x.name.includes(q));
-    const cmp=sort==='amt'?(a,b)=>Math.abs(a.val)-Math.abs(b.val):sort==='date'&&dt!=='ind'?(a,b)=>a.di.localeCompare(b.di):(a,b)=>a.name.localeCompare(b.name,'ar');
+    const cmp=sort==='amt'?(a,b)=>Math.abs(a.val)-Math.abs(b.val):sort==='date'?(a,b)=>a.di.localeCompare(b.di):(a,b)=>a.name.localeCompare(b.name,'ar');
     return r.sort((a,b)=>asc?cmp(a,b):cmp(b,a));
   },[S,PB,dt,q,sort,asc]);
   if(!S)return <View style={{flex:1,justifyContent:'center'}}><Text style={{textAlign:'center'}}>جارٍ التحميل…</Text></View>;
@@ -206,10 +134,18 @@ function AppContent(){
 
   const Tabs=<Row s={{backgroundColor:C.pri}}>{[['to','لي'],['by','عليّ'],['ind','الأفراد']].map(([k,l])=><T key={k} onPress={()=>setDt(k)} style={{flex:1,padding:14,alignItems:'center',borderBottomWidth:3,borderColor:dt===k?'#fff':'transparent'}}><Text style={{color:'#fff',fontWeight:dt===k?'700':'400'}}>{l}</Text></T>)}</Row>;
   const next={name:'date',date:'amt',amt:'name'},sl={name:'الاسم',date:'التاريخ',amt:'المبلغ'};
+  const editDebt=d=>setM({k:'debt',id:d.id,init:{c:d.c,name:cn(d),debtor:d.debtor,desc:d.desc,ao:d.ao,di:d.di,due:d.due}});
+  const addPayment=d=>setM({k:'tx',p:{d:d.id}});
   const Debts=<View style={{flex:1}}>{Tabs}<View style={{padding:12,flex:1}}>
     <Row><Btn t={'ترتيب: '+sl[sort]} c={C.mut} on={()=>setSort(next[sort])} s={{flex:1,marginEnd:6}}/><Btn t={asc?'تصاعدي ↑':'تنازلي ↓'} c={C.mut} on={()=>setAsc(!asc)} s={{flex:1}}/></Row>
     <In placeholder="بحث بالاسم" value={q} onChangeText={setQ}/>
-    <FlatList data={rows} keyExtractor={(x,i)=>x.k==='c'?'c'+x.c:'d'+x.d.id} renderItem={({item:x})=>x.k==='d'?debtCard(x.d):<Card on={()=>setSub({k:'contact',id:x.c})}><Row><View><Text style={{fontSize:16,fontWeight:'700',color:C.tx}}>{x.name}</Text><Text style={{color:G}}>لي: {f(x.to)}</Text><Text style={{color:R}}>عليّ: {show(-x.by)}</Text></View><Text style={{color:col(x.val),fontWeight:'700',fontSize:16}}>{show(x.val)}</Text></Row></Card>}/>
+    <FlatList data={rows} keyExtractor={x=>'c'+x.c} renderItem={({item:x})=><Panel>
+      <T onPress={()=>setExpanded(e=>({...e,[x.c]:!e[x.c]}))}><Row><View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'700',color:C.tx}}>{x.name}</Text><Text style={{color:G}}>لي: {f(x.to)}</Text><Text style={{color:R}}>عليّ: {show(-x.by)}</Text><M t={`${x.debts.length} ${x.debts.length===1?'دين':'ديون'} · ${expanded[x.c]?'إخفاء':'عرض'} التفاصيل`}/></View><Text style={{color:col(x.val),fontWeight:'700',fontSize:16}}>{show(x.val)}</Text></Row></T>
+      {expanded[x.c]&&<View style={{marginTop:10}}>{x.debts.map(d=><View key={d.id} style={{backgroundColor:C.bg,borderRadius:10,padding:10,marginTop:6}}>
+        <T onPress={()=>setSub({k:'debt',id:d.id})}><Row><View style={{flex:1}}><Text style={{fontWeight:'700',color:C.tx}}>{d.desc||'دين بدون وصف'}</Text><M t={`${d.debtor?'لي عند الزبون':'عليّ للزبون'} · ${d.di||'-'} · ${d.due||'-'}`}/></View><Text style={{color:col(sg(d)),fontWeight:'700'}}>{show(sg(d))}</Text></Row></T>
+        <Row s={{marginTop:8}}><Btn t="تعديل الدين" c={C.mut} on={()=>editDebt(d)} s={{flex:1,marginEnd:4,padding:8}}/><Btn t="+ عملية" on={()=>addPayment(d)} s={{flex:1,marginHorizontal:2,padding:8}}/><Btn t="حذف" c={R} on={()=>delDebt(d)} s={{flex:1,marginStart:4,padding:8}}/></Row>
+      </View>)}</View>}
+    </Panel>}/>
     <Row s={{backgroundColor:C.card,borderRadius:10,padding:12,marginTop:6}}><Text style={{fontWeight:'700'}}>الإجمالي</Text><Text style={{fontWeight:'700',color:col(rows.reduce((a,x)=>a+x.val,0))}}>{show(rows.reduce((a,x)=>a+x.val,0))}</Text></Row>
     <Btn t="+ دين جديد" on={()=>newDebt(null)} s={{marginTop:8}}/></View></View>;
 
@@ -230,16 +166,16 @@ function AppContent(){
   const Settings=<ScrollView contentContainerStyle={{padding:16}}><H t="الإعدادات"/>
     <Card><Text style={{fontWeight:'700'}}>قاعدة بيانات التطبيق الآخر (.db)</Text>
       <Btn t="استيراد .db" s={{marginTop:8}} on={async()=>{try{const d=await importDb();if(!d)return;Alert.alert('استيراد',`${d.contacts.length} زبون و${d.debts.length} دين و${d.pays.length} معاملة. استبدال البيانات الحالية؟`,[{text:'إلغاء'},{text:'استبدال',onPress:()=>{ref.current=d;setS(d);persist(d);run(d)}}])}catch(e){Alert.alert('خطأ',String(e.message||e))}}}/>
-      <Btn t="تصدير .db" c={C.mut} s={{marginTop:8}} on={async()=>{try{await exportDb(S);Alert.alert('تم التصدير','تم حفظ ملف قاعدة البيانات أو فتح نافذة مشاركته.')}catch(e){Alert.alert('خطأ',String(e.message||e))}}}/></Card>
+      <Btn t="تصدير .db" c={C.mut} s={{marginTop:8}} on={async()=>{try{const result=await exportDb(S);Alert.alert('تم تصدير قاعدة البيانات',`اسم الملف: ${result.name}\nالموقع: ${result.location}`)}catch(e){Alert.alert('فشل التصدير',String(e.message||e))}}}/></Card>
     <Card><Text style={{fontWeight:'700'}}>قوقل درايف</Text><M t={user?'متصل. تتم المزامنة بعد كل عملية، وعند عودة الإنترنت إن كنت دون اتصال.':'سجّل الدخول لحفظ بياناتك واستعادتها على أي جهاز.'} s={{marginVertical:6}}/>
       {user?<Btn t="تسجيل الخروج" c={R} on={async()=>{await Drive.signOut();U.current=false;setUser(false)}}/>:<Btn t="تسجيل الدخول بقوقل" on={async()=>{try{await Drive.signIn();U.current=true;setUser(true);await run(ref.current)}catch(e){Alert.alert('تعذّر تسجيل الدخول',String(e.message||e))}}}/>}</Card>
   </ScrollView>;
 
-  const body=Debt||Contact||{home:Home,debts:Debts,rec:<Receipt S={S} sg={sg} commit={commit} newDebt={newDebt}/>,set:Settings}[tab];
+  const body=Debt||Contact||{home:Home,debts:Debts,set:Settings}[tab];
   const p=m?.k==='tx'&&m.p;
   return <View style={{flex:1,backgroundColor:C.bg,paddingTop:StatusBar.currentHeight||44}}>
     <View style={{flex:1}}>{body}</View>
-    <Row s={{backgroundColor:C.card,borderTopWidth:1,borderColor:C.bd,paddingBottom:insets.bottom}}>{[['home','الملخص'],['debts','الديون'],['rec','الإشعارات'],['set','الإعدادات']].map(([k,l])=><T key={k} style={{flex:1,padding:16,alignItems:'center'}} onPress={()=>{setTab(k);setSub(null)}}><Text style={{color:!sub&&tab===k?C.pri:C.mut,fontWeight:!sub&&tab===k?'700':'400'}}>{l}</Text></T>)}</Row>
+    <Row s={{backgroundColor:C.card,borderTopWidth:1,borderColor:C.bd,paddingBottom:insets.bottom}}>{[['home','الملخص'],['debts','الديون'],['set','الإعدادات']].map(([k,l])=><T key={k} style={{flex:1,padding:16,alignItems:'center'}} onPress={()=>{setTab(k);setSub(null)}}><Text style={{color:!sub&&tab===k?C.pri:C.mut,fontWeight:!sub&&tab===k?'700':'400'}}>{l}</Text></T>)}</Row>
     {m?.k==='debt'&&<DebtModal init={m.init} contacts={S.contacts} onClose={()=>setM(null)} onSave={v=>{saveDebt(v,m.id);setM(null)}}/>}
     {m?.k==='name'&&<NameModal init={m.c.n} onClose={()=>setM(null)} onSave={n=>{commit(x=>{x.contacts=x.contacts.map(k=>k.id===m.c.id?{...k,n}:k)});setM(null)}} onDel={()=>Alert.alert('حذف الزبون وكل ديونه؟','',[{text:'إلغاء'},{text:'حذف',style:'destructive',onPress:()=>{commit(x=>{const ids=new Set(x.debts.filter(d=>d.c===m.c.id).map(d=>d.id));x.contacts=x.contacts.filter(k=>k.id!==m.c.id);x.debts=x.debts.filter(d=>d.c!==m.c.id);x.pays=x.pays.filter(q=>!ids.has(q.d))});setM(null);setSub(null)}}])}/>}
     {p&&<TxModal init={p} onClose={()=>setM(null)} onSave={v=>{const dup=v.r&&S.pays.find(q=>q.r===v.r&&q.id!==p.id);commit(x=>{if(p.id)x.pays=x.pays.map(q=>q.id===p.id?{...q,...v}:q);else x.pays.push({id:x.nid++,d:p.d,...v,ty:v.a>0?3:0})});setM(null);if(dup)Alert.alert('⚠️ رقم العملية مكرر',`الرقم ${v.r} مسجل سابقاً بتاريخ ${dup.dt}`)}} onDel={p.id?()=>{commit(x=>{x.pays=x.pays.filter(q=>q.id!==p.id)});setM(null)}:null}/>}
