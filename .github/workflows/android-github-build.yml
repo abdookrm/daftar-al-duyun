@@ -5,27 +5,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: Publish the APK as a GitHub Release
-        required: false
-        default: false
-        type: boolean
-      release_version:
-        description: Semantic Version, for example 0.0.1 or 1.0.0
-        required: false
-        default: 0.0.1
-        type: string
-      release_notes_ar:
-        description: What's new in Arabic
-        required: false
-        default: تحسينات وإصلاحات عامة.
-        type: string
-      release_notes_en:
-        description: What's new in English
-        required: false
-        default: General improvements and fixes.
-        type: string
 
 jobs:
   build:
@@ -72,24 +51,24 @@ jobs:
       - name: Resolve build version
         id: version
         shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_VERSION: ${{ inputs.release_version }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            VERSION="$INPUT_VERSION"
-          else
-            VERSION=$(node -p "require('./app.json').expo.version")
-          fi
+          VERSION=$(node -p "require('./app.json').expo.version")
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid Semantic Version: $VERSION"
             echo "Use a version such as 0.0.1, 0.1.0, or 1.0.0."
             exit 1
           fi
+          NOTES_FILE="release-notes/${VERSION}.md"
+          if [ ! -s "$NOTES_FILE" ]; then
+            echo "Missing release notes: $NOTES_FILE"
+            echo "Add Arabic and English notes for every new version before merging it."
+            exit 1
+          fi
           VERSION_CODE=$(node -e "const [a,b,c]='${VERSION}'.split('.').map(Number); console.log(a*1000000+b*1000+c+1)")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
           echo "Building version $VERSION (versionCode $VERSION_CODE)"
 
       - name: Set Android app version
@@ -156,23 +135,14 @@ jobs:
           retention-days: 30
 
       - name: Create GitHub Release and upload APK
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
-          RELEASE_NOTES_AR: ${{ inputs.release_notes_ar }}
-          RELEASE_NOTES_EN: ${{ inputs.release_notes_en }}
+          NOTES_FILE: ${{ steps.version.outputs.notes_file }}
         run: |
           set -euo pipefail
-          cat > release-notes.md <<EOF
-          ## ما الجديد
-          ${RELEASE_NOTES_AR}
-
-          ## What's new
-          ${RELEASE_NOTES_EN}
-          EOF
           gh release create "$RELEASE_VERSION" "daftar-al-duyun-${RELEASE_VERSION}.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "دفتر الديون Android ${RELEASE_VERSION}" \
-            --notes-file release-notes.md
+            --notes-file "$NOTES_FILE"
