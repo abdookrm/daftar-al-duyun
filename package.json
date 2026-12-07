@@ -11,8 +11,6 @@
     "export:android": "expo export --platform android"
   },
   "dependencies": {
-    "@react-native-community/netinfo": "12.0.1",
-    "@react-native-google-signin/google-signin": "17.0.0",
     "expo": "^58.1.1",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",

@@ -2,17 +2,17 @@
   "expo": {
     "name": "دفتر الديون",
     "slug": "daftar-al-duyun",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.abdookrm.debtsledger",
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": []
     },
-    "plugins": ["expo-sqlite", "@react-native-google-signin/google-signin"],
+    "plugins": ["expo-sqlite"],
     "extra": {
-      "releaseTag": "1.0.1",
+      "releaseTag": "1.0.2",
       "eas": {
         "projectId": "d4568175-f371-44a6-bc00-caab11f4088d"
       }
