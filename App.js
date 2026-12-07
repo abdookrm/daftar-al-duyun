@@ -1059,6 +1059,18 @@ function AppContent() {
     () => Object.fromEntries((S?.contacts || []).map((c) => [c.id, c])),
     [S],
   );
+  const lastActivity = useMemo(() => {
+    const map = {};
+    for (const payment of S?.pays || []) {
+      const raw = payment.at || payment.dt;
+      const ts = raw ? new Date(raw).getTime() : 0;
+      if (!Number.isFinite(ts) || ts <= 0) continue;
+      if (!map[payment.d] || ts >= map[payment.d].ts) {
+        map[payment.d] = { ts, label: txStamp(payment) };
+      }
+    }
+    return map;
+  }, [S]);
   const syncDue = (state, ask = false) => {
     const paid = {};
     (state.pays || []).forEach((p) => {
@@ -1074,6 +1086,9 @@ function AppContent() {
           Math.abs((Number(d.ao) || 0) + (paid[d.id] || 0)) >= 0.005,
       ),
       customerName: (id) => String(names[id] || ""),
+      lastActivity: Object.fromEntries(
+        Object.entries(lastActivity).map(([id, item]) => [id, item.label]),
+      ),
       t,
       ask,
     }).catch(() => {});
@@ -1088,9 +1103,11 @@ function AppContent() {
             )
             .join("|")}::${S.contacts
             .map((c) => `${c.id}:${c.n || ""}`)
-            .join("|")}`
+            .join("|")}::${Object.entries(lastActivity)
+            .map(([id, item]) => `${id}:${item.ts}`)
+            .join(",")}`
         : "",
-    [S, PB],
+    [S, PB, lastActivity],
   );
   useEffect(() => {
     setupNotifications();
@@ -1234,10 +1251,11 @@ function AppContent() {
     for (const debt of allDebts) {
       if (!debt.due || Math.abs(bal(debt)) < 0.005) continue;
       const days = daysUntil(debt.due);
-      if (days !== null) alerts.push({ d: debt, days });
+      if (days !== null)
+        alerts.push({ d: debt, days, last: lastActivity[debt.id]?.label || "" });
     }
     return alerts.sort((a, b) => a.days - b.days).slice(0, 5);
-  }, [S, PB]);
+  }, [S, PB, lastActivity]);
   const dbt = useMemo(
     () =>
       sub?.k === "debt" && S
@@ -1514,7 +1532,7 @@ function AppContent() {
               </Text>
               <M t={t("{n} استحقاق", { n: dueAlerts.length })} />
             </Row>
-            {dueAlerts.map(({ d, days }) => (
+            {dueAlerts.map(({ d, days, last }) => (
               <T
                 key={d.id}
                 onPress={() => setSub({ k: "debt", id: d.id })}
@@ -1538,6 +1556,12 @@ function AppContent() {
                       })}
                       s={{ color: days <= 0 ? R : C.mut }}
                     />
+                    {!!last && (
+                      <M
+                        t={t("آخر عملية: {when}", { when: last })}
+                        s={{ fontSize: 11 }}
+                      />
+                    )}
                   </View>
                   <Text
                     style={{

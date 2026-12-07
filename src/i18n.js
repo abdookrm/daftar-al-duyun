@@ -56,6 +56,9 @@ const EN = {
   "تذكير بموعد استحقاق": "Due date reminder",
   "الدين «{desc}» للزبون {name} مستحق بتاريخ {date}.":
     "The debt “{desc}” for {name} is due on {date}.",
+  "الدين «{desc}» للزبون {name} مستحق بتاريخ {date}. آخر عملية: {last}.":
+    "The debt “{desc}” for {name} is due on {date}. Last transaction: {last}.",
+  "آخر عملية: {when}": "Last transaction: {when}",
   "زبون": "Customer",
 
   // Sorting and search

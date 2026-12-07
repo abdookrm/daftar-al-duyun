@@ -55,7 +55,7 @@ const dueDateAt = (value) => {
   return date;
 };
 
-const runSync = async ({ debts, customerName, t, ask = false }) => {
+const runSync = async ({ debts, customerName, lastActivity, t, ask = false }) => {
   if (Platform.OS === "web") return;
   await setupNotifications();
   if (!(await permissionGranted(ask))) return;
@@ -74,7 +74,8 @@ const runSync = async ({ debts, customerName, t, ask = false }) => {
     const identifier = `due-${debt.id}`;
     const name = customerName(debt.c) || t("زبون");
     const description = debt.desc || t("حساب بدون وصف");
-    const signature = `${debt.due}|${description}|${name}|${t("تذكير بموعد استحقاق")}`;
+    const last = lastActivity?.[debt.id] || "";
+    const signature = `${debt.due}|${description}|${name}|${last}|${t("تذكير بموعد استحقاق")}`;
     wanted.add(identifier);
     if (existing.get(identifier)?.content?.data?.signature === signature)
       continue;
@@ -87,11 +88,21 @@ const runSync = async ({ debts, customerName, t, ask = false }) => {
           identifier,
           content: {
             title: t("تذكير بموعد استحقاق"),
-            body: t("الدين «{desc}» للزبون {name} مستحق بتاريخ {date}.", {
-              desc: description,
-              name,
-              date: debt.due,
-            }),
+            body: last
+              ? t(
+                  "الدين «{desc}» للزبون {name} مستحق بتاريخ {date}. آخر عملية: {last}.",
+                  {
+                    desc: description,
+                    name,
+                    date: debt.due,
+                    last,
+                  },
+                )
+              : t("الدين «{desc}» للزبون {name} مستحق بتاريخ {date}.", {
+                  desc: description,
+                  name,
+                  date: debt.due,
+                }),
             data: {
               debtId: debt.id,
               customerId: debt.c,
