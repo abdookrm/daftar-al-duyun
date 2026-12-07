@@ -1,3 +1,6 @@
+<img width="1200" height="2640" alt="Screenshot_20261207_091603_com_abdookrm_debtsledger_MainActivity" src="https://github.com/user-attachments/assets/c6f8d4c3-feea-41ef-879b-20bfec3160b7" />
+<img width="1200" height="2640" alt="Screenshot_20261207_092044_com_abdookrm_debtsledger_MainActivity" src="https://github.com/user-attachments/assets/9307613f-0982-4906-a2a5-911456346c98" />
+<img width="1200" height="2640" alt="Screenshot_20261207_092053_com_abdookrm_debtsledger_MainActivity" src="https://github.com/user-attachments/assets/f2572a04-b02e-45ea-9b36-e10ebdebbd04" />
 # دفتر الديون
 
 تطبيق Android عربي لإدارة حسابات الديون والمعاملات مع العملاء، مبني باستخدام React Native وExpo، ويدعم اتجاه RTL والتخزين المحلي في قاعدة SQLite.
