@@ -62,6 +62,17 @@ const EN = {
   "تصاعدي ↑": "Ascending ↑",
   "تنازلي ↓": "Descending ↓",
   "بحث بالاسم": "Search by name",
+  "بحث بالاسم أو الهاتف أو الوصف أو المبلغ":
+    "Search by name, phone, description, or amount",
+  "الاستحقاق": "Due date",
+  "الكل": "All",
+  "غير مسدد": "Unsettled",
+  "متأخر": "Overdue",
+  "اليوم": "Today",
+  "هذا الأسبوع": "This week",
+  "مسدد": "Settled",
+  "{n} نتيجة": "Results: {n}",
+  "مسح الفلاتر": "Clear filters",
   "الإجمالي": "Total",
   "+ دين جديد": "+ New debt",
 
@@ -87,6 +98,9 @@ const EN = {
   "حذف الزبون وكل ديونه؟": "Delete the customer and all their debts?",
   "حذف الدين": "Delete debt",
   "حذف الزبون": "Delete customer",
+  "حذف العملية": "Delete transaction",
+  "سيتم حذف هذه العملية وإعادة حساب رصيد الدين. هل تريد المتابعة؟":
+    "This transaction will be deleted and the debt balance recalculated. Continue?",
   "سداد الدين": "Settle debt",
   "سداد": "Settle",
   "سداد الدين الكلي": "Settle all debt",
@@ -147,6 +161,17 @@ const EN = {
   "اللغة / Language": "Language",
   "العربية": "Arabic",
   "English": "English",
+  "سلامة البيانات": "Data integrity",
+  "فحص سلامة البيانات": "Check data integrity",
+  "افحص البيانات دون تعديلها لاكتشاف المراجع المفقودة أو التواريخ غير الصالحة.":
+    "Inspect the data without changing it to detect missing references or invalid dates.",
+  "لا توجد مشاكل في سلامة البيانات.": "No data integrity issues found.",
+  "مشكلة في البيانات: {n}": "Data issue: {n}",
+  "معرفات مكررة: {n}": "Duplicate IDs: {n}",
+  "دفعات مرتبطة بدين غير موجود: {n}": "Payments linked to a missing debt: {n}",
+  "ديون مرتبطة بزبون غير موجود: {n}": "Debts linked to a missing customer: {n}",
+  "ديون مسددة برصيد غير صفري: {n}": "Settled debts with a non-zero balance: {n}",
+  "تواريخ غير صالحة: {n}": "Invalid dates: {n}",
   "قاعدة بيانات التطبيق الآخر (.db)": "Other app database (.db)",
   "استيراد .db": "Import .db",
   "تصدير .db": "Export .db",
@@ -163,6 +188,14 @@ const EN = {
   "تم الاستيراد": "Import complete",
   "تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n{uri}":
     "Data replaced. A backup of your previous data was saved to:\n{uri}",
+  "تنبيهات الاستيراد": "Import warnings",
+  "جهات اتصال تم تجاهلها: {n}": "Skipped contacts: {n}",
+  "جهات اتصال مكررة: {n}": "Duplicate contacts: {n}",
+  "ديون مرتبطة بزبون مفقود: {n}": "Debts linked to a missing customer: {n}",
+  "ديون مكررة: {n}": "Duplicate debts: {n}",
+  "ديون تم تجاهلها: {n}": "Skipped debts: {n}",
+  "دفعات مرتبطة بدين مفقود: {n}": "Payments linked to a missing debt: {n}",
+  "دفعات تم تجاهلها: {n}": "Skipped payments: {n}",
   "تعذّر إنشاء نسخة احتياطية": "Could not create a backup",
   "لم تُستبدل البيانات الحالية. {error}":
     "The current data was not replaced. {error}",
@@ -185,6 +218,19 @@ const EN = {
   "قراءة الملف": "Read file",
   "فتح القاعدة": "Open database",
   "قراءة الجداول": "Read tables",
+  "فحص سلامة القاعدة": "Check database integrity",
+  "قاعدة البيانات تحتوي تلفًا، ولم يتم استيرادها":
+    "The database is corrupted and was not imported",
+  "قاعدة البيانات الناتجة تحتوي تلفًا، ولم يتم تصديرها":
+    "The generated database is corrupted and was not exported",
+  "يوجد دين مرتبط بزبون غير موجود؛ لم يتم التصدير لحماية البيانات.":
+    "A debt is linked to a missing customer; export was stopped to protect the data.",
+  "توجد دفعة مرتبطة بدين غير موجود؛ لم يتم التصدير لحماية البيانات.":
+    "A payment is linked to a missing debt; export was stopped to protect the data.",
+  "توجد معرفات مكررة في البيانات؛ لم يتم التصدير لحماية البيانات.":
+    "Duplicate IDs were found; export was stopped to protect the data.",
+  "الجدول {table} غير موجود في الملف": "Table {table} is missing from the file",
+  "الجدول المطلوب غير موجود في الملف": "A required table is missing from the file",
   "إنشاء قاعدة البيانات": "Create database",
   "إنشاء الجداول": "Create tables",
   "كتابة البيانات": "Write data",
@@ -209,9 +255,12 @@ const EN = {
 
 export const normalizeLang = (lang) => (lang === "en" ? "en" : "ar");
 
+const hasKey = (key) => Object.prototype.hasOwnProperty.call(EN, key);
+
 export const translate = (lang, text, vars) => {
   const source = String(text ?? "");
-  let out = normalizeLang(lang) === "en" ? EN[source] ?? source : source;
+  let out =
+    normalizeLang(lang) === "en" && hasKey(source) ? EN[source] : source;
   if (vars) {
     for (const [key, value] of Object.entries(vars)) {
       out = out.split(`{${key}}`).join(String(value));
@@ -226,13 +275,16 @@ export const countText = (lang, n, one, many) =>
 export const translateError = (lang, error) => {
   const text = String(error?.message || error || "");
   if (normalizeLang(lang) !== "en") return text;
+  if (hasKey(text)) return EN[text];
   const web = text.match(/^متصفحك \(localStorage: (.+)\)$/);
   if (web) return `Your browser (localStorage: ${web[1]})`;
   const index = text.indexOf(": ");
   if (index > 0) {
     const head = text.slice(0, index);
-    const translated = EN[head];
-    if (translated) return `${translated}: ${text.slice(index + 2)}`;
+    if (hasKey(head)) {
+      const body = text.slice(index + 2);
+      return `${EN[head]}: ${hasKey(body) ? EN[body] : body}`;
+    }
   }
   return translate(lang, text);
 };

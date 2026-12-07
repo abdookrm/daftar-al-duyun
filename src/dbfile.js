@@ -3,19 +3,14 @@ import * as FS from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DP from 'expo-document-picker';
 import * as Crypto from 'expo-crypto';
+import { normalizeState, mapLegacyRows } from './state';
 
 const B64 = FS.EncodingType?.Base64 || 'base64';
-const iso = x => {
-  if (!x) return '';
-  const d = typeof x === 'number' || /^\d+$/.test(String(x)) ? new Date(Number(x)) : new Date(String(x));
-  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
-};
 const ms = x => {
-  if (!x) return null;
+  if (!x || String(x) === '0') return null;
   const d = typeof x === 'number' || /^\d+$/.test(String(x)) ? new Date(Number(x)) : new Date(String(x));
   return Number.isNaN(d.getTime()) ? null : String(d.getTime());
 };
-const sys = /system generated|من قبل النظام/i;
 const SCHEMA = `CREATE TABLE android_metadata (locale TEXT);INSERT INTO android_metadata VALUES('en_SD');
 CREATE TABLE debts(_id integer primary key autoincrement, uuid TEXT, contact_uuid TEXT, name TEXT, description TEXT, currency TEXT, amount_owed TEXT, amount_paid TEXT, balance TEXT, date_incurred TEXT, date_due TEXT, event_id INTEGER, date_closed TEXT, debtor TEXT, settled TEXT );
 CREATE TABLE contacts( _id integer primary key autoincrement, contact_uuid TEXT, image_uri TEXT, name TEXT, phone TEXT );
@@ -59,32 +54,39 @@ export async function importDb() {
   const db = await step('فتح القاعدة', () => SQLite.deserializeDatabaseAsync(bytes));
   try {
     const q = query => step('قراءة الجداول', () => db.getAllAsync(query));
-    const contactColumns = await q('PRAGMA table_info(contacts)');
-    const hasPhone = contactColumns.some(c => String(c.name).toLowerCase() === 'phone');
-    const contacts = await q(`select contact_uuid u,name n${hasPhone ? ',phone ph' : ''} from contacts`);
+    const tables = new Set((await q("select name from sqlite_master where type='table'")).map(row => String(row.name).toLowerCase()));
+    ['contacts', 'debts', 'payments'].forEach(table => {
+      if (!tables.has(table)) throw new Error('الجدول المطلوب غير موجود في الملف');
+    });
+    const check = await step('فحص سلامة القاعدة', () => db.getFirstAsync('PRAGMA quick_check'));
+    if (check && String(check.quick_check || '').toLowerCase() !== 'ok')
+      throw new Error('قاعدة البيانات تحتوي تلفًا، ولم يتم استيرادها');
+
+    const contacts = await q('select * from contacts');
     const debts = await q('select * from debts');
     const payments = await q('select * from payments');
-    const map = {}, debtMap = {}, outContacts = [], outDebts = [], outPays = [];
-    let nid = 1;
-    contacts.forEach(c => { map[c.u] = nid; outContacts.push({ id: nid++, n: c.n || 'بدون اسم', ph: String(c.ph || ''), u: c.u }); });
-    debts.forEach(d => {
-      if (!(d.contact_uuid in map)) return;
-      const id = nid++;
-      debtMap[d.uuid] = id;
-      outDebts.push({ id, u: d.uuid, c: map[d.contact_uuid], desc: d.description || '', debtor: d.debtor === '1' ? 1 : 0, ao: parseFloat(d.amount_owed) || 0, di: iso(d.date_incurred), due: iso(d.date_due), settled: d.settled === '1', closed: iso(d.date_closed) });
-    });
-    payments.forEach(p => {
-      const id = debtMap[p.debt_id_fk], amount = parseFloat(p.amount) || 0;
-      if (!id || !amount) return;
-      outPays.push({ id: nid++, d: id, a: amount, dt: iso(p.payment_date), r: '', n: sys.test(p.description || '') ? '' : (p.description || ''), ty: p.type });
-    });
-    return { contacts: outContacts, debts: outDebts, pays: outPays, nid, ts: Date.now(), dirty: true };
+    const mapped = mapLegacyRows({ contacts, debts, payments });
+    return { ...mapped.state, warnings: mapped.warnings };
   } finally {
     await db.closeAsync();
   }
 }
 
-export async function exportDb(state, dialogTitle = 'تصدير قاعدة بيانات دفتر الديون') {
+export async function exportDb(input, dialogTitle = 'تصدير قاعدة بيانات دفتر الديون') {
+  const state = normalizeState(input);
+  const allIds = [
+    ...state.contacts.map(contact => contact.id),
+    ...state.debts.map(debt => debt.id),
+    ...state.pays.map(payment => payment.id),
+  ];
+  if (new Set(allIds).size !== allIds.length)
+    throw new Error('توجد معرفات مكررة في البيانات؛ لم يتم التصدير لحماية البيانات.');
+  const contactIds = new Set(state.contacts.map(contact => contact.id));
+  const debtIds = new Set(state.debts.map(debt => debt.id));
+  if (state.debts.some(debt => !contactIds.has(debt.c)))
+    throw new Error('يوجد دين مرتبط بزبون غير موجود؛ لم يتم التصدير لحماية البيانات.');
+  if (state.pays.some(payment => !debtIds.has(payment.d)))
+    throw new Error('توجد دفعة مرتبطة بدين غير موجود؛ لم يتم التصدير لحماية البيانات.');
   const db = await step('إنشاء قاعدة البيانات', () => SQLite.openDatabaseAsync(':memory:'));
   try {
     await step('إنشاء الجداول', () => db.execAsync(SCHEMA));
@@ -116,6 +118,9 @@ export async function exportDb(state, dialogTitle = 'تصدير قاعدة بي�
         if (pivot && (pivot.to || pivot.by)) await db.runAsync("INSERT INTO namePivot(contact_uuid_fk,currency,amount_owed_to_me,amount_owed_by_me,amount_difference) VALUES(?,'SDG',?,?,?)", [contactUuids[contact.id], pivot.to + '.0', pivot.by + '.0', (pivot.to - pivot.by) + '.0']);
       }
     }));
+    const check = await step('فحص سلامة القاعدة', () => db.getFirstAsync('PRAGMA quick_check'));
+    if (check && String(check.quick_check || '').toLowerCase() !== 'ok')
+      throw new Error('قاعدة البيانات الناتجة تحتوي تلفًا، ولم يتم تصديرها');
     const bytes = await step('تجهيز الملف', () => db.serializeAsync());
     if (!bytes?.length) throw new Error('ملف قاعدة البيانات فارغ');
     const name = `DebtDB-v8--${new Date().toISOString().slice(2, 19).replace('T', '_').replace(/:/g, '-')}.db`;

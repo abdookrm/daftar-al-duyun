@@ -22,6 +22,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { load, persist, backup } from "./src/store";
+import { normalizeState, inspectState } from "./src/state";
 import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate, listReleases, currentReleaseTag } from "./src/update";
 import { countText, translate, translateError } from "./src/i18n";
@@ -760,6 +761,7 @@ function AppContent() {
     [sub, setSub] = useState(null),
     [m, setM] = useState(null),
     [q, setQ] = useState(""),
+    [filter, setFilter] = useState("all"),
     [sort, setSort] = useState("name"),
     [asc, setAsc] = useState(true),
     [about, setAbout] = useState(null);
@@ -925,9 +927,38 @@ function AppContent() {
 
   const rows = useMemo(() => {
     if (!S) return [];
+    const query = q.trim().toLowerCase();
+    const paymentText = {};
+    (S.pays || []).forEach((p) => {
+      paymentText[p.d] =
+        `${paymentText[p.d] || ""} ${p.r || ""} ${p.n || ""}`;
+    });
+    const matchesStatus = (d) => {
+      const amount = bal(d);
+      const open = !d.settled && Math.abs(amount) >= 0.005;
+      const days = daysUntil(d.due);
+      if (filter === "overdue") return open && days !== null && days < 0;
+      if (filter === "today") return open && days === 0;
+      if (filter === "week")
+        return open && days !== null && days >= 0 && days <= 7;
+      if (filter === "settled")
+        return d.settled || Math.abs(amount) < 0.005;
+      if (filter === "open") return open;
+      return true;
+    };
     const g = {};
     allDebts.forEach((d) => {
       if (dt !== "ind" && d.debtor !== (dt === "to" ? 1 : 0)) return;
+      if (!matchesStatus(d)) return;
+      if (query) {
+        const customerText = `${CM[d.c]?.n || ""} ${CM[d.c]?.ph || ""}`;
+        const debtText = `${d.desc || ""} ${bal(d)} ${f(bal(d))} ${
+          paymentText[d.id] || ""
+        }`;
+        const customerHit = customerText.toLowerCase().includes(query);
+        const debtHit = debtText.toLowerCase().includes(query);
+        if (!customerHit && !debtHit) return;
+      }
       const x =
         g[d.c] ||
         (g[d.c] = {
@@ -947,8 +978,12 @@ function AppContent() {
       ...x,
       val: x.to - x.by,
       di: x.debts.map((d) => d.di || "").sort()[0] || "",
+      due:
+        x.debts
+          .map((d) => d.due || "")
+          .filter(Boolean)
+          .sort()[0] || "",
     }));
-    r = r.filter((x) => x.name.includes(q));
     const cmp =
       sort === "amt"
         ? (a, b) => Math.abs(a.val) - Math.abs(b.val)
@@ -956,8 +991,15 @@ function AppContent() {
           ? (a, b) => a.di.localeCompare(b.di)
           : (a, b) =>
               a.name.localeCompare(b.name, lang === "ar" ? "ar" : "en");
+    if (sort === "due")
+      return r.sort((a, b) => {
+        if (!a.due && !b.due) return 0;
+        if (!a.due) return 1;
+        if (!b.due) return -1;
+        return asc ? a.due.localeCompare(b.due) : b.due.localeCompare(a.due);
+      });
     return r.sort((a, b) => (asc ? cmp(a, b) : cmp(b, a)));
-  }, [S, PB, dt, q, sort, asc, lang]);
+  }, [S, PB, dt, filter, q, sort, asc, lang]);
   if (!S)
     return (
       <View style={{ flex: 1, justifyContent: "center" }}>
@@ -973,6 +1015,7 @@ function AppContent() {
   const go = (k) => {
     setDt(k);
     setQ("");
+    setFilter("all");
     setSub(null);
     setTab("debts");
   };
@@ -1335,8 +1378,21 @@ function AppContent() {
       ))}
     </Row>
   );
-  const next = { name: "date", date: "amt", amt: "name" },
-    sl = { name: t("الاسم"), date: t("التاريخ"), amt: t("المبلغ") };
+  const next = { name: "date", date: "amt", amt: "due", due: "name" },
+    sl = {
+      name: t("الاسم"),
+      date: t("التاريخ"),
+      amt: t("المبلغ"),
+      due: t("الاستحقاق"),
+    };
+  const filterOptions = [
+    ["all", t("الكل")],
+    ["open", t("غير مسدد")],
+    ["overdue", t("متأخر")],
+    ["today", t("اليوم")],
+    ["week", t("هذا الأسبوع")],
+    ["settled", t("مسدد")],
+  ];
   const addPayment = (d) => setM({ k: "tx", p: { d: d.id } });
   const txMeta = (p) =>
     [p.dt, p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
@@ -1363,7 +1419,67 @@ function AppContent() {
             s={{ flex: 1 }}
           />
         </Row>
-        <In placeholder={t("بحث بالاسم")} value={q} onChangeText={setQ} />
+        <In
+          placeholder={t("بحث بالاسم أو الهاتف أو الوصف أو المبلغ")}
+          value={q}
+          onChangeText={setQ}
+        />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0, flexShrink: 0 }}
+          contentContainerStyle={{
+            paddingVertical: 8,
+            gap: 6,
+            alignItems: "center",
+          }}
+        >
+          {filterOptions.map(([key, label]) => (
+            <T
+              key={key}
+              onPress={() => setFilter(key)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: filter === key ? C.pri : C.bd,
+                backgroundColor: filter === key ? C.pri : C.card,
+              }}
+            >
+              <Text
+                style={{
+                  color: filter === key ? "#fff" : C.tx,
+                  fontSize: 12,
+                  fontWeight: filter === key ? "700" : "400",
+                }}
+              >
+                {label}
+              </Text>
+            </T>
+          ))}
+        </ScrollView>
+        {(q || filter !== "all") && (
+          <Row
+            s={{
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: 6,
+            }}
+          >
+            <M t={t("{n} نتيجة", { n: rows.length })} />
+            <T
+              onPress={() => {
+                setQ("");
+                setFilter("all");
+              }}
+            >
+              <Text style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}>
+                {t("مسح الفلاتر")}
+              </Text>
+            </T>
+          </Row>
+        )}
         <FlatList
           data={rows}
           keyExtractor={(x) => "c" + x.c}
@@ -1699,6 +1815,36 @@ function AppContent() {
     setAbout({ loading: true });
     setAbout({ releases: await listReleases() });
   };
+  const importWarningText = (warnings) => {
+    if (!warnings) return "";
+    const lines = [
+      ["skippedContacts", "جهات اتصال تم تجاهلها: {n}"],
+      ["duplicateContacts", "جهات اتصال مكررة: {n}"],
+      ["orphanDebts", "ديون مرتبطة بزبون مفقود: {n}"],
+      ["duplicateDebts", "ديون مكررة: {n}"],
+      ["skippedDebts", "ديون تم تجاهلها: {n}"],
+      ["orphanPayments", "دفعات مرتبطة بدين مفقود: {n}"],
+      ["skippedPayments", "دفعات تم تجاهلها: {n}"],
+      ["invalidDates", "تواريخ غير صالحة: {n}"],
+    ]
+      .filter(([key]) => Number(warnings[key]) > 0)
+      .map(([key, label]) => t(label, { n: warnings[key] }));
+    return lines.length
+      ? `\n\n${t("تنبيهات الاستيراد")}:\n${lines.join("\n")}`
+      : "";
+  };
+  const integrityIssueText = (issue) => {
+    const labels = {
+      duplicateIds: "معرفات مكررة: {n}",
+      orphanPayments: "دفعات مرتبطة بدين غير موجود: {n}",
+      missingContacts: "ديون مرتبطة بزبون غير موجود: {n}",
+      settledWithBalance: "ديون مسددة برصيد غير صفري: {n}",
+      invalidDates: "تواريخ غير صالحة: {n}",
+    };
+    return t(labels[issue.type] || "مشكلة في البيانات: {n}", {
+      n: issue.count,
+    });
+  };
   const Settings = (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
       <H t={t("الإعدادات")} />
@@ -1709,6 +1855,26 @@ function AppContent() {
           c={C.mut}
           s={{ marginTop: 8 }}
           on={toggleLanguage}
+        />
+      </Card>
+      <Card>
+        <Text style={{ fontWeight: "700" }}>{t("سلامة البيانات")}</Text>
+        <M
+          t={t("افحص البيانات دون تعديلها لاكتشاف المراجع المفقودة أو التواريخ غير الصالحة.")}
+          s={{ marginVertical: 6 }}
+        />
+        <Btn
+          t={t("فحص سلامة البيانات")}
+          c={C.mut}
+          on={() => {
+            const issues = inspectState(ref.current);
+            Alert.alert(
+              t("فحص سلامة البيانات"),
+              issues.length
+                ? issues.map(integrityIssueText).join("\n")
+                : t("لا توجد مشاكل في سلامة البيانات."),
+            );
+          }}
         />
       </Card>
       <Card>
@@ -1731,32 +1897,36 @@ function AppContent() {
                     d: d.debts.length,
                     p: d.pays.length,
                   },
-                ),
+                ) + importWarningText(d.warnings),
                 [
                   { text: t("إلغاء") },
                   {
                     text: t("استبدال"),
                     onPress: async () => {
+                      const previous = ref.current;
                       try {
                         const backupUri = await backup(
-                          ref.current,
+                          previous,
                           "before-import",
                         );
-                        const next = {
-                          ...d,
-                          settings: ref.current.settings,
-                        };
+                        const { warnings, ...imported } = d;
+                        const next = normalizeState({
+                          ...imported,
+                          settings: previous.settings,
+                        });
+                        await persist(next);
                         ref.current = next;
                         setS(next);
-                        persistSafe(next);
                         Alert.alert(
                           t("تم الاستيراد"),
                           t(
                             "تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n{uri}",
                             { uri: backupUri },
-                          ),
+                          ) + importWarningText(warnings),
                         );
                       } catch (e) {
+                        ref.current = previous;
+                        setS(previous);
                         Alert.alert(
                           t("تعذّر إنشاء نسخة احتياطية"),
                           t("لم تُستبدل البيانات الحالية. {error}", {
@@ -1917,16 +2087,32 @@ function AppContent() {
           }}
           onDel={
             p.id
-              ? () => {
-                  commit((x) => {
-                    x.pays = x.pays.filter((q) => q.id !== p.id);
-                    if (p.d)
-                      x.debts = x.debts.map((d) =>
-                        d.id === p.d ? { ...d, settled: false, closed: "" } : d,
-                      );
-                  });
-                  setM(null);
-                }
+              ? () =>
+                  Alert.alert(
+                    t("حذف العملية"),
+                    t(
+                      "سيتم حذف هذه العملية وإعادة حساب رصيد الدين. هل تريد المتابعة؟",
+                    ),
+                    [
+                      { text: t("إلغاء"), style: "cancel" },
+                      {
+                        text: t("حذف"),
+                        style: "destructive",
+                        onPress: () => {
+                          commit((x) => {
+                            x.pays = x.pays.filter((q) => q.id !== p.id);
+                            if (p.d)
+                              x.debts = x.debts.map((d) =>
+                                d.id === p.d
+                                  ? { ...d, settled: false, closed: "" }
+                                  : d,
+                              );
+                          });
+                          setM(null);
+                        },
+                      },
+                    ],
+                  )
               : null
           }
           t={t}

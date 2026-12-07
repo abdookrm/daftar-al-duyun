@@ -5,6 +5,15 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a GitHub Release (otherwise upload artifacts only)"
+        type: boolean
+        default: false
+      prerelease:
+        description: "Mark the GitHub Release as a beta pre-release"
+        type: boolean
+        default: true
 
 jobs:
   build:
@@ -112,6 +121,7 @@ jobs:
 
       - name: Configure release signing
         env:
+          PUBLISH: ${{ (github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip release]')) || inputs.publish == true }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -132,7 +142,11 @@ jobs:
           }
 
           if (!base64) {
-            console.log('::warning::ANDROID_KEYSTORE_BASE64 is not set. The APK will be signed with a throwaway debug key, so it cannot be installed as an update over a previous version. Configure the release signing secrets described in README.md.');
+            if (process.env.PUBLISH === 'true') {
+              console.error('::error::ANDROID_KEYSTORE_BASE64 is required when publishing a release. Refusing to publish a debug-signed APK.');
+              process.exit(1);
+            }
+            console.log('::warning::ANDROID_KEYSTORE_BASE64 is not set. Building an artifact with a throwaway debug key; it cannot be installed as an update over a previous version.');
             process.exit(0);
           }
           if (!storePassword || !keyAlias || !keyPassword) {
@@ -251,11 +265,13 @@ jobs:
           retention-days: 30
 
       - name: Create GitHub Release and upload APKs
+        if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip release]')) || inputs.publish == true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
           NOTES_FILE: ${{ steps.version.outputs.notes_file }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -263,6 +279,18 @@ jobs:
           if [ ${#apks[@]} -eq 0 ]; then
             echo "No APK files found for release ${RELEASE_VERSION}."
             exit 1
+          fi
+          release_flags=()
+          title="دفتر الديون Android ${RELEASE_VERSION}"
+          if [ "${PRERELEASE:-false}" = "true" ]; then
+            release_flags+=(--prerelease)
+            title="${title} Beta"
+            {
+              printf '%s\n\n' '> ⚠️ **Beta release:** Back up your data before installing. This build is for testing and may contain bugs.'
+              printf '%s\n\n' '> **نسخة بيتا:** خذ نسخة احتياطية من بياناتك قبل التثبيت. هذه النسخة للاختبار وقد تحتوي على أخطاء.'
+              cat "$NOTES_FILE"
+            } > /tmp/release-notes.md
+            NOTES_FILE=/tmp/release-notes.md
           fi
           if gh release view "$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_VERSION" "${apks[@]}" \
@@ -272,6 +300,7 @@ jobs:
             gh release create "$RELEASE_VERSION" "${apks[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "دفتر الديون Android ${RELEASE_VERSION}" \
-              --notes-file "$NOTES_FILE"
+              --title "$title" \
+              --notes-file "$NOTES_FILE" \
+              "${release_flags[@]}"
           fi
