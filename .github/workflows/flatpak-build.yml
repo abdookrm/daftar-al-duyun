@@ -1,0 +1,120 @@
+name: Flatpak Build
+
+on:
+  workflow_run:
+    workflows:
+      - Desktop Release Build
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to package (empty = current app.json version)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: flatpak-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  flatpak:
+    name: Build Flatpak bundle
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
+      options: --privileged
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Resolve release tag
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG=$(node -p "require('./app.json').expo.version" 2>/dev/null || true)
+            if [ -z "$TAG" ]; then
+              TAG=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' app.json | head -1)
+            fi
+          fi
+          VERSION="${TAG#v}"
+          test -n "$TAG"
+          test -n "$VERSION"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Flatpak release: tag=$TAG version=$VERSION"
+
+      - name: Prepare Flatpak metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.release.outputs.version }}"
+          TAG="${{ steps.release.outputs.tag }}"
+          ASSET="daftar-al-duyun-${VERSION}-linux-x86_64.AppImage"
+          URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${ASSET}"
+          curl -L --fail --retry 3 --retry-delay 5 -o /tmp/app.AppImage "$URL"
+          SHA=$(sha256sum /tmp/app.AppImage | cut -d' ' -f1)
+          sed -e "s/@VERSION@/${VERSION}/g" -e "s/@SHA256@/${SHA}/g" \
+            flatpak/manifest.template.yml > flatpak/io.github.abdookrm.DaftarAlDuyun.yml
+          sed -e "s/@VERSION@/${VERSION}/g" -e "s/@DATE@/$(date -u +%F)/g" \
+            flatpak/metainfo.template.xml > flatpak/io.github.abdookrm.DaftarAlDuyun.metainfo.xml
+          echo "AppImage SHA256: $SHA"
+
+      - name: Build Flatpak
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: daftar-al-duyun-${{ steps.release.outputs.version }}.flatpak
+          manifest-path: flatpak/io.github.abdookrm.DaftarAlDuyun.yml
+          cache-key: flatpak-${{ steps.release.outputs.version }}-${{ github.sha }}
+          runtime-repo: https://flathub.org/repo/flathub.flatpakrepo
+
+      - name: Upload Flatpak artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-${{ steps.release.outputs.version }}
+          path: daftar-al-duyun-${{ steps.release.outputs.version }}.flatpak
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Attach Flatpak to GitHub Release
+    needs:
+      - flatpak
+    if: needs.flatpak.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download Flatpak artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: flatpak-${{ needs.flatpak.outputs.version }}
+          path: .
+
+      - name: Upload Flatpak to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.flatpak.outputs.tag }}
+          VERSION: ${{ needs.flatpak.outputs.version }}
+        run: |
+          set -euo pipefail
+          FILE="daftar-al-duyun-${VERSION}.flatpak"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::warning::No GitHub Release $TAG exists. Flatpak remains available as a workflow artifact."
+            exit 0
+          fi
+          gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY" --clobber

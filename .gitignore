@@ -20,3 +20,11 @@ desktop/electron/node_modules/
 desktop/electron/web/
 desktop/electron/dist/
 desktop/electron/out/
+
+# Flatpak build output
+.flatpak-builder/
+build-dir/
+flatpak/build-dir/
+flatpak/.flatpak-builder/
+flatpak/repo/
+*.flatpak

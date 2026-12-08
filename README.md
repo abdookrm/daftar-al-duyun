@@ -131,7 +131,7 @@ npm run test:settings
 لتشغيل كل الاختبارات معًا:
 
 ```bash
-npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics
+npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics
 ```
 
 ## البناء السحابي والإصدارات
@@ -225,6 +225,16 @@ base64 -w0 release.keystore
 
 حقوق النشر: © 2026 abdookrm. راجع ملف `LICENSE` للنص الكامل.
 
+## Flatpak
+
+يتوفر ملف Flatpak في `flatpak/` مع AppStream metadata وأيقونة 512×512. البناء الآلي يتم عبر `.github/workflows/flatpak-build.yml` بعد نجاح `Desktop Release Build`، أو يدويًا من Actions.
+
+```bash
+flatpak-builder --user --install --force-clean \
+  flatpak/build-dir flatpak/io.github.abdookrm.DaftarAlDuyun.yml
+flatpak run io.github.abdookrm.DaftarAlDuyun
+```
+
 ## بنية المشروع
 
 - `App.js`: التنسيق العام، التنقل، ربط الوحدات، وإدارة العملاء والحسابات والعمليات.
@@ -255,3 +265,5 @@ base64 -w0 release.keystore
 - `.github/workflows/android-github-build.yml`: البناء السحابي ورفع GitHub Release.
 - `.github/workflows/desktop-release.yml`: بناء حزم سطح المكتب بعد نجاح Android ورفعها لنفس الإصدار.
 - `release-notes/`: سجل مستقل لكل إصدار.
+- `flatpak/`: manifest وAppStream metadata وأيقونة حزمة Flatpak.
+- `.github/workflows/flatpak-build.yml`: بناء حزمة Flatpak آليًا وربطها بالإصدار.

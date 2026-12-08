@@ -29,6 +29,7 @@
     "desktop:dist:linux": "npm run desktop:web && npm --prefix desktop/electron run dist:linux",
     "desktop:dist:win": "npm run desktop:web && npm --prefix desktop/electron run dist:win",
     "test:desktop": "node scripts/test-desktop-config.mjs",
+    "test:flatpak": "node scripts/test-flatpak.mjs",
     "test:reports": "node scripts/test-reports.mjs",
     "test:trash": "node scripts/test-trash.mjs",
     "test:settings": "node scripts/test-settings.mjs",
