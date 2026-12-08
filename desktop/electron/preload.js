@@ -15,6 +15,10 @@ contextBridge.exposeInMainWorld("daftarDesktop", {
   notify: (title, body) => invoke("desktop:notify", { title, body }),
   pickDatabase: () => invoke("desktop:pick-database"),
   readDatabase: (filePath) => invoke("desktop:read-database", filePath),
+  syncStart: (payload) => invoke("desktop:sync-start", payload),
+  syncUpdate: (payload) => invoke("desktop:sync-update", payload),
+  syncStatus: () => invoke("desktop:sync-status"),
+  syncStop: () => invoke("desktop:sync-stop"),
   secureStore: {
     get: (key) => invoke("secure-store:get", key),
     set: (key, value) => invoke("secure-store:set", key, value),

@@ -374,6 +374,109 @@ const EN = {
   "يبقى توكن البوت على جهازك ويُستبعد من ملف النسخة المشترك.":
     "The bot token stays on your device and is excluded from the shared backup file.",
 
+  "الرصيد الصافي: {amount}": "Net balance: {amount}",
+  "المتبقي لي: {amount}": "Owed to me: {amount}",
+  "المتبقي عليّ: {amount}": "I owe: {amount}",
+  "الزبائن: {n} · الديون: {d} · الدفعات: {p}":
+    "Customers: {n} · Debts: {d} · Payments: {p}",
+  "قاعدة بيانات دفتر الديون": "Debt ledger database",
+  "إحصائيات دفتر الديون": "Debt ledger statistics",
+  "قاعدة بيانات": "Database",
+  "إحصائيات": "Statistics",
+  "نسخ قاعدة البيانات": "Back up database",
+  "نسخ الإحصائيات": "Back up statistics",
+  "استعادة قاعدة البيانات": "Restore database",
+  "استعادة الإحصائيات": "Restore statistics",
+  "تم رفع قاعدة البيانات إلى محادثة تيليجرام.":
+    "The database was uploaded to the Telegram chat.",
+  "تم رفع الإحصائيات إلى محادثة تيليجرام.":
+    "The statistics were uploaded to the Telegram chat.",
+  "تم استعادة قاعدة البيانات من تيليجرام.":
+    "The database was restored from Telegram.",
+  "تم استعادة الإحصائيات": "Statistics restored",
+  "تم استعادة الإحصائيات من تيليجرام.":
+    "The statistics were restored from Telegram.",
+  "آخر قاعدة بيانات مرفوعة: {name} · {date}":
+    "Last uploaded database: {name} · {date}",
+  "آخر إحصائيات مرفوعة: {name} · {date}":
+    "Last uploaded statistics: {name} · {date}",
+  "ملخص الإحصائيات": "Statistics summary",
+  "كل زر يرفع ملفًا منفصلًا: قاعدة البيانات الكاملة، أو الإحصائيات المجمعة فقط. الاستعادة تستخدم آخر ملف من النوع المحدد.":
+    "Each button uploads a separate file: the full database, or aggregated statistics only. Restore uses the latest file of the selected type.",
+  "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام المرتبطة. ارفع الإحصائيات أولًا.":
+    "No statistics file was found in the linked Telegram chat. Upload statistics first.",
+  "لم يتم العثور على نسخة قاعدة بيانات في محادثة تيليجرام المرتبطة. ارفع النسخة أولًا.":
+    "No database backup was found in the linked Telegram chat. Upload a backup first.",
+  "لم يتم العثور على نسخة قاعدة بيانات. اربط المحادثة وارفع النسخة أولًا.":
+    "No database backup was found. Link the chat and upload a backup first.",
+  "الملف المرفوع في تيليجرام لا يحتوي إحصائيات صالحة.":
+    "The file in Telegram does not contain valid statistics.",
+  "ملف الإحصائيات ليس JSON صالحًا.": "The statistics file is not valid JSON.",
+  "الملف لا يحتوي إحصائيات دفتر الديون الصالحة.":
+    "The file does not contain valid debt ledger statistics.",
+  "تعذّر تجهيز الملف من تيليجرام.": "Could not prepare the file from Telegram.",
+  "تعذّر تحميل الملف من تيليجرام.": "Could not download the file from Telegram.",
+  "مزامنة جهازين على الشبكة المحلية": "Sync two devices over the local network",
+  "الجهاز الذي يملك البيانات يستقبل الآخر عبر Wi-Fi مباشرة. لا يحتاج إنترنت ولا حسابًا سحابيًا. تُنقل لقطة مشفرة، ثم يستبدل الجهاز المستقبل بياناته بعد نسخة أمان.":
+    "The device that owns the data receives the other directly over Wi-Fi. No internet or cloud account is needed. An encrypted snapshot is transferred, and the receiving device replaces its data after a safety backup.",
+  "بدء استقبال جهاز آخر": "Start receiving another device",
+  "العنوان: {host}:{port} · الرمز: {code}": "Address: {host}:{port} · Code: {code}",
+  "رمز الاقتران (انسخه إلى الجهاز الآخر):": "Pairing code (copy it to the other device):",
+  "رمز الاقتران يحتوي مفتاح التشفير؛ لا تشاركه إلا مع جهازك.":
+    "The pairing code contains the encryption key; share it only with your device.",
+  "إعدادات تيليجرام: مشمولة": "Telegram settings: included",
+  "إعدادات تيليجرام: مستبعدة": "Telegram settings: excluded",
+  "التوكن: مشمول": "Token: included",
+  "التوكن: مستبعد": "Token: excluded",
+  "التوكن مستبعد افتراضيًا. عند تضمينه سينتقل إلى الجهاز الآخر داخل اللقطة المشفرة.":
+    "The token is excluded by default. If included, it moves to the other device inside the encrypted snapshot.",
+  "إعدادات اقتران الأجهزة غير صالحة.": "The device pairing settings are invalid.",
+  "نسخ رمز الاقتران": "Copy pairing code",
+  "إيقاف": "Stop",
+  "تم إيقاف استقبال المزامنة.": "Local sync receiving stopped.",
+  "المزامنة جاهزة على الشبكة المحلية.": "Local sync is ready on the local network.",
+  "تعذّر بدء المزامنة": "Could not start sync",
+  "تعذّر إيقاف المزامنة": "Could not stop sync",
+  "تم نسخ رمز الاقتران.": "Pairing code copied.",
+  "تم فتح مشاركة رمز الاقتران.": "Pairing code share opened.",
+  "تعذّر نسخ رمز الاقتران": "Could not copy pairing code",
+  "الصق رمز الاقتران من الجهاز الذي يملك البيانات:":
+    "Paste the pairing code from the device that owns the data:",
+  "رمز الاقتران": "Pairing code",
+  "اختبار الاتصال": "Test connection",
+  "سحب البيانات": "Pull data",
+  "الجهاز متاح: {name} · لقطة {id}": "Device available: {name} · snapshot {id}",
+  "جهاز": "Device",
+  "تعذّر الاتصال بالجهاز.": "Could not reach the device.",
+  "تعذّر اختبار الاتصال": "Connection test failed",
+  "تعذّر جلب لقطة المزامنة.": "Could not fetch the sync snapshot.",
+  "مزامنة محلية": "Local sync",
+  "تمت مزامنة البيانات من الجهاز الآخر.": "Data synced from the other device.",
+  "تعذّرت المزامنة": "Sync failed",
+  "إذا كان التطبيق مفتوحًا عبر HTTPS فقد يمنع المتصفح الاتصال بعنوان HTTP محلي. استخدم نسخة سطح المكتب أو Android.":
+    "If the app is served over HTTPS, the browser may block a local HTTP address. Use the desktop or Android build.",
+  "يجب أن يكون الجهازان على نفس شبكة Wi-Fi. إذا كان الراوتر يعزل الأجهزة، استخدم نقطة اتصال من أحد الهاتفين.":
+    "Both devices must be on the same Wi-Fi network. If the router isolates devices, use a phone hotspot.",
+  "لا تُنقل إعدادات القفل أو توكن تيليجرام أو إعدادات الإضافات.":
+    "Lock settings, the Telegram token, and extension settings are not transferred.",
+  "المزامنة غير متاحة الآن.": "Sync is not available right now.",
+  "لقطة المزامنة غير صالحة.": "The sync snapshot is invalid.",
+  "مفتاح المزامنة غير صالح.": "The sync key is invalid.",
+  "nonce المزامنة غير صالح.": "The sync nonce is invalid.",
+  "حزمة المزامنة غير صالحة.": "The sync package is invalid.",
+  "تعذّر فك تشفير المزامنة. تحقق من رمز الاقتران.":
+    "Could not decrypt the sync data. Check the pairing code.",
+  "محتوى المزامنة غير صالح.": "The sync content is invalid.",
+  "تحقق من سلامة لقطة المزامنة فشل.": "Sync snapshot integrity check failed.",
+  "رمز الاقتران غير صالح.": "The pairing code is invalid.",
+  "إصدار رمز الاقتران غير مدعوم.": "The pairing code version is not supported.",
+  "مفتاح الاقتران غير صالح.": "The pairing key is invalid.",
+  "رمز الاقتران غير مكتمل.": "The pairing code is incomplete.",
+  "منفذ الاقتران غير صالح.": "The pairing port is invalid.",
+  "بيانات الاقتران غير صالحة.": "The pairing data is invalid.",
+  "رمز مزامنة غير صالح": "Invalid sync code",
+  "لقطة المزامنة غير صالحة": "Invalid sync snapshot",
+  "مزامنة الجهاز غير مفعّلة": "Device sync is not enabled",
   "استعادة من تيليجرام تستخدم آخر نسخة رفعتها. إن لم تكن محفوظة، أرسل ملف JSON إلى البوت ثم اضغط استعادة.":
     "Restore from Telegram uses the last backup you uploaded. If it is not stored, send a JSON file to the bot, then tap Restore.",
   "استعادة من تيليجرام": "Restore from Telegram",

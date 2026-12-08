@@ -15,6 +15,8 @@ assert.equal(pkg.version, app.version);
 assert.equal(pkg.main, "main.js");
 assert.ok(fs.existsSync("desktop/electron/main.js"));
 assert.ok(fs.existsSync("desktop/electron/preload.js"));
+assert.ok(fs.existsSync("desktop/electron/sync-server.js"));
+assert.ok(pkg.build.files.includes("sync-server.js"));
 assert.ok(fs.existsSync("desktop/electron/build/icon.png"));
 assert.ok(fs.existsSync("desktop/electron/build/icon.ico"));
 assert.ok(pkg.build.files.includes("web/**/*"));

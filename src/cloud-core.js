@@ -1,3 +1,5 @@
+import { parseStatsSnapshot } from "./stats-core.js";
+
 export const normalizeTelegramUsername = (value) =>
   String(value || "")
     .trim()
@@ -82,7 +84,13 @@ export const redactBackupState = (state) => ({
   },
 });
 
-export function parseTelegramBackup(payload, chatId) {
+const isJsonDocument = (item) =>
+  /\.json$/i.test(item.fileName) || item.mimeType === "application/json";
+
+const isStatsDocument = (item) =>
+  /(^|[-_])stats([-_.]|$)/i.test(item.fileName);
+
+export function parseTelegramBackup(payload, chatId, { kind = "database" } = {}) {
   if (!payload?.ok || !Array.isArray(payload.result))
     throw new Error("استجابة تيليجرام غير صالحة");
   const wanted = String(chatId || "").trim();
@@ -100,21 +108,22 @@ export function parseTelegramBackup(payload, chatId) {
       date: message.date,
     });
   }
-  const preferred = documents.filter(
-    (item) =>
-      /\.json$/i.test(item.fileName) ||
-      item.mimeType === "application/json",
+  const jsonDocuments = documents.filter(isJsonDocument);
+  const matching = jsonDocuments.filter((item) =>
+    kind === "stats" ? isStatsDocument(item) : !isStatsDocument(item),
   );
-  const chosen = preferred[preferred.length - 1] || documents[documents.length - 1];
+  const chosen = matching[matching.length - 1];
   if (chosen) return chosen;
   throw new Error(
-    wanted
-      ? "لم يتم العثور على نسخة احتياطية في محادثة تيليجرام المرتبطة. أرسل ملف JSON إلى البوت أولًا."
-      : "لم يتم العثور على نسخة احتياطية. اربط المحادثة وأرسل ملف JSON إلى البوت أولًا.",
+    kind === "stats"
+      ? "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام المرتبطة. ارفع الإحصائيات أولًا."
+      : wanted
+        ? "لم يتم العثور على نسخة قاعدة بيانات في محادثة تيليجرام المرتبطة. ارفع النسخة أولًا."
+        : "لم يتم العثور على نسخة قاعدة بيانات. اربط المحادثة وارفع النسخة أولًا.",
   );
 }
 
-export async function findTelegramBackup({ token, chatId } = {}) {
+export async function findTelegramBackup({ token, chatId, kind = "database" } = {}) {
   if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
   const response = await fetch(
     `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
@@ -124,7 +133,7 @@ export async function findTelegramBackup({ token, chatId } = {}) {
   const payload = await response.json();
   if (!response.ok || !payload.ok)
     throw new Error(telegramErrorText(response.status, payload));
-  return parseTelegramBackup(payload, chatId);
+  return parseTelegramBackup(payload, chatId, { kind });
 }
 
 const readTelegramFile = async (token, target) => {
@@ -135,17 +144,55 @@ const readTelegramFile = async (token, target) => {
   if (!infoResponse.ok || !info.ok)
     throw new Error(telegramErrorText(infoResponse.status, info));
   const path = String(info.result?.file_path || "");
-  if (!path) throw new Error("تعذّر تجهيز ملف النسخة الاحتياطية من تيليجرام.");
+  if (!path) throw new Error("تعذّر تجهيز الملف من تيليجرام.");
   const url = `https://api.telegram.org/file/bot${String(token).trim()}/${path
     .split("/")
     .map(encodeURIComponent)
     .join("/")}`;
   const response = await fetch(url);
-  if (!response.ok) throw new Error("تعذّر تحميل ملف النسخة الاحتياطية من تيليجرام.");
-  const text = await response.text();
+  if (!response.ok) throw new Error("تعذّر تحميل الملف من تيليجرام.");
+  return {
+    text: await response.text(),
+    name: target.fileName || path.split("/").pop() || "backup.json",
+    fileId: target.fileId,
+  };
+};
+
+const downloadTelegramDocument = async ({
+  token,
+  chatId,
+  fileId,
+  fileName,
+  kind,
+} = {}) => {
+  if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
+  if (fileId) {
+    try {
+      return await readTelegramFile(token, { fileId, fileName });
+    } catch (error) {
+      if (!chatId) throw error;
+    }
+  }
+  const found = await findTelegramBackup({ token, chatId, kind });
+  return readTelegramFile(token, found);
+};
+
+export async function downloadTelegramBackup({
+  token,
+  chatId,
+  fileId,
+  fileName,
+} = {}) {
+  const file = await downloadTelegramDocument({
+    token,
+    chatId,
+    fileId,
+    fileName,
+    kind: "database",
+  });
   let state;
   try {
-    state = JSON.parse(text);
+    state = JSON.parse(file.text);
   } catch (error) {
     throw new Error("الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.");
   }
@@ -157,27 +204,27 @@ const readTelegramFile = async (token, target) => {
     )
   )
     throw new Error("الملف المرفوع في تيليجرام لا يحتوي بيانات دفتر الديون.");
-  return {
-    state,
-    name: target.fileName || path.split("/").pop() || "backup.json",
-    fileId: target.fileId,
-  };
-};
+  return { state, name: file.name, fileId: file.fileId };
+}
 
-export async function downloadTelegramBackup({
+export async function downloadTelegramStats({
   token,
   chatId,
   fileId,
   fileName,
 } = {}) {
-  if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
-  if (fileId) {
-    try {
-      return await readTelegramFile(token, { fileId, fileName });
-    } catch (error) {
-      if (!chatId) throw error;
-    }
+  const file = await downloadTelegramDocument({
+    token,
+    chatId,
+    fileId,
+    fileName,
+    kind: "stats",
+  });
+  let stats;
+  try {
+    stats = parseStatsSnapshot(file.text);
+  } catch (error) {
+    throw new Error("الملف المرفوع في تيليجرام لا يحتوي إحصائيات صالحة.");
   }
-  const found = await findTelegramBackup({ token, chatId });
-  return readTelegramFile(token, found);
+  return { stats, name: file.name, fileId: file.fileId };
 }

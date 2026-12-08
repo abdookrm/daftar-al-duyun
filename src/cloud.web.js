@@ -6,6 +6,7 @@ import {
   telegramErrorText,
   telegramUrl,
 } from "./cloud-core.js";
+import { buildStatsSnapshot } from "./stats-core.js";
 
 const jsonBlob = (state) =>
   new Blob([JSON.stringify(state)], { type: "application/json" });
@@ -14,7 +15,7 @@ export async function shareBackupFile(
   state,
   { dialogTitle = "نسخة احتياطية", tag = "cloud" } = {},
 ) {
-  const name = backupFileName("daftar-al-duyun");
+  const name = backupFileName("daftar-al-duyun-db");
   const blob = jsonBlob(redactBackupState(state));
   const file =
     typeof File === "function"
@@ -65,7 +66,7 @@ export async function uploadTelegramBackup(
   form.append(
     "document",
     jsonBlob(redactBackupState(state)),
-    backupFileName("daftar-al-duyun"),
+    backupFileName("daftar-al-duyun-db"),
   );
   const response = await fetch(telegramUrl(token, "sendDocument"), {
     method: "POST",
@@ -77,4 +78,32 @@ export async function uploadTelegramBackup(
   return payload.result;
 }
 
-export { downloadTelegramBackup } from "./cloud-core.js";
+export async function uploadTelegramStats(
+  state,
+  { token, chatId, appVersion = "", dialogTitle = "إحصائيات دفتر الديون" } = {},
+) {
+  if (!token || !chatId) throw new Error("أدخل توكن البوت ومعرف المحادثة");
+  const stats = buildStatsSnapshot(state, { appVersion });
+  const name = backupFileName("daftar-al-duyun-stats");
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("caption", dialogTitle);
+  form.append(
+    "document",
+    new Blob([JSON.stringify(stats)], { type: "application/json" }),
+    name,
+  );
+  const response = await fetch(telegramUrl(token, "sendDocument"), {
+    method: "POST",
+    body: form,
+  });
+  const payload = await response.json();
+  if (!response.ok || !payload.ok)
+    throw new Error(telegramErrorText(response.status, payload));
+  return { ...payload.result, stats };
+}
+
+export {
+  downloadTelegramBackup,
+  downloadTelegramStats,
+} from "./cloud-core.js";

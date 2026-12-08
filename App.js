@@ -72,6 +72,8 @@ import {
 } from "./src/ui/helpers";
 import { ChartPager } from "./src/ui/Charts";
 import { CloudCard } from "./src/ui/CloudCard";
+import { SyncCard } from "./src/ui/SyncCard";
+import { applyPairingSettingsPackage } from "./src/pairing-core";
 import { ExtensionsCard } from "./src/ui/ExtensionsCard";
 import { ExtensionQuotes } from "./src/ui/ExtensionQuotes";
 import { LockScreen } from "./src/ui/LockScreen";
@@ -2248,7 +2250,7 @@ function AppContent() {
         },
       ],
     );
-  const confirmRestoreState = async (incoming, title, message) => {
+  const confirmRestoreState = async (incoming, title, message, cloudPatch = null) => {
     const unlocked = await requestLockPin(
       t("تأكيد رمز قفل التطبيق"),
       t("أدخل رمز PIN لتأكيد استعادة النسخة الاحتياطية."),
@@ -2271,7 +2273,12 @@ function AppContent() {
       await backup(previous, "before-restore");
       const next = normalizeState({
         ...incoming,
-        settings: previous.settings,
+        settings: cloudPatch
+          ? {
+              ...previous.settings,
+              cloud: { ...(previous.settings?.cloud || {}), ...cloudPatch },
+            }
+          : previous.settings,
       });
       await persist(next);
       ref.current = next;
@@ -2303,6 +2310,27 @@ function AppContent() {
           p: normalized.pays.length,
         },
       ),
+    );
+  };
+  const restoreLanSync = async ({ state: incoming, telegram, name } = {}) => {
+    if (!incoming) throw new Error("لقطة المزامنة غير صالحة.");
+    const normalized = normalizeState(incoming);
+    const cloudPatch = telegram
+      ? applyPairingSettingsPackage({}, telegram).cloud
+      : null;
+    return confirmRestoreState(
+      incoming,
+      t("مزامنة محلية"),
+      t(
+        "سيتم استبدال البيانات الحالية بنسخة {name}: {c} زبون و{d} دين و{p} معاملة. هل تريد المتابعة؟",
+        {
+          name: name || t("مزامنة محلية"),
+          c: normalized.contacts.length,
+          d: normalized.debts.length,
+          p: normalized.pays.length,
+        },
+      ),
+      cloudPatch,
     );
   };
   const openAbout = async () => {
@@ -2499,6 +2527,7 @@ function AppContent() {
           t={t}
           lang={lang}
         />
+        <SyncCard state={S} onRestore={restoreLanSync} t={t} lang={lang} />
         <Card>
           <Text style={{ fontWeight: "700" }}>
             {t("النسخ الاحتياطية التلقائية")}

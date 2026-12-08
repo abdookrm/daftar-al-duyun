@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun-desktop",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "private": true,
   "description": "دفتر الديون — نسخة سطح المكتب (Linux / Windows)",
   "author": {
@@ -31,6 +31,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "sync-server.js",
       "build/icon.png",
       "build/icon.ico",
       "web/**/*"

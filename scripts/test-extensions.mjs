@@ -15,6 +15,7 @@ import {
   parseTelegramMe,
   parseTelegramBackup,
   downloadTelegramBackup,
+  downloadTelegramStats,
   redactBackupState,
   telegramErrorText,
 } from "../src/cloud-core.js";
@@ -109,13 +110,20 @@ assert.equal(telegramBackup.fileId, "new-file");
 assert.equal(telegramBackup.fileName, "new.json");
 assert.throws(
   () => parseTelegramBackup({ ok: true, result: [] }, "77"),
-  /لم يتم العثور على نسخة احتياطية/,
+  /لم يتم العثور على نسخة/,
 );
 
 const backupState = {
   contacts: [{ id: 1, n: "زبون" }],
   debts: [],
   pays: [],
+};
+const statsState = {
+  format: "daftar-al-duyun-stats",
+  version: 1,
+  currency: "SDG",
+  counts: { contacts: 1, debts: 0, payments: 0 },
+  totals: { net: 0, owedToMe: 0, owedByMe: 0 },
 };
 const originalFetch = globalThis.fetch;
 const requested = [];
@@ -124,10 +132,21 @@ globalThis.fetch = async (url) => {
   if (String(url).includes("/getFile?"))
     return {
       ok: true,
-      json: async () => ({ ok: true, result: { file_path: "documents/backup.json" } }),
+      json: async () => ({
+        ok: true,
+        result: {
+          file_path: String(url).includes("stats-file")
+            ? "documents/stats.json"
+            : "documents/backup.json",
+        },
+      }),
     };
   if (String(url).includes("/file/bot"))
-    return { ok: true, text: async () => JSON.stringify(backupState) };
+    return {
+      ok: true,
+      text: async () =>
+        JSON.stringify(String(url).includes("stats") ? statsState : backupState),
+    };
   if (String(url).includes("/getUpdates"))
     return {
       ok: true,
@@ -139,6 +158,16 @@ globalThis.fetch = async (url) => {
               message_id: 20,
               chat: { id: 77 },
               document: { file_id: "found-file", file_name: "found.json" },
+            },
+          },
+          {
+            message: {
+              message_id: 21,
+              chat: { id: 77 },
+              document: {
+                file_id: "stats-file",
+                file_name: "daftar-al-duyun-stats-2026-12-07.json",
+              },
             },
           },
         ],
@@ -163,6 +192,11 @@ try {
   });
   assert.equal(discovered.fileId, "found-file");
   assert.equal(discovered.name, "found.json");
+
+  const stats = await downloadTelegramStats({ token: "123:token", chatId: "77" });
+  assert.equal(stats.fileId, "stats-file");
+  assert.equal(stats.stats.format, "daftar-al-duyun-stats");
+  assert.ok(requested.some((url) => url.includes("file_id=stats-file")));
 } finally {
   globalThis.fetch = originalFetch;
 }
@@ -289,5 +323,5 @@ assert.equal(redacted.settings.cloud.whatsapp, "+249...");
 assert.equal(redacted.settings.lang, "ar");
 assert.equal(original.settings.cloud.telegramToken, "secret");
 
-console.log("ok - extension parsers, catalog validation, install state, Telegram chat discovery, and backup redaction");
-console.log("19/19 passed");
+console.log("ok - extension parsers, catalog validation, install state, Telegram database/statistics download, and backup redaction");
+console.log("20/20 passed");

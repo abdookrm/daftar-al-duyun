@@ -13,6 +13,7 @@ const {
 } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { startSyncServer } = require("./sync-server");
 
 const APP_ORIGIN = "app://bundle";
 const WEB_DIR = path.join(__dirname, "web");
@@ -38,6 +39,7 @@ if (process.platform === "linux") {
 }
 
 let mainWindow = null;
+let syncController = null;
 
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
@@ -184,6 +186,42 @@ const registerIpc = () => {
     return true;
   });
 
+  ipcMain.handle("desktop:sync-start", async (event, payload) => {
+    assertTrusted(event);
+    if (syncController) {
+      await syncController.stop();
+      syncController = null;
+    }
+    syncController = await startSyncServer({
+      code: payload?.code,
+      envelope: payload?.envelope,
+      deviceName: String(payload?.deviceName || "").slice(0, 80),
+      appVersion: app.getVersion(),
+    });
+    return syncController.info();
+  });
+
+  ipcMain.handle("desktop:sync-update", (event, payload) => {
+    assertTrusted(event);
+    if (!syncController) throw new Error("مزامنة الجهاز غير مفعّلة");
+    return syncController.update({
+      envelope: payload?.envelope,
+      code: payload?.code,
+    });
+  });
+
+  ipcMain.handle("desktop:sync-status", (event) => {
+    assertTrusted(event);
+    return syncController?.info() || null;
+  });
+
+  ipcMain.handle("desktop:sync-stop", async (event) => {
+    assertTrusted(event);
+    if (syncController) await syncController.stop();
+    syncController = null;
+    return true;
+  });
+
   ipcMain.handle("desktop:pick-database", async (event) => {
     assertTrusted(event);
     const result = await dialog.showOpenDialog(mainWindow, {
@@ -287,7 +325,13 @@ const createWindow = () => {
 
   mainWindow.once("ready-to-show", () => mainWindow?.show());
   mainWindow.on("closed", () => {
+    syncController?.stop().catch(() => {});
+    syncController = null;
     mainWindow = null;
+  });
+  mainWindow.webContents.on("did-start-loading", () => {
+    syncController?.stop().catch(() => {});
+    syncController = null;
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -305,6 +349,11 @@ const createWindow = () => {
 
   mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
 };
+
+app.on("before-quit", () => {
+  syncController?.stop().catch(() => {});
+  syncController = null;
+});
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {

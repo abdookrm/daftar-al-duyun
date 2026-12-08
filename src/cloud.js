@@ -1,4 +1,4 @@
-import { File } from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import * as FS from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { backup } from "./store";
@@ -10,6 +10,7 @@ import {
   telegramErrorText,
   telegramUrl,
 } from "./cloud-core.js";
+import { buildStatsSnapshot } from "./stats-core.js";
 
 export async function shareBackupFile(
   state,
@@ -23,7 +24,7 @@ export async function shareBackupFile(
     UTI: "public.json",
     dialogTitle,
   });
-  return { uri, name: backupFileName("daftar-al-duyun") };
+  return { uri, name: backupFileName("daftar-al-duyun-db") };
 }
 
 export async function validateTelegramToken(token) {
@@ -56,7 +57,7 @@ export async function uploadTelegramBackup(
   const form = new FormData();
   form.append("chat_id", String(chatId));
   form.append("caption", dialogTitle);
-  form.append("document", new File(uri), backupFileName("daftar-al-duyun"));
+  form.append("document", new File(uri), backupFileName("daftar-al-duyun-db"));
   const response = await fetch(telegramUrl(token, "sendDocument"), {
     method: "POST",
     body: form,
@@ -67,4 +68,30 @@ export async function uploadTelegramBackup(
   return payload.result;
 }
 
-export { downloadTelegramBackup } from "./cloud-core.js";
+export async function uploadTelegramStats(
+  state,
+  { token, chatId, appVersion = "", dialogTitle = "إحصائيات دفتر الديون" } = {},
+) {
+  if (!token || !chatId) throw new Error("أدخل توكن البوت ومعرف المحادثة");
+  const stats = buildStatsSnapshot(state, { appVersion });
+  const name = backupFileName("daftar-al-duyun-stats");
+  const file = new File(Paths.cache, name);
+  await file.write(JSON.stringify(stats));
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("caption", dialogTitle);
+  form.append("document", file, name);
+  const response = await fetch(telegramUrl(token, "sendDocument"), {
+    method: "POST",
+    body: form,
+  });
+  const payload = await response.json();
+  if (!response.ok || !payload.ok)
+    throw new Error(telegramErrorText(response.status, payload));
+  return { ...payload.result, stats };
+}
+
+export {
+  downloadTelegramBackup,
+  downloadTelegramStats,
+} from "./cloud-core.js";
