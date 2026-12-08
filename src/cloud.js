@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import * as FS from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { backup } from "./store";
@@ -55,11 +56,7 @@ export async function uploadTelegramBackup(
   const form = new FormData();
   form.append("chat_id", String(chatId));
   form.append("caption", dialogTitle);
-  form.append("document", {
-    uri,
-    name: backupFileName("daftar-al-duyun"),
-    type: "application/json",
-  });
+  form.append("document", new File(uri), backupFileName("daftar-al-duyun"));
   const response = await fetch(telegramUrl(token, "sendDocument"), {
     method: "POST",
     body: form,
