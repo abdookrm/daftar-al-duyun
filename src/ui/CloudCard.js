@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Alert, Linking } from "react-native";
+import { Linking } from "react-native";
+import { showAlert } from "./dialogs";
 import { Btn, Card, In, M, Row } from "./components";
 import { C, G, Text } from "./theme";
 import {
@@ -7,10 +8,11 @@ import {
   uploadTelegramBackup,
   discoverTelegramChat,
   validateTelegramToken,
+  downloadTelegramBackup,
 } from "../cloud";
 import { translateError } from "../i18n";
 
-export const CloudCard = ({ state, settings, onSave, t, lang }) => {
+export const CloudCard = ({ state, settings, onSave, onRestore, t, lang }) => {
   const cloud = settings?.cloud || {};
   const [whatsapp, setWhatsapp] = useState(String(cloud.whatsapp || ""));
   const [telegram, setTelegram] = useState(String(cloud.telegram || ""));
@@ -18,6 +20,15 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
   const [chatId, setChatId] = useState(String(cloud.telegramChatId || ""));
   const [chatTitle, setChatTitle] = useState(
     String(cloud.telegramChatTitle || ""),
+  );
+  const [lastFileId, setLastFileId] = useState(
+    String(cloud.telegramLastFileId || ""),
+  );
+  const [lastFileName, setLastFileName] = useState(
+    String(cloud.telegramLastFileName || ""),
+  );
+  const [lastUploadedAt, setLastUploadedAt] = useState(
+    String(cloud.telegramLastUploadedAt || ""),
   );
   const [botName, setBotName] = useState("");
   const [busy, setBusy] = useState("");
@@ -28,6 +39,9 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
     telegramToken: token.trim(),
     telegramChatId: chatId.trim(),
     telegramChatTitle: chatTitle.trim(),
+    telegramLastFileId: lastFileId,
+    telegramLastFileName: lastFileName,
+    telegramLastUploadedAt: lastUploadedAt,
   });
   const save = () => {
     onSave(values());
@@ -37,7 +51,7 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
     try {
       await Linking.openURL("https://t.me/BotFather");
     } catch (error) {
-      Alert.alert(t("تعذّر فتح تيليجرام"), translateError(lang, error));
+      showAlert(t("تعذّر فتح تيليجرام"), translateError(lang, error));
     }
   };
   const run = async (kind) => {
@@ -68,10 +82,16 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
         const chat = await discoverTelegramChat(token, telegram);
         setChatId(chat.chatId);
         setChatTitle(chat.title);
+        setLastFileId("");
+        setLastFileName("");
+        setLastUploadedAt("");
         onSave({
           ...values(),
           telegramChatId: chat.chatId,
           telegramChatTitle: chat.title,
+          telegramLastFileId: "",
+          telegramLastFileName: "",
+          telegramLastUploadedAt: "",
         });
         setStatus(t("تم ربط محادثة تيليجرام: {title}", { title: chat.title }));
       } else if (kind === "upload") {
@@ -84,25 +104,68 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
           setChatId(id);
           setChatTitle(title);
         }
-        await uploadTelegramBackup(state, {
+        const result = await uploadTelegramBackup(state, {
           token,
           chatId: id,
           dialogTitle: t("نسخة احتياطية دفتر الديون"),
         });
+        const document = result?.document || {};
+        const uploadedAt = new Date().toISOString();
+        setChatId(id);
+        setChatTitle(title);
+        setLastFileId(String(document.file_id || ""));
+        setLastFileName(String(document.file_name || ""));
+        setLastUploadedAt(uploadedAt);
         onSave({
           ...values(),
           telegramChatId: id,
           telegramChatTitle: title,
+          telegramLastFileId: String(document.file_id || ""),
+          telegramLastFileName: String(document.file_name || ""),
+          telegramLastUploadedAt: uploadedAt,
         });
         setStatus(t("تم رفع النسخة الاحتياطية إلى محادثة تيليجرام."));
+      } else if (kind === "restore") {
+        if (!onRestore) throw new Error("استعادة النسخ غير متاحة الآن.");
+        let id = chatId.trim();
+        if (!id) {
+          const chat = await discoverTelegramChat(token, telegram);
+          id = chat.chatId;
+          setChatId(id);
+          setChatTitle(chat.title);
+          onSave({
+            ...values(),
+            telegramChatId: id,
+            telegramChatTitle: chat.title,
+          });
+        }
+        const result = await downloadTelegramBackup({
+          token,
+          chatId: id,
+          fileId: lastFileId,
+          fileName: lastFileName,
+        });
+        const restored = await onRestore(result);
+        if (restored)
+          setStatus(t("تم استعادة النسخة الاحتياطية من تيليجرام."));
       } else if (kind === "unlink") {
         setChatId("");
         setChatTitle("");
-        onSave({ ...values(), telegramChatId: "", telegramChatTitle: "" });
+        setLastFileId("");
+        setLastFileName("");
+        setLastUploadedAt("");
+        onSave({
+          ...values(),
+          telegramChatId: "",
+          telegramChatTitle: "",
+          telegramLastFileId: "",
+          telegramLastFileName: "",
+          telegramLastUploadedAt: "",
+        });
         setStatus(t("تم إلغاء ربط المحادثة. يمكنك ربط محادثة أخرى."));
       }
     } catch (error) {
-      Alert.alert(t("تعذّر النسخ السحابي"), translateError(lang, error));
+      showAlert(t("تعذّر النسخ السحابي"), translateError(lang, error));
     } finally {
       setBusy("");
     }
@@ -187,9 +250,26 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
           s={{ marginTop: 4, color: G, fontWeight: "700", fontSize: 11 }}
         />
       )}
+      {!!lastUploadedAt && (
+        <M
+          t={t("آخر نسخة مرفوعة: {name} · {date}", {
+            name: lastFileName || t("نسخة احتياطية"),
+            date: new Date(lastUploadedAt).toLocaleString(
+              lang === "en" ? "en" : "ar",
+            ),
+          })}
+          s={{ marginTop: 4, color: C.mut, fontSize: 11 }}
+        />
+      )}
+      <M
+        t={t(
+          "استعادة من تيليجرام تستخدم آخر نسخة رفعتها. إن لم تكن محفوظة، أرسل ملف JSON إلى البوت ثم اضغط استعادة.",
+        )}
+        s={{ fontSize: 10, marginTop: 6, color: C.mut }}
+      />
       <M
         t={t("يبقى توكن البوت على جهازك ويُستبعد من ملف النسخة المشترك.")}
-        s={{ fontSize: 10, marginTop: 6, marginBottom: 8, color: C.mut }}
+        s={{ fontSize: 10, marginTop: 4, marginBottom: 8, color: C.mut }}
       />
       <Row s={{ gap: 8 }}>
         <Btn t={t("حفظ")} on={save} s={{ flex: 1 }} />
@@ -207,15 +287,21 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
           on={() => run("upload")}
           s={{ flex: 1 }}
         />
-        {!!chatId && (
-          <Btn
-            t={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
-            c={C.mut}
-            on={() => run("unlink")}
-            s={{ flex: 1 }}
-          />
-        )}
+        <Btn
+          t={busy === "restore" ? t("جارٍ…") : t("استعادة من تيليجرام")}
+          c={C.pri}
+          on={() => run("restore")}
+          s={{ flex: 1 }}
+        />
       </Row>
+      {!!chatId && (
+        <Btn
+          t={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
+          c={C.mut}
+          on={() => run("unlink")}
+          s={{ marginTop: 8 }}
+        />
+      )}
       {!!status && (
         <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />
       )}

@@ -66,3 +66,5 @@ export async function uploadTelegramBackup(
     throw new Error(telegramErrorText(response.status, payload));
   return payload.result;
 }
+
+export { downloadTelegramBackup } from "./cloud-core.js";

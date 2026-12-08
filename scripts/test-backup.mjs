@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { parseBackupJson } from "../src/backup-import.js";
 
 const store = {
   getItem(key) {
@@ -50,6 +51,22 @@ const trimmed = await listAutoBackups();
 assert.equal(trimmed.length, 7);
 assert.ok(trimmed.some((item) => item.id === key));
 
+const imported = parseBackupJson(JSON.stringify(state));
+assert.equal(imported.contacts[0].n, "أحمد");
+assert.equal(imported.debts[0].ao, 100);
+assert.equal(imported.adapter, null);
+
+const legacyImported = parseBackupJson(
+  JSON.stringify({
+    customers: [{ id: 5, n: "سارة" }],
+    tx: [{ c: 5, a: 900, d: "2026-12-01" }],
+  }),
+);
+assert.equal(legacyImported.contacts[0].n, "سارة");
+assert.equal(legacyImported.adapter, "legacy-json");
+assert.throws(() => parseBackupJson("not json"), /نسخة احتياطية JSON/);
+assert.throws(() => parseBackupJson("{}"), /لا يحتوي بيانات/);
+
 await assert.rejects(() => restoreAutoBackup("../data.json"));
 console.log("ok - daily backups are created, listed, restored, and pruned to seven");
-console.log("3/3 passed");
+console.log("7/7 passed");

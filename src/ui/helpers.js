@@ -1,4 +1,5 @@
-import { Alert, Linking } from "react-native";
+import { Linking } from "react-native";
+import { showAlert } from "./dialogs";
 import * as Contacts from "expo-contacts";
 import { dateLabel } from "../format";
 import { translateError } from "../i18n";
@@ -122,7 +123,7 @@ export const pickPhoneContact = async (t, lang, onPick) => {
   try {
     const permission = await Contacts.requestPermissionsAsync();
     if (permission.status !== "granted") {
-      Alert.alert(
+      showAlert(
         t("تعذّر الوصول إلى جهات الاتصال"),
         t("امنح التطبيق صلاحية الوصول إلى جهات الاتصال من إعدادات الهاتف."),
         [
@@ -152,13 +153,13 @@ export const pickPhoneContact = async (t, lang, onPick) => {
     );
     onPick({ name, phone });
     if (!phone) {
-      Alert.alert(
+      showAlert(
         t("لا يوجد رقم هاتف"),
         t("لا يوجد رقم هاتف في جهة الاتصال المختارة."),
       );
     }
   } catch (error) {
-    Alert.alert(
+    showAlert(
       t("تعذّر فتح جهات الاتصال"),
       translateError(lang, error),
     );

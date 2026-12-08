@@ -4,7 +4,6 @@ import {
   TouchableOpacity as T,
   FlatList,
   ScrollView,
-  Alert,
   AppState,
   StatusBar,
   BackHandler,
@@ -45,6 +44,7 @@ import {
 } from "./src/charts";
 import { setupNotifications, syncDueNotifications } from "./src/notifications";
 import { C, DirContext, G, R, Text } from "./src/ui/theme";
+import { showAlert } from "./src/ui/dialogs";
 import {
   Btn,
   Card,
@@ -119,8 +119,10 @@ function AppContent() {
     [selectMode, setSelectMode] = useState(false),
     [selectedContacts, setSelectedContacts] = useState([]),
     [contactAction, setContactAction] = useState(null),
-    [openSections, setOpenSections] = useState({ appearance: true });
+    [openSections, setOpenSections] = useState({ appearance: true }),
+    [dragActive, setDragActive] = useState(false);
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
+  const webImport = Platform.OS === "web";
   const currency = currencyOf(S);
   const money = (value) => `\u200E${formatAmount(value, currency)}\u200E`;
   const t = (text, vars) => translate(lang, text, vars);
@@ -137,7 +139,7 @@ function AppContent() {
     persist(state).catch(() => {
       if (saveErrorShown.current) return;
       saveErrorShown.current = true;
-      Alert.alert(
+      showAlert(
         t("تعذّر حفظ البيانات"),
         t(
           "لم يُحفظ آخر تعديل على الجهاز. تحقق من المساحة المتاحة ثم أعد المحاولة.",
@@ -152,14 +154,14 @@ function AppContent() {
       setS(state);
       if (!error || recovered) autoBackup(state).catch(() => {});
       if (recovered)
-        Alert.alert(
+        showAlert(
           tt("تم استرجاع نسخة احتياطية"),
           tt(
             "تعذّر قراءة ملف البيانات الأساسي، وتم فتح آخر نسخة احتياطية سليمة.",
           ),
         );
       else if (error)
-        Alert.alert(
+        showAlert(
           tt("تعذّر قراءة البيانات"),
           tt(
             "ملف البيانات تالف ولا توجد نسخة احتياطية سليمة. سيُحفظ الملف التالف باسم data.corrupt قبل أي كتابة جديدة.",
@@ -216,6 +218,47 @@ function AppContent() {
     importDbRef.current?.(pending);
   }, [lockReady, locked, S]);
   useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined")
+      return undefined;
+    let depth = 0;
+    const hasFiles = (event) =>
+      Array.from(event.dataTransfer?.types || []).includes("Files");
+    const enter = (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      depth += 1;
+      setDragActive(true);
+    };
+    const over = (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    };
+    const leave = (event) => {
+      if (!hasFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (!depth) setDragActive(false);
+    };
+    const drop = (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      setDragActive(false);
+      const file = event.dataTransfer?.files?.[0];
+      if (file) importDbRef.current?.(file);
+    };
+    document.addEventListener("dragenter", enter);
+    document.addEventListener("dragover", over);
+    document.addEventListener("dragleave", leave);
+    document.addEventListener("drop", drop);
+    return () => {
+      document.removeEventListener("dragenter", enter);
+      document.removeEventListener("dragover", over);
+      document.removeEventListener("dragleave", leave);
+      document.removeEventListener("drop", drop);
+    };
+  }, []);
+  useEffect(() => {
     if (Platform.OS !== "android" || !S) return undefined;
     checkForUpdate().then((update) => {
       if (!update) return;
@@ -223,7 +266,7 @@ function AppContent() {
         .replace(/^#+\s*/gm, "")
         .trim()
         .slice(0, 1200);
-      Alert.alert(
+      showAlert(
         t("يتوفر إصدار جديد {tag}", { tag: update.tag }),
         `${notes}\n\n${t("هل تريد فتح صفحة التحميل؟")}`,
         [
@@ -336,7 +379,7 @@ function AppContent() {
   const openWhatsApp = async (phone) => {
     const digits = phoneDigits(phone);
     if (digits.length < 6) {
-      Alert.alert(
+      showAlert(
         t("رقم الهاتف غير صالح"),
         t("أدخل الرقم مع رمز الدولة، مثال: +249912345678"),
       );
@@ -348,20 +391,20 @@ function AppContent() {
       try {
         await Linking.openURL(`https://wa.me/${digits}`);
       } catch (e2) {
-        Alert.alert(t("تعذّر فتح واتساب"), "");
+        showAlert(t("تعذّر فتح واتساب"), "");
       }
     }
   };
   const callPhone = async (phone) => {
     const number = telNumber(phone);
     if (number.replace(/\D/g, "").length < 3) {
-      Alert.alert(t("رقم الهاتف غير صالح"), "");
+      showAlert(t("رقم الهاتف غير صالح"), "");
       return;
     }
     try {
       await Linking.openURL(`tel:${number}`);
     } catch (e) {
-      Alert.alert(t("تعذّر فتح تطبيق الاتصال"), "");
+      showAlert(t("تعذّر فتح تطبيق الاتصال"), "");
     }
   };
 
@@ -811,10 +854,10 @@ function AppContent() {
   const settleDebt = (d) => {
     const b = bal(d);
     if (Math.abs(b) < 0.005) {
-      Alert.alert(t("الدين مسدد بالفعل"), t("لا يوجد رصيد متبقٍ لهذا الدين."));
+      showAlert(t("الدين مسدد بالفعل"), t("لا يوجد رصيد متبقٍ لهذا الدين."));
       return;
     }
-    Alert.alert(
+    showAlert(
       t("سداد الدين"),
       t(
         "سيتم تصفير رصيد هذا الدين وتسجيل عملية سداد. هل تريد المتابعة؟",
@@ -852,13 +895,13 @@ function AppContent() {
       (d) => contactSet.has(d.c) && Math.abs(bal(d)) >= 0.005,
     );
     if (!debts.length) {
-      Alert.alert(
+      showAlert(
         t("لا يوجد رصيد مستحق"),
         t("كل حسابات هذا الزبون مسددة بالفعل."),
       );
       return;
     }
-    Alert.alert(
+    showAlert(
       t("سداد الدين الكلي"),
       contactIds.length === 1
         ? t(
@@ -902,7 +945,7 @@ function AppContent() {
   };
   const settleContact = (c) => settleContacts([c.id]);
   const delDebt = (d) =>
-    Alert.alert(t("حذف هذا الدين وكل معاملاته؟"), "", [
+    showAlert(t("حذف هذا الدين وكل معاملاته؟"), "", [
       { text: t("إلغاء") },
       {
         text: t("حذف"),
@@ -919,7 +962,7 @@ function AppContent() {
   const removeContacts = (contactIds, after) => {
     const contactSet = new Set(contactIds);
     if (!contactSet.size) return;
-    Alert.alert(
+    showAlert(
       contactIds.length === 1
         ? t("حذف الزبون وكل ديونه؟")
         : t("حذف الزبائن المحددين وكل ديونهم؟"),
@@ -2094,7 +2137,7 @@ function AppContent() {
                 t,
               });
             } catch (e) {
-              Alert.alert(
+              showAlert(
                 t("تعذّر إنشاء كشف الحساب"),
                 translateError(lang, e),
               );
@@ -2172,7 +2215,7 @@ function AppContent() {
       .then(setBackups)
       .catch(() => setBackups([]));
   const restoreBackup = (item) =>
-    Alert.alert(
+    showAlert(
       t("استعادة نسخة احتياطية"),
       t("سيتم استبدال البيانات الحالية بنسخة {date}. هل تريد المتابعة؟", {
         date: dateLabel(item.date),
@@ -2191,12 +2234,12 @@ function AppContent() {
               setS(next);
               autoBackup(next).catch(() => {});
               setBackups(await listAutoBackups());
-              Alert.alert(
+              showAlert(
                 t("تم الاسترجاع"),
                 t("تم استبدال البيانات بالنسخة الاحتياطية المحددة."),
               );
             } catch (e) {
-              Alert.alert(
+              showAlert(
                 t("تعذّر الاسترجاع"),
                 translateError(lang, e),
               );
@@ -2205,6 +2248,63 @@ function AppContent() {
         },
       ],
     );
+  const confirmRestoreState = async (incoming, title, message) => {
+    const unlocked = await requestLockPin(
+      t("تأكيد رمز قفل التطبيق"),
+      t("أدخل رمز PIN لتأكيد استعادة النسخة الاحتياطية."),
+    );
+    if (!unlocked) return false;
+    const confirmed = await new Promise((resolve) => {
+      showAlert(
+        title,
+        message,
+        [
+          { text: t("إلغاء"), style: "cancel", onPress: () => resolve(false) },
+          { text: t("استعادة"), onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+    if (!confirmed) return false;
+    const previous = ref.current;
+    try {
+      await backup(previous, "before-restore");
+      const next = normalizeState({
+        ...incoming,
+        settings: previous.settings,
+      });
+      await persist(next);
+      ref.current = next;
+      setS(next);
+      autoBackup(next).catch(() => {});
+      setBackups(await listAutoBackups().catch(() => []));
+      showAlert(
+        t("تم الاسترجاع"),
+        t("تم استبدال البيانات بالنسخة الاحتياطية المحددة."),
+      );
+      return true;
+    } catch (e) {
+      showAlert(t("تعذّر الاسترجاع"), translateError(lang, e));
+      return false;
+    }
+  };
+  const restoreTelegramBackup = async ({ state: incoming, name } = {}) => {
+    if (!incoming) throw new Error("النسخة الاحتياطية غير صالحة.");
+    const normalized = normalizeState(incoming);
+    return confirmRestoreState(
+      incoming,
+      t("استعادة من تيليجرام"),
+      t(
+        "سيتم استبدال البيانات الحالية بنسخة {name}: {c} زبون و{d} دين و{p} معاملة. هل تريد المتابعة؟",
+        {
+          name: name || t("نسخة احتياطية"),
+          c: normalized.contacts.length,
+          d: normalized.debts.length,
+          p: normalized.pays.length,
+        },
+      ),
+    );
+  };
   const openAbout = async () => {
     setAbout({ loading: true });
     setAbout({ releases: await listReleases() });
@@ -2236,16 +2336,16 @@ function AppContent() {
       ? `\n\n${t("تنبيهات الاستيراد")}:\n${lines.join("\n")}`
       : "";
   };
-  const importDatabase = async (uri) => {
+  const importDatabase = async (source) => {
     try {
-      const d = await importDb(uri);
+      const d = await importDb(source);
       if (!d) return;
       const unlocked = await requestLockPin(
         t("تأكيد رمز قفل التطبيق"),
         t("أدخل رمز PIN لتأكيد استيراد قاعدة البيانات."),
       );
       if (!unlocked) return;
-      Alert.alert(
+      showAlert(
         t("استيراد"),
         t(
           "{c} زبون و{d} دين و{p} معاملة. استبدال البيانات الحالية؟",
@@ -2273,7 +2373,7 @@ function AppContent() {
                 await persist(next);
                 ref.current = next;
                 setS(next);
-                Alert.alert(
+                showAlert(
                   t("تم الاستيراد"),
                   t(
                     "تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n{uri}",
@@ -2283,7 +2383,7 @@ function AppContent() {
               } catch (e) {
                 ref.current = previous;
                 setS(previous);
-                Alert.alert(
+                showAlert(
                   t("تعذّر إنشاء نسخة احتياطية"),
                   t("لم تُستبدل البيانات الحالية. {error}", {
                     error: translateError(lang, e),
@@ -2295,7 +2395,7 @@ function AppContent() {
         ],
       );
     } catch (e) {
-      Alert.alert(t("خطأ"), translateError(lang, e));
+      showAlert(t("خطأ"), translateError(lang, e));
     }
   };
   importDbRef.current = importDatabase;
@@ -2395,6 +2495,7 @@ function AppContent() {
           state={S}
           settings={S.settings}
           onSave={saveCloud}
+          onRestore={restoreTelegramBackup}
           t={t}
           lang={lang}
         />
@@ -2434,21 +2535,33 @@ function AppContent() {
         </Card>
         <Card>
           <Text style={{ fontWeight: "700" }}>
-            {t("استيراد قاعدة بيانات SQLite")}
+            {webImport
+              ? t("استعادة نسخة احتياطية JSON")
+              : t("استيراد قاعدة بيانات SQLite")}
           </Text>
           <M
-            t={t(
-              "يدعم .db و.sqlite و.sqlite3 وأي ملف SQLite صالح من مدير ملفات Android.",
-            )}
+            t={
+              webImport
+                ? t(
+                    "اختر ملف JSON من الكمبيوتر، أو اسحبه وأفلته داخل نافذة التطبيق. استعادة SQLite متاحة على Android فقط.",
+                  )
+                : t(
+                    "يدعم .db و.sqlite و.sqlite3 وأي ملف SQLite صالح من مدير ملفات Android.",
+                  )
+            }
             s={{ marginVertical: 6 }}
           />
           <Btn
-            t={t("اختيار ملف قاعدة البيانات")}
+            t={
+              webImport
+                ? t("اختيار ملف JSON")
+                : t("اختيار ملف قاعدة البيانات")
+            }
             s={{ marginTop: 8 }}
             on={() => importDatabase()}
           />
           <Btn
-            t={t("تصدير .db")}
+            t={webImport ? t("تصدير JSON") : t("تصدير .db")}
             c={C.mut}
             s={{ marginTop: 8 }}
             on={async () => {
@@ -2457,7 +2570,7 @@ function AppContent() {
                   S,
                   t("تصدير قاعدة بيانات دفتر الديون"),
                 );
-                Alert.alert(
+                showAlert(
                   t("تم تصدير قاعدة البيانات"),
                   t("اسم الملف: {name}\nالموقع: {location}", {
                     name: result.name,
@@ -2465,7 +2578,7 @@ function AppContent() {
                   }),
                 );
               } catch (e) {
-                Alert.alert(t("فشل التصدير"), translateError(lang, e));
+                showAlert(t("فشل التصدير"), translateError(lang, e));
               }
             }}
           />
@@ -2508,7 +2621,7 @@ function AppContent() {
             c={C.mut}
             on={() => {
               const issues = inspectState(ref.current);
-              Alert.alert(
+              showAlert(
                 t("فحص سلامة البيانات"),
                 issues.length
                   ? issues.map(integrityIssueText).join("\n")
@@ -2549,6 +2662,38 @@ function AppContent() {
         }}
       >
         <View style={{ flex: 1 }}>{body}</View>
+        {dragActive && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              zIndex: 9999,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(15, 23, 42, 0.82)",
+              padding: 24,
+            }}
+          >
+            <Text
+              style={{
+                color: "#fff",
+                fontSize: 22,
+                fontWeight: "700",
+                textAlign: "center",
+              }}
+            >
+              {t("أفلت ملف النسخة الاحتياطية هنا")}
+            </Text>
+            <M
+              t={t("سيتم استبدال البيانات بعد تأكيد رمز PIN.")}
+              s={{ color: "#e2e8f0", marginTop: 8, textAlign: "center" }}
+            />
+          </View>
+        )}
         <Row
           s={{
             backgroundColor: C.card,
@@ -2637,7 +2782,7 @@ function AppContent() {
             });
             setM(null);
             if (dup)
-              Alert.alert(
+              showAlert(
                 t("⚠️ رقم العملية مكرر"),
                 t("الرقم {r} مسجل سابقاً بتاريخ {dt}", {
                   r: v.r,
@@ -2648,7 +2793,7 @@ function AppContent() {
           onDel={
             p.id
               ? () =>
-                  Alert.alert(
+                  showAlert(
                     t("حذف العملية"),
                     t(
                       "سيتم حذف هذه العملية وإعادة حساب رصيد الدين. هل تريد المتابعة؟",

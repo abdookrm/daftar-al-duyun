@@ -13,6 +13,8 @@ import {
 import {
   parseTelegramChat,
   parseTelegramMe,
+  parseTelegramBackup,
+  downloadTelegramBackup,
   redactBackupState,
   telegramErrorText,
 } from "../src/cloud-core.js";
@@ -70,6 +72,100 @@ assert.equal(p2p[0].label, "USDT/SDG");
 assert.equal(p2p[0].value, 11950);
 assert.equal(p2p[2].value, 12333.5);
 assert.ok(p2p[1].value > p2p[0].value && p2p[1].value < p2p[2].value);
+
+const telegramBackup = parseTelegramBackup(
+  {
+    ok: true,
+    result: [
+      {
+        update_id: 1,
+        message: {
+          message_id: 10,
+          chat: { id: 77 },
+          document: { file_id: "old-file", file_name: "old.json" },
+        },
+      },
+      {
+        update_id: 2,
+        message: {
+          message_id: 11,
+          chat: { id: 88 },
+          document: { file_id: "other-chat", file_name: "other.json" },
+        },
+      },
+      {
+        update_id: 3,
+        message: {
+          message_id: 12,
+          chat: { id: 77 },
+          document: { file_id: "new-file", file_name: "new.json" },
+        },
+      },
+    ],
+  },
+  "77",
+);
+assert.equal(telegramBackup.fileId, "new-file");
+assert.equal(telegramBackup.fileName, "new.json");
+assert.throws(
+  () => parseTelegramBackup({ ok: true, result: [] }, "77"),
+  /لم يتم العثور على نسخة احتياطية/,
+);
+
+const backupState = {
+  contacts: [{ id: 1, n: "زبون" }],
+  debts: [],
+  pays: [],
+};
+const originalFetch = globalThis.fetch;
+const requested = [];
+globalThis.fetch = async (url) => {
+  requested.push(String(url));
+  if (String(url).includes("/getFile?"))
+    return {
+      ok: true,
+      json: async () => ({ ok: true, result: { file_path: "documents/backup.json" } }),
+    };
+  if (String(url).includes("/file/bot"))
+    return { ok: true, text: async () => JSON.stringify(backupState) };
+  if (String(url).includes("/getUpdates"))
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        result: [
+          {
+            message: {
+              message_id: 20,
+              chat: { id: 77 },
+              document: { file_id: "found-file", file_name: "found.json" },
+            },
+          },
+        ],
+      }),
+    };
+  throw new Error(`unexpected URL ${url}`);
+};
+try {
+  const stored = await downloadTelegramBackup({
+    token: "123:token",
+    chatId: "77",
+    fileId: "stored-file",
+  });
+  assert.equal(stored.fileId, "stored-file");
+  assert.equal(stored.name, "backup.json");
+  assert.deepEqual(stored.state, backupState);
+  assert.ok(requested.some((url) => url.includes("file_id=stored-file")));
+
+  const discovered = await downloadTelegramBackup({
+    token: "123:token",
+    chatId: "77",
+  });
+  assert.equal(discovered.fileId, "found-file");
+  assert.equal(discovered.name, "found.json");
+} finally {
+  globalThis.fetch = originalFetch;
+}
 
 const stock = parseStockQuote(
   {
@@ -194,4 +290,4 @@ assert.equal(redacted.settings.lang, "ar");
 assert.equal(original.settings.cloud.telegramToken, "secret");
 
 console.log("ok - extension parsers, catalog validation, install state, Telegram chat discovery, and backup redaction");
-console.log("14/14 passed");
+console.log("19/19 passed");

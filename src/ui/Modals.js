@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
-import { Alert, TouchableOpacity as T } from "react-native";
+import { TouchableOpacity as T } from "react-native";
+import { showAlert } from "./dialogs";
 import { Acts, Btn, In, M, Sheet, Tog } from "./components";
 import { DateField } from "./DatePicker";
 import { C, Text } from "./theme";
@@ -28,7 +29,7 @@ export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
             const v = parseFloat(a);
             if (!v) return;
             if (!isIsoDate(d)) {
-              Alert.alert(
+              showAlert(
                 t("تاريخ غير صالح"),
                 t("أدخل التاريخ بصيغة YYYY-MM-DD."),
               );
@@ -173,14 +174,14 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
           ok={() => {
             if (!q.trim()) return;
             if (!isIsoDate(di)) {
-              Alert.alert(
+              showAlert(
                 t("تاريخ غير صالح"),
                 t("أدخل تاريخ الدين بصيغة YYYY-MM-DD."),
               );
               return;
             }
             if (due.trim() && !isIsoDate(due.trim())) {
-              Alert.alert(
+              showAlert(
                 t("تاريخ غير صالح"),
                 t("أدخل تاريخ الاستحقاق بصيغة YYYY-MM-DD."),
               );

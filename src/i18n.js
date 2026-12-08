@@ -374,6 +374,45 @@ const EN = {
   "يبقى توكن البوت على جهازك ويُستبعد من ملف النسخة المشترك.":
     "The bot token stays on your device and is excluded from the shared backup file.",
 
+  "استعادة من تيليجرام تستخدم آخر نسخة رفعتها. إن لم تكن محفوظة، أرسل ملف JSON إلى البوت ثم اضغط استعادة.":
+    "Restore from Telegram uses the last backup you uploaded. If it is not stored, send a JSON file to the bot, then tap Restore.",
+  "استعادة من تيليجرام": "Restore from Telegram",
+  "تم استعادة النسخة الاحتياطية من تيليجرام.":
+    "The backup was restored from Telegram.",
+  "آخر نسخة مرفوعة: {name} · {date}": "Last uploaded backup: {name} · {date}",
+  "نسخة احتياطية": "Backup",
+  "لم يتم العثور على نسخة احتياطية في محادثة تيليجرام المرتبطة. أرسل ملف JSON إلى البوت أولًا.":
+    "No backup was found in the linked Telegram chat. Send a JSON file to the bot first.",
+  "لم يتم العثور على نسخة احتياطية. اربط المحادثة وأرسل ملف JSON إلى البوت أولًا.":
+    "No backup was found. Link the chat and send a JSON file to the bot first.",
+  "تعذّر تجهيز ملف النسخة الاحتياطية من تيليجرام.":
+    "Could not prepare the Telegram backup file.",
+  "تعذّر تحميل ملف النسخة الاحتياطية من تيليجرام.":
+    "Could not download the Telegram backup file.",
+  "الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.":
+    "The file in Telegram is not a valid JSON backup.",
+  "الملف المرفوع في تيليجرام لا يحتوي بيانات دفتر الديون.":
+    "The file in Telegram does not contain debt ledger data.",
+  "النسخة الاحتياطية غير صالحة.": "The backup is invalid.",
+  "أدخل رمز PIN لتأكيد استعادة النسخة الاحتياطية.":
+    "Enter your PIN to confirm restoring the backup.",
+  "سيتم استبدال البيانات الحالية بنسخة {name}: {c} زبون و{d} دين و{p} معاملة. هل تريد المتابعة؟":
+    "The current data will be replaced with {name}: {c} customers, {d} debts, and {p} transactions. Continue?",
+  "استعادة نسخة احتياطية JSON": "Restore a JSON backup",
+  "اختر ملف JSON من الكمبيوتر، أو اسحبه وأفلته داخل نافذة التطبيق. استعادة SQLite متاحة على Android فقط.":
+    "Choose a JSON file from your computer, or drag and drop it into the app window. SQLite restore is available on Android only.",
+  "اختيار ملف JSON": "Choose JSON file",
+  "تصدير JSON": "Export JSON",
+  "أفلت ملف النسخة الاحتياطية هنا": "Drop the backup file here",
+  "سيتم استبدال البيانات بعد تأكيد رمز PIN.":
+    "The data will be replaced after PIN confirmation.",
+  "الملف ليس نسخة احتياطية JSON صالحة.": "The file is not a valid JSON backup.",
+  "الملف لا يحتوي بيانات دفتر الديون.":
+    "The file does not contain debt ledger data.",
+  "تعذّر قراءة الملف.": "Could not read the file.",
+  "استيراد SQLite غير متاح على سطح المكتب أو الويب. استخدم ملف JSON، أو استورد قاعدة البيانات على Android.":
+    "SQLite import is not available on desktop or web. Use a JSON file, or import the database on Android.",
+
   // Extensions
   "الإضافات": "Extensions",
   "كتالوج إضافات مجانية مفتوحة المصدر لأسعار العملات والعملات المشفرة والأسهم. الإضافات بيانات فقط ولا تنفذ كودًا داخل التطبيق.":

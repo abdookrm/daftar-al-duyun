@@ -81,3 +81,103 @@ export const redactBackupState = (state) => ({
     },
   },
 });
+
+export function parseTelegramBackup(payload, chatId) {
+  if (!payload?.ok || !Array.isArray(payload.result))
+    throw new Error("استجابة تيليجرام غير صالحة");
+  const wanted = String(chatId || "").trim();
+  const documents = [];
+  for (const update of payload.result) {
+    const message = update?.message || update?.channel_post;
+    const document = message?.document;
+    if (!document?.file_id) continue;
+    if (wanted && String(message.chat?.id) !== wanted) continue;
+    documents.push({
+      fileId: String(document.file_id),
+      fileName: String(document.file_name || "backup.json"),
+      mimeType: String(document.mime_type || ""),
+      messageId: message.message_id,
+      date: message.date,
+    });
+  }
+  const preferred = documents.filter(
+    (item) =>
+      /\.json$/i.test(item.fileName) ||
+      item.mimeType === "application/json",
+  );
+  const chosen = preferred[preferred.length - 1] || documents[documents.length - 1];
+  if (chosen) return chosen;
+  throw new Error(
+    wanted
+      ? "لم يتم العثور على نسخة احتياطية في محادثة تيليجرام المرتبطة. أرسل ملف JSON إلى البوت أولًا."
+      : "لم يتم العثور على نسخة احتياطية. اربط المحادثة وأرسل ملف JSON إلى البوت أولًا.",
+  );
+}
+
+export async function findTelegramBackup({ token, chatId } = {}) {
+  if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
+  const response = await fetch(
+    `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
+      JSON.stringify(["message", "channel_post"]),
+    )}`,
+  );
+  const payload = await response.json();
+  if (!response.ok || !payload.ok)
+    throw new Error(telegramErrorText(response.status, payload));
+  return parseTelegramBackup(payload, chatId);
+}
+
+const readTelegramFile = async (token, target) => {
+  const infoResponse = await fetch(
+    `${telegramUrl(token, "getFile")}?file_id=${encodeURIComponent(target.fileId)}`,
+  );
+  const info = await infoResponse.json();
+  if (!infoResponse.ok || !info.ok)
+    throw new Error(telegramErrorText(infoResponse.status, info));
+  const path = String(info.result?.file_path || "");
+  if (!path) throw new Error("تعذّر تجهيز ملف النسخة الاحتياطية من تيليجرام.");
+  const url = `https://api.telegram.org/file/bot${String(token).trim()}/${path
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/")}`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("تعذّر تحميل ملف النسخة الاحتياطية من تيليجرام.");
+  const text = await response.text();
+  let state;
+  try {
+    state = JSON.parse(text);
+  } catch (error) {
+    throw new Error("الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.");
+  }
+  if (
+    !state ||
+    typeof state !== "object" ||
+    !["contacts", "debts", "pays", "customers", "tx"].some((key) =>
+      Array.isArray(state[key]),
+    )
+  )
+    throw new Error("الملف المرفوع في تيليجرام لا يحتوي بيانات دفتر الديون.");
+  return {
+    state,
+    name: target.fileName || path.split("/").pop() || "backup.json",
+    fileId: target.fileId,
+  };
+};
+
+export async function downloadTelegramBackup({
+  token,
+  chatId,
+  fileId,
+  fileName,
+} = {}) {
+  if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
+  if (fileId) {
+    try {
+      return await readTelegramFile(token, { fileId, fileName });
+    } catch (error) {
+      if (!chatId) throw error;
+    }
+  }
+  const found = await findTelegramBackup({ token, chatId });
+  return readTelegramFile(token, found);
+}
