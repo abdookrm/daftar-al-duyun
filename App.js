@@ -10,6 +10,7 @@ import {
   Linking,
   Platform,
   Dimensions,
+  useWindowDimensions,
 } from "react-native";
 import {
   SafeAreaProvider,
@@ -37,8 +38,9 @@ import {
 } from "./src/extensions-core.js";
 import ErrorBoundary from "./src/ErrorBoundary";
 import {
+  buildChartPeriods,
+  buildMonthSeries,
   buildWeekSeries,
-  buildMonthWeekSeries,
   buildYearSeries,
   daysUntil,
 } from "./src/charts";
@@ -55,6 +57,8 @@ import {
   M,
   Metric,
   Sheet,
+  Dropdown,
+  SizeSlider,
 } from "./src/ui/components";
 import {
   MONTHS_AR,
@@ -69,6 +73,7 @@ import {
   txStamp,
   phoneDigits,
   telNumber,
+  localDateKey,
 } from "./src/ui/helpers";
 import { ChartPager } from "./src/ui/Charts";
 import { CloudCard } from "./src/ui/CloudCard";
@@ -86,6 +91,18 @@ import {
   verifyLockPin,
 } from "./src/lock";
 import { TxModal, ContactModal, DebtModal } from "./src/ui/Modals";
+
+const listStart = (list, index) => {
+  if (!list?.length) return new Date();
+  const safe = Math.min(list.length - 1, Math.max(0, index ?? list.length - 1));
+  return list[safe].start;
+};
+
+const listEnd = (list, index) => {
+  if (!list?.length) return new Date();
+  const safe = Math.min(list.length - 1, Math.max(0, index ?? list.length - 1));
+  return list[safe].end;
+};
 
 function AppContent() {
   const insets = useSafeAreaInsets();
@@ -122,7 +139,14 @@ function AppContent() {
     [selectedContacts, setSelectedContacts] = useState([]),
     [contactAction, setContactAction] = useState(null),
     [openSections, setOpenSections] = useState({ appearance: true }),
-    [dragActive, setDragActive] = useState(false);
+    [dragActive, setDragActive] = useState(false),
+    [chartIndex, setChartIndex] = useState({
+      week: null,
+      month: null,
+      year: null,
+    }),
+    [showDisplay, setShowDisplay] = useState(false);
+  const { width: windowWidth } = useWindowDimensions();
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
   const webImport = Platform.OS === "web";
   const currency = currencyOf(S);
@@ -130,6 +154,10 @@ function AppContent() {
   const t = (text, vars) => translate(lang, text, vars);
   const dir = lang === "ar" ? "rtl" : "ltr";
   const density = S?.settings?.density || "comfortable";
+  const densityScale =
+    Number(S?.settings?.densityScale) ||
+    ({ cards: 1.2, medium: 0.95, comfortable: 1, compact: 0.8 }[density] || 1);
+  const tileMode = Boolean(S?.settings?.tiles);
   const ref = useRef(null);
   const saveErrorShown = useRef(false);
   const pendingDbUri = useRef(null);
@@ -498,22 +526,33 @@ function AppContent() {
   useEffect(() => {
     if (!S || !selectedExtensions.length) return undefined;
     let alive = true;
-    setExtError("");
-    Promise.allSettled(
-      selectedExtensions.map(async (extension) => {
-        try {
+    let attempt = 0;
+    let retryTimer = null;
+    const load = async () => {
+      setExtError("");
+      const results = await Promise.allSettled(
+        selectedExtensions.map(async (extension) => {
           const result = await fetchExtensionData(extension);
           if (alive)
             setExtData((current) => ({ ...current, [extension.id]: result }));
-        } catch (error) {
-          if (alive) setExtError(translateError(lang, error));
-        }
-      }),
-    );
+          return extension.id;
+        }),
+      );
+      if (!alive) return;
+      const failed = results.filter((result) => result.status === "rejected");
+      if (!failed.length) return;
+      setExtError(translateError(lang, failed[0].reason));
+      if (attempt < 2) {
+        attempt += 1;
+        retryTimer = setTimeout(load, 2000 * attempt);
+      }
+    };
+    load();
     return () => {
       alive = false;
+      if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [extensionKey, extCatalog]);
+  }, [extensionKey, extCatalog, lang]);
   const accountCounts = useMemo(() => {
     const relevant = allDebts.filter(
       (debt) => dt === "ind" || debt.debtor === (dt === "to" ? 1 : 0),
@@ -662,57 +701,104 @@ function AppContent() {
       txCount: allDebts.length + (S?.pays?.length || 0),
     };
   }, [S, PB]);
-  const chartWidth = Math.max(240, Dimensions.get("window").width - 64);
+  const chartWidth = Math.max(
+    240,
+    Math.min(windowWidth || Dimensions.get("window").width, 1240) - 64,
+  );
+  const chartPeriodSets = useMemo(() => {
+    if (!S) return { week: [], month: [], year: [] };
+    const now = new Date();
+    return {
+      week: buildChartPeriods(S.debts, S.pays, "week", now),
+      month: buildChartPeriods(S.debts, S.pays, "month", now),
+      year: buildChartPeriods(S.debts, S.pays, "year", now),
+    };
+  }, [S]);
+  const moveChart = (kind, delta) => {
+    const list = chartPeriodSets[kind] || [];
+    if (!list.length) return;
+    setChartIndex((previous) => {
+      const current = Math.min(
+        list.length - 1,
+        Math.max(0, previous[kind] ?? list.length - 1),
+      );
+      return {
+        ...previous,
+        [kind]: Math.max(0, Math.min(list.length - 1, current + delta)),
+      };
+    });
+  };
   const chartPages = useMemo(() => {
     if (!S) return [];
-    const now = new Date();
     const weekdays = lang === "ar" ? WEEKDAYS_AR : WEEKDAYS_EN;
     const months = lang === "ar" ? MONTHS_AR : MONTHS_EN;
     const shortMonths = lang === "ar" ? MONTHS_AR_SHORT : MONTHS_EN;
+    const page = (kind, title, heading, buildData) => {
+      const list = chartPeriodSets[kind] || [];
+      if (!list.length) return null;
+      const index = Math.min(
+        list.length - 1,
+        Math.max(0, chartIndex[kind] ?? list.length - 1),
+      );
+      const period = list[index];
+      const data = buildData(period).map((point) => ({ ...point }));
+      return {
+        key: kind,
+        title,
+        heading,
+        data: lang === "ar" ? data.reverse() : data,
+        canPrev: index > 0,
+        canNext: index < list.length - 1,
+        onPrev: () => moveChart(kind, -1),
+        onNext: () => moveChart(kind, 1),
+      };
+    };
     return [
-      {
-        key: "week",
-        title: translate(lang, "هذا الأسبوع"),
-        heading: translate(lang, "هذا الأسبوع"),
-        data: (() => {
-          const data = buildWeekSeries(S.debts, S.pays, now).map((point) => ({
+      page(
+        "week",
+        translate(lang, "أسبوع"),
+        `${dateLabel(localDateKey(listStart(chartPeriodSets.week, chartIndex.week)))} — ${dateLabel(localDateKey(listEnd(chartPeriodSets.week, chartIndex.week)))}`,
+        (period) =>
+          buildWeekSeries(S.debts, S.pays, period.anchor).map((point) => ({
             ...point,
             label: weekdays[point.weekday],
             tooltipLabel: `${weekdays[point.weekday]} · ${dateLabel(point.date)}`,
+          })),
+      ),
+      page(
+        "month",
+        translate(lang, "شهر"),
+        `${months[listStart(chartPeriodSets.month, chartIndex.month).getMonth()]} ${listStart(chartPeriodSets.month, chartIndex.month).getFullYear()}`,
+        (period) => {
+          const month = period.start.getMonth();
+          return buildMonthSeries(S.debts, S.pays, period.anchor).map(
+            (point) => ({
+              ...point,
+              label: String(point.label),
+              tooltipLabel: `${months[month]} · ${point.label}`,
+            }),
+          );
+        },
+      ),
+      page(
+        "year",
+        translate(lang, "سنة"),
+        String(listStart(chartPeriodSets.year, chartIndex.year).getFullYear()),
+        (period) => {
+          const year = period.start.getFullYear();
+          return buildYearSeries(
+            S.debts,
+            S.pays,
+            period.anchor,
+            shortMonths,
+          ).map((point) => ({
+            ...point,
+            tooltipLabel: `${point.label} ${year}`,
           }));
-          return lang === "ar" ? data.reverse() : data;
-        })(),
-      },
-      {
-        key: "month",
-        title: translate(lang, "هذا الشهر"),
-        heading: `${months[now.getMonth()]} ${now.getFullYear()}`,
-        data: (() => {
-          const data = buildMonthWeekSeries(S.debts, S.pays, now).map(
-            (point) => ({
-              ...point,
-              tooltipLabel: `${months[now.getMonth()]} · ${point.label}`,
-            }),
-          );
-          return lang === "ar" ? data.reverse() : data;
-        })(),
-      },
-      {
-        key: "year",
-        title: translate(lang, "هذه السنة"),
-        heading: String(now.getFullYear()),
-        data: (() => {
-          const data = buildYearSeries(S.debts, S.pays, now, shortMonths).map(
-            (point) => ({
-              ...point,
-              tooltipLabel: `${point.label} ${now.getFullYear()}`,
-            }),
-          );
-          return lang === "ar" ? data.reverse() : data;
-        })(),
-      },
-    ];
-  }, [S, lang, chartWidth]);
+        },
+      ),
+    ].filter(Boolean);
+  }, [S, lang, chartWidth, chartPeriodSets, chartIndex]);
   const dueAlerts = useMemo(() => {
     const alerts = [];
     for (const debt of allDebts) {
@@ -1168,7 +1254,9 @@ function AppContent() {
             s={{ marginBottom: 2 }}
           />
           <M
-            t={t("اضغط على أي عمود لعرض التفاصيل.")}
+            t={t(
+              "استخدم الأسهم للتنقل بين الفترات، واضغط على أي عمود لعرض التفاصيل.",
+            )}
             s={{ marginBottom: 6, fontSize: 11 }}
           />
           {chartPages.length > 0 && (
@@ -1321,24 +1409,26 @@ function AppContent() {
           borderTopWidth: 1,
           borderColor: C.bd,
           backgroundColor: C.card,
+          justifyContent: "center",
+          gap: 6,
         }}
       >
         <Btn
           t={t("لي")}
           c={G}
           on={() => go("to")}
-          s={{ flex: 1, marginHorizontal: 3, padding: 10 }}
+          s={{ flexGrow: 1, flexBasis: 140, maxWidth: 220, padding: 10 }}
         />
         <Btn
           t={t("عليّ")}
           c={R}
           on={() => go("by")}
-          s={{ flex: 1, marginHorizontal: 3, padding: 10 }}
+          s={{ flexGrow: 1, flexBasis: 140, maxWidth: 220, padding: 10 }}
         />
         <Btn
           t={t("الأفراد")}
           on={() => go("ind")}
-          s={{ flex: 1, marginHorizontal: 3, padding: 10 }}
+          s={{ flexGrow: 1, flexBasis: 140, maxWidth: 220, padding: 10 }}
         />
       </Row>
     </View>
@@ -1358,7 +1448,7 @@ function AppContent() {
             flex: 1,
             padding: 14,
             alignItems: "center",
-            borderBottomWidth: 3,
+            borderTopWidth: 3,
             borderColor: dt === k ? "#fff" : "transparent",
           }}
         >
@@ -1369,13 +1459,6 @@ function AppContent() {
       ))}
     </Row>
   );
-  const next = { name: "date", date: "amt", amt: "due", due: "name" },
-    sl = {
-      name: t("الاسم"),
-      date: t("التاريخ"),
-      amt: t("المبلغ"),
-      due: t("الاستحقاق"),
-    };
   const viewOptions = [
     ["active", t("النشطة"), accountCounts.active],
     ["settled", t("المسددة والمصفرة"), accountCounts.settled],
@@ -1395,32 +1478,52 @@ function AppContent() {
           ["week", t("هذا الأسبوع")],
         ];
   const addPayment = (d) => setM({ k: "tx", p: { d: d.id } });
-  const setDensity = (value) =>
+  const setDensityScale = (value) =>
     commit((x) => {
-      x.settings = { ...(x.settings || {}), density: value };
+      x.settings = {
+        ...(x.settings || {}),
+        densityScale: Math.max(0.75, Math.min(1.5, Number(value) || 1)),
+      };
     });
-  const densityOptions = [
-    ["cards", t("بطاقات")],
-    ["medium", t("متوسط")],
-    ["comfortable", t("مريح")],
-    ["compact", t("مكثف")],
+  const setTiles = (value) =>
+    commit((x) => {
+      x.settings = { ...(x.settings || {}), tiles: Boolean(value) };
+    });
+  const sortOptions = [
+    ["name:1", t("الاسم ↑")],
+    ["name:0", t("الاسم ↓")],
+    ["date:1", t("التاريخ ↑")],
+    ["date:0", t("التاريخ ↓")],
+    ["amt:1", t("المبلغ ↑")],
+    ["amt:0", t("المبلغ ↓")],
+    ["due:1", t("الاستحقاق ↑")],
+    ["due:0", t("الاستحقاق ↓")],
   ];
-  const densitySpec =
-    {
-      cards: { padding: 14, margin: 10, avatar: 46, avatarFont: 19, title: 16, meta: 12, metricTop: 12, gap: 8 },
-      medium: { padding: 10, margin: 6, avatar: 32, avatarFont: 14, title: 14, meta: 11, metricTop: 8, gap: 6 },
-      comfortable: { padding: 12, margin: 8, avatar: 38, avatarFont: 16, title: 15, meta: 12, metricTop: 10, gap: 8 },
-      compact: { padding: 8, margin: 4, avatar: 26, avatarFont: 12, title: 13, meta: 10, metricTop: 6, gap: 4 },
-    }[density] || {
-      padding: 12,
-      margin: 8,
-      avatar: 38,
-      avatarFont: 16,
-      title: 15,
-      meta: 12,
-      metricTop: 10,
-      gap: 8,
+  const sortKey = `${sort}:${asc ? 1 : 0}`;
+  const setSortKey = (value) => {
+    const [nextSort, direction] = String(value).split(":");
+    setSort(nextSort);
+    setAsc(direction === "1");
+  };
+  const filterLabel =
+    filterOptions.find(([key]) => key === filter)?.[1] || t("الكل");
+  const sortLabel =
+    sortOptions.find(([key]) => key === sortKey)?.[1] || t("الاسم ↑");
+  const densitySpec = (() => {
+    const scale = Math.max(0.75, Math.min(1.5, densityScale));
+    return {
+      padding: Math.round(12 * scale),
+      margin: Math.max(3, Math.round(8 * scale)),
+      avatar: Math.round(38 * scale),
+      avatarFont: Math.round(16 * scale),
+      title: Math.max(11, Math.round(15 * scale)),
+      meta: Math.max(9, Math.round(12 * scale)),
+      metricTop: Math.max(4, Math.round(10 * scale)),
+      gap: Math.max(3, Math.round(8 * scale)),
     };
+  })();
+  const compactCards = densityScale < 0.85;
+  const debtColumns = tileMode && windowWidth >= 760 ? 2 : 1;
   const selectedContactSet = new Set(selectedContacts);
   const txMeta = (p) =>
     [txStamp(p), p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
@@ -1428,172 +1531,115 @@ function AppContent() {
       .join(" · ");
   const Debts = (
     <View style={{ flex: 1 }}>
-      {Tabs}
-      <Row
-        s={{
-          backgroundColor: C.card,
-          borderBottomWidth: 1,
-          borderColor: C.bd,
-          padding: 8,
-          gap: 6,
-        }}
-      >
-        {viewOptions.map(([key, label, count]) => (
-          <T
-            key={key}
-            onPress={() => {
-              setView(key);
-              setFilter("all");
-              setQ("");
-            }}
-            style={{
-              flex: 1,
-              paddingVertical: 9,
-              paddingHorizontal: 8,
-              borderRadius: 9,
-              alignItems: "center",
-              backgroundColor: view === key ? C.soft : "transparent",
-            }}
-          >
-            <Text
-              style={{
-                color: view === key ? C.pri : C.mut,
-                fontWeight: view === key ? "700" : "400",
-                fontSize: 12,
-              }}
-            >
-              {label} · {count}
-            </Text>
-          </T>
-        ))}
-      </Row>
       <View style={{ padding: 12, flex: 1 }}>
-        <Row>
-          <Btn
-            t={t("ترتيب: {label}", { label: sl[sort] })}
-            c={C.mut}
-            on={() => setSort(next[sort])}
-            s={{
-              flex: 1,
-              ...(dir === "rtl" ? { marginLeft: 6 } : { marginRight: 6 }),
-            }}
-          />
-          <Btn
-            t={t(asc ? "تصاعدي ↑" : "تنازلي ↓")}
-            c={C.mut}
-            on={() => setAsc(!asc)}
-            s={{ flex: 1 }}
-          />
-        </Row>
         <In
           placeholder={t("بحث بالاسم أو الهاتف أو الوصف أو المبلغ")}
           value={q}
           onChangeText={setQ}
+          style={{ marginTop: 0, marginBottom: 8 }}
         />
-        <Row s={{ marginTop: 4, marginBottom: 2 }}>
-          <M t={t("كثافة العرض")} />
-          <M
-            t={
-              densityOptions.find(([key]) => key === density)?.[1] ||
-              t("مريح")
-            }
+        <Row
+          s={{
+            gap: 6,
+            flexWrap: "wrap",
+            marginBottom: 6,
+            justifyContent: "flex-start",
+          }}
+        >
+          <Dropdown
+            label={`${t("ترتيب")}: ${sortLabel}`}
+            options={sortOptions}
+            value={sortKey}
+            onSelect={setSortKey}
+            s={{ flexGrow: 0, flexBasis: 210, maxWidth: 260 }}
+          />
+          <Dropdown
+            label={`${t("تصفية")}: ${filterLabel}`}
+            options={filterOptions}
+            value={filter}
+            onSelect={setFilter}
+            s={{ flexGrow: 0, flexBasis: 210, maxWidth: 260 }}
+          />
+          <Btn
+            t={showDisplay ? t("إخفاء العرض") : t("عرض")}
+            c={showDisplay ? C.pri : C.mut}
+            on={() => setShowDisplay((value) => !value)}
+            s={{ flexGrow: 0, minWidth: 110, maxWidth: 150 }}
+          />
+          <Btn
+            t={selectMode ? t("إنهاء التحديد") : t("تحديد")}
+            c={selectMode ? C.pri : C.mut}
+            on={() => {
+              if (selectMode) clearContactSelection();
+              else setSelectMode(true);
+            }}
+            s={{ flexGrow: 0, minWidth: 110, maxWidth: 150 }}
           />
         </Row>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0, flexShrink: 0 }}
-          contentContainerStyle={{
-            paddingVertical: 4,
-            gap: 6,
-            alignItems: "center",
-          }}
-        >
-          {densityOptions.map(([key, label]) => (
-            <T
-              key={key}
-              onPress={() => setDensity(key)}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: density === key ? C.pri : C.bd,
-                backgroundColor: density === key ? C.pri : C.card,
-              }}
-            >
-              <Text
-                style={{
-                  color: density === key ? "#fff" : C.tx,
-                  fontSize: 11,
-                  fontWeight: density === key ? "700" : "400",
-                }}
-              >
-                {label}
-              </Text>
-            </T>
-          ))}
-        </ScrollView>
-        <M
-          t={t("اضغط مطولًا على بطاقة زبون لسداد الدين أو تعديله أو حذفه.")}
-          s={{ fontSize: 10, marginBottom: 2 }}
-        />
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0, flexShrink: 0 }}
-          contentContainerStyle={{
-            paddingVertical: 8,
-            gap: 6,
-            alignItems: "center",
-          }}
-        >
-          {filterOptions.map(([key, label]) => (
-            <T
-              key={key}
-              onPress={() => setFilter(key)}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 7,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: filter === key ? C.pri : C.bd,
-                backgroundColor: filter === key ? C.pri : C.card,
-              }}
-            >
-              <Text
-                style={{
-                  color: filter === key ? "#fff" : C.tx,
-                  fontSize: 12,
-                  fontWeight: filter === key ? "700" : "400",
-                }}
-              >
-                {label}
-              </Text>
-            </T>
-          ))}
-        </ScrollView>
-        {(q || filter !== "all") && (
-          <Row
-            s={{
-              justifyContent: "space-between",
-              alignItems: "center",
+        {showDisplay && (
+          <View
+            style={{
+              backgroundColor: C.soft,
+              borderRadius: 12,
+              padding: 10,
               marginBottom: 6,
             }}
           >
-            <M t={t("{n} نتيجة", { n: rows.length })} />
+            <Row>
+              <Text style={{ fontWeight: "700", color: C.tx }}>
+                {t("حجم البطاقات")}
+              </Text>
+              <M t={`${Math.round(densityScale * 100)}%`} />
+            </Row>
+            <SizeSlider
+              value={densityScale}
+              min={0.75}
+              max={1.5}
+              step={0.05}
+              onChange={setDensityScale}
+              t={t}
+            />
+            <Row s={{ marginTop: 4 }}>
+              <M t={t("عرض كبلاطات على الشاشات الكبيرة")} />
+              <Btn
+                t={tileMode ? t("مفعّل") : t("متوقف")}
+                c={tileMode ? C.pri : C.mut}
+                on={() => setTiles(!tileMode)}
+                s={{ maxWidth: 140 }}
+              />
+            </Row>
+          </View>
+        )}
+        <Row s={{ gap: 6, marginBottom: 6 }}>
+          {viewOptions.map(([key, label, count]) => (
             <T
+              key={key}
               onPress={() => {
-                setQ("");
+                setView(key);
                 setFilter("all");
+                setQ("");
+              }}
+              style={{
+                flex: 1,
+                paddingVertical: 8,
+                paddingHorizontal: 6,
+                borderRadius: 9,
+                alignItems: "center",
+                backgroundColor: view === key ? C.soft : "transparent",
               }}
             >
-              <Text style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}>
-                {t("مسح الفلاتر")}
+              <Text
+                style={{
+                  color: view === key ? C.pri : C.mut,
+                  fontWeight: view === key ? "700" : "400",
+                  fontSize: 11,
+                }}
+              >
+                {label} · {count}
               </Text>
             </T>
-          </Row>
-        )}
+          ))}
+        </Row>
         {selectMode && (
           <View
             style={{
@@ -1607,11 +1653,20 @@ function AppContent() {
               <Text style={{ fontWeight: "700", color: C.tx }}>
                 {t("تم تحديد {n}", { n: selectedContacts.length })}
               </Text>
-              <T onPress={clearContactSelection}>
-                <Text style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}>
-                  {t("إلغاء التحديد")}
-                </Text>
-              </T>
+              <Row s={{ gap: 10 }}>
+                {selectedContacts.length > 0 && (
+                  <T onPress={() => setSelectedContacts([])}>
+                    <Text style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}>
+                      {t("إلغاء التحديد")}
+                    </Text>
+                  </T>
+                )}
+                <T onPress={clearContactSelection}>
+                  <Text style={{ color: C.mut, fontWeight: "700", fontSize: 16 }}>
+                    ✕
+                  </Text>
+                </T>
+              </Row>
             </Row>
             <Row s={{ gap: 6, marginTop: 6 }}>
               <Btn
@@ -1635,9 +1690,35 @@ function AppContent() {
             </Row>
           </View>
         )}
+        {(q || filter !== "all") && (
+          <Row
+            s={{
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: 4,
+            }}
+          >
+            <M t={t("{n} نتيجة", { n: rows.length })} />
+            <T
+              onPress={() => {
+                setQ("");
+                setFilter("all");
+              }}
+            >
+              <Text style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}>
+                {t("مسح الفلاتر")}
+              </Text>
+            </T>
+          </Row>
+        )}
         <FlatList
           data={rows}
+          key={`debts-${debtColumns}`}
+          numColumns={debtColumns}
           keyExtractor={(x) => "c" + x.c}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 140 }}
+          columnWrapperStyle={debtColumns > 1 ? { gap: 8 } : undefined}
           ListEmptyComponent={
             <M
               t={t(
@@ -1662,6 +1743,7 @@ function AppContent() {
                   marginBottom: densitySpec.margin,
                   borderColor: selected ? C.pri : C.bd,
                   borderWidth: selected ? 2 : 1,
+                  ...(debtColumns > 1 ? { flex: 1, minWidth: 0 } : null),
                 }}
               >
                 <Row s={{ alignItems: "center" }}>
@@ -1801,14 +1883,14 @@ function AppContent() {
                     label={t("لي")}
                     value={money(x.to)}
                     color={G}
-                    compact={density === "compact"}
+                    compact={compactCards}
                   />
                   <Metric
                     t={t}
                     label={t("عليّ")}
                     value={money(x.by)}
                     color={R}
-                    compact={density === "compact"}
+                    compact={compactCards}
                   />
                   <Metric
                     t={t}
@@ -1816,7 +1898,7 @@ function AppContent() {
                     value={money(x.val)}
                     color={col(x.val)}
                     highlight
-                    compact={density === "compact"}
+                    compact={compactCards}
                   />
                 </View>
               </Card>
@@ -1827,7 +1909,7 @@ function AppContent() {
           s={{
             backgroundColor: C.card,
             borderRadius: 10,
-            padding: 12,
+            padding: 10,
             marginTop: 6,
           }}
         >
@@ -1841,12 +1923,30 @@ function AppContent() {
             {money(rows.reduce((a, x) => a + x.val, 0))}
           </Text>
         </Row>
-        <Btn
-          t={t("+ دين جديد")}
-          on={() => newDebt(null)}
-          s={{ marginTop: 8 }}
-        />
+        {Tabs}
       </View>
+      <T
+        onPress={() => newDebt(null)}
+        accessibilityLabel={t("دين جديد")}
+        style={{
+          position: "absolute",
+          bottom: 128,
+          ...(dir === "rtl" ? { right: 18 } : { left: 18 }),
+          width: 56,
+          height: 56,
+          borderRadius: 28,
+          backgroundColor: C.pri,
+          alignItems: "center",
+          justifyContent: "center",
+          shadowColor: "#000",
+          shadowOpacity: 0.25,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 8,
+        }}
+      >
+        <Text style={{ color: "#fff", fontSize: 30, lineHeight: 32 }}>+</Text>
+      </T>
     </View>
   );
 
@@ -2690,7 +2790,16 @@ function AppContent() {
           paddingTop: StatusBar.currentHeight || 44,
         }}
       >
-        <View style={{ flex: 1 }}>{body}</View>
+        <View
+          style={{
+            flex: 1,
+            width: "100%",
+            maxWidth: 1240,
+            alignSelf: "center",
+          }}
+        >
+          {body}
+        </View>
         {dragActive && (
           <View
             pointerEvents="none"

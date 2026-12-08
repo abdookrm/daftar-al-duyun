@@ -100,7 +100,7 @@ npm run test:state && npm run test:charts && npm run test:legacy && npm run test
 
 ## البناء السحابي والإصدارات
 
-يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.12` و`1.0.13`.
+يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.13` و`1.0.14`.
 
 بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android.
 
@@ -134,7 +134,7 @@ ci: prepare beta workflow [skip release]
 إصدار البيتا لا يظهر في `/releases/latest`، لذلك لا يصل إشعار التحديث لمستخدمي النسخة المستقرة. بعد نجاح الاختبارات، حوّل الإصدار نفسه إلى مستقر:
 
 ```bash
-gh release edit 1.0.13 --prerelease=false --latest
+gh release edit 1.0.14 --prerelease=false --latest
 ```
 
 لا تغيّر مفتاح التوقيع بين البيتا والنسخة المستقرة؛ استخدم أسرار التوقيع نفسها دائمًا. إذا كان `publish=true` ولم تكن أسرار التوقيع مضبوطة، سيفشل الـworkflow بدل نشر APK موقّع بمفتاح debug. أما البناء بـ`publish=false` فيمكنه استخدام مفتاح debug لأنه لا يُنشر للمستخدمين.

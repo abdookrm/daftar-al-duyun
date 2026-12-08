@@ -13,6 +13,13 @@ import {
   parsePairingString,
   sealSyncSnapshot,
 } from "../sync-core";
+import {
+  clearSyncPairing,
+  readSyncPairing,
+  saveSyncPairing,
+} from "../sync-pairing";
+
+const DEFAULT_SYNC_PORT = 47821;
 
 const randomCode = () => {
   const bytes = Crypto.getRandomBytes(4);
@@ -25,12 +32,15 @@ const randomCode = () => {
   return String(value % 1000000).padStart(6, "0");
 };
 
+const localServerUrl = (server) => `http://127.0.0.1:${server.port}`;
+
 export const SyncCard = ({ state, onRestore, t, lang }) => {
   const desktop = globalThis.daftarDesktop;
   const canHost = Boolean(desktop?.syncStart);
   const [server, setServer] = useState(null);
   const [pairing, setPairing] = useState("");
   const [pairingInput, setPairingInput] = useState("");
+  const [savedPairing, setSavedPairing] = useState(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState("");
   const [includeTelegram, setIncludeTelegram] = useState(true);
@@ -41,14 +51,6 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   useEffect(() => {
     serverRef.current = server;
   }, [server]);
-
-  useEffect(
-    () => () => {
-      if (serverRef.current && globalThis.daftarDesktop?.syncStop)
-        globalThis.daftarDesktop.syncStop().catch(() => {});
-    },
-    [],
-  );
 
   const buildEnvelope = (key) => {
     const telegram = includeTelegram
@@ -64,46 +66,112 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     );
   };
 
-  useEffect(() => {
-    if (!server || !keyRef.current || !desktop?.syncUpdate) return;
-    const timer = setTimeout(() => {
-      try {
-        desktop.syncUpdate({ envelope: buildEnvelope(keyRef.current) }).catch(() => {});
-      } catch (error) {
-        setStatus(translateError(lang, error));
-      }
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [state, server, desktop, lang, includeTelegram, includeToken]);
+  const rememberHost = async (info, key, previous) => {
+    const pairingText = buildPairingString({
+      host: info.host,
+      port: info.port,
+      code: info.code,
+      key,
+    });
+    setPairing(pairingText);
+    setServer({ ...info, pairing: pairingText });
+    keyRef.current = key;
+    const saved = await saveSyncPairing({
+      v: 1,
+      role: "host",
+      pairing: pairingText,
+      host: info.host,
+      port: info.port,
+      code: info.code,
+      deviceName: "دفتر الديون — سطح المكتب",
+      pairedAt: previous?.pairedAt || Date.now(),
+    });
+    setSavedPairing(saved);
+    setStatus(t("المزامنة جاهزة ومحفوظة على الشبكة المحلية."));
+    return pairingText;
+  };
 
-  const start = async () => {
+  const startHost = async (previous = null) => {
+    if (!desktop?.syncStart) return;
     setBusy("start");
     setStatus("");
+    let key = null;
+    let code = randomCode();
+    let port = DEFAULT_SYNC_PORT;
+    if (previous?.role === "host" && previous.pairing) {
+      try {
+        const info = parsePairingString(previous.pairing);
+        key = info.key;
+        code = info.code;
+        port = previous.port || info.port || DEFAULT_SYNC_PORT;
+      } catch (error) {
+        key = null;
+      }
+    }
+    if (!key) {
+      key = Crypto.getRandomBytes(32);
+      code = randomCode();
+      port = DEFAULT_SYNC_PORT;
+    }
     try {
-      const key = Crypto.getRandomBytes(32);
-      const code = randomCode();
-      const envelope = buildEnvelope(key);
-      const info = await desktop.syncStart({
-        code,
-        envelope,
-        deviceName: "دفتر الديون — سطح المكتب",
-      });
-      keyRef.current = key;
-      const codeText = buildPairingString({
-        host: info.host,
-        port: info.port,
-        code: info.code,
-        key,
-      });
-      setPairing(codeText);
-      setServer({ ...info, pairing: codeText });
-      setStatus(t("المزامنة جاهزة على الشبكة المحلية."));
+      let info;
+      try {
+        info = await desktop.syncStart({
+          code,
+          envelope: buildEnvelope(key),
+          deviceName: "دفتر الديون — سطح المكتب",
+          port,
+        });
+      } catch {
+        info = await desktop.syncStart({
+          code,
+          envelope: buildEnvelope(key),
+          deviceName: "دفتر الديون — سطح المكتب",
+          port: 0,
+        });
+      }
+      await rememberHost(info, key, previous);
     } catch (error) {
       showAlert(t("تعذّر بدء المزامنة"), translateError(lang, error));
     } finally {
       setBusy("");
     }
   };
+
+  useEffect(() => {
+    let alive = true;
+    readSyncPairing()
+      .then((saved) => {
+        if (!alive || !saved) return;
+        setSavedPairing(saved);
+        setPairingInput(saved.pairing);
+        if (saved.role === "host" && canHost) startHost(saved);
+        else if (saved.role === "guest")
+          setStatus(
+            t("بيانات الاقتران محفوظة. يمكنك اختبار الاتصال أو تبادل النسخ."),
+          );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      if (serverRef.current && globalThis.daftarDesktop?.syncStop)
+        globalThis.daftarDesktop.syncStop().catch(() => {});
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!server || !keyRef.current || !desktop?.syncUpdate) return;
+    const timer = setTimeout(() => {
+      try {
+        desktop
+          .syncUpdate({ envelope: buildEnvelope(keyRef.current) })
+          .catch(() => {});
+      } catch (error) {
+        setStatus(translateError(lang, error));
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [state, server, desktop, lang, includeTelegram, includeToken]);
 
   const stop = async () => {
     setBusy("stop");
@@ -115,7 +183,25 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       keyRef.current = null;
       setServer(null);
       setPairing("");
-      setStatus(t("تم إيقاف استقبال المزامنة."));
+      setStatus(t("تم إيقاف الاستقبال. بيانات الاقتران محفوظة."));
+      setBusy("");
+    }
+  };
+
+  const unpair = async () => {
+    setBusy("unpair");
+    try {
+      if (server && desktop?.syncStop) await desktop.syncStop();
+      await clearSyncPairing();
+    } catch (error) {
+      showAlert(t("تعذّر فك الربط"), translateError(lang, error));
+    } finally {
+      keyRef.current = null;
+      setServer(null);
+      setPairing("");
+      setPairingInput("");
+      setSavedPairing(null);
+      setStatus(t("تم فك الربط وحذف بيانات الاتصال المحفوظة."));
       setBusy("");
     }
   };
@@ -127,9 +213,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
         setStatus(t("تم نسخ رمز الاقتران."));
         return;
       }
-    } catch (error) {
-      // Fall back to sharing when the clipboard is unavailable or denied.
-    }
+    } catch (error) {}
     try {
       await Share.share({ message: pairing });
       setStatus(t("تم فتح مشاركة رمز الاقتران."));
@@ -138,19 +222,40 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     }
   };
 
+  const guestInfo = () => {
+    const text = String(pairingInput || savedPairing?.pairing || "").trim();
+    if (!text) throw new Error("ألصق رمز الاقتران أولًا.");
+    return parsePairingString(text);
+  };
+
+  const rememberGuest = async (info) => {
+    const saved = await saveSyncPairing({
+      v: 1,
+      role: "guest",
+      pairing: String(pairingInput || savedPairing?.pairing || "").trim(),
+      host: info.host,
+      port: info.port,
+      code: info.code,
+      deviceName: "",
+      pairedAt: savedPairing?.pairedAt || Date.now(),
+    });
+    setSavedPairing(saved);
+  };
+
   const testConnection = async () => {
     setBusy("test");
     setStatus("");
     try {
-      const info = parsePairingString(pairingInput);
+      const info = guestInfo();
       const response = await fetch(
         `http://${info.host}:${info.port}/sync/info`,
         { cache: "no-store" },
       );
       if (!response.ok) throw new Error("تعذّر الاتصال بالجهاز.");
       const payload = await response.json();
+      await rememberGuest(info);
       setStatus(
-        t("الجهاز متاح: {name} · لقطة {id}", {
+        t("الجهاز متاح ومحفوظ: {name} · لقطة {id}", {
           name: payload.name || t("جهاز"),
           id: String(payload.snapshotId || "").slice(0, 8) || "—",
         }),
@@ -167,7 +272,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     setStatus("");
     try {
       if (!onRestore) throw new Error("المزامنة غير متاحة الآن.");
-      const info = parsePairingString(pairingInput);
+      const info = guestInfo();
       const response = await fetch(
         `http://${info.host}:${info.port}/sync/snapshot?code=${encodeURIComponent(
           info.code,
@@ -182,13 +287,87 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
         telegram: snapshot.telegram || null,
         name: `${t("مزامنة محلية")} · ${snapshot.snapshotId.slice(0, 8)}`,
       });
-      if (restored) setStatus(t("تمت مزامنة البيانات من الجهاز الآخر."));
+      if (restored) {
+        await rememberGuest(info);
+        setStatus(t("تم استقبال نسخة الجهاز الآخر."));
+      }
     } catch (error) {
       showAlert(t("تعذّرت المزامنة"), translateError(lang, error));
     } finally {
       setBusy("");
     }
   };
+
+  const send = async () => {
+    setBusy("send");
+    setStatus("");
+    try {
+      const info = guestInfo();
+      const response = await fetch(
+        `http://${info.host}:${info.port}/sync/push?code=${encodeURIComponent(
+          info.code,
+        )}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(buildEnvelope(info.key)),
+          cache: "no-store",
+        },
+      );
+      if (!response.ok) throw new Error("تعذّر إرسال النسخة إلى الجهاز الآخر.");
+      await rememberGuest(info);
+      setStatus(
+        t(
+          "أُرسلت نسختك إلى الجهاز الآخر. افتح الجهاز المضيف واضغط «استقبال نسخة الجهاز».",
+        ),
+      );
+    } catch (error) {
+      showAlert(t("تعذّر إرسال النسخة"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const receiveIncoming = async () => {
+    if (!server) return;
+    setBusy("receive");
+    setStatus("");
+    try {
+      if (!onRestore) throw new Error("المزامنة غير متاحة الآن.");
+      if (!keyRef.current) throw new Error("مفتاح المزامنة غير متاح.");
+      const base = localServerUrl(server);
+      const query = `code=${encodeURIComponent(server.code)}`;
+      const response = await fetch(`${base}/sync/incoming?${query}`, {
+        cache: "no-store",
+      });
+      if (response.status === 404) {
+        setStatus(t("لا توجد نسخة جديدة من الجهاز الآخر."));
+        return;
+      }
+      if (!response.ok) throw new Error("تعذّر جلب نسخة الجهاز الآخر.");
+      const envelope = await response.json();
+      const snapshot = openSyncSnapshot(envelope, keyRef.current);
+      const restored = await onRestore({
+        state: snapshot.state,
+        telegram: snapshot.telegram || null,
+        name: `${t("استقبال محلي")} · ${snapshot.snapshotId.slice(0, 8)}`,
+      });
+      if (restored) {
+        await fetch(`${base}/sync/incoming/clear?${query}`, {
+          method: "POST",
+          cache: "no-store",
+        }).catch(() => {});
+        setStatus(t("تم استقبال نسخة الجهاز الآخر وتطبيقها."));
+      }
+    } catch (error) {
+      showAlert(t("تعذّر استقبال النسخة"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const hostSaved = savedPairing?.role === "host";
+  const guestSaved = savedPairing?.role === "guest";
 
   return (
     <Card>
@@ -197,10 +376,43 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       </Text>
       <M
         t={t(
-          "الجهاز الذي يملك البيانات يستقبل الآخر عبر Wi-Fi مباشرة. لا يحتاج إنترنت ولا حسابًا سحابيًا. تُنقل لقطة مشفرة، ثم يستبدل الجهاز المستقبل بياناته بعد نسخة أمان.",
+          "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا.",
         )}
         s={{ marginVertical: 6 }}
       />
+
+      {savedPairing && (
+        <View
+          style={{
+            backgroundColor: C.soft,
+            borderRadius: 10,
+            padding: 10,
+            marginBottom: 8,
+          }}
+        >
+          <Row>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontWeight: "700", color: C.tx, fontSize: 12 }}>
+                {t("الاقتران محفوظ")}
+              </Text>
+              <M
+                t={t("{host}:{port} · {role}", {
+                  host: savedPairing.host,
+                  port: savedPairing.port,
+                  role: hostSaved ? t("جهاز مضيف") : t("جهاز ضيف"),
+                })}
+                s={{ fontSize: 10 }}
+              />
+            </View>
+            <Btn
+              t={busy === "unpair" ? t("جارٍ…") : t("فك الربط")}
+              c={C.mut}
+              on={unpair}
+              s={{ marginHorizontal: 4, maxWidth: 160 }}
+            />
+          </Row>
+        </View>
+      )}
 
       {canHost ? (
         <View>
@@ -216,11 +428,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
               s={{ flex: 1 }}
             />
             <Btn
-              t={
-                includeToken
-                  ? t("التوكن: مشمول")
-                  : t("التوكن: مستبعد")
-              }
+              t={includeToken ? t("التوكن: مشمول") : t("التوكن: مستبعد")}
               c={includeToken && includeTelegram ? C.pri : C.mut}
               on={() => includeTelegram && setIncludeToken((value) => !value)}
               s={{ flex: 1, opacity: includeTelegram ? 1 : 0.5 }}
@@ -234,9 +442,15 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
           />
           {!server ? (
             <Btn
-              t={busy === "start" ? t("جارٍ…") : t("بدء استقبال جهاز آخر")}
+              t={
+                busy === "start"
+                  ? t("جارٍ…")
+                  : hostSaved
+                    ? t("إعادة تشغيل الاستقبال")
+                    : t("بدء استقبال جهاز آخر")
+              }
               c={G}
-              on={start}
+              on={() => startHost(hostSaved ? savedPairing : null)}
               s={{ marginTop: 4 }}
             />
           ) : (
@@ -280,12 +494,28 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                   s={{ flex: 1 }}
                 />
                 <Btn
-                  t={busy === "stop" ? t("جارٍ…") : t("إيقاف")}
+                  t={busy === "stop" ? t("جارٍ…") : t("إيقاف مؤقت")}
                   c={C.mut}
                   on={stop}
                   s={{ flex: 1 }}
                 />
               </Row>
+              <Btn
+                t={
+                  busy === "receive"
+                    ? t("جارٍ…")
+                    : t("استقبال نسخة الجهاز")
+                }
+                c={G}
+                on={receiveIncoming}
+                s={{ marginTop: 8 }}
+              />
+              <M
+                t={t(
+                  "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.",
+                )}
+                s={{ fontSize: 10, marginTop: 4, color: C.mut }}
+              />
             </View>
           )}
         </View>
@@ -300,24 +530,39 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
           <In
             placeholder={t("رمز الاقتران")}
             value={pairingInput}
-            onChangeText={setPairingInput}
+            onChangeText={(value) => {
+              setPairingInput(value);
+              setStatus("");
+            }}
             autoCapitalize="none"
             autoCorrect={false}
           />
-          <Row s={{ gap: 8 }}>
+          <Row s={{ gap: 8, flexWrap: "wrap" }}>
             <Btn
               t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
               c={C.mut}
               on={testConnection}
-              s={{ flex: 1 }}
+              s={{ flex: 1, minWidth: 130 }}
             />
             <Btn
-              t={busy === "pull" ? t("جارٍ…") : t("سحب البيانات")}
+              t={busy === "pull" ? t("جارٍ…") : t("استقبال نسخة الجهاز")}
               c={C.pri}
               on={pull}
-              s={{ flex: 1 }}
+              s={{ flex: 1, minWidth: 150 }}
             />
           </Row>
+          <Btn
+            t={busy === "send" ? t("جارٍ…") : t("إرسال نسختي")}
+            c={G}
+            on={send}
+            s={{ marginTop: 8 }}
+          />
+          {guestSaved && (
+            <M
+              t={t("يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.")}
+              s={{ fontSize: 10, marginTop: 6, color: C.mut }}
+            />
+          )}
         </View>
       ) : null}
 
@@ -341,7 +586,9 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
         />
       )}
       <M
-        t={t("لا تُنقل إعدادات القفل أو توكن تيليجرام أو إعدادات الإضافات.")}
+        t={t(
+          "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، والتوكن لا يُنقل إلا باختيار صريح.",
+        )}
         s={{ fontSize: 10, marginTop: 4, color: C.mut }}
       />
     </Card>

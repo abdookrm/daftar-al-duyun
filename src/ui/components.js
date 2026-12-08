@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   View,
   TouchableOpacity as T,
@@ -7,27 +7,37 @@ import {
   ScrollView,
   Keyboard,
   Dimensions,
+  PanResponder,
+  Platform,
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { C, DirContext, R, Text, nativeRTL } from "./theme";
 
-export const Btn = ({ t, on, c = C.pri, s }) => (
-  <T
-    onPress={on}
-    style={[
-      {
-        backgroundColor: c,
-        padding: 12,
-        borderRadius: 10,
-        alignItems: "center",
-      },
-      s,
-    ]}
-  >
-    <Text style={{ color: "#fff", fontWeight: "700" }}>{t}</Text>
-  </T>
-);
+export const Btn = ({ t, on, c = C.pri, s }) => {
+  const { width } = useWindowDimensions();
+  const wide = width >= 720;
+  return (
+    <T
+      onPress={on}
+      style={[
+        {
+          backgroundColor: c,
+          paddingVertical: 10,
+          paddingHorizontal: 14,
+          minHeight: 40,
+          borderRadius: 12,
+          alignItems: "center",
+          justifyContent: "center",
+        },
+        wide ? { minWidth: 180, maxWidth: 520, alignSelf: "center" } : null,
+        s,
+      ]}
+    >
+      <Text style={{ color: "#fff", fontWeight: "700" }}>{t}</Text>
+    </T>
+  );
+};
 export const Card = ({ children, on, onLongPress, delayLongPress = 450, s }) => (
   <T
     disabled={!on && !onLongPress}
@@ -287,3 +297,201 @@ export const Acts = ({ ok, del, close, t }) => (
     <Btn t={t("إلغاء")} c={C.mut} on={close} />
   </Row>
 );
+
+export const Dropdown = ({ label, options, onSelect, value, s }) => {
+  const { width: screenWidth } = useWindowDimensions();
+  const anchorRef = useRef(null);
+  const [anchor, setAnchor] = useState(null);
+  const open = () => {
+    const node = anchorRef.current;
+    if (!node?.measureInWindow) return;
+    node.measureInWindow((x, y, width, height) =>
+      setAnchor({ x, y: y + height, width, height }),
+    );
+  };
+  const close = () => setAnchor(null);
+  const menuWidth = Math.min(300, Math.max(180, screenWidth - 16));
+  const left = Math.max(
+    8,
+    Math.min(anchor?.x || 8, screenWidth - menuWidth - 8),
+  );
+  return (
+    <>
+      <T
+        ref={anchorRef}
+        onPress={open}
+        style={[
+          {
+            minHeight: 40,
+            paddingVertical: 9,
+            paddingHorizontal: 12,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: C.bd,
+            backgroundColor: C.card,
+            alignItems: "center",
+            justifyContent: "center",
+          },
+          s,
+        ]}
+      >
+        <Text
+          numberOfLines={1}
+          style={{ color: C.tx, fontSize: 12, fontWeight: "700" }}
+        >
+          {label}
+        </Text>
+      </T>
+      <Modal
+        transparent
+        visible={Boolean(anchor)}
+        animationType="fade"
+        onRequestClose={close}
+      >
+        <View style={{ flex: 1 }}>
+          <T
+            onPress={close}
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: "#0003",
+            }}
+          />
+          {anchor && (
+            <View
+              style={{
+                position: "absolute",
+                top: Math.min(
+                  anchor.y + 4,
+                  Math.max(8, Dimensions.get("window").height - 320),
+                ),
+                left,
+                width: menuWidth,
+                backgroundColor: C.card,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: C.bd,
+                paddingVertical: 6,
+                shadowColor: "#000",
+                shadowOpacity: 0.18,
+                shadowRadius: 12,
+                shadowOffset: { width: 0, height: 6 },
+                elevation: 10,
+              }}
+            >
+              {options.map(([key, text]) => (
+                <T
+                  key={key}
+                  onPress={() => {
+                    onSelect(key);
+                    close();
+                  }}
+                  style={{
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    backgroundColor: value === key ? C.soft : "transparent",
+                  }}
+                >
+                  <Text style={{ color: C.tx, fontSize: 13 }}>
+                    {text}
+                    {value === key ? "  ✓" : ""}
+                  </Text>
+                </T>
+              ))}
+            </View>
+          )}
+        </View>
+      </Modal>
+    </>
+  );
+};
+
+export const SizeSlider = ({
+  value,
+  min = 0.75,
+  max = 1.5,
+  step = 0.05,
+  onChange,
+  t,
+}) => {
+  const widthRef = useRef(0);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const update = (locationX) => {
+    const width = widthRef.current;
+    if (!width) return;
+    const ratio = Math.max(0, Math.min(1, Number(locationX) / width));
+    const raw = min + ratio * (max - min);
+    const rounded = Math.round(raw / step) * step;
+    onChangeRef.current(Number(rounded.toFixed(2)));
+  };
+  const responder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (event) =>
+        update(
+          event.nativeEvent.locationX ?? event.nativeEvent.offsetX ?? 0,
+        ),
+      onPanResponderMove: (event) =>
+        update(
+          event.nativeEvent.locationX ?? event.nativeEvent.offsetX ?? 0,
+        ),
+    }),
+  ).current;
+  const percent = Math.max(
+    0,
+    Math.min(100, ((Number(value) - min) / (max - min)) * 100),
+  );
+  const press = (event) => {
+    const native = event?.nativeEvent || {};
+    update(native.locationX ?? native.offsetX ?? 0);
+  };
+  return (
+    <View style={{ marginVertical: 4 }}>
+      <View
+        onLayout={(event) => {
+          widthRef.current = event.nativeEvent.layout.width;
+        }}
+        {...responder.panHandlers}
+        {...(Platform.OS === "web" ? { onClick: press } : {})}
+        style={{ height: 34, justifyContent: "center" }}
+      >
+        <View
+          style={{ height: 6, borderRadius: 3, backgroundColor: C.soft }}
+        >
+          <View
+            style={{
+              width: `${percent}%`,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: C.pri,
+            }}
+          />
+        </View>
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: `${percent}%`,
+            marginLeft: -10,
+            width: 20,
+            height: 20,
+            borderRadius: 10,
+            backgroundColor: C.pri,
+            borderWidth: 2,
+            borderColor: "#fff",
+          }}
+        />
+      </View>
+      <Row>
+        <M t={t("أصغر")} s={{ fontSize: 10 }} />
+        <M t={`${Math.round(Number(value) * 100)}%`} s={{ fontSize: 10 }} />
+        <M t={t("أكبر")} s={{ fontSize: 10 }} />
+      </Row>
+    </View>
+  );
+};

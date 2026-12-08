@@ -18,7 +18,13 @@ const { startSyncServer } = require("./sync-server");
 const APP_ORIGIN = "app://bundle";
 const WEB_DIR = path.join(__dirname, "web");
 const LOCK_KEY = "daftar-al-duyun.app-lock";
-const LOCK_FILE = () => path.join(app.getPath("userData"), "app-lock.bin");
+const SYNC_PAIRING_KEY = "daftar-al-duyun.sync-pairing";
+const SECURE_KEYS = new Set([LOCK_KEY, SYNC_PAIRING_KEY]);
+const secureFile = (key) =>
+  path.join(
+    app.getPath("userData"),
+    key === LOCK_KEY ? "app-lock.bin" : "sync-pairing.bin",
+  );
 const MAX_DATABASE_BYTES = 50 * 1024 * 1024;
 
 protocol.registerSchemesAsPrivileged([
@@ -119,10 +125,10 @@ const openExternal = async (url) => {
   return true;
 };
 
-const readLockValue = async () => {
+const readSecureValue = async (key) => {
   let data;
   try {
-    data = await fs.readFile(LOCK_FILE());
+    data = await fs.readFile(secureFile(key));
   } catch (error) {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -140,7 +146,7 @@ const readLockValue = async () => {
   return null;
 };
 
-const writeLockValue = async (value) => {
+const writeSecureValue = async (key, value) => {
   const text = String(value ?? "");
   let header = 0;
   let body = Buffer.from(text, "utf8");
@@ -153,11 +159,12 @@ const writeLockValue = async (value) => {
     header = 0;
     body = Buffer.from(text, "utf8");
   }
-  await fs.mkdir(path.dirname(LOCK_FILE()), { recursive: true });
-  await fs.writeFile(LOCK_FILE(), Buffer.concat([Buffer.from([header]), body]), {
+  const file = secureFile(key);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, Buffer.concat([Buffer.from([header]), body]), {
     mode: 0o600,
   });
-  await fs.chmod(LOCK_FILE(), 0o600).catch(() => {});
+  await fs.chmod(file, 0o600).catch(() => {});
 };
 
 const registerIpc = () => {
@@ -197,6 +204,7 @@ const registerIpc = () => {
       envelope: payload?.envelope,
       deviceName: String(payload?.deviceName || "").slice(0, 80),
       appVersion: app.getVersion(),
+      port: Math.max(0, Math.min(65535, Number(payload?.port) || 0)),
     });
     return syncController.info();
   });
@@ -250,21 +258,21 @@ const registerIpc = () => {
 
   ipcMain.handle("secure-store:get", async (event, key) => {
     assertTrusted(event);
-    if (key !== LOCK_KEY) throw new Error("Unsupported secure-store key");
-    return readLockValue();
+    if (!SECURE_KEYS.has(key)) throw new Error("Unsupported secure-store key");
+    return readSecureValue(key);
   });
 
   ipcMain.handle("secure-store:set", async (event, key, value) => {
     assertTrusted(event);
-    if (key !== LOCK_KEY) throw new Error("Unsupported secure-store key");
-    await writeLockValue(value);
+    if (!SECURE_KEYS.has(key)) throw new Error("Unsupported secure-store key");
+    await writeSecureValue(key, value);
     return true;
   });
 
   ipcMain.handle("secure-store:delete", async (event, key) => {
     assertTrusted(event);
-    if (key !== LOCK_KEY) throw new Error("Unsupported secure-store key");
-    await fs.rm(LOCK_FILE(), { force: true });
+    if (!SECURE_KEYS.has(key)) throw new Error("Unsupported secure-store key");
+    await fs.rm(secureFile(key), { force: true });
     return true;
   });
 };

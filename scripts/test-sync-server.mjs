@@ -48,6 +48,30 @@ try {
     body: JSON.stringify({ snapshotId: "next" }),
   });
   assert.equal(ack.status, 200);
+
+  const pushed = { ...envelope, snapshotId: "pushed" };
+  const push = await fetch(
+    `http://127.0.0.1:${fresh.port}/sync/push?code=123456`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(pushed),
+    },
+  );
+  assert.equal(push.status, 202);
+  const incoming = await (
+    await fetch(`http://127.0.0.1:${fresh.port}/sync/incoming?code=123456`)
+  ).json();
+  assert.equal(incoming.snapshotId, "pushed");
+  const cleared = await fetch(
+    `http://127.0.0.1:${fresh.port}/sync/incoming/clear?code=123456`,
+    { method: "POST" },
+  );
+  assert.equal(cleared.status, 200);
+  const missing = await fetch(
+    `http://127.0.0.1:${fresh.port}/sync/incoming?code=123456`,
+  );
+  assert.equal(missing.status, 404);
   await fresh.stop();
 } finally {
   await server.stop();

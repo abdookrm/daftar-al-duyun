@@ -450,7 +450,8 @@ const EN = {
   "تعذّر الاتصال بالجهاز.": "Could not reach the device.",
   "تعذّر اختبار الاتصال": "Connection test failed",
   "تعذّر جلب لقطة المزامنة.": "Could not fetch the sync snapshot.",
-  "مزامنة محلية": "Local sync",
+  "استخدم الأسهم للتنقل بين الفترات، واضغط على أي عمود لعرض التفاصيل.":
+    "Use the arrows to move between periods, and tap any bar for details.",
   "تمت مزامنة البيانات من الجهاز الآخر.": "Data synced from the other device.",
   "تعذّرت المزامنة": "Sync failed",
   "إذا كان التطبيق مفتوحًا عبر HTTPS فقد يمنع المتصفح الاتصال بعنوان HTTP محلي. استخدم نسخة سطح المكتب أو Android.":
@@ -665,6 +666,71 @@ const EN = {
     "Supports .db, .sqlite, .sqlite3, and any valid SQLite file from the Android file manager.",
   "اختيار ملف قاعدة البيانات": "Choose database file",
   "فتح التطبيق": "Unlock app",
+  "أسبوع": "Week",
+  "شهر": "Month",
+  "سنة": "Year",
+  "ترتيب": "Sort",
+  "تصفية": "Filter",
+  "عرض": "Display",
+  "إخفاء العرض": "Hide display",
+  "تحديد": "Select",
+  "إنهاء التحديد": "End selection",
+  "حجم البطاقات": "Card size",
+  "عرض كبلاطات على الشاشات الكبيرة": "Tiles on large screens",
+  "مفعّل": "On",
+  "متوقف": "Off",
+  "أصغر": "Smaller",
+  "أكبر": "Larger",
+  "الاسم ↑": "Name ↑",
+  "الاسم ↓": "Name ↓",
+  "التاريخ ↑": "Date ↑",
+  "التاريخ ↓": "Date ↓",
+  "المبلغ ↑": "Amount ↑",
+  "المبلغ ↓": "Amount ↓",
+  "الاستحقاق ↑": "Due ↑",
+  "الاستحقاق ↓": "Due ↓",
+  "دين جديد": "New debt",
+  "الاقتران محفوظ": "Pairing saved",
+  "جهاز مضيف": "Host device",
+  "جهاز ضيف": "Guest device",
+  "فك الربط": "Unpair",
+  "إعادة تشغيل الاستقبال": "Restart receiving",
+  "إيقاف مؤقت": "Pause",
+  "استقبال نسخة الجهاز": "Receive device copy",
+  "إرسال نسختي": "Send my copy",
+  "تم استقبال نسخة الجهاز الآخر.": "Received the other device copy.",
+  "تم استقبال نسخة الجهاز الآخر وتطبيقها.":
+    "Received and applied the other device copy.",
+  "لا توجد نسخة جديدة من الجهاز الآخر.":
+    "No new copy from the other device.",
+  "تعذّر جلب نسخة الجهاز الآخر.": "Could not fetch the other device copy.",
+  "تعذّر استقبال النسخة": "Could not receive the copy",
+  "تعذّر إرسال النسخة": "Could not send the copy",
+  "أُرسلت نسختك إلى الجهاز الآخر. افتح الجهاز المضيف واضغط «استقبال نسخة الجهاز».":
+    "Your copy was sent to the other device. On the host, tap “Receive device copy”.",
+  "بيانات الاقتران محفوظة. يمكنك اختبار الاتصال أو تبادل النسخ.":
+    "Pairing data is saved. You can test the connection or exchange copies.",
+  "الجهاز متاح ومحفوظ: {name} · لقطة {id}":
+    "Device available and saved: {name} · snapshot {id}",
+  "تم فك الربط وحذف بيانات الاتصال المحفوظة.":
+    "Unpaired and removed the saved connection data.",
+  "تعذّر فك الربط": "Could not unpair",
+  "المزامنة جاهزة ومحفوظة على الشبكة المحلية.":
+    "Sync is ready and saved on the local network.",
+  "تم إيقاف الاستقبال. بيانات الاقتران محفوظة.":
+    "Receiving stopped. Pairing data is saved.",
+  "يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.":
+    "You can now send your copy or receive the other device copy at any time.",
+  "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.":
+    "The other device sends its copy with “Send my copy”, then you receive it here. It can also pull your copy at any time.",
+  "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، والتوكن لا يُنقل إلا باختيار صريح.":
+    "Lock and extension settings are not transferred. Telegram settings are optional, and the token is transferred only by explicit choice.",
+  "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا.":
+    "Pair the two devices once, then either device can send its copy or receive the other device copy over Wi-Fi. The snapshot is encrypted and the pairing is saved until you unpair.",
+  "ألصق رمز الاقتران أولًا.": "Paste the pairing code first.",
+  "مزامنة محلية": "Local sync",
+  "استقبال محلي": "Local receive",
+
 };
 
 export const normalizeLang = (lang) => (lang === "en" ? "en" : "ar");

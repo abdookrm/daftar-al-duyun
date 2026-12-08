@@ -60,9 +60,31 @@ const startSyncServer = ({
     if (!validEnvelope(envelope))
       return reject(new Error("لقطة المزامنة غير صالحة"));
 
-    const state = { code: pairingCode, envelope };
+    const state = { code: pairingCode, envelope, incoming: null, incomingAt: 0 };
     const failures = new Map();
-    const server = http.createServer((request, response) => {
+    const readJson = (request, limit) =>
+      new Promise((resolve, reject) => {
+        let size = 0;
+        const chunks = [];
+        request.on("data", (chunk) => {
+          size += chunk.length;
+          if (size > limit) {
+            reject(new Error("payload too large"));
+            request.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        request.on("end", () => {
+          try {
+            resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+          } catch (error) {
+            reject(new Error("invalid json"));
+          }
+        });
+        request.on("error", reject);
+      });
+    const server = http.createServer(async (request, response) => {
       const headers = {
         "access-control-allow-origin": "*",
         "access-control-allow-methods": "GET, POST, OPTIONS",
@@ -81,6 +103,23 @@ const startSyncServer = ({
       } catch (error) {
         return send(400, { ok: false, error: "bad request" });
       }
+      const client = request.socket.remoteAddress || "unknown";
+      const verifyCode = () => {
+        const now = Date.now();
+        const failure = failures.get(client);
+        if (failure && failure.reset > now && failure.count >= 20)
+          return "limited";
+        if (url.searchParams.get("code") !== state.code) {
+          const next =
+            !failure || failure.reset <= now
+              ? { count: 1, reset: now + 60000 }
+              : { ...failure, count: failure.count + 1 };
+          failures.set(client, next);
+          return "rejected";
+        }
+        failures.delete(client);
+        return "ok";
+      };
       if (request.method === "GET" && url.pathname === "/sync/info")
         return send(200, {
           ok: true,
@@ -90,25 +129,60 @@ const startSyncServer = ({
           snapshotId: state.envelope?.snapshotId || "",
           createdAt: state.envelope?.createdAt || "",
           hash: state.envelope?.hash || "",
+          hasIncoming: Boolean(state.incoming),
+          incomingSnapshotId: state.incoming?.snapshotId || "",
         });
       if (request.method === "GET" && url.pathname === "/sync/snapshot") {
-        const client = request.socket.remoteAddress || "unknown";
-        const now = Date.now();
-        const failure = failures.get(client);
-        if (failure && failure.reset > now && failure.count >= 20)
+        const status = verifyCode();
+        if (status === "limited")
           return send(429, { ok: false, error: "too many attempts" });
-        if (url.searchParams.get("code") !== state.code) {
-          const next =
-            !failure || failure.reset <= now
-              ? { count: 1, reset: now + 60000 }
-              : { ...failure, count: failure.count + 1 };
-          failures.set(client, next);
+        if (status === "rejected")
           return send(403, { ok: false, error: "pairing code rejected" });
-        }
-        failures.delete(client);
         if (!state.envelope)
           return send(404, { ok: false, error: "snapshot unavailable" });
         return send(200, state.envelope);
+      }
+      if (request.method === "POST" && url.pathname === "/sync/push") {
+        const status = verifyCode();
+        if (status === "limited")
+          return send(429, { ok: false, error: "too many attempts" });
+        if (status === "rejected")
+          return send(403, { ok: false, error: "pairing code rejected" });
+        let envelope;
+        try {
+          envelope = await readJson(request, MAX_ENVELOPE_BYTES);
+        } catch (error) {
+          return send(413, { ok: false, error: "invalid envelope" });
+        }
+        if (!validEnvelope(envelope))
+          return send(400, { ok: false, error: "invalid envelope" });
+        state.incoming = envelope;
+        state.incomingAt = Date.now();
+        return send(202, {
+          ok: true,
+          snapshotId: envelope.snapshotId,
+          receivedAt: new Date(state.incomingAt).toISOString(),
+        });
+      }
+      if (request.method === "GET" && url.pathname === "/sync/incoming") {
+        const status = verifyCode();
+        if (status === "limited")
+          return send(429, { ok: false, error: "too many attempts" });
+        if (status === "rejected")
+          return send(403, { ok: false, error: "pairing code rejected" });
+        if (!state.incoming)
+          return send(404, { ok: false, error: "incoming snapshot unavailable" });
+        return send(200, state.incoming);
+      }
+      if (request.method === "POST" && url.pathname === "/sync/incoming/clear") {
+        const status = verifyCode();
+        if (status === "limited")
+          return send(429, { ok: false, error: "too many attempts" });
+        if (status === "rejected")
+          return send(403, { ok: false, error: "pairing code rejected" });
+        state.incoming = null;
+        state.incomingAt = 0;
+        return send(200, { ok: true });
       }
       if (request.method === "POST" && url.pathname === "/sync/ack") {
         let size = 0;
@@ -136,6 +210,7 @@ const startSyncServer = ({
           port: controller.port,
           code: state.code,
           snapshotId: state.envelope?.snapshotId || "",
+          hasIncoming: Boolean(state.incoming),
         }),
         update: ({ envelope: next, code: nextCode } = {}) => {
           if (next !== undefined) {

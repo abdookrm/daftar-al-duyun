@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import Svg, {
   Defs,
@@ -9,10 +9,25 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import { M, Row } from "./components";
-import { C, G, R, Text, nativeRTL } from "./theme";
+import { C, DirContext, G, R, Text, nativeRTL } from "./theme";
 import { col, f, localDateKey } from "./helpers";
 
-export const BarChart = ({ data, width, t, height = 250, heading, currency, money }) => {
+export const BarChart = ({
+  data,
+  width,
+  t,
+  height = 250,
+  heading,
+  currency,
+  money,
+  onPrev,
+  onNext,
+  canPrev = true,
+  canNext = true,
+}) => {
+  const dir = useContext(DirContext);
+  const prevGlyph = dir === "rtl" ? "›" : "‹";
+  const nextGlyph = dir === "rtl" ? "‹" : "›";
   const [selected, setSelected] = useState(null);
   useEffect(() => setSelected(null), [data]);
   const top = heading ? 30 : 12;
@@ -55,18 +70,55 @@ export const BarChart = ({ data, width, t, height = 250, heading, currency, mone
     selectedPoint?.tooltipLabel || selectedPoint?.label || "";
   return (
     <View style={{ position: "relative" }}>
-      {!!heading && (
-        <Text
-          style={{
-            textAlign: "center",
-            fontSize: 12,
-            fontWeight: "700",
-            color: C.tx,
-            marginBottom: 2,
-          }}
-        >
-          {heading}
-        </Text>
+      {(!!heading || !!onPrev || !!onNext) && (
+        <Row s={{ marginBottom: 2 }}>
+          <T
+            disabled={!canPrev}
+            onPress={canPrev ? onPrev : undefined}
+            style={{
+              width: 34,
+              height: 30,
+              borderRadius: 9,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: canPrev ? C.soft : "transparent",
+              opacity: canPrev ? 1 : 0.35,
+            }}
+          >
+            <Text style={{ color: C.tx, fontSize: 20, lineHeight: 22 }}>
+              {prevGlyph}
+            </Text>
+          </T>
+          <Text
+            numberOfLines={1}
+            style={{
+              flex: 1,
+              textAlign: "center",
+              fontSize: 12,
+              fontWeight: "700",
+              color: C.tx,
+            }}
+          >
+            {heading}
+          </Text>
+          <T
+            disabled={!canNext}
+            onPress={canNext ? onNext : undefined}
+            style={{
+              width: 34,
+              height: 30,
+              borderRadius: 9,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: canNext ? C.soft : "transparent",
+              opacity: canNext ? 1 : 0.35,
+            }}
+          >
+            <Text style={{ color: C.tx, fontSize: 20, lineHeight: 22 }}>
+              {nextGlyph}
+            </Text>
+          </T>
+        </Row>
       )}
       <Row s={{ justifyContent: "center", marginBottom: 2 }}>
         <Row s={{ marginHorizontal: 8 }}>
@@ -355,6 +407,10 @@ export const ChartPager = ({ pages, width, t, currency, money }) => {
               heading={item.heading}
               currency={currency}
               money={money}
+              onPrev={item.onPrev}
+              onNext={item.onNext}
+              canPrev={item.canPrev}
+              canNext={item.canNext}
             />
           </View>
         ))}

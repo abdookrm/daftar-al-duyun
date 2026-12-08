@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {
+  buildChartPeriods,
   buildDailySeries,
   buildWeekSeries,
   buildMonthSeries,
-  buildMonthWeekSeries,
   buildYearSeries,
+  chartDataRange,
 } from '../src/charts.js';
 
 const debts = [
@@ -97,21 +98,53 @@ test('cash flow includes new debts, payments, and settled accounts', () => {
   assert.equal(series[5].txCount, 1);
 });
 
-test('month chart groups days into readable weekly buckets', () => {
-  const series = buildMonthWeekSeries(debts, pays, new Date(2026, 11, 7));
-  assert.equal(series.length, 5);
-  assert.equal(series[0].label, '1-7');
-  assert.equal(series[4].label, '29-31');
-  assert.equal(series[0].to, 800);
-  assert.equal(series[0].by, 500);
-  assert.equal(series[0].newTo, 1000);
-  assert.equal(series[0].newBy, 500);
-  assert.equal(series[0].payOut, 200);
-  assert.equal(series[0].current, true);
-  assert.equal(series[1].to, 0);
-  assert.equal(series[1].by, 0);
-  assert.equal(series[4].to, 0);
-  assert.equal(series[4].by, 0);
+test('chart data range follows debts and payments', () => {
+  const range = chartDataRange(debts, pays);
+  assert.equal(range.min.toISOString().slice(0, 10), '2026-12-01');
+  assert.equal(range.max.toISOString().slice(0, 10), '2026-12-05');
+});
+
+test('week periods cover the recorded range and end at the latest week', () => {
+  const periods = buildChartPeriods(
+    debts,
+    pays,
+    'week',
+    new Date(2026, 11, 7),
+  );
+  assert.equal(periods.length, 2);
+  assert.equal(periods[0].start.toISOString().slice(0, 10), '2026-11-28');
+  assert.equal(periods[1].start.toISOString().slice(0, 10), '2026-12-05');
+  assert.equal(periods[1].current, true);
+  assert.equal(periods[0].anchor.getDate(), 4);
+});
+
+test('month periods use calendar days and can move across months', () => {
+  const single = buildChartPeriods(
+    debts,
+    pays,
+    'month',
+    new Date(2026, 11, 7),
+  );
+  assert.equal(single.length, 1);
+  assert.equal(single[0].start.getMonth(), 11);
+  assert.equal(single[0].current, true);
+  const series = buildMonthSeries(debts, pays, single[0].anchor);
+  assert.equal(series.length, 31);
+  assert.equal(series[0].date, '2026-12-01');
+  assert.equal(series[30].date, '2026-12-31');
+});
+
+test('year periods span the recorded years', () => {
+  const periods = buildChartPeriods(
+    [{ id: 1, debtor: 1, ao: 100, di: '2025-01-15' }],
+    [{ id: 2, d: 1, a: -10, dt: '2026-12-05' }],
+    'year',
+    new Date(2026, 11, 7),
+  );
+  assert.equal(periods.length, 2);
+  assert.equal(periods[0].start.getFullYear(), 2025);
+  assert.equal(periods[1].start.getFullYear(), 2026);
+  assert.equal(periods[1].current, true);
 });
 
 test('future months stay empty instead of repeating the current balance', () => {

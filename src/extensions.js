@@ -24,12 +24,24 @@ const fetchJson = async (url, timeout = 12000, attempt = 0) => {
       headers: { Accept: "application/json" },
       signal: controller?.signal,
     });
-    if (response.status === 429 && attempt < 1) {
-      await sleep(3000);
+    if (response.status === 429 && attempt < 2) {
+      await sleep(1500 * (attempt + 1));
       return fetchJson(url, timeout, attempt + 1);
     }
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) {
+      if (response.status >= 500 && attempt < 2) {
+        await sleep(1000 * (attempt + 1));
+        return fetchJson(url, timeout, attempt + 1);
+      }
+      const error = new Error(`HTTP ${response.status}`);
+      error.retryable = false;
+      throw error;
+    }
     return await response.json();
+  } catch (error) {
+    if (error?.retryable === false || attempt >= 2) throw error;
+    await sleep(1000 * (attempt + 1));
+    return fetchJson(url, timeout, attempt + 1);
   } finally {
     if (timer) clearTimeout(timer);
   }
