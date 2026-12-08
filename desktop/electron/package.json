@@ -7,7 +7,7 @@
     "name": "abdookrm",
     "email": "abdookrm@users.noreply.github.com"
   },
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-or-later",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -91,7 +91,13 @@
         "(libuuid or libuuid1)",
         "libsecret"
       ]
-    }
+    },
+    "extraResources": [
+      {
+        "from": "../../LICENSE",
+        "to": "LICENSE"
+      }
+    ]
   },
   "homepage": "https://github.com/abdookrm/daftar-al-duyun",
   "desktopName": "daftar-al-duyun.desktop",
