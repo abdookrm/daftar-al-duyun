@@ -16,6 +16,8 @@ import {
   parseTelegramBackup,
   downloadTelegramBackup,
   downloadTelegramStats,
+  cleanupTelegramFiles,
+  mergeTelegramFileHistory,
   redactBackupState,
   telegramErrorText,
 } from "../src/cloud-core.js";
@@ -74,6 +76,23 @@ assert.equal(p2p[0].value, 11950);
 assert.equal(p2p[2].value, 12333.5);
 assert.ok(p2p[1].value > p2p[0].value && p2p[1].value < p2p[2].value);
 
+const history = mergeTelegramFileHistory(
+  [
+    { messageId: 1, kind: "database", fileName: "one.json" },
+    { messageId: 2, kind: "stats", fileName: "old-stats.json" },
+  ],
+  [
+    { messageId: 2, kind: "stats", fileName: "new-stats.json" },
+    { messageId: 3, kind: "database", fileName: "three.json" },
+  ],
+  [1],
+);
+assert.deepEqual(
+  history.map((item) => item.messageId),
+  ["2", "3"],
+);
+assert.equal(history[0].fileName, "new-stats.json");
+
 const telegramBackup = parseTelegramBackup(
   {
     ok: true,
@@ -83,7 +102,10 @@ const telegramBackup = parseTelegramBackup(
         message: {
           message_id: 10,
           chat: { id: 77 },
-          document: { file_id: "old-file", file_name: "old.json" },
+          document: {
+            file_id: "old-file",
+            file_name: "daftar-al-duyun-db-2026-12-01.json",
+          },
         },
       },
       {
@@ -91,7 +113,10 @@ const telegramBackup = parseTelegramBackup(
         message: {
           message_id: 11,
           chat: { id: 88 },
-          document: { file_id: "other-chat", file_name: "other.json" },
+          document: {
+            file_id: "other-chat",
+            file_name: "daftar-al-duyun-db-2026-12-02.json",
+          },
         },
       },
       {
@@ -99,7 +124,10 @@ const telegramBackup = parseTelegramBackup(
         message: {
           message_id: 12,
           chat: { id: 77 },
-          document: { file_id: "new-file", file_name: "new.json" },
+          document: {
+            file_id: "new-file",
+            file_name: "daftar-al-duyun-db-2026-12-03.json",
+          },
         },
       },
     ],
@@ -107,7 +135,10 @@ const telegramBackup = parseTelegramBackup(
   "77",
 );
 assert.equal(telegramBackup.fileId, "new-file");
-assert.equal(telegramBackup.fileName, "new.json");
+assert.equal(
+  telegramBackup.fileName,
+  "daftar-al-duyun-db-2026-12-03.json",
+);
 assert.throws(
   () => parseTelegramBackup({ ok: true, result: [] }, "77"),
   /لم يتم العثور على نسخة/,
@@ -127,8 +158,13 @@ const statsState = {
 };
 const originalFetch = globalThis.fetch;
 const requested = [];
-globalThis.fetch = async (url) => {
+const deletedMessages = [];
+globalThis.fetch = async (url, options = {}) => {
   requested.push(String(url));
+  if (String(url).includes("/deleteMessage")) {
+    deletedMessages.push(JSON.parse(options.body).message_id);
+    return { ok: true, json: async () => ({ ok: true, result: true }) };
+  }
   if (String(url).includes("/getFile?"))
     return {
       ok: true,
@@ -155,9 +191,32 @@ globalThis.fetch = async (url) => {
         result: [
           {
             message: {
-              message_id: 20,
+              message_id: 17,
               chat: { id: 77 },
-              document: { file_id: "found-file", file_name: "found.json" },
+              document: {
+                file_id: "old-stats",
+                file_name: "daftar-al-duyun-stats-2026-12-04.json",
+              },
+            },
+          },
+          {
+            message: {
+              message_id: 18,
+              chat: { id: 77 },
+              document: {
+                file_id: "old-db",
+                file_name: "daftar-al-duyun-db-2026-12-05.json",
+              },
+            },
+          },
+          {
+            message: {
+              message_id: 19,
+              chat: { id: 77 },
+              document: {
+                file_id: "new-db",
+                file_name: "daftar-al-duyun-db-2026-12-06.json",
+              },
             },
           },
           {
@@ -190,13 +249,39 @@ try {
     token: "123:token",
     chatId: "77",
   });
-  assert.equal(discovered.fileId, "found-file");
-  assert.equal(discovered.name, "found.json");
+  assert.equal(discovered.fileId, "new-db");
+  assert.equal(discovered.name, "daftar-al-duyun-db-2026-12-06.json");
 
   const stats = await downloadTelegramStats({ token: "123:token", chatId: "77" });
   assert.equal(stats.fileId, "stats-file");
   assert.equal(stats.stats.format, "daftar-al-duyun-stats");
   assert.ok(requested.some((url) => url.includes("file_id=stats-file")));
+
+  const cleaned = await cleanupTelegramFiles({
+    token: "123:token",
+    chatId: "77",
+    history: [
+      {
+        messageId: "5",
+        kind: "database",
+        chatId: "77",
+        fileId: "older-db",
+        fileName: "daftar-al-duyun-db-2026-12-01.json",
+      },
+    ],
+  });
+  assert.equal(cleaned.deleted, 3);
+  assert.equal(cleaned.failed, 0);
+  assert.equal(cleaned.kept.database.messageId, "19");
+  assert.equal(cleaned.kept.stats.messageId, "21");
+  assert.deepEqual(
+    deletedMessages.sort((a, b) => a - b),
+    [5, 17, 18],
+  );
+  assert.deepEqual(
+    cleaned.history.map((item) => item.messageId).sort(),
+    ["19", "21"],
+  );
 } finally {
   globalThis.fetch = originalFetch;
 }
@@ -323,5 +408,5 @@ assert.equal(redacted.settings.cloud.whatsapp, "+249...");
 assert.equal(redacted.settings.lang, "ar");
 assert.equal(original.settings.cloud.telegramToken, "secret");
 
-console.log("ok - extension parsers, catalog validation, install state, Telegram database/statistics download, and backup redaction");
-console.log("20/20 passed");
+console.log("ok - extension parsers, catalog validation, install state, Telegram database/statistics download, cleanup, and backup redaction");
+console.log("22/22 passed");

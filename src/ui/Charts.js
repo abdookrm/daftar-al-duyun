@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import Svg, {
   Defs,
@@ -9,7 +9,7 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import { M, Row } from "./components";
-import { C, DirContext, G, R, Text, nativeRTL } from "./theme";
+import { C, G, R, Text, nativeRTL } from "./theme";
 import { col, f, localDateKey } from "./helpers";
 
 export const BarChart = ({
@@ -25,9 +25,8 @@ export const BarChart = ({
   canPrev = true,
   canNext = true,
 }) => {
-  const dir = useContext(DirContext);
-  const prevGlyph = dir === "rtl" ? "›" : "‹";
-  const nextGlyph = dir === "rtl" ? "‹" : "›";
+  const prevGlyph = "←";
+  const nextGlyph = "→";
   const [selected, setSelected] = useState(null);
   useEffect(() => setSelected(null), [data]);
   const top = heading ? 30 : 12;
@@ -274,7 +273,9 @@ export const BarChart = ({
           0
         </SvgText>
       </Svg>
-      <View style={{ flexDirection: "row", marginTop: 2 }}>
+      <View
+        style={{ flexDirection: "row", direction: "ltr", marginTop: 2 }}
+      >
         {data.map((point, index) => (
           <T
             key={`label-${point.label}-${index}`}
@@ -305,7 +306,7 @@ export const BarChart = ({
             top: heading ? 22 : 2,
             left: tooltipLeft,
             width: tooltipWidth,
-            backgroundColor: "#fff",
+            backgroundColor: C.card,
             borderRadius: 12,
             borderWidth: 1,
             borderColor: C.bd,

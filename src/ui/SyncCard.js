@@ -92,7 +92,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   };
 
   const startHost = async (previous = null) => {
-    if (!desktop?.syncStart) return;
+    if (!desktop?.syncStart || busy) return;
     setBusy("start");
     setStatus("");
     let key = null;
@@ -174,6 +174,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   }, [state, server, desktop, lang, includeTelegram, includeToken]);
 
   const stop = async () => {
+    if (busy) return;
     setBusy("stop");
     try {
       await desktop.syncStop();
@@ -189,6 +190,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   };
 
   const unpair = async () => {
+    if (busy) return;
     setBusy("unpair");
     try {
       if (server && desktop?.syncStop) await desktop.syncStop();
@@ -243,6 +245,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   };
 
   const testConnection = async () => {
+    if (busy) return;
     setBusy("test");
     setStatus("");
     try {
@@ -268,6 +271,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   };
 
   const pull = async () => {
+    if (busy) return;
     setBusy("pull");
     setStatus("");
     try {
@@ -299,6 +303,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   };
 
   const send = async () => {
+    if (busy) return;
     setBusy("send");
     setStatus("");
     try {
@@ -329,7 +334,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   };
 
   const receiveIncoming = async () => {
-    if (!server) return;
+    if (!server || busy) return;
     setBusy("receive");
     setStatus("");
     try {
@@ -408,6 +413,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
               t={busy === "unpair" ? t("جارٍ…") : t("فك الربط")}
               c={C.mut}
               on={unpair}
+              disabled={!!busy}
               s={{ marginHorizontal: 4, maxWidth: 160 }}
             />
           </Row>
@@ -425,12 +431,14 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
               }
               c={includeTelegram ? C.pri : C.mut}
               on={() => setIncludeTelegram((value) => !value)}
+              disabled={!!busy}
               s={{ flex: 1 }}
             />
             <Btn
               t={includeToken ? t("التوكن: مشمول") : t("التوكن: مستبعد")}
               c={includeToken && includeTelegram ? C.pri : C.mut}
               on={() => includeTelegram && setIncludeToken((value) => !value)}
+              disabled={!!busy}
               s={{ flex: 1, opacity: includeTelegram ? 1 : 0.5 }}
             />
           </Row>
@@ -451,6 +459,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
               }
               c={G}
               on={() => startHost(hostSaved ? savedPairing : null)}
+              disabled={!!busy}
               s={{ marginTop: 4 }}
             />
           ) : (
@@ -497,6 +506,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                   t={busy === "stop" ? t("جارٍ…") : t("إيقاف مؤقت")}
                   c={C.mut}
                   on={stop}
+                  disabled={!!busy}
                   s={{ flex: 1 }}
                 />
               </Row>
@@ -508,6 +518,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                 }
                 c={G}
                 on={receiveIncoming}
+                disabled={!!busy}
                 s={{ marginTop: 8 }}
               />
               <M
@@ -536,18 +547,21 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
             }}
             autoCapitalize="none"
             autoCorrect={false}
+            editable={!busy}
           />
           <Row s={{ gap: 8, flexWrap: "wrap" }}>
             <Btn
               t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
               c={C.mut}
               on={testConnection}
+              disabled={!!busy}
               s={{ flex: 1, minWidth: 130 }}
             />
             <Btn
               t={busy === "pull" ? t("جارٍ…") : t("استقبال نسخة الجهاز")}
               c={C.pri}
               on={pull}
+              disabled={!!busy}
               s={{ flex: 1, minWidth: 150 }}
             />
           </Row>
@@ -555,6 +569,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
             t={busy === "send" ? t("جارٍ…") : t("إرسال نسختي")}
             c={G}
             on={send}
+            disabled={!!busy}
             s={{ marginTop: 8 }}
           />
           {guestSaved && (

@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import {
+  buildMonthlyReport,
+  buildMonthlyReportCsv,
+  buildMonthlyReportHtml,
+  monthKeyOf,
+  monthBounds,
+  shiftMonthKey,
+} from "../src/reports-core.js";
+
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+
+const state = {
+  settings: { currency: "SDG" },
+  contacts: [
+    { id: 1, n: "أحمد", ph: "0912345678" },
+    { id: 2, n: "خالد", ph: "0922222222" },
+  ],
+  debts: [
+    {
+      id: 10,
+      c: 1,
+      debtor: 1,
+      ao: 1000,
+      di: "2026-12-01",
+      due: "2026-12-05",
+      desc: "بضاعة",
+    },
+    {
+      id: 11,
+      c: 2,
+      debtor: 0,
+      ao: 500,
+      di: "2026-11-20",
+      due: "2026-11-30",
+      desc: "سلفة",
+    },
+    {
+      id: 12,
+      c: 1,
+      debtor: 1,
+      ao: 300,
+      di: "2026-12-07",
+      due: "2026-12-20",
+      desc: "خدمة",
+    },
+  ],
+  pays: [
+    { id: 20, d: 10, a: -200, dt: "2026-12-03", n: "دفعة" },
+    { id: 21, d: 11, a: -100, dt: "2026-12-04", n: "سداد" },
+  ],
+};
+
+test("month helpers move across years", () => {
+  assert.equal(monthKeyOf(new Date(2026, 11, 8)), "2026-12");
+  assert.equal(shiftMonthKey("2026-01", -1), "2025-12");
+  assert.equal(shiftMonthKey("2026-12", 1), "2027-01");
+  assert.deepEqual(monthBounds("2026-02"), {
+    start: "2026-02-01",
+    end: "2026-02-28",
+    startDate: new Date(2026, 1, 1),
+    endDate: new Date(2026, 1, 28),
+  });
+});
+
+test("monthly report computes new debts, payments, net change, and overdue", () => {
+  const report = buildMonthlyReport(state, "2026-12", {
+    lang: "ar",
+    today: "2026-12-08",
+  });
+  assert.equal(report.start, "2026-12-01");
+  assert.equal(report.end, "2026-12-31");
+  assert.equal(report.asOf, "2026-12-08");
+  assert.equal(report.newDebts.total, 1300);
+  assert.equal(report.newDebts.toMe, 1300);
+  assert.equal(report.newDebts.byMe, 0);
+  assert.equal(report.newDebts.count, 2);
+  assert.equal(report.payments.total, 300);
+  assert.equal(report.payments.count, 2);
+  assert.equal(report.payments.netEffect, -100);
+  assert.equal(report.netChange, 1200);
+  assert.equal(report.overdue.total, 1200);
+  assert.equal(report.overdue.count, 2);
+  assert.equal(report.topCustomers[0].name, "أحمد");
+  assert.equal(report.topCustomers[0].activity, 1500);
+});
+
+test("monthly report ignores entries after today in the current month", () => {
+  const future = {
+    ...state,
+    debts: [
+      ...state.debts,
+      { id: 30, c: 1, debtor: 1, ao: 900, di: "2026-12-31", desc: "لاحق" },
+    ],
+    pays: [
+      ...state.pays,
+      { id: 31, d: 10, a: -50, dt: "2026-12-30", n: "لاحق" },
+    ],
+  };
+  const report = buildMonthlyReport(future, "2026-12", {
+    lang: "ar",
+    today: "2026-12-08",
+  });
+  assert.equal(report.newDebts.total, 1300);
+  assert.equal(report.payments.total, 300);
+  assert.equal(report.topCustomers[0].activity, 1500);
+});
+
+test("monthly report respects a past month cutoff", () => {
+  const report = buildMonthlyReport(state, "2026-11", {
+    lang: "ar",
+    today: "2026-12-08",
+  });
+  assert.equal(report.asOf, "2026-11-30");
+  assert.equal(report.newDebts.total, 500);
+  assert.equal(report.newDebts.byMe, 500);
+  assert.equal(report.newDebts.count, 1);
+  assert.equal(report.payments.total, 0);
+  assert.equal(report.overdue.total, 0);
+  assert.equal(report.netChange, -500);
+});
+
+test("monthly report excludes unknown payment debts", () => {
+  const report = buildMonthlyReport(
+    {
+      ...state,
+      pays: [...state.pays, { id: 99, d: 999, a: -1000, dt: "2026-12-05" }],
+    },
+    "2026-12",
+    { lang: "ar", today: "2026-12-08" },
+  );
+  assert.equal(report.payments.total, 300);
+  assert.equal(report.payments.count, 2);
+});
+
+test("CSV and HTML include the summary and escape cells", () => {
+  const report = buildMonthlyReport(
+    {
+      ...state,
+      contacts: [{ id: 1, n: 'أحمد "أ"', ph: "0912345678" }],
+    },
+    "2026-12",
+    { lang: "ar", today: "2026-12-08" },
+  );
+  const csv = buildMonthlyReportCsv(report, { lang: "ar" });
+  assert.ok(csv.startsWith("\uFEFF"));
+  assert.match(csv, /ديون جديدة/);
+  assert.match(csv, /"أحمد ""أ"""/);
+  const html = buildMonthlyReportHtml(report, { lang: "ar" });
+  assert.match(html, /dir="rtl"/);
+  assert.match(html, /أحمد &quot;أ&quot;/);
+});
+
+let failed = 0;
+for (const { name, fn } of tests) {
+  try {
+    await fn();
+    console.log(`ok - ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.error(`not ok - ${name}`);
+    console.error(error);
+  }
+}
+console.log(`\n${tests.length - failed}/${tests.length} passed`);
+if (failed) process.exit(1);

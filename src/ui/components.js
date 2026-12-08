@@ -10,19 +10,30 @@ import {
   PanResponder,
   Platform,
   useWindowDimensions,
+  StyleSheet,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { C, DirContext, R, Text, nativeRTL } from "./theme";
+import {
+  C,
+  DirContext,
+  FontScaleContext,
+  R,
+  Text,
+  nativeRTL,
+} from "./theme";
 
-export const Btn = ({ t, on, c = C.pri, s }) => {
+export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
   const { width } = useWindowDimensions();
   const wide = width >= 720;
+  const background = c === C.mut ? C.mutBtn : c;
   return (
     <T
-      onPress={on}
+      onPress={disabled ? undefined : on}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       style={[
         {
-          backgroundColor: c,
+          backgroundColor: background,
           paddingVertical: 10,
           paddingHorizontal: 14,
           minHeight: 40,
@@ -30,6 +41,7 @@ export const Btn = ({ t, on, c = C.pri, s }) => {
           alignItems: "center",
           justifyContent: "center",
         },
+        disabled ? { opacity: 0.55 } : null,
         wide ? { minWidth: 180, maxWidth: 520, alignSelf: "center" } : null,
         s,
       ]}
@@ -94,22 +106,29 @@ export const Row = ({ children, s }) => {
     </View>
   );
 };
-export const In = (p) => {
+export const In = ({ style, ...p }) => {
   const dir = useContext(DirContext);
+  const fontScale = useContext(FontScaleContext);
+  const flat = StyleSheet.flatten(style) || {};
+  const size = Number(flat.fontSize) || 14;
   return (
     <TextInput
       {...p}
-      style={{
-        borderWidth: 1,
-        borderColor: C.bd,
-        borderRadius: 10,
-        padding: 10,
-        marginVertical: 6,
-        textAlign: dir === "rtl" ? "right" : "left",
-        writingDirection: dir,
-        backgroundColor: "#fff",
-        color: C.tx,
-      }}
+      style={[
+        {
+          borderWidth: 1,
+          borderColor: C.bd,
+          borderRadius: 10,
+          padding: 10,
+          marginVertical: 6,
+          textAlign: dir === "rtl" ? "right" : "left",
+          writingDirection: dir,
+          backgroundColor: C.input,
+          color: C.tx,
+        },
+        style,
+        { fontSize: Math.round(size * fontScale * 10) / 10 },
+      ]}
       placeholderTextColor={C.mut}
     />
   );
@@ -121,8 +140,10 @@ export const H = ({ t }) => (
     {t}
   </Text>
 );
-export const M = ({ t, s }) => (
-  <Text style={[{ color: C.mut, fontSize: 13 }, s]}>{t}</Text>
+export const M = ({ t, s, ...rest }) => (
+  <Text {...rest} style={[{ color: C.mut, fontSize: 13 }, s]}>
+    {t}
+  </Text>
 );
 export const Metric = ({ label, value, color, highlight, compact, t }) => {
   const dir = useContext(DirContext);
@@ -146,7 +167,8 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
       />
       <View
         style={{
-          flexDirection: dir === "rtl" ? "row-reverse" : "row",
+          flexDirection:
+            (dir === "rtl") === nativeRTL ? "row" : "row-reverse",
           alignItems: "baseline",
           justifyContent: "center",
           marginTop: 2,
@@ -223,7 +245,7 @@ export const Sheet = ({ children, footer, onClose, scrollRef }) => {
       <View
         style={{
           flex: 1,
-          backgroundColor: "#0008",
+          backgroundColor: C.overlay,
           justifyContent: "flex-end",
         }}
       >
@@ -298,7 +320,14 @@ export const Acts = ({ ok, del, close, t }) => (
   </Row>
 );
 
-export const Dropdown = ({ label, options, onSelect, value, s }) => {
+export const Dropdown = ({
+  label,
+  options,
+  onSelect,
+  value,
+  s,
+  accessibilityLabel,
+}) => {
   const { width: screenWidth } = useWindowDimensions();
   const anchorRef = useRef(null);
   const [anchor, setAnchor] = useState(null);
@@ -320,6 +349,8 @@ export const Dropdown = ({ label, options, onSelect, value, s }) => {
       <T
         ref={anchorRef}
         onPress={open}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel || label}
         style={[
           {
             minHeight: 40,
@@ -417,13 +448,16 @@ export const SizeSlider = ({
   onChange,
   t,
 }) => {
+  const dir = useContext(DirContext);
+  const rtl = dir === "rtl";
   const widthRef = useRef(0);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const update = (locationX) => {
     const width = widthRef.current;
     if (!width) return;
-    const ratio = Math.max(0, Math.min(1, Number(locationX) / width));
+    const position = Math.max(0, Math.min(1, Number(locationX) / width));
+    const ratio = rtl ? 1 - position : position;
     const raw = min + ratio * (max - min);
     const rounded = Math.round(raw / step) * step;
     onChangeRef.current(Number(rounded.toFixed(2)));
@@ -461,10 +495,19 @@ export const SizeSlider = ({
         style={{ height: 34, justifyContent: "center" }}
       >
         <View
-          style={{ height: 6, borderRadius: 3, backgroundColor: C.soft }}
+          style={{
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: C.soft,
+            position: "relative",
+          }}
         >
           <View
             style={{
+              position: "absolute",
+              top: 0,
+              left: rtl ? undefined : 0,
+              right: rtl ? 0 : undefined,
               width: `${percent}%`,
               height: 6,
               borderRadius: 3,
@@ -476,14 +519,16 @@ export const SizeSlider = ({
           pointerEvents="none"
           style={{
             position: "absolute",
-            left: `${percent}%`,
-            marginLeft: -10,
+            left: rtl ? undefined : `${percent}%`,
+            right: rtl ? `${percent}%` : undefined,
+            marginLeft: rtl ? 0 : -10,
+            marginRight: rtl ? -10 : 0,
             width: 20,
             height: 20,
             borderRadius: 10,
             backgroundColor: C.pri,
             borderWidth: 2,
-            borderColor: "#fff",
+            borderColor: C.card,
           }}
         />
       </View>

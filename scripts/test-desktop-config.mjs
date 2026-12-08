@@ -22,6 +22,22 @@ assert.ok(fs.existsSync("desktop/electron/build/icon.ico"));
 assert.ok(pkg.build.files.includes("web/**/*"));
 assert.deepEqual(pkg.build.linux.target, ["AppImage", "deb", "rpm"]);
 assert.deepEqual(pkg.build.win.target.map((entry) => entry.target), ["nsis", "portable"]);
+
+assert.equal(pkg.build.linux.icon, "build/icons");
+for (const size of [16, 24, 32, 48, 64, 96, 128, 256, 512]) {
+  const file = `desktop/electron/build/icons/${size}x${size}.png`;
+  const png = fs.readFileSync(file);
+  assert.equal(png.readUInt32BE(16), size);
+  assert.equal(png.readUInt32BE(20), size);
+}
+const ico = fs.readFileSync("desktop/electron/build/icon.ico");
+assert.equal(ico.readUInt16LE(2), 1);
+const icoSizes = [];
+for (let i = 0; i < ico.readUInt16LE(4); i += 1) {
+  const offset = 6 + i * 16;
+  icoSizes.push(ico[offset] || 256);
+}
+assert.ok(icoSizes.includes(256));
 assert.equal(pkg.build.executableName, "daftar-al-duyun");
 assert.match(pkg.scripts["dist:linux"], /--publish never/);
 assert.match(pkg.scripts["dist:win"], /--publish never/);

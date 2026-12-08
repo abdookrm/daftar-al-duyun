@@ -2,7 +2,10 @@ import { currencyOf, dateLabel, formatAmount } from "./format.js";
 
 const csvCell = (value) => {
   const text = value == null ? "" : String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  // Prevent spreadsheet formula execution from imported names or descriptions.
+  const safe =
+    /^[=+@]/.test(text) || /^-\D/.test(text) ? `'${text}` : text;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
 const row = (values) => values.map(csvCell).join(",");

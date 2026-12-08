@@ -77,34 +77,42 @@ const fetchPaprika = async () => {
 };
 
 const fetchBinanceP2P = async (config = {}) => {
-  const controller =
-    typeof AbortController === "function" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
-  try {
-    const response = await fetch(
-      "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search",
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
+  const request = async (tradeType) => {
+    const controller =
+      typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+    try {
+      const response = await fetch(
+        "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search",
+        {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            page: 1,
+            rows: Math.max(1, Math.min(20, Number(config.rows) || 10)),
+            payTypes: [],
+            publisherType: null,
+            asset: String(config.asset || "USDT").toUpperCase(),
+            fiat: String(config.fiat || "SDG").toUpperCase(),
+            tradeType,
+          }),
+          signal: controller?.signal,
         },
-        body: JSON.stringify({
-          page: 1,
-          rows: Math.max(1, Math.min(20, Number(config.rows) || 10)),
-          payTypes: [],
-          asset: String(config.asset || "USDT").toUpperCase(),
-          fiat: String(config.fiat || "SDG").toUpperCase(),
-          tradeType: String(config.tradeType || "BUY").toUpperCase(),
-        }),
-        signal: controller?.signal,
-      },
-    );
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return await response.json();
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+      );
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+  const tradeType = String(config.tradeType || "BUY").toUpperCase();
+  let payload = await request(tradeType);
+  if (!Array.isArray(payload?.data) || !payload.data.length)
+    payload = await request(tradeType === "BUY" ? "SELL" : "BUY");
+  return payload;
 };
 
 export async function fetchExtensionCatalog() {

@@ -28,7 +28,10 @@ test('week has seven daily bars ending today', () => {
   assert.equal(series[4].date, '2026-12-05');
   assert.equal(series[4].to, 800);
   assert.equal(series[6].date, '2026-12-07');
-  assert.equal(series[6].to, 800);
+  assert.equal(series[6].to, 0);
+  assert.equal(series[6].by, 0);
+  assert.equal(series[6].toPct, 0);
+  assert.equal(series[6].byPct, 0);
 });
 
 test('week starts on Saturday and uses seven days', () => {
@@ -40,8 +43,8 @@ test('week starts on Saturday and uses seven days', () => {
   assert.equal(series[2].weekday, 1);
   assert.equal(series[6].date, '2026-12-11');
   assert.equal(series[6].weekday, 5);
-  assert.equal(series[2].to, 800);
-  assert.equal(series[2].by, 500);
+  assert.equal(series[2].to, 0);
+  assert.equal(series[2].by, 0);
   assert.equal(series[3].to, 0);
   assert.equal(series[3].by, 0);
 });
@@ -53,8 +56,8 @@ test('month uses the full calendar month', () => {
   assert.equal(series[30].date, '2026-12-31');
   assert.equal(series[30].to, 0);
   assert.equal(series[30].by, 0);
-  assert.equal(series[6].to, 800);
-  assert.equal(series[6].by, 500);
+  assert.equal(series[6].to, 0);
+  assert.equal(series[6].by, 0);
 });
 
 test('year has twelve month bars and respects debt start dates', () => {
@@ -167,7 +170,38 @@ test('invalid dates do not create phantom balances', () => {
     1,
     new Date(2026, 11, 7),
   );
-  assert.equal(series[0].to, 100);
+  assert.equal(series[0].to, 0);
+  assert.equal(series[0].by, 0);
+  assert.equal(series[0].toPct, 0);
+});
+
+test('periods stop at the current day even when future data exists', () => {
+  const future = [
+    { id: 40, debtor: 1, ao: 100, di: '2027-01-15' },
+  ];
+  const periods = buildChartPeriods(
+    future,
+    [],
+    'month',
+    new Date(2026, 11, 7),
+  );
+  assert.equal(periods.length, 1);
+  assert.equal(periods[0].start.getMonth(), 11);
+  assert.equal(periods[0].current, true);
+});
+
+test('empty days report zero balances and percentages', () => {
+  const series = buildMonthSeries(
+    [{ id: 1, debtor: 1, ao: 1000, di: '2026-12-01' }],
+    [],
+    new Date(2026, 11, 7),
+  );
+  assert.equal(series[0].to, 1000);
+  assert.equal(series[0].toPct, 100);
+  assert.equal(series[1].to, 0);
+  assert.equal(series[1].by, 0);
+  assert.equal(series[1].toPct, 0);
+  assert.equal(series[1].byPct, 0);
 });
 
 let failed = 0;

@@ -12,7 +12,8 @@ desktop/electron/
   preload.js              # جسر آمن للواجهة: التخزين المشفّر، الملفات، الإشعارات
   sync-server.js          # سيرفر HTTP محلي لمزامنة LAN، يعرض لقطة مشفرة فقط
   package.json            # إعداد electron-builder وأهداف Linux/Windows
-  build/icon.png|ico      # أيقونات التطبيق
+  build/icon.png|ico      # أيقونات التطبيق الأصلية
+  build/icons/            # مجموعة أحجام PNG لتكامل Linux (hicolor)
   web/                    # ناتج expo export، لا يُرفع للمستودع
 ```
 

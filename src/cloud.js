@@ -92,6 +92,8 @@ export async function uploadTelegramStats(
 }
 
 export {
+  cleanupTelegramFiles,
+  deleteTelegramMessage,
   downloadTelegramBackup,
   downloadTelegramStats,
 } from "./cloud-core.js";

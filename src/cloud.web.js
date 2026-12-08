@@ -107,3 +107,8 @@ export {
   downloadTelegramBackup,
   downloadTelegramStats,
 } from "./cloud-core.js";
+
+export {
+  cleanupTelegramFiles,
+  deleteTelegramMessage,
+} from "./cloud-core.js";

@@ -48,6 +48,11 @@
 - استيراد قاعدة بيانات SQLite (`.db` و`.sqlite` و`.sqlite3`) من داخل التطبيق أو من مدير ملفات Android، مع عرض اسم الملف وموقعه، وفحص سلامة القاعدة قبل العمليتين، وطلب رمز قفل التطبيق إن كان مفعّلًا قبل الاستبدال، ونسخة احتياطية إلزامية.
 - استعادة نسخة JSON على سطح المكتب والويب: زر اختيار ملف، أو سحب الملف وإفلاته داخل نافذة التطبيق، مع نفس فحص PIN والنسخة الاحتياطية. استيراد SQLite يبقى متاحًا على Android فقط.
 - اقتران الأجهزة: حزمة اقتران تنقل إعدادات تيليجرام (التوكن ومعرف المحادثة ومعرفات آخر ملفات النسخ) بين جهازين، مع خيار استبعاد التوكن. مزامنة LAN الأولية منفذة عبر سيرفر سطح المكتب ولقطة مشفرة، ويمكن تضمين إعدادات تيليجرام داخل اللقطة عند تفعيل الخيار؛ QR وmDNS ومزامنة الإنترنت وWireGuard ما زالت خطة في `TODO.md`.
+- إعدادات مركزية من ستة أقسام في ثلاث مجموعات (التفضيلات، البيانات والنسخ، المزيد)، مع بحث عربي/إنجليزي وعرض القيمة الحالية لكل قسم.
+- سلة محذوفات لاستعادة الدين أو الدفعة أو الزبون مع ديونه ودفعاته، وإفراغ السلة نهائيًا، مع إعادة تعيين المعرفات عند التعارض.
+- سجل تدقيق اختياري يسجل من عدّل أو حذف ومتى، مع اسم مستخدم، وتعطيل السجل أو مسحه، دون تسجيل التوكنات أو أسرار الاتصال.
+- تقارير شهرية للديون الجديدة والمدفوعات وصافي التغير والمتأخرات وأعلى الزبائن، مع تنقل بين الشهور وتصدير CSV أو PDF.
+- وضع داكن كامل وحجم خط من 90% إلى 130%، مع شريط حالة متوافق وتقارير مطبوعة فاتحة.
 - فحص سلامة البيانات من الإعدادات: معرفات مكررة، دفعات يتيمة، ديون بلا زبون، ديون مسددة برصيد غير صفري، وتواريخ غير صالحة، دون تعديل تلقائي.
 - تبديل فوري بين العربية والإنجليزية من الإعدادات، مع تغيير اتجاه الواجهة والنصوص دون إعادة تشغيل.
 - حفظ رقم هاتف الزبون عند إضافة أو تعديل حساب الدين.
@@ -115,15 +120,23 @@ npm run test:charts
 npm run test:extensions
 ```
 
+لاختبار التقارير الشهرية وسلة المحذوفات ومركز الإعدادات:
+
+```bash
+npm run test:reports
+npm run test:trash
+npm run test:settings
+```
+
 لتشغيل كل الاختبارات معًا:
 
 ```bash
-npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop
+npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:reports && npm run test:trash && npm run test:settings
 ```
 
 ## البناء السحابي والإصدارات
 
-يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.13` و`1.0.14`.
+يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.14` و`1.1.0`.
 
 بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android.
 
@@ -157,7 +170,7 @@ ci: prepare beta workflow [skip release]
 إصدار البيتا لا يظهر في `/releases/latest`، لذلك لا يصل إشعار التحديث لمستخدمي النسخة المستقرة. بعد نجاح الاختبارات، حوّل الإصدار نفسه إلى مستقر:
 
 ```bash
-gh release edit 1.0.14 --prerelease=false --latest
+gh release edit <version> --prerelease=false --latest
 ```
 
 لا تغيّر مفتاح التوقيع بين البيتا والنسخة المستقرة؛ استخدم أسرار التوقيع نفسها دائمًا. إذا كان `publish=true` ولم تكن أسرار التوقيع مضبوطة، سيفشل الـworkflow بدل نشر APK موقّع بمفتاح debug. أما البناء بـ`publish=false` فيمكنه استخدام مفتاح debug لأنه لا يُنشر للمستخدمين.

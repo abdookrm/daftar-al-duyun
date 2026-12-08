@@ -31,7 +31,7 @@ export const ExtensionQuoteRows = ({ result, t, lang }) => {
   }
   return (
     <View style={{ marginTop: 6 }}>
-      {result.items.map((quote) => {
+      {result.items.map((quote, index) => {
         const change = Number(quote.change);
         const hasChange =
           quote.change !== null &&
@@ -39,7 +39,7 @@ export const ExtensionQuoteRows = ({ result, t, lang }) => {
           Number.isFinite(change);
         return (
           <Row
-            key={`${result.fetchedAt}-${quote.label}`}
+            key={`${result.fetchedAt}-${quote.label}-${quote.name || ""}-${index}`}
             s={{
               paddingVertical: 3,
               borderTopWidth: 1,
@@ -54,7 +54,7 @@ export const ExtensionQuoteRows = ({ result, t, lang }) => {
                 <M t={quote.name} s={{ fontSize: 10 }} />
               )}
             </View>
-            <View style={{ alignItems: "flex-end", marginLeft: 8 }}>
+            <View style={{ alignItems: "flex-end", marginStart: 8 }}>
               <Text style={{ color: C.tx, fontWeight: "700" }}>
                 {valueText(quote)}
               </Text>
@@ -100,7 +100,8 @@ export const ExtensionQuotes = ({
         <Btn
           t={busyId ? t("جارٍ…") : t("تحديث")}
           c={C.mut}
-          on={busyId ? undefined : onRefresh}
+          on={onRefresh}
+          disabled={!!busyId}
           s={{ padding: 8 }}
         />
       </Row>

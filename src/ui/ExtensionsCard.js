@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { Btn, Card, M, Row } from "./components";
-import { C, G, R, Text } from "./theme";
+import { C, G, R, Text, nativeRTL } from "./theme";
 import { ExtensionQuoteRows } from "./ExtensionQuotes";
 
 const CATEGORY_ORDER = ["all", "currency", "crypto", "stocks", "commodities", "indices"];
@@ -26,6 +26,9 @@ export const ExtensionsCard = ({
   lang,
 }) => {
   const [category, setCategory] = useState("all");
+  const dir = lang === "en" ? "ltr" : "rtl";
+  const chipsDirection =
+    (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
   const categories = useMemo(() => {
     const present = new Set(
       (catalog || []).map((item) => item.category || item.type),
@@ -65,7 +68,7 @@ export const ExtensionsCard = ({
       {!!catalog && (
         <View
           style={{
-            flexDirection: "row",
+            flexDirection: chipsDirection,
             flexWrap: "wrap",
             gap: 6,
             marginVertical: 8,
@@ -150,6 +153,7 @@ export const ExtensionsCard = ({
                   t={busyId === item.id ? t("جارٍ…") : t("تحديث")}
                   c={G}
                   on={() => onRefresh(item)}
+                  disabled={!!busyId}
                   s={{ flex: 1 }}
                 />
               )}

@@ -44,7 +44,9 @@ export async function exportDb(state) {
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   return { name, uri: "", location: "مجلد التنزيلات في المتصفح" };
 }

@@ -1,3 +1,5 @@
+import { normalizeAudit, normalizeTrash } from "./trash-core.js";
+
 export const SCHEMA_VERSION = 1;
 
 const num = (value, fallback = 0) => {
@@ -42,6 +44,8 @@ export const empty = () => ({
   contacts: [],
   debts: [],
   pays: [],
+  trash: [],
+  audit: [],
   nid: 1,
   ts: 0,
   dirty: false,
@@ -129,12 +133,25 @@ export const normalizeState = (input) => {
       const id = Number(entry?.id);
       return Number.isFinite(id) ? Math.max(max, id) : max;
     }, 0);
+  const trash = normalizeTrash(base.trash);
+  const trashIds = trash.flatMap((entry) => [
+    entry.data?.contact?.id,
+    entry.data?.debt?.id,
+    entry.data?.payment?.id,
+    ...(Array.isArray(entry.data?.debts) ? entry.data.debts : []).map(
+      (debt) => debt?.id,
+    ),
+    ...(Array.isArray(entry.data?.pays) ? entry.data.pays : []).map(
+      (payment) => payment?.id,
+    ),
+  ]);
   let nextId = Math.max(
     1,
     num(base.nid, 1),
     maxId(base.contacts) + 1,
     maxId(base.debts) + 1,
     maxId(base.pays) + 1,
+    ...trashIds.map((id) => (Number.isFinite(Number(id)) ? Number(id) + 1 : 1)),
   );
 
   const contacts = (Array.isArray(base.contacts) ? base.contacts : []).map(
@@ -204,6 +221,8 @@ export const normalizeState = (input) => {
     contacts,
     debts,
     pays,
+    trash,
+    audit: normalizeAudit(base.audit),
     nid: Math.max(nextId, num(base.nid, 1)),
     ts: num(base.ts),
     dirty: flag(base.dirty),

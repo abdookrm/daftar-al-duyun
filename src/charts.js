@@ -23,7 +23,7 @@ const endOfDay = (date) =>
 const endOfMonth = (date) =>
   new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
 
-const aggregate = (debts, pays, points) => {
+const aggregate = (debts, pays, points, options = {}) => {
   const result = points.map((point) => ({
     ...point,
     to: 0,
@@ -91,19 +91,24 @@ const aggregate = (debts, pays, points) => {
   }
 
   return result.map((point) => {
-    const total = Math.abs(point.to) + Math.abs(point.by);
+    const empty = point.debtCount === 0 && point.payCount === 0;
+    const to = options.zeroEmpty && empty ? 0 : point.to;
+    const by = options.zeroEmpty && empty ? 0 : point.by;
+    const total = Math.abs(to) + Math.abs(by);
     const cashIn = point.newBy + point.payIn;
     const cashOut = point.newTo + point.payOut;
     return {
       ...point,
+      to,
+      by,
       total,
       cashIn,
       cashOut,
       netFlow: cashIn - cashOut,
       volume: cashIn + cashOut,
       txCount: point.debtCount + point.payCount,
-      toPct: total ? Math.round((Math.abs(point.to) / total) * 100) : 0,
-      byPct: total ? Math.round((Math.abs(point.by) / total) * 100) : 0,
+      toPct: total ? Math.round((Math.abs(to) / total) * 100) : 0,
+      byPct: total ? Math.round((Math.abs(by) / total) * 100) : 0,
     };
   });
 };
@@ -124,7 +129,7 @@ export const buildDailySeries = (debts, pays, days, endDate = new Date()) => {
       weekday: date.getDay(),
     });
   }
-  return aggregate(debts, pays, points);
+  return aggregate(debts, pays, points, { zeroEmpty: true });
 };
 
 
@@ -152,7 +157,7 @@ export const buildWeekSeries = (debts, pays, endDate = new Date()) => {
       future: isFuture,
     });
   }
-  return aggregate(debts, pays, points);
+  return aggregate(debts, pays, points, { zeroEmpty: true });
 };
 
 export const buildMonthSeries = (debts, pays, endDate = new Date()) => {
@@ -171,7 +176,7 @@ export const buildMonthSeries = (debts, pays, endDate = new Date()) => {
       future: date > endDate,
     });
   }
-  return aggregate(debts, pays, points);
+  return aggregate(debts, pays, points, { zeroEmpty: true });
 };
 
 export const chartDataRange = (debts, pays) => {
@@ -201,16 +206,15 @@ export const buildChartPeriods = (
   kind,
   now = new Date(),
 ) => {
-  const { min, max } = chartDataRange(debts, pays);
-  const earliest = min
-    ? new Date(min.getFullYear(), min.getMonth(), min.getDate())
-    : new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const latestSource = max && max > now ? max : now;
-  const latest = new Date(
-    latestSource.getFullYear(),
-    latestSource.getMonth(),
-    latestSource.getDate(),
+  const { min } = chartDataRange(debts, pays);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const earliestSource = min && min <= today ? min : today;
+  const earliest = new Date(
+    earliestSource.getFullYear(),
+    earliestSource.getMonth(),
+    earliestSource.getDate(),
   );
+  const latest = today;
   const periods = [];
   if (kind === "week") {
     let cursor = startOfWeek(earliest);
@@ -291,9 +295,10 @@ export const buildYearSeries = (
   const points = [];
   for (let month = 0; month < 12; month += 1) {
     const monthStart = new Date(year, month, 1);
+    const monthEnd = endOfMonth(monthStart);
     points.push({
       start: new Date(monthStart.getFullYear(), monthStart.getMonth(), 1),
-      end: endOfMonth(monthStart),
+      end: monthEnd > endDate ? new Date(endDate) : monthEnd,
       date: dateKey(monthStart),
       label: labels?.[month] || String(month + 1),
       month,
