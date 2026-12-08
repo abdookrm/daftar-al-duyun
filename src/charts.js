@@ -24,7 +24,17 @@ const endOfMonth = (date) =>
   new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999);
 
 const aggregate = (debts, pays, points) => {
-  const result = points.map((point) => ({ ...point, to: 0, by: 0 }));
+  const result = points.map((point) => ({
+    ...point,
+    to: 0,
+    by: 0,
+    newTo: 0,
+    newBy: 0,
+    payIn: 0,
+    payOut: 0,
+    debtCount: 0,
+    payCount: 0,
+  }));
   const paymentsByDebt = new Map();
   for (const pay of pays || []) {
     const date = parseDate(pay.dt);
@@ -39,14 +49,14 @@ const aggregate = (debts, pays, points) => {
 
   for (const debt of debts || []) {
     const start = parseDate(debt.di);
-    const payments = paymentsByDebt.get(debt.id) || [];
     const amount = Number(debt.ao) || 0;
+    const debtPayments = paymentsByDebt.get(debt.id) || [];
     let paid = 0;
     let index = 0;
     for (const point of result) {
       const end = point.end.getTime();
-      while (index < payments.length && payments[index].time <= end) {
-        paid += payments[index].amount;
+      while (index < debtPayments.length && debtPayments[index].time <= end) {
+        paid += debtPayments[index].amount;
         index += 1;
       }
       const value = start && start > point.end ? 0 : amount + paid;
@@ -55,11 +65,42 @@ const aggregate = (debts, pays, points) => {
     }
   }
 
+  for (const debt of debts || []) {
+    const start = parseDate(debt.di);
+    if (!start) continue;
+    const amount = Number(debt.ao) || 0;
+    for (const point of result) {
+      if (start < point.start || start > point.end) continue;
+      if (debt.debtor) point.newTo += amount;
+      else point.newBy += amount;
+      point.debtCount += 1;
+    }
+  }
+
+  for (const pay of pays || []) {
+    const date = parseDate(pay.dt);
+    const amount = Number(pay.a) || 0;
+    if (!date || !amount) continue;
+    for (const point of result) {
+      if (date < point.start || date > point.end) continue;
+      if (amount > 0) point.payIn += amount;
+      else point.payOut += Math.abs(amount);
+      point.payCount += 1;
+    }
+  }
+
   return result.map((point) => {
     const total = Math.abs(point.to) + Math.abs(point.by);
+    const cashIn = point.newBy + point.payIn;
+    const cashOut = point.newTo + point.payOut;
     return {
       ...point,
       total,
+      cashIn,
+      cashOut,
+      netFlow: cashIn - cashOut,
+      volume: cashIn + cashOut,
+      txCount: point.debtCount + point.payCount,
       toPct: total ? Math.round((Math.abs(point.to) / total) * 100) : 0,
       byPct: total ? Math.round((Math.abs(point.by) / total) * 100) : 0,
     };
@@ -75,6 +116,7 @@ export const buildDailySeries = (debts, pays, days, endDate = new Date()) => {
       endDate.getDate() - offset,
     );
     points.push({
+      start: new Date(date.getFullYear(), date.getMonth(), date.getDate()),
       end: endOfDay(date),
       date: dateKey(date),
       label: String(date.getDate()),
@@ -101,6 +143,7 @@ export const buildWeekSeries = (debts, pays, endDate = new Date()) => {
     );
     const isFuture = date > endDate;
     points.push({
+      start: new Date(date.getFullYear(), date.getMonth(), date.getDate()),
       end: isFuture ? new Date(endDate) : endOfDay(date),
       date: dateKey(date),
       label: String(date.getDate()),
@@ -119,6 +162,7 @@ export const buildMonthSeries = (debts, pays, endDate = new Date()) => {
   for (let day = 1; day <= days; day += 1) {
     const date = new Date(year, month, day);
     points.push({
+      start: new Date(date.getFullYear(), date.getMonth(), date.getDate()),
       end: endOfDay(date),
       date: dateKey(date),
       label: String(day),
@@ -126,6 +170,43 @@ export const buildMonthSeries = (debts, pays, endDate = new Date()) => {
     });
   }
   return aggregate(debts, pays, points);
+};
+
+export const buildMonthWeekSeries = (debts, pays, endDate = new Date()) => {
+  const daily = buildMonthSeries(debts, pays, endDate);
+  const weeks = [];
+  for (let index = 0; index < daily.length; index += 7) {
+    const chunk = daily.slice(index, index + 7);
+    const last = chunk[chunk.length - 1];
+    const first = chunk[0];
+    const sum = (key) => chunk.reduce((total, point) => total + point[key], 0);
+    const total = Math.abs(last.to) + Math.abs(last.by);
+    weeks.push({
+      start: first.start,
+      end: last.end,
+      date: last.date,
+      label: `${first.label}-${last.label}`,
+      weekday: first.weekday,
+      to: last.to,
+      by: last.by,
+      newTo: sum("newTo"),
+      newBy: sum("newBy"),
+      payIn: sum("payIn"),
+      payOut: sum("payOut"),
+      debtCount: sum("debtCount"),
+      payCount: sum("payCount"),
+      cashIn: sum("cashIn"),
+      cashOut: sum("cashOut"),
+      netFlow: sum("netFlow"),
+      volume: sum("volume"),
+      txCount: sum("txCount"),
+      total,
+      toPct: total ? Math.round((Math.abs(last.to) / total) * 100) : 0,
+      byPct: total ? Math.round((Math.abs(last.by) / total) * 100) : 0,
+      current: endDate >= first.start && endDate <= last.end,
+    });
+  }
+  return weeks;
 };
 
 export const buildMonthlySeries = (
@@ -143,6 +224,7 @@ export const buildMonthlySeries = (
       1,
     );
     points.push({
+      start: new Date(monthStart.getFullYear(), monthStart.getMonth(), 1),
       end: endOfMonth(monthStart),
       date: dateKey(monthStart),
       label: labels?.[monthStart.getMonth()] || String(monthStart.getMonth() + 1),
@@ -164,6 +246,7 @@ export const buildYearSeries = (
   for (let month = 0; month < 12; month += 1) {
     const monthStart = new Date(year, month, 1);
     points.push({
+      start: new Date(monthStart.getFullYear(), monthStart.getMonth(), 1),
       end: endOfMonth(monthStart),
       date: dateKey(monthStart),
       label: labels?.[month] || String(month + 1),

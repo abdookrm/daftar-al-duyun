@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08",
+  "extensions": [
+    {
+      "id": "currency-rates",
+      "type": "currency",
+      "version": "1.0.0",
+      "name": "Currency rates",
+      "nameAr": "أسعار العملات",
+      "description": "Daily reference rates from a free open endpoint. No key required.",
+      "descriptionAr": "أسعار مرجعية يومية من واجهة مجانية مفتوحة، دون الحاجة إلى مفتاح.",
+      "provider": "ExchangeRate-API",
+      "license": "Free / open data",
+      "homepage": "https://www.exchangerate-api.com/docs/free",
+      "config": {
+        "base": "USD",
+        "symbols": ["SDG", "SAR", "AED", "EGP", "EUR"]
+      }
+    },
+    {
+      "id": "crypto-prices",
+      "type": "crypto",
+      "version": "1.0.0",
+      "name": "Crypto prices",
+      "nameAr": "أسعار العملات المشفرة",
+      "description": "Bitcoin and Ethereum spot prices from CoinGecko's public API. No key required for light use.",
+      "descriptionAr": "أسعار بيتكوين وإيثريوم من واجهة CoinGecko العامة، دون مفتاح للاستخدام الخفيف.",
+      "provider": "CoinGecko",
+      "license": "Public API / free tier",
+      "homepage": "https://www.coingecko.com/en/api",
+      "config": {
+        "ids": ["bitcoin", "ethereum"],
+        "labels": { "bitcoin": "BTC", "ethereum": "ETH" },
+        "vs": "usd"
+      }
+    },
+    {
+      "id": "stock-quotes",
+      "type": "stocks",
+      "version": "1.0.0",
+      "name": "Stock quotes",
+      "nameAr": "أسعار الأسهم",
+      "description": "Daily stock quotes from Yahoo Finance's public chart endpoint. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار أسهم يومية من واجهة Yahoo Finance العامة. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": ["AAPL", "MSFT", "TSLA"]
+      }
+    }
+  ]
+}

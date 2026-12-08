@@ -1,0 +1,60 @@
+import * as FS from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import { backup } from "./store";
+import {
+  backupFileName,
+  parseTelegramChat,
+  redactBackupState,
+  telegramUrl,
+} from "./cloud-core.js";
+
+export async function shareBackupFile(
+  state,
+  { dialogTitle = "نسخة احتياطية", tag = "cloud" } = {},
+) {
+  const uri = await backup(redactBackupState(state), tag);
+  if (!(await Sharing.isAvailableAsync()))
+    throw new Error("مشاركة الملفات غير متاحة على هذا الجهاز");
+  await Sharing.shareAsync(uri, {
+    mimeType: "application/json",
+    UTI: "public.json",
+    dialogTitle,
+  });
+  return { uri, name: backupFileName("daftar-al-duyun") };
+}
+
+export async function discoverTelegramChat(token, username) {
+  const response = await fetch(
+    `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
+      JSON.stringify(["message", "channel_post"]),
+    )}`,
+  );
+  const payload = await response.json();
+  if (!response.ok || !payload.ok)
+    throw new Error(payload.description || "تعذّر الاتصال بتيليجرام");
+  return parseTelegramChat(payload, username);
+}
+
+export async function uploadTelegramBackup(
+  state,
+  { token, chatId, dialogTitle = "نسخة احتياطية دفتر الديون" } = {},
+) {
+  if (!token || !chatId) throw new Error("أدخل توكن البوت ومعرف المحادثة");
+  const uri = await backup(redactBackupState(state), "cloud-telegram");
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("caption", dialogTitle);
+  form.append("document", {
+    uri,
+    name: backupFileName("daftar-al-duyun"),
+    type: "application/json",
+  });
+  const response = await fetch(telegramUrl(token, "sendDocument"), {
+    method: "POST",
+    body: form,
+  });
+  const payload = await response.json();
+  if (!response.ok || !payload.ok)
+    throw new Error(payload.description || "تعذّر رفع النسخة إلى تيليجرام");
+  return payload.result;
+}

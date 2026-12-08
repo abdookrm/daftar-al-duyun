@@ -40,10 +40,22 @@ import {
   isIsoDate,
 } from "./src/format";
 import { shareContactStatement } from "./src/statement";
+import {
+  shareBackupFile,
+  uploadTelegramBackup,
+  discoverTelegramChat,
+} from "./src/cloud";
+import { fetchExtensionCatalog, fetchExtensionData } from "./src/extensions";
+import {
+  DEFAULT_CATALOG,
+  installedIds,
+  isInstalled,
+  setInstalled,
+} from "./src/extensions-core.js";
 import ErrorBoundary from "./src/ErrorBoundary";
 import {
   buildWeekSeries,
-  buildMonthSeries,
+  buildMonthWeekSeries,
   buildYearSeries,
   daysUntil,
 } from "./src/charts";
@@ -348,6 +360,62 @@ const H = ({ t }) => (
 const M = ({ t, s }) => (
   <Text style={[{ color: C.mut, fontSize: 13 }, s]}>{t}</Text>
 );
+const Metric = ({ label, value, color, highlight, t }) => {
+  const dir = useContext(DirContext);
+  const clean = String(value || "").replace(/\u200E/g, "").trim();
+  const [amount, ...currency] = clean.split(" ");
+  return (
+    <View
+      style={{
+        flex: 1,
+        minWidth: 0,
+        backgroundColor: highlight ? C.soft : "transparent",
+        borderRadius: 10,
+        paddingVertical: highlight ? 8 : 4,
+        paddingHorizontal: 2,
+        alignItems: "center",
+      }}
+    >
+      <M t={label} s={{ textAlign: "center", fontSize: 11 }} />
+      <View
+        style={{
+          flexDirection: dir === "rtl" ? "row-reverse" : "row",
+          alignItems: "baseline",
+          justifyContent: "center",
+          marginTop: 2,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          style={{
+            color,
+            fontWeight: "800",
+            fontSize: 13,
+            textAlign: "center",
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {amount}
+        </Text>
+        {!!currency.length && (
+          <Text
+            style={{
+              color,
+              fontWeight: "700",
+              fontSize: 9,
+              marginHorizontal: 2,
+            }}
+          >
+            {currency.join(" ")}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+};
+
 const Sheet = ({ children, footer, onClose, scrollRef }) => {
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -433,9 +501,286 @@ const Sheet = ({ children, footer, onClose, scrollRef }) => {
     </Modal>
   );
 };
-const BarChart = ({ data, width, t, height = 240, heading, currency }) => {
-  const top = heading ? 34 : 18;
-  const bottom = 34;
+const CloudCard = ({ state, settings, onSave, t, lang }) => {
+  const cloud = settings?.cloud || {};
+  const [whatsapp, setWhatsapp] = useState(String(cloud.whatsapp || ""));
+  const [telegram, setTelegram] = useState(String(cloud.telegram || ""));
+  const [token, setToken] = useState(String(cloud.telegramToken || ""));
+  const [chatId, setChatId] = useState(String(cloud.telegramChatId || ""));
+  const [busy, setBusy] = useState("");
+  const [status, setStatus] = useState("");
+  const values = () => ({
+    whatsapp: whatsapp.trim(),
+    telegram: telegram.trim().replace(/^@+/, ""),
+    telegramToken: token.trim(),
+    telegramChatId: chatId.trim(),
+  });
+  const save = () => {
+    onSave(values());
+    setStatus(t("تم حفظ بيانات النسخ السحابي."));
+  };
+  const run = async (kind) => {
+    setBusy(kind);
+    setStatus("");
+    try {
+      if (kind === "share") {
+        await shareBackupFile(state, {
+          dialogTitle: t("نسخة احتياطية دفتر الديون"),
+          tag: "cloud",
+        });
+        setStatus(
+          t(
+            "تم فتح مشاركة الملف. اختر واتساب أو تيليجرام ثم المحادثة الخاصة بك.",
+          ),
+        );
+      } else if (kind === "link") {
+        const chat = await discoverTelegramChat(token, telegram);
+        setChatId(chat.chatId);
+        onSave({ ...values(), telegramChatId: chat.chatId });
+        setStatus(t("تم ربط محادثة تيليجرام: {title}", { title: chat.title }));
+      } else if (kind === "upload") {
+        let id = chatId.trim();
+        if (!id) {
+          const chat = await discoverTelegramChat(token, telegram);
+          id = chat.chatId;
+          setChatId(id);
+        }
+        await uploadTelegramBackup(state, {
+          token,
+          chatId: id,
+          dialogTitle: t("نسخة احتياطية دفتر الديون"),
+        });
+        onSave({ ...values(), telegramChatId: id });
+        setStatus(t("تم رفع النسخة الاحتياطية إلى محادثة تيليجرام."));
+      }
+    } catch (error) {
+      Alert.alert(t("تعذّر النسخ السحابي"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <Card>
+      <Text style={{ fontWeight: "700", color: C.tx }}>
+        {t("النسخ الاحتياطي السحابي")}
+      </Text>
+      <M
+        t={t(
+          "احفظ رقم واتساب ومعرف تيليجرام لاستخدام محادثتك الخاصة كنسخة احتياطية. واتساب لا يسمح بالرفع التلقائي من تطبيق شخصي، لذلك يفتح زر المشاركة محادثتك لاختيارها.",
+        )}
+        s={{ marginVertical: 6 }}
+      />
+      <M t={t("رقم واتساب الخاص")} s={{ marginTop: 6 }} />
+      <In
+        placeholder={t("مثال: +249912345678")}
+        keyboardType="phone-pad"
+        value={whatsapp}
+        onChangeText={setWhatsapp}
+      />
+      <M t={t("معرف تيليجرام بدون @")} s={{ marginTop: 6 }} />
+      <In
+        placeholder={t("مثال: username")}
+        value={telegram}
+        onChangeText={setTelegram}
+      />
+      <M t={t("توكن بوت تيليجرام")} s={{ marginTop: 6 }} />
+      <In
+        placeholder={t("التوكن من BotFather")}
+        value={token}
+        onChangeText={setToken}
+        secureTextEntry
+      />
+      <M t={t("معرف محادثة تيليجرام")} s={{ marginTop: 6 }} />
+      <In
+        placeholder={t("يُكتشف تلقائيًا بعد ربط المحادثة")}
+        value={chatId}
+        onChangeText={setChatId}
+      />
+      <M
+        t={t(
+          "لتيليجرام: أنشئ بوتًا عبر BotFather، أرسل له رسالة، ثم الصق التوكن واضغط ربط المحادثة.",
+        )}
+        s={{ fontSize: 11, marginBottom: 6 }}
+      />
+      <M
+        t={t("يبقى توكن البوت على جهازك ويُستبعد من ملف النسخة المشترك.")}
+        s={{ fontSize: 10, marginBottom: 8, color: C.mut }}
+      />
+      <Row s={{ gap: 8 }}>
+        <Btn t={t("حفظ")} on={save} s={{ flex: 1 }} />
+        <Btn
+          t={busy === "share" ? t("جارٍ…") : t("مشاركة نسخة")}
+          c={C.mut}
+          on={() => run("share")}
+          s={{ flex: 1 }}
+        />
+      </Row>
+      <Row s={{ gap: 8, marginTop: 8 }}>
+        <Btn
+          t={busy === "link" ? t("جارٍ…") : t("ربط تيليجرام")}
+          c={C.pri}
+          on={() => run("link")}
+          s={{ flex: 1 }}
+        />
+        <Btn
+          t={busy === "upload" ? t("جارٍ…") : t("رفع إلى تيليجرام")}
+          c={G}
+          on={() => run("upload")}
+          s={{ flex: 1 }}
+        />
+      </Row>
+      {!!status && (
+        <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />
+      )}
+    </Card>
+  );
+};
+
+const ExtensionsCard = ({
+  catalog,
+  installed,
+  data,
+  busyId,
+  error,
+  onToggle,
+  onRefresh,
+  t,
+  lang,
+}) => {
+  const valueText = (item) => {
+    const value = Number(item.value);
+    if (!Number.isFinite(value)) return "-";
+    const decimals = Math.abs(value) < 1 ? 4 : Math.abs(value) < 100 ? 2 : 0;
+    return `${value.toLocaleString("en-US", {
+      maximumFractionDigits: decimals,
+    })} ${item.unit || ""}`.trim();
+  };
+  return (
+    <Card>
+      <Text style={{ fontWeight: "700", color: C.tx }}>{t("الإضافات")}</Text>
+      <M
+        t={t(
+          "كتالوج إضافات مجانية مفتوحة المصدر لأسعار العملات والعملات المشفرة والأسهم. الإضافات بيانات فقط ولا تنفذ كودًا داخل التطبيق.",
+        )}
+        s={{ marginVertical: 6 }}
+      />
+      {!catalog && <M t={t("جارٍ تحميل كتالوج الإضافات…")} />}
+      {(catalog || []).map((item) => {
+        const enabled = installed.includes(item.id);
+        const result = data?.[item.id];
+        return (
+          <View
+            key={item.id}
+            style={{
+              borderTopWidth: 1,
+              borderColor: C.bd,
+              paddingTop: 10,
+              marginTop: 10,
+            }}
+          >
+            <Row>
+              <Text
+                style={{
+                  flex: 1,
+                  fontWeight: "700",
+                  color: C.tx,
+                  textAlign: lang === "ar" ? "right" : "left",
+                }}
+              >
+                {lang === "ar" ? item.nameAr : item.name}
+              </Text>
+              <M t={item.license} s={{ fontSize: 10 }} />
+            </Row>
+            <M
+              t={lang === "ar" ? item.descriptionAr : item.description}
+              s={{ marginTop: 3 }}
+            />
+            <M
+              t={t("المزود: {provider}", { provider: item.provider })}
+              s={{ fontSize: 10, marginTop: 2 }}
+            />
+            <Row s={{ gap: 8, marginTop: 8 }}>
+              <Btn
+                t={enabled ? t("إزالة") : t("تثبيت")}
+                c={enabled ? C.mut : C.pri}
+                on={() => onToggle(item.id, !enabled)}
+                s={{ flex: 1 }}
+              />
+              {enabled && (
+                <Btn
+                  t={busyId === item.id ? t("جارٍ…") : t("تحديث")}
+                  c={G}
+                  on={() => onRefresh(item)}
+                  s={{ flex: 1 }}
+                />
+              )}
+            </Row>
+            {!!result && (
+              <View style={{ marginTop: 8 }}>
+                {result.items.map((quote) => {
+                  const change = Number(quote.change);
+                  const hasChange =
+                    quote.change !== null &&
+                    quote.change !== undefined &&
+                    Number.isFinite(change);
+                  return (
+                    <Row
+                      key={`${item.id}-${quote.label}`}
+                      s={{
+                        paddingVertical: 3,
+                        borderTopWidth: 1,
+                        borderColor: C.bd,
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: C.tx, fontWeight: "700" }}>
+                          {quote.label}
+                        </Text>
+                        <M t={quote.name} s={{ fontSize: 10 }} />
+                      </View>
+                      <View style={{ alignItems: "flex-end" }}>
+                        <Text style={{ color: C.tx, fontWeight: "700" }}>
+                          {valueText(quote)}
+                        </Text>
+                        {hasChange && (
+                          <M
+                            t={`${change >= 0 ? "+" : ""}${change.toFixed(2)}%`}
+                            s={{ color: change >= 0 ? G : R, fontSize: 10 }}
+                          />
+                        )}
+                      </View>
+                    </Row>
+                  );
+                })}
+                <M
+                  t={t("آخر تحديث: {time}", {
+                    time: new Date(result.fetchedAt).toLocaleTimeString(
+                      lang === "ar" ? "ar" : "en",
+                      { hour: "2-digit", minute: "2-digit" },
+                    ),
+                  })}
+                  s={{ fontSize: 10, marginTop: 4 }}
+                />
+              </View>
+            )}
+          </View>
+        );
+      })}
+      {!!error && <M t={error} s={{ color: R, marginTop: 8 }} />}
+      <M
+        t={t(
+          "يُحمّل الكتالوج من GitHub. أسعار الأسهم عبر Yahoo غير رسمية وقد تتوقف أو تُحجب على الويب.",
+        )}
+        s={{ fontSize: 10, marginTop: 10 }}
+      />
+    </Card>
+  );
+};
+
+const BarChart = ({ data, width, t, height = 250, heading, currency, money }) => {
+  const [selected, setSelected] = useState(null);
+  const top = heading ? 30 : 12;
+  const bottom = 8;
   const plotHeight = height - top - bottom;
   const middle = top + plotHeight / 2;
   const max = Math.max(
@@ -443,26 +788,37 @@ const BarChart = ({ data, width, t, height = 240, heading, currency }) => {
     ...data.flatMap((point) => [Math.abs(point.to), Math.abs(point.by)]),
   );
   const step = (width - 16) / Math.max(1, data.length);
-  const barWidth = Math.max(3, Math.min(26, step * 0.6));
+  const barWidth = Math.max(4, Math.min(28, step * 0.62));
   const x = (index) => 8 + (index + 0.5) * step;
   const barHeight = (value) => {
     const valueHeight = (Math.abs(Number(value) || 0) / max) * (plotHeight / 2 - 8);
     return valueHeight > 0 ? Math.max(2, valueHeight) : 0;
   };
-  const labelSize = data.length > 24 ? 6.5 : 9;
   const percentSize = data.length > 12 ? 6 : 8;
   const now = new Date();
   const currentDate = localDateKey(now);
   const showPercent = data.length <= 12;
   const isCurrent = (point) =>
-    data.length === 12
+    point.current === true ||
+    (data.length === 12
       ? point.month === now.getMonth() && point.year === now.getFullYear()
-      : point.date === currentDate;
+      : point.date === currentDate);
   const gradientKey = `${data.length}-${Math.round(max)}`;
   const toFill = `toFill-${gradientKey}`;
   const byFill = `byFill-${gradientKey}`;
+  const selectedPoint =
+    selected !== null && data[selected] ? data[selected] : null;
+  const tooltipWidth = Math.min(236, width - 16);
+  const tooltipLeft = selectedPoint
+    ? Math.max(
+        4,
+        Math.min(width - tooltipWidth - 4, x(selected) - tooltipWidth / 2),
+      )
+    : 0;
+  const pointTitle =
+    selectedPoint?.tooltipLabel || selectedPoint?.label || "";
   return (
-    <View>
+    <View style={{ position: "relative" }}>
       {!!heading && (
         <Text
           style={{
@@ -470,7 +826,7 @@ const BarChart = ({ data, width, t, height = 240, heading, currency }) => {
             fontSize: 12,
             fontWeight: "700",
             color: C.tx,
-            marginBottom: 4,
+            marginBottom: 2,
           }}
         >
           {heading}
@@ -597,19 +953,20 @@ const BarChart = ({ data, width, t, height = 240, heading, currency }) => {
                   {`${point.byPct}%`}
                 </SvgText>
               )}
-              <SvgText
-                x={x(index)}
-                y={height - 8}
-                fontSize={labelSize}
-                fill={isCurrent(point) ? C.tx : C.mut}
-                fontWeight={isCurrent(point) ? "700" : "400"}
-                textAnchor="middle"
-              >
-                {point.label}
-              </SvgText>
             </React.Fragment>
           );
         })}
+        {data.map((point, index) => (
+          <Rect
+            key={`hit-${point.label}-${index}`}
+            x={x(index) - step / 2}
+            y={top}
+            width={step}
+            height={plotHeight}
+            fill="rgba(0,0,0,0.001)"
+            onPress={() => setSelected(selected === index ? null : index)}
+          />
+        ))}
         <SvgText
           x={8}
           y={top - 5}
@@ -629,11 +986,94 @@ const BarChart = ({ data, width, t, height = 240, heading, currency }) => {
           0
         </SvgText>
       </Svg>
+      <View style={{ flexDirection: "row", marginTop: 2 }}>
+        {data.map((point, index) => (
+          <T
+            key={`label-${point.label}-${index}`}
+            onPress={() => setSelected(selected === index ? null : index)}
+            style={{ flex: 1, alignItems: "center", paddingVertical: 2 }}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.55}
+              style={{
+                textAlign: "center",
+                fontSize: data.length > 7 ? 8 : 9,
+                color: isCurrent(point) ? C.tx : C.mut,
+                fontWeight: isCurrent(point) ? "700" : "400",
+              }}
+            >
+              {point.label}
+            </Text>
+          </T>
+        ))}
+      </View>
+      {selectedPoint && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: heading ? 22 : 2,
+            left: tooltipLeft,
+            width: tooltipWidth,
+            backgroundColor: "#fff",
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: C.bd,
+            padding: 10,
+            shadowColor: "#000",
+            shadowOpacity: 0.16,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 6,
+            zIndex: 20,
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            style={{ fontWeight: "700", color: C.tx, fontSize: 12 }}
+          >
+            {pointTitle}
+          </Text>
+          <Row s={{ marginTop: 4 }}>
+            <M t={t("داخل")} />
+            <Text style={{ color: G, fontWeight: "700", fontSize: 12 }}>
+              {money(selectedPoint.cashIn)}
+            </Text>
+          </Row>
+          <Row>
+            <M t={t("خارج")} />
+            <Text style={{ color: R, fontWeight: "700", fontSize: 12 }}>
+              {money(selectedPoint.cashOut)}
+            </Text>
+          </Row>
+          <Row>
+            <M t={t("صافي الحركة")} />
+            <Text
+              style={{
+                color: col(selectedPoint.netFlow),
+                fontWeight: "700",
+                fontSize: 12,
+              }}
+            >
+              {money(selectedPoint.netFlow)}
+            </Text>
+          </Row>
+          <M
+            t={t("ديون: {d} · دفعات: {p}", {
+              d: selectedPoint.debtCount,
+              p: selectedPoint.payCount,
+            })}
+            s={{ fontSize: 11, marginTop: 2 }}
+          />
+        </View>
+      )}
     </View>
   );
 };
 
-const ChartPager = ({ pages, width, t, currency }) => {
+const ChartPager = ({ pages, width, t, currency, money }) => {
   const [page, setPage] = useState(0);
   const ref = useRef(null);
   const go = (index) => {
@@ -668,22 +1108,61 @@ const ChartPager = ({ pages, width, t, currency }) => {
               t={t}
               heading={item.heading}
               currency={currency}
+              money={money}
             />
           </View>
         ))}
       </ScrollView>
-      <Row s={{ justifyContent: "center", marginTop: 6 }}>
+      <Row
+        s={{
+          marginTop: 10,
+          padding: 4,
+          borderRadius: 12,
+          backgroundColor: C.soft,
+        }}
+      >
         {pages.map((item, index) => (
           <T
             key={item.key}
             onPress={() => go(index)}
-            style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              borderRadius: 9,
+              backgroundColor: page === index ? C.card : "transparent",
+              borderWidth: page === index ? 1 : 0,
+              borderColor: C.bd,
+              shadowColor: "#000",
+              shadowOpacity: page === index ? 0.08 : 0,
+              shadowRadius: 4,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: page === index ? 2 : 0,
+            }}
           >
+            {page === index && (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  top: -7,
+                  alignSelf: "center",
+                  width: 0,
+                  height: 0,
+                  borderLeftWidth: 5,
+                  borderRightWidth: 5,
+                  borderBottomWidth: 6,
+                  borderLeftColor: "transparent",
+                  borderRightColor: "transparent",
+                  borderBottomColor: C.pri,
+                }}
+              />
+            )}
             <Text
               style={{
                 color: page === index ? C.pri : C.mut,
                 fontWeight: page === index ? "700" : "400",
-                fontSize: 13,
+                fontSize: 12,
+                textAlign: "center",
               }}
             >
               {item.title}
@@ -1251,10 +1730,14 @@ function AppContent() {
     [sort, setSort] = useState("name"),
     [asc, setAsc] = useState(true),
     [about, setAbout] = useState(null),
-    [backups, setBackups] = useState(null);
+    [backups, setBackups] = useState(null),
+    [extCatalog, setExtCatalog] = useState(null),
+    [extData, setExtData] = useState({}),
+    [extBusy, setExtBusy] = useState(""),
+    [extError, setExtError] = useState("");
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
   const currency = currencyOf(S);
-  const money = (value) => formatAmount(value, currency);
+  const money = (value) => `\u200E${formatAmount(value, currency)}\u200E`;
   const t = (text, vars) => translate(lang, text, vars);
   const dir = lang === "ar" ? "rtl" : "ltr";
   const ref = useRef(null);
@@ -1434,6 +1917,16 @@ function AppContent() {
   useEffect(() => {
     if (S) syncDue(S);
   }, [dueSignature, lang]);
+  useEffect(() => {
+    if (tab !== "set" || extCatalog) return undefined;
+    let alive = true;
+    fetchExtensionCatalog()
+      .then((list) => alive && setExtCatalog(list || DEFAULT_CATALOG))
+      .catch(() => alive && setExtCatalog(DEFAULT_CATALOG));
+    return () => {
+      alive = false;
+    };
+  }, [tab, extCatalog]);
   const bal = (d) => (Number(d.ao) || 0) + (PB[d.id] || 0),
     sg = (d) => (d.debtor ? 1 : -1) * bal(d),
     cn = (d) => String(CM[d.c]?.n || "");
@@ -1509,6 +2002,9 @@ function AppContent() {
     let r = Object.values(g).map((x) => ({
       ...x,
       val: x.to - x.by,
+      closed: x.debts.every(
+        (debt) => debt.settled || Math.abs(bal(debt)) < 0.005,
+      ),
       di: x.debts.map((d) => d.di || "").sort()[0] || "",
       due:
         x.debts
@@ -1549,6 +2045,40 @@ function AppContent() {
       mx: Math.max(to, by, 1),
     };
   }, [S, PB]);
+  const ledgerTotals = useMemo(() => {
+    let newTo = 0;
+    let newBy = 0;
+    let payIn = 0;
+    let payOut = 0;
+    for (const debt of allDebts) {
+      const amount = Math.abs(Number(debt.ao) || 0);
+      if (debt.debtor) newTo += amount;
+      else newBy += amount;
+    }
+    for (const payment of S?.pays || []) {
+      const amount = Number(payment.a) || 0;
+      if (amount > 0) payIn += amount;
+      else if (amount < 0) payOut += Math.abs(amount);
+    }
+    const cashIn = newBy + payIn;
+    const cashOut = newTo + payOut;
+    return {
+      newTo,
+      newBy,
+      payIn,
+      payOut,
+      cashIn,
+      cashOut,
+      net: cashIn - cashOut,
+      volume: cashIn + cashOut,
+      debtCount: allDebts.length,
+      payCount: S?.pays?.length || 0,
+      settledCount: allDebts.filter(
+        (debt) => debt.settled || Math.abs(bal(debt)) < 0.005,
+      ).length,
+      txCount: allDebts.length + (S?.pays?.length || 0),
+    };
+  }, [S, PB]);
   const chartWidth = Math.max(240, Dimensions.get("window").width - 64);
   const chartPages = useMemo(() => {
     if (!S) return [];
@@ -1565,6 +2095,7 @@ function AppContent() {
           const data = buildWeekSeries(S.debts, S.pays, now).map((point) => ({
             ...point,
             label: weekdays[point.weekday],
+            tooltipLabel: `${weekdays[point.weekday]} · ${dateLabel(point.date)}`,
           }));
           return lang === "ar" ? data.reverse() : data;
         })(),
@@ -1573,13 +2104,29 @@ function AppContent() {
         key: "month",
         title: translate(lang, "هذا الشهر"),
         heading: `${months[now.getMonth()]} ${now.getFullYear()}`,
-        data: buildMonthSeries(S.debts, S.pays, now),
+        data: (() => {
+          const data = buildMonthWeekSeries(S.debts, S.pays, now).map(
+            (point) => ({
+              ...point,
+              tooltipLabel: `${months[now.getMonth()]} · ${point.label}`,
+            }),
+          );
+          return lang === "ar" ? data.reverse() : data;
+        })(),
       },
       {
         key: "year",
         title: translate(lang, "هذه السنة"),
         heading: String(now.getFullYear()),
-        data: buildYearSeries(S.debts, S.pays, now, shortMonths),
+        data: (() => {
+          const data = buildYearSeries(S.debts, S.pays, now, shortMonths).map(
+            (point) => ({
+              ...point,
+              tooltipLabel: `${point.label} ${now.getFullYear()}`,
+            }),
+          );
+          return lang === "ar" ? data.reverse() : data;
+        })(),
       },
     ];
   }, [S, lang, chartWidth]);
@@ -1649,7 +2196,7 @@ function AppContent() {
       </View>
     );
 
-  const { to, by, tot, pg, mx } = totals;
+  const { to, by } = totals;
   const go = (k) => {
     setDt(k);
     setQ("");
@@ -1826,48 +2373,202 @@ function AppContent() {
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <H t={t("ملخص الديون")} />
-        <M t={t("الرصيد")} s={{ textAlign: "center" }} />
-        <Text
-          style={{
-            textAlign: "center",
-            fontSize: 28,
-            fontWeight: "700",
-            color: col(to - by),
-            marginBottom: 8,
-          }}
-        >
-          {money(to - by)}
-        </Text>
-        <Row s={{ alignItems: "flex-end", height: 230, paddingHorizontal: 16 }}>
-          <View style={{ flex: 1, alignItems: "center" }}>
-            <Text style={{ color: G, fontWeight: "700" }}>{money(to)}</Text>
+        <Card s={{ alignItems: "center", paddingVertical: 18 }}>
+          <M t={t("الرصيد الصافي")} />
+          <Text
+            style={{
+              textAlign: "center",
+              fontSize: 30,
+              fontWeight: "800",
+              color: col(to - by),
+              marginVertical: 4,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {money(to - by)}
+          </Text>
+          <M
+            t={t("صافي كل الأرصدة الحالية")}
+            s={{ textAlign: "center", fontSize: 12 }}
+          />
+        </Card>
+
+        <Panel>
+          <Row>
+            <Text style={{ fontWeight: "700", color: C.tx }}>
+              {t("حجم الحركة")}
+            </Text>
+            <M t={t("{n} عملية", { n: ledgerTotals.txCount })} />
+          </Row>
+          <M
+            t={t(
+              "الداخل والخارج من كل الديون والدفعات، بما فيها المسددة والمصفرة.",
+            )}
+            s={{ marginTop: 4 }}
+          />
+          <View
+            style={{
+              flexDirection: dir === "rtl" ? "row-reverse" : "row",
+              gap: 8,
+              marginTop: 12,
+            }}
+          >
             <View
               style={{
-                width: "70%",
-                height: Math.max(4, (150 * to) / mx),
-                backgroundColor: G,
-                borderRadius: 6,
+                flex: 1,
+                backgroundColor: "#e9f7ee",
+                borderRadius: 12,
+                padding: 12,
               }}
-            />
-            <Text style={{ color: G, fontWeight: "700", fontSize: 18 }}>
-              {pg}%
-            </Text>
-            <M t={t("مطلوب من الزبائن")} />
+            >
+              <M t={t("الداخل")} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  color: G,
+                  fontWeight: "800",
+                  fontSize: 16,
+                  marginTop: 4,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {money(ledgerTotals.cashIn)}
+              </Text>
+              <M
+                t={t("{pct}% من الحركة", {
+                  pct: ledgerTotals.volume
+                    ? Math.round(
+                        (ledgerTotals.cashIn / ledgerTotals.volume) * 100,
+                      )
+                    : 0,
+                })}
+                s={{ fontSize: 11, marginTop: 2 }}
+              />
+            </View>
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: "#fdecec",
+                borderRadius: 12,
+                padding: 12,
+              }}
+            >
+              <M t={t("الخارج")} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  color: R,
+                  fontWeight: "800",
+                  fontSize: 16,
+                  marginTop: 4,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {money(ledgerTotals.cashOut)}
+              </Text>
+              <M
+                t={t("{pct}% من الحركة", {
+                  pct: ledgerTotals.volume
+                    ? Math.round(
+                        (ledgerTotals.cashOut / ledgerTotals.volume) * 100,
+                      )
+                    : 0,
+                })}
+                s={{ fontSize: 11, marginTop: 2 }}
+              />
+            </View>
           </View>
-          <View style={{ flex: 1, alignItems: "center" }}>
-            <Text style={{ color: R, fontWeight: "700" }}>{money(-by)}</Text>
+          <View
+            style={{
+              height: 10,
+              borderRadius: 5,
+              overflow: "hidden",
+              backgroundColor: C.soft,
+              marginTop: 12,
+              flexDirection: dir === "rtl" ? "row-reverse" : "row",
+            }}
+          >
             <View
               style={{
-                width: "70%",
-                height: Math.max(4, (150 * by) / mx),
-                backgroundColor: R,
-                borderRadius: 6,
+                width: `${ledgerTotals.volume ? Math.max(2, (ledgerTotals.cashIn / ledgerTotals.volume) * 100) : 50}%`,
+                backgroundColor: G,
               }}
             />
-            <Text style={{ color: R, fontWeight: "700", fontSize: 18 }}>
-              {tot > 0 ? 100 - pg : 0}%
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: R,
+              }}
+            />
+          </View>
+          <Row s={{ marginTop: 8 }}>
+            <M t={t("صافي التدفق")} />
+            <Text
+              style={{
+                color: col(ledgerTotals.net),
+                fontWeight: "700",
+                fontSize: 14,
+              }}
+            >
+              {money(ledgerTotals.net)}
             </Text>
-            <M t={t("مطلوب مني")} />
+          </Row>
+          <M
+            t={t("ديون: {d} · دفعات: {p} · مسددة: {s}", {
+              d: ledgerTotals.debtCount,
+              p: ledgerTotals.payCount,
+              s: ledgerTotals.settledCount,
+            })}
+            s={{ marginTop: 4, fontSize: 11 }}
+          />
+        </Panel>
+
+        <Row s={{ gap: 8, marginBottom: 10 }}>
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: C.card,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: C.bd,
+              padding: 12,
+            }}
+          >
+            <M t={t("المتبقي لي")} />
+            <Text
+              style={{
+                color: G,
+                fontWeight: "800",
+                fontSize: 16,
+                marginTop: 4,
+              }}
+            >
+              {money(to)}
+            </Text>
+          </View>
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: C.card,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: C.bd,
+              padding: 12,
+            }}
+          >
+            <M t={t("المتبقي عليّ")} />
+            <Text
+              style={{
+                color: R,
+                fontWeight: "800",
+                fontSize: 16,
+                marginTop: 4,
+              }}
+            >
+              {money(by)}
+            </Text>
           </View>
         </Row>
 
@@ -1931,7 +2632,11 @@ function AppContent() {
           </Text>
           <M
             t={t("اسحب يمينًا أو يسارًا لعرض الأسبوع والشهر والسنة")}
-            s={{ marginBottom: 6 }}
+            s={{ marginBottom: 2 }}
+          />
+          <M
+            t={t("اضغط على أي عمود لعرض التفاصيل.")}
+            s={{ marginBottom: 6, fontSize: 11 }}
           />
           {chartPages.length > 0 && (
             <ChartPager
@@ -1939,6 +2644,7 @@ function AppContent() {
               width={chartWidth}
               t={t}
               currency={currency}
+              money={money}
             />
           )}
         </Panel>
@@ -2163,16 +2869,15 @@ function AppContent() {
           }
           renderItem={({ item: x }) => (
             <Card on={() => setSub({ k: "contact", id: x.c })}>
-              <Row s={{ alignItems: "flex-start" }}>
+              <Row s={{ alignItems: "center" }}>
                 <View
                   style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
+                    width: 42,
+                    height: 42,
+                    borderRadius: 21,
                     backgroundColor: C.soft,
                     alignItems: "center",
                     justifyContent: "center",
-                    marginHorizontal: 6,
                   }}
                 >
                   <Text
@@ -2181,13 +2886,64 @@ function AppContent() {
                     {String(x.name || "?").trim().charAt(0)}
                   </Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{ fontSize: 16, fontWeight: "700", color: C.tx }}
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    marginHorizontal: 10,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: dir === "rtl" ? "row-reverse" : "row",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
                   >
-                    {x.name}
-                  </Text>
-                  {!!x.ph && <M t={x.ph} />}
+                    <Text
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      style={{
+                        flexShrink: 1,
+                        maxWidth: "78%",
+                        fontSize: 16,
+                        fontWeight: "700",
+                        color: C.tx,
+                        textAlign: dir === "rtl" ? "right" : "left",
+                      }}
+                    >
+                      {x.name}
+                    </Text>
+                    {x.closed && (
+                      <View
+                        style={{
+                          backgroundColor: "#e9f7ee",
+                          borderRadius: 8,
+                          paddingHorizontal: 7,
+                          paddingVertical: 3,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: G,
+                            fontSize: 10,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {t("مسدّد")}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  {!!x.ph && (
+                    <M
+                      t={x.ph}
+                      s={{
+                        marginTop: 1,
+                        textAlign: dir === "rtl" ? "right" : "left",
+                      }}
+                    />
+                  )}
                   <M
                     t={countText(
                       lang,
@@ -2195,39 +2951,43 @@ function AppContent() {
                       "حساب واحد",
                       "{n} حسابات",
                     )}
-                  />
-                </View>
-                <View style={{ alignItems: "flex-end", marginHorizontal: 6 }}>
-                  <M t={t("الصافي")} />
-                  <Text
-                    style={{
-                      color: col(x.val),
-                      fontWeight: "700",
-                      fontSize: 18,
+                    s={{
+                      marginTop: 1,
+                      textAlign: dir === "rtl" ? "right" : "left",
                     }}
-                  >
-                    {money(x.val)}
-                  </Text>
+                  />
                 </View>
               </Row>
               <View
-                style={{ height: 1, backgroundColor: C.bd, marginVertical: 8 }}
-              />
-              <Row s={{ justifyContent: "space-between" }}>
-                <View style={{ flex: 1, alignItems: "center" }}>
-                  <M t={t("لي")} />
-                  <Text style={{ color: G, fontWeight: "700", fontSize: 14 }}>
-                    {money(x.to)}
-                  </Text>
-                </View>
-                <View style={{ width: 1, backgroundColor: C.bd }} />
-                <View style={{ flex: 1, alignItems: "center" }}>
-                  <M t={t("عليّ")} />
-                  <Text style={{ color: R, fontWeight: "700", fontSize: 14 }}>
-                    {money(-x.by)}
-                  </Text>
-                </View>
-              </Row>
+                style={{
+                  flexDirection: dir === "rtl" ? "row-reverse" : "row",
+                  gap: 8,
+                  marginTop: 12,
+                  paddingTop: 10,
+                  borderTopWidth: 1,
+                  borderColor: C.bd,
+                }}
+              >
+                <Metric
+                  t={t}
+                  label={t("لي")}
+                  value={money(x.to)}
+                  color={G}
+                />
+                <Metric
+                  t={t}
+                  label={t("عليّ")}
+                  value={money(x.by)}
+                  color={R}
+                />
+                <Metric
+                  t={t}
+                  label={t("الصافي")}
+                  value={money(x.val)}
+                  color={col(x.val)}
+                  highlight
+                />
+              </View>
             </Card>
           )}
         />
@@ -2484,7 +3244,7 @@ function AppContent() {
           <View style={{ flex: 1, alignItems: "center" }}>
             <M t={t("عليّ")} />
             <Text style={{ color: R, fontWeight: "700", fontSize: 15 }}>
-              {money(-contactSummary.by)}
+              {money(contactSummary.by)}
             </Text>
           </View>
           <View style={{ width: 1, backgroundColor: C.bd }} />
@@ -2584,6 +3344,26 @@ function AppContent() {
     commit((x) => {
       x.settings = { ...(x.settings || {}), currency: code };
     });
+  const saveCloud = (cloud) =>
+    commit((x) => {
+      x.settings = { ...(x.settings || {}), cloud };
+    });
+  const toggleExtension = (id, installed) =>
+    commit((x) => {
+      x.settings = setInstalled(x.settings, id, installed);
+    });
+  const refreshExtension = async (extension) => {
+    setExtBusy(extension.id);
+    setExtError("");
+    try {
+      const result = await fetchExtensionData(extension);
+      setExtData((current) => ({ ...current, [extension.id]: result }));
+    } catch (error) {
+      setExtError(translateError(lang, error));
+    } finally {
+      setExtBusy("");
+    }
+  };
   const refreshBackups = () =>
     listAutoBackups()
       .then(setBackups)
@@ -2696,6 +3476,24 @@ function AppContent() {
           on={toggleLanguage}
         />
       </Card>
+      <CloudCard
+        state={S}
+        settings={S.settings}
+        onSave={saveCloud}
+        t={t}
+        lang={lang}
+      />
+      <ExtensionsCard
+        catalog={extCatalog}
+        installed={installedIds(S.settings)}
+        data={extData}
+        busyId={extBusy}
+        error={extError}
+        onToggle={toggleExtension}
+        onRefresh={refreshExtension}
+        t={t}
+        lang={lang}
+      />
       <Card>
         <Text style={{ fontWeight: "700" }}>{t("سلامة البيانات")}</Text>
         <M

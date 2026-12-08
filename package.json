@@ -13,7 +13,8 @@
     "test:charts": "node scripts/test-charts.mjs",
     "test:legacy": "node scripts/test-legacy-adapter.mjs",
     "test:statement": "node scripts/test-statement.mjs",
-    "test:backup": "node scripts/test-backup.mjs"
+    "test:backup": "node scripts/test-backup.mjs",
+    "test:extensions": "node scripts/test-extensions.mjs"
   },
   "dependencies": {
     "expo": "^58.1.1",

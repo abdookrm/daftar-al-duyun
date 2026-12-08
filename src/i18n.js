@@ -316,6 +316,75 @@ const EN = {
   "مجلد التخزين المؤقت للتطبيق": "App cache folder",
   "مجلد التنزيلات في المتصفح": "Browser downloads folder",
   "localStorage غير متاح": "localStorage is not available",
+
+  // Summary infographic and interactive chart
+  "الرصيد الصافي": "Net balance",
+  "صافي كل الأرصدة الحالية": "Net of all current balances",
+  "حجم الحركة": "Movement volume",
+  "{n} عملية": "{n} transactions",
+  "الداخل والخارج من كل الديون والدفعات، بما فيها المسددة والمصفرة.":
+    "Incoming and outgoing amounts from all debts and payments, including settled and zero balances.",
+  "الداخل": "Incoming",
+  "الخارج": "Outgoing",
+  "{pct}% من الحركة": "{pct}% of movement",
+  "صافي التدفق": "Net flow",
+  "ديون: {d} · دفعات: {p} · مسددة: {s}":
+    "Debts: {d} · Payments: {p} · Settled: {s}",
+  "المتبقي لي": "Remaining owed to me",
+  "المتبقي عليّ": "Remaining I owe",
+  "داخل": "Incoming",
+  "خارج": "Outgoing",
+  "صافي الحركة": "Net movement",
+  "ديون: {d} · دفعات: {p}": "Debts: {d} · Payments: {p}",
+  "اضغط على أي عمود لعرض التفاصيل.": "Tap any bar for details.",
+  "مسدّد": "Settled",
+
+  // Cloud backup
+  "النسخ الاحتياطي السحابي": "Cloud backup",
+  "احفظ رقم واتساب ومعرف تيليجرام لاستخدام محادثتك الخاصة كنسخة احتياطية. واتساب لا يسمح بالرفع التلقائي من تطبيق شخصي، لذلك يفتح زر المشاركة محادثتك لاختيارها.":
+    "Save your WhatsApp number and Telegram username to use your private chat as a backup. WhatsApp does not allow automatic upload from a personal app, so the share button opens your chat for you to choose it.",
+  "رقم واتساب الخاص": "Your WhatsApp number",
+  "مثال: +249912345678": "Example: +249912345678",
+  "معرف تيليجرام بدون @": "Telegram username without @",
+  "مثال: username": "Example: username",
+  "توكن بوت تيليجرام": "Telegram bot token",
+  "التوكن من BotFather": "Token from BotFather",
+  "معرف محادثة تيليجرام": "Telegram chat ID",
+  "يُكتشف تلقائيًا بعد ربط المحادثة":
+    "Detected automatically after linking the chat",
+  "رقم واتساب الخاص (اختياري)": "Your WhatsApp number (optional)",
+  "معرف تيليجرام بدون @ (اختياري)": "Telegram username without @ (optional)",
+  "توكن بوت تيليجرام (اختياري)": "Telegram bot token (optional)",
+  "معرف محادثة تيليجرام (يُكتشف تلقائيًا)":
+    "Telegram chat ID (detected automatically)",
+  "لتيليجرام: أنشئ بوتًا عبر BotFather، أرسل له رسالة، ثم الصق التوكن واضغط ربط المحادثة.":
+    "For Telegram: create a bot with BotFather, send it a message, then paste the token and tap Link chat.",
+  "مشاركة نسخة": "Share a copy",
+  "ربط تيليجرام": "Link Telegram",
+  "رفع إلى تيليجرام": "Upload to Telegram",
+  "جارٍ…": "Working…",
+  "تم حفظ بيانات النسخ السحابي.": "Cloud backup details saved.",
+  "تم فتح مشاركة الملف. اختر واتساب أو تيليجرام ثم المحادثة الخاصة بك.":
+    "The share sheet is open. Choose WhatsApp or Telegram, then your private chat.",
+  "تم ربط محادثة تيليجرام: {title}": "Telegram chat linked: {title}",
+  "تم رفع النسخة الاحتياطية إلى محادثة تيليجرام.":
+    "The backup was uploaded to the Telegram chat.",
+  "تعذّر النسخ السحابي": "Cloud backup failed",
+  "يبقى توكن البوت على جهازك ويُستبعد من ملف النسخة المشترك.":
+    "The bot token stays on your device and is excluded from the shared backup file.",
+
+  // Extensions
+  "الإضافات": "Extensions",
+  "كتالوج إضافات مجانية مفتوحة المصدر لأسعار العملات والعملات المشفرة والأسهم. الإضافات بيانات فقط ولا تنفذ كودًا داخل التطبيق.":
+    "A catalog of free open-source extensions for currency, crypto, and stock prices. Extensions provide data only and do not execute code inside the app.",
+  "جارٍ تحميل كتالوج الإضافات…": "Loading the extensions catalog…",
+  "المزود: {provider}": "Provider: {provider}",
+  "إزالة": "Remove",
+  "تثبيت": "Install",
+  "تحديث": "Refresh",
+  "آخر تحديث: {time}": "Last update: {time}",
+  "يُحمّل الكتالوج من GitHub. أسعار الأسهم عبر Yahoo غير رسمية وقد تتوقف أو تُحجب على الويب.":
+    "The catalog is loaded from GitHub. Yahoo stock quotes are unofficial and may stop or be blocked on the web.",
 };
 
 export const normalizeLang = (lang) => (lang === "en" ? "en" : "ar");

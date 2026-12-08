@@ -1,0 +1,67 @@
+import {
+  backupFileName,
+  parseTelegramChat,
+  redactBackupState,
+  telegramUrl,
+} from "./cloud-core.js";
+
+const jsonBlob = (state) =>
+  new Blob([JSON.stringify(state)], { type: "application/json" });
+
+export async function shareBackupFile(
+  state,
+  { dialogTitle = "نسخة احتياطية", tag = "cloud" } = {},
+) {
+  const name = backupFileName("daftar-al-duyun");
+  const blob = jsonBlob(redactBackupState(state));
+  const file =
+    typeof File === "function"
+      ? new File([blob], name, { type: "application/json" })
+      : null;
+  if (file && navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file], title: dialogTitle });
+    return { name, uri: "" };
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+  return { name, uri: "" };
+}
+
+export async function discoverTelegramChat(token, username) {
+  const response = await fetch(
+    `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
+      JSON.stringify(["message", "channel_post"]),
+    )}`,
+  );
+  const payload = await response.json();
+  if (!response.ok || !payload.ok)
+    throw new Error(payload.description || "تعذّر الاتصال بتيليجرام");
+  return parseTelegramChat(payload, username);
+}
+
+export async function uploadTelegramBackup(
+  state,
+  { token, chatId, dialogTitle = "نسخة احتياطية دفتر الديون" } = {},
+) {
+  if (!token || !chatId) throw new Error("أدخل توكن البوت ومعرف المحادثة");
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("caption", dialogTitle);
+  form.append(
+    "document",
+    jsonBlob(redactBackupState(state)),
+    backupFileName("daftar-al-duyun"),
+  );
+  const response = await fetch(telegramUrl(token, "sendDocument"), {
+    method: "POST",
+    body: form,
+  });
+  const payload = await response.json();
+  if (!response.ok || !payload.ok)
+    throw new Error(payload.description || "تعذّر رفع النسخة إلى تيليجرام");
+  return payload.result;
+}
