@@ -1,53 +1,606 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-07",
   "extensions": [
     {
-      "id": "currency-rates",
+      "id": "currency-usd",
       "type": "currency",
+      "category": "currency",
       "version": "1.0.0",
-      "name": "Currency rates",
-      "nameAr": "أسعار العملات",
-      "description": "Daily reference rates from a free open endpoint. No key required.",
-      "descriptionAr": "أسعار مرجعية يومية من واجهة مجانية مفتوحة، دون الحاجة إلى مفتاح.",
+      "name": "US dollar rates",
+      "nameAr": "أسعار الدولار",
+      "description": "Daily reference rates for the US dollar against major and regional currencies. No key required.",
+      "descriptionAr": "أسعار مرجعية يومية للدولار الأمريكي مقابل العملات الرئيسية والإقليمية، دون الحاجة إلى مفتاح.",
       "provider": "ExchangeRate-API",
       "license": "Free / open data",
       "homepage": "https://www.exchangerate-api.com/docs/free",
       "config": {
         "base": "USD",
-        "symbols": ["SDG", "SAR", "AED", "EGP", "EUR"]
+        "symbols": [
+          "SDG",
+          "SAR",
+          "AED",
+          "EGP",
+          "EUR",
+          "GBP",
+          "TRY",
+          "QAR",
+          "KWD",
+          "JOD"
+        ]
       }
     },
     {
-      "id": "crypto-prices",
-      "type": "crypto",
+      "id": "currency-sdg",
+      "type": "currency",
+      "category": "currency",
       "version": "1.0.0",
-      "name": "Crypto prices",
-      "nameAr": "أسعار العملات المشفرة",
-      "description": "Bitcoin and Ethereum spot prices from CoinGecko's public API. No key required for light use.",
-      "descriptionAr": "أسعار بيتكوين وإيثريوم من واجهة CoinGecko العامة، دون مفتاح للاستخدام الخفيف.",
-      "provider": "CoinGecko",
-      "license": "Public API / free tier",
-      "homepage": "https://www.coingecko.com/en/api",
+      "name": "Sudanese pound rates",
+      "nameAr": "أسعار الجنيه السوداني",
+      "description": "Daily reference rates for the Sudanese pound against major currencies. No key required.",
+      "descriptionAr": "أسعار مرجعية يومية للجنيه السوداني مقابل العملات الرئيسية، دون الحاجة إلى مفتاح.",
+      "provider": "ExchangeRate-API",
+      "license": "Free / open data",
+      "homepage": "https://www.exchangerate-api.com/docs/free",
       "config": {
-        "ids": ["bitcoin", "ethereum"],
-        "labels": { "bitcoin": "BTC", "ethereum": "ETH" },
-        "vs": "usd"
+        "base": "SDG",
+        "symbols": [
+          "USD",
+          "SAR",
+          "AED",
+          "EGP",
+          "EUR",
+          "GBP",
+          "TRY",
+          "QAR",
+          "KWD",
+          "JOD"
+        ]
       }
     },
     {
-      "id": "stock-quotes",
-      "type": "stocks",
+      "id": "currency-eur",
+      "type": "currency",
+      "category": "currency",
       "version": "1.0.0",
-      "name": "Stock quotes",
-      "nameAr": "أسعار الأسهم",
-      "description": "Daily stock quotes from Yahoo Finance's public chart endpoint. Unofficial and may be rate-limited.",
-      "descriptionAr": "أسعار أسهم يومية من واجهة Yahoo Finance العامة. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "name": "Euro rates",
+      "nameAr": "أسعار اليورو",
+      "description": "Daily reference rates for the euro against major and regional currencies. No key required.",
+      "descriptionAr": "أسعار مرجعية يومية لليورو مقابل العملات الرئيسية والإقليمية، دون الحاجة إلى مفتاح.",
+      "provider": "ExchangeRate-API",
+      "license": "Free / open data",
+      "homepage": "https://www.exchangerate-api.com/docs/free",
+      "config": {
+        "base": "EUR",
+        "symbols": [
+          "USD",
+          "GBP",
+          "TRY",
+          "EGP",
+          "SAR",
+          "AED",
+          "SDG",
+          "QAR"
+        ]
+      }
+    },
+    {
+      "id": "crypto-major",
+      "type": "crypto",
+      "category": "crypto",
+      "version": "1.0.0",
+      "name": "Major cryptocurrencies",
+      "nameAr": "أكبر العملات المشفرة",
+      "description": "Spot prices and 24-hour change for the largest cryptocurrencies from CoinPaprika. No key required.",
+      "descriptionAr": "أسعار فورية وتغير 24 ساعة لأكبر العملات المشفرة من CoinPaprika، دون مفتاح.",
+      "provider": "CoinPaprika",
+      "license": "Free API / no key",
+      "homepage": "https://coinpaprika.com/api/",
+      "config": {
+        "source": "coinpaprika",
+        "symbols": [
+          "BTC",
+          "ETH",
+          "USDT",
+          "BNB",
+          "SOL",
+          "XRP",
+          "ADA",
+          "DOGE",
+          "TRX",
+          "LINK"
+        ],
+        "labels": {
+          "BTC": "BTC",
+          "ETH": "ETH",
+          "USDT": "USDT",
+          "BNB": "BNB",
+          "SOL": "SOL",
+          "XRP": "XRP",
+          "ADA": "ADA",
+          "DOGE": "DOGE",
+          "TRX": "TRX",
+          "LINK": "LINK"
+        }
+      }
+    },
+    {
+      "id": "crypto-layer1",
+      "type": "crypto",
+      "category": "crypto",
+      "version": "1.0.0",
+      "name": "Layer-1 networks",
+      "nameAr": "شبكات الطبقة الأولى",
+      "description": "Spot prices for leading smart-contract and payment networks from CoinPaprika. No key required.",
+      "descriptionAr": "أسعار فورية لأبرز شبكات العقود الذكية والمدفوعات من CoinPaprika، دون مفتاح.",
+      "provider": "CoinPaprika",
+      "license": "Free API / no key",
+      "homepage": "https://coinpaprika.com/api/",
+      "config": {
+        "source": "coinpaprika",
+        "symbols": [
+          "ETH",
+          "SOL",
+          "ADA",
+          "AVAX",
+          "DOT",
+          "NEAR",
+          "APT",
+          "SUI",
+          "XLM",
+          "ATOM"
+        ],
+        "labels": {
+          "ETH": "ETH",
+          "SOL": "SOL",
+          "ADA": "ADA",
+          "AVAX": "AVAX",
+          "DOT": "DOT",
+          "NEAR": "NEAR",
+          "APT": "APT",
+          "SUI": "SUI",
+          "XLM": "XLM",
+          "ATOM": "ATOM"
+        }
+      }
+    },
+    {
+      "id": "crypto-defi",
+      "type": "crypto",
+      "category": "crypto",
+      "version": "1.0.0",
+      "name": "DeFi tokens",
+      "nameAr": "رموز التمويل اللامركزي",
+      "description": "Spot prices for widely used decentralized-finance tokens from CoinPaprika. No key required.",
+      "descriptionAr": "أسعار فورية لرموز التمويل اللامركزي الشائعة من CoinPaprika، دون مفتاح.",
+      "provider": "CoinPaprika",
+      "license": "Free API / no key",
+      "homepage": "https://coinpaprika.com/api/",
+      "config": {
+        "source": "coinpaprika",
+        "symbols": [
+          "UNI",
+          "AAVE",
+          "LINK",
+          "MKR",
+          "CRV",
+          "LDO"
+        ],
+        "labels": {
+          "UNI": "UNI",
+          "AAVE": "AAVE",
+          "LINK": "LINK",
+          "MKR": "MKR",
+          "CRV": "CRV",
+          "LDO": "LDO"
+        }
+      }
+    },
+    {
+      "id": "crypto-meme",
+      "type": "crypto",
+      "category": "crypto",
+      "version": "1.0.0",
+      "name": "Meme coins",
+      "nameAr": "العملات الميمية",
+      "description": "Spot prices for popular community tokens from CoinPaprika. High volatility; informational only.",
+      "descriptionAr": "أسعار فورية لرموز المجتمع الشائعة من CoinPaprika. عالية التقلب وللاطلاع فقط.",
+      "provider": "CoinPaprika",
+      "license": "Free API / no key",
+      "homepage": "https://coinpaprika.com/api/",
+      "config": {
+        "source": "coinpaprika",
+        "symbols": [
+          "DOGE",
+          "SHIB",
+          "PEPE",
+          "WIF",
+          "BONK"
+        ],
+        "labels": {
+          "DOGE": "DOGE",
+          "SHIB": "SHIB",
+          "PEPE": "PEPE",
+          "WIF": "WIF",
+          "BONK": "BONK"
+        }
+      }
+    },
+    {
+      "id": "stocks-us-tech",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "US technology stocks",
+      "nameAr": "أسهم التكنولوجيا الأمريكية",
+      "description": "Daily quotes for major US technology companies from Yahoo Finance. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية لأكبر شركات التكنولوجيا الأمريكية من Yahoo Finance. غير رسمية وقد تتأثر بحدود الطلبات.",
       "provider": "Yahoo Finance",
       "license": "Public endpoint / unofficial",
       "homepage": "https://finance.yahoo.com",
       "config": {
-        "symbols": ["AAPL", "MSFT", "TSLA"]
+        "symbols": [
+          "AAPL",
+          "MSFT",
+          "NVDA",
+          "GOOGL",
+          "AMZN",
+          "META",
+          "TSLA"
+        ]
+      }
+    },
+    {
+      "id": "stocks-us-banks",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "US banks",
+      "nameAr": "البنوك الأمريكية",
+      "description": "Daily quotes for major US banks. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأكبر البنوك الأمريكية عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "JPM",
+          "BAC",
+          "GS",
+          "MS",
+          "WFC",
+          "C"
+        ]
+      }
+    },
+    {
+      "id": "stocks-etf",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "US index ETFs",
+      "nameAr": "صناديق المؤشرات الأمريكية",
+      "description": "Daily quotes for widely followed US index ETFs. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لصناديق المؤشرات الأمريكية الأكثر متابعة عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "SPY",
+          "QQQ",
+          "VOO",
+          "IWM",
+          "DIA"
+        ]
+      }
+    },
+    {
+      "id": "stocks-saudi",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "Saudi stocks",
+      "nameAr": "الأسهم السعودية",
+      "description": "Daily quotes for leading Saudi Tadawul companies. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأبرز شركات السوق السعودية تداول عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "2222.SR",
+          "1120.SR",
+          "2010.SR",
+          "7010.SR",
+          "1150.SR",
+          "1180.SR"
+        ]
+      }
+    },
+    {
+      "id": "stocks-egypt",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "Egyptian stocks",
+      "nameAr": "الأسهم المصرية",
+      "description": "Daily quotes for leading Egyptian Exchange companies. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأبرز شركات البورصة المصرية عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "COMI.CA",
+          "HRHO.CA",
+          "TMGH.CA",
+          "ETEL.CA",
+          "SWDY.CA"
+        ]
+      }
+    },
+    {
+      "id": "stocks-qatar",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "Qatari stocks",
+      "nameAr": "الأسهم القطرية",
+      "description": "Daily quotes for leading Qatar Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأبرز شركات بورصة قطر عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "QNBK.QA",
+          "IQCD.QA",
+          "ORDS.QA",
+          "CBQK.QA"
+        ]
+      }
+    },
+    {
+      "id": "stocks-india",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "Indian stocks",
+      "nameAr": "الأسهم الهندية",
+      "description": "Daily quotes for leading Indian companies. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأبرز الشركات الهندية عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "RELIANCE.NS",
+          "TCS.NS",
+          "HDFCBANK.NS",
+          "ICICIBANK.NS",
+          "ASIANPAINT.NS"
+        ]
+      }
+    },
+    {
+      "id": "commodities-metals",
+      "type": "stocks",
+      "category": "commodities",
+      "version": "1.0.0",
+      "name": "Precious and industrial metals",
+      "nameAr": "المعادن النفيسة والصناعية",
+      "description": "Futures quotes for gold, silver, copper, platinum, and palladium. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار العقود الآجلة للذهب والفضة والنحاس والبلاتين والبلاديوم عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "GC=F",
+          "SI=F",
+          "HG=F",
+          "PL=F",
+          "PA=F"
+        ]
+      }
+    },
+    {
+      "id": "commodities-energy",
+      "type": "stocks",
+      "category": "commodities",
+      "version": "1.0.0",
+      "name": "Energy commodities",
+      "nameAr": "سلع الطاقة",
+      "description": "Futures quotes for crude oil, Brent, natural gas, gasoline, and heating oil. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار العقود الآجلة للنفط الخام وبرنت والغاز الطبيعي والبنزين وزيت التدفئة عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "CL=F",
+          "BZ=F",
+          "NG=F",
+          "RB=F",
+          "HO=F"
+        ]
+      }
+    },
+    {
+      "id": "indices-global",
+      "type": "stocks",
+      "category": "indices",
+      "version": "1.0.0",
+      "name": "Global market indices",
+      "nameAr": "مؤشرات الأسواق العالمية",
+      "description": "Daily levels for major global indices. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "مستويات يومية لأهم المؤشرات العالمية عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "^GSPC",
+          "^DJI",
+          "^IXIC",
+          "^FTSE",
+          "^GDAXI",
+          "^N225",
+          "^HSI"
+        ]
+      }
+    },
+    {
+      "id": "indices-arab",
+      "type": "stocks",
+      "category": "indices",
+      "version": "1.0.0",
+      "name": "Arab market indices",
+      "nameAr": "مؤشرات الأسواق العربية",
+      "description": "Daily levels for leading Arab market indices. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "مستويات يومية لأهم مؤشرات الأسواق العربية عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "^TASI.SR",
+          "^EGX30.CA"
+        ]
+      }
+    },
+    {
+      "id": "commodities-agriculture",
+      "type": "stocks",
+      "category": "commodities",
+      "version": "1.0.0",
+      "name": "Agricultural commodities",
+      "nameAr": "السلع الزراعية",
+      "description": "Futures quotes for corn, wheat, soybeans, coffee, sugar, and cotton. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار العقود الآجلة للذرة والقمح وفول الصويا والقهوة والسكر والقطن عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "ZC=F",
+          "ZW=F",
+          "ZS=F",
+          "KC=F",
+          "SB=F",
+          "CT=F"
+        ]
+      }
+    },
+    {
+      "id": "stocks-china",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "Chinese stocks",
+      "nameAr": "الأسهم الصينية",
+      "description": "Daily quotes for major Chinese companies listed in the US. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأبرز الشركات الصينية المدرجة في الولايات المتحدة عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "BABA",
+          "PDD",
+          "JD",
+          "NIO",
+          "TSM"
+        ]
+      }
+    },
+    {
+      "id": "stocks-turkey",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "Turkish stocks",
+      "nameAr": "الأسهم التركية",
+      "description": "Daily quotes for leading Borsa Istanbul companies. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأبرز شركات بورصة إسطنبول عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "THYAO.IS",
+          "ASELS.IS",
+          "KCHOL.IS",
+          "BIMAS.IS",
+          "EREGL.IS"
+        ]
+      }
+    },
+    {
+      "id": "stocks-uk",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "UK stocks",
+      "nameAr": "الأسهم البريطانية",
+      "description": "Daily quotes for leading London Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأبرز شركات بورصة لندن عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "HSBA.L",
+          "BP.L",
+          "SHEL.L",
+          "AZN.L",
+          "ULVR.L"
+        ]
+      }
+    },
+    {
+      "id": "stocks-japan",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "Japanese stocks",
+      "nameAr": "الأسهم اليابانية",
+      "description": "Daily quotes for leading Tokyo Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأبرز شركات بورصة طوكيو عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "7203.T",
+          "6758.T",
+          "9984.T",
+          "8306.T",
+          "6861.T"
+        ]
+      }
+    },
+    {
+      "id": "stocks-germany",
+      "type": "stocks",
+      "category": "stocks",
+      "version": "1.0.0",
+      "name": "German stocks",
+      "nameAr": "الأسهم الألمانية",
+      "description": "Daily quotes for leading Frankfurt Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
+      "descriptionAr": "أسعار يومية لأبرز شركات بورصة فرانكفورت عبر واجهة Yahoo Finance غير الرسمية.",
+      "provider": "Yahoo Finance",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://finance.yahoo.com",
+      "config": {
+        "symbols": [
+          "SAP.DE",
+          "SIE.DE",
+          "ALV.DE",
+          "DTE.DE",
+          "BAS.DE"
+        ]
       }
     }
   ]

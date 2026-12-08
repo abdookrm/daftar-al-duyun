@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Linking } from "react-native";
 import { Btn, Card, In, M, Row } from "./components";
 import { C, G, Text } from "./theme";
 import {
   shareBackupFile,
   uploadTelegramBackup,
   discoverTelegramChat,
+  validateTelegramToken,
 } from "../cloud";
 import { translateError } from "../i18n";
 
@@ -15,6 +16,10 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
   const [telegram, setTelegram] = useState(String(cloud.telegram || ""));
   const [token, setToken] = useState(String(cloud.telegramToken || ""));
   const [chatId, setChatId] = useState(String(cloud.telegramChatId || ""));
+  const [chatTitle, setChatTitle] = useState(
+    String(cloud.telegramChatTitle || ""),
+  );
+  const [botName, setBotName] = useState("");
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const values = () => ({
@@ -22,10 +27,18 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
     telegram: telegram.trim().replace(/^@+/, ""),
     telegramToken: token.trim(),
     telegramChatId: chatId.trim(),
+    telegramChatTitle: chatTitle.trim(),
   });
   const save = () => {
     onSave(values());
     setStatus(t("تم حفظ بيانات النسخ السحابي."));
+  };
+  const openBotFather = async () => {
+    try {
+      await Linking.openURL("https://t.me/BotFather");
+    } catch (error) {
+      Alert.alert(t("تعذّر فتح تيليجرام"), translateError(lang, error));
+    }
   };
   const run = async (kind) => {
     setBusy(kind);
@@ -41,25 +54,52 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
             "تم فتح مشاركة الملف. اختر واتساب أو تيليجرام ثم المحادثة الخاصة بك.",
           ),
         );
+      } else if (kind === "test") {
+        const bot = await validateTelegramToken(token);
+        setBotName(bot.username ? `@${bot.username}` : bot.name);
+        setStatus(
+          t("تم التحقق من البوت: {name}", {
+            name: bot.username ? `@${bot.username}` : bot.name,
+          }),
+        );
       } else if (kind === "link") {
+        const bot = await validateTelegramToken(token);
+        setBotName(bot.username ? `@${bot.username}` : bot.name);
         const chat = await discoverTelegramChat(token, telegram);
         setChatId(chat.chatId);
-        onSave({ ...values(), telegramChatId: chat.chatId });
+        setChatTitle(chat.title);
+        onSave({
+          ...values(),
+          telegramChatId: chat.chatId,
+          telegramChatTitle: chat.title,
+        });
         setStatus(t("تم ربط محادثة تيليجرام: {title}", { title: chat.title }));
       } else if (kind === "upload") {
         let id = chatId.trim();
+        let title = chatTitle;
         if (!id) {
           const chat = await discoverTelegramChat(token, telegram);
           id = chat.chatId;
+          title = chat.title;
           setChatId(id);
+          setChatTitle(title);
         }
         await uploadTelegramBackup(state, {
           token,
           chatId: id,
           dialogTitle: t("نسخة احتياطية دفتر الديون"),
         });
-        onSave({ ...values(), telegramChatId: id });
+        onSave({
+          ...values(),
+          telegramChatId: id,
+          telegramChatTitle: title,
+        });
         setStatus(t("تم رفع النسخة الاحتياطية إلى محادثة تيليجرام."));
+      } else if (kind === "unlink") {
+        setChatId("");
+        setChatTitle("");
+        onSave({ ...values(), telegramChatId: "", telegramChatTitle: "" });
+        setStatus(t("تم إلغاء ربط المحادثة. يمكنك ربط محادثة أخرى."));
       }
     } catch (error) {
       Alert.alert(t("تعذّر النسخ السحابي"), translateError(lang, error));
@@ -78,18 +118,23 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
         )}
         s={{ marginVertical: 6 }}
       />
-      <M t={t("رقم واتساب الخاص")} s={{ marginTop: 6 }} />
+
+      <M t={t("رقم واتساب الخاص (اختياري)")} s={{ marginTop: 6 }} />
       <In
         placeholder={t("مثال: +249912345678")}
-        keyboardType="phone-pad"
         value={whatsapp}
         onChangeText={setWhatsapp}
+        keyboardType="phone-pad"
       />
-      <M t={t("معرف تيليجرام بدون @")} s={{ marginTop: 6 }} />
-      <In
-        placeholder={t("مثال: username")}
-        value={telegram}
-        onChangeText={setTelegram}
+      <M
+        t={t("تيليجرام: 1) أنشئ بوتًا من BotFather ثم انسخ التوكن.")}
+        s={{ marginTop: 4, fontWeight: "700", color: C.tx }}
+      />
+      <Btn
+        t={t("فتح BotFather")}
+        c={C.mut}
+        on={openBotFather}
+        s={{ marginVertical: 6 }}
       />
       <M t={t("توكن بوت تيليجرام")} s={{ marginTop: 6 }} />
       <In
@@ -98,21 +143,53 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
         onChangeText={setToken}
         secureTextEntry
       />
+      <Row s={{ gap: 8, marginTop: 8 }}>
+        <Btn
+          t={busy === "test" ? t("جارٍ…") : t("اختبار التوكن")}
+          c={C.pri}
+          on={() => run("test")}
+          s={{ flex: 1 }}
+        />
+        <Btn
+          t={busy === "link" ? t("جارٍ…") : t("ربط المحادثة")}
+          c={G}
+          on={() => run("link")}
+          s={{ flex: 1 }}
+        />
+      </Row>
+      {!!botName && (
+        <M t={t("البوت: {name}", { name: botName })} s={{ marginTop: 6 }} />
+      )}
+
+      <M
+        t={t(
+          "2) أرسل /start إلى البوت من حسابك، ثم اضغط ربط المحادثة. يمكنك ترك معرف تيليجرام فارغًا لاختيار أحدث محادثة خاصة.",
+        )}
+        s={{ marginTop: 10, color: C.mut, fontSize: 11 }}
+      />
+      <M t={t("معرف تيليجرام بدون @ (اختياري)")} s={{ marginTop: 6 }} />
+      <In
+        placeholder={t("مثال: username")}
+        value={telegram}
+        onChangeText={setTelegram}
+      />
       <M t={t("معرف محادثة تيليجرام")} s={{ marginTop: 6 }} />
       <In
         placeholder={t("يُكتشف تلقائيًا بعد ربط المحادثة")}
         value={chatId}
         onChangeText={setChatId}
       />
-      <M
-        t={t(
-          "لتيليجرام: أنشئ بوتًا عبر BotFather، أرسل له رسالة، ثم الصق التوكن واضغط ربط المحادثة.",
-        )}
-        s={{ fontSize: 11, marginBottom: 6 }}
-      />
+      {!!chatId && (
+        <M
+          t={t("محادثة مرتبطة: {title}", {
+            title: chatTitle || chatId,
+          })}
+          s={{ marginTop: 4, color: G, fontWeight: "700", fontSize: 11 }}
+        />
+      )}
       <M
         t={t("يبقى توكن البوت على جهازك ويُستبعد من ملف النسخة المشترك.")}
-        s={{ fontSize: 10, marginBottom: 8, color: C.mut }}
+        s={{ fontSize: 10, marginTop: 6, marginBottom: 8, color: C.mut }}
       />
       <Row s={{ gap: 8 }}>
         <Btn t={t("حفظ")} on={save} s={{ flex: 1 }} />
@@ -125,17 +202,19 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
       </Row>
       <Row s={{ gap: 8, marginTop: 8 }}>
         <Btn
-          t={busy === "link" ? t("جارٍ…") : t("ربط تيليجرام")}
-          c={C.pri}
-          on={() => run("link")}
-          s={{ flex: 1 }}
-        />
-        <Btn
           t={busy === "upload" ? t("جارٍ…") : t("رفع إلى تيليجرام")}
           c={G}
           on={() => run("upload")}
           s={{ flex: 1 }}
         />
+        {!!chatId && (
+          <Btn
+            t={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
+            c={C.mut}
+            on={() => run("unlink")}
+            s={{ flex: 1 }}
+          />
+        )}
       </Row>
       {!!status && (
         <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />
@@ -143,4 +222,3 @@ export const CloudCard = ({ state, settings, onSave, t, lang }) => {
     </Card>
   );
 };
-

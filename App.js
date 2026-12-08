@@ -72,6 +72,7 @@ import {
 import { ChartPager } from "./src/ui/Charts";
 import { CloudCard } from "./src/ui/CloudCard";
 import { ExtensionsCard } from "./src/ui/ExtensionsCard";
+import { ExtensionQuotes } from "./src/ui/ExtensionQuotes";
 import { TxModal, ContactModal, DebtModal } from "./src/ui/Modals";
 
 function AppContent() {
@@ -275,7 +276,7 @@ function AppContent() {
     if (S) syncDue(S);
   }, [dueSignature, lang]);
   useEffect(() => {
-    if (tab !== "set" || extCatalog) return undefined;
+    if (extCatalog) return undefined;
     let alive = true;
     fetchExtensionCatalog()
       .then((list) => alive && setExtCatalog(list || DEFAULT_CATALOG))
@@ -283,11 +284,36 @@ function AppContent() {
     return () => {
       alive = false;
     };
-  }, [tab, extCatalog]);
+  }, [extCatalog]);
   const bal = (d) => (Number(d.ao) || 0) + (PB[d.id] || 0),
     sg = (d) => (d.debtor ? 1 : -1) * bal(d),
     cn = (d) => String(CM[d.c]?.n || "");
   const allDebts = S ? S.debts : [];
+  const selectedExtensionIds = installedIds(S?.settings);
+  const extensionKey = selectedExtensionIds.join(",");
+  const selectedExtensions = useMemo(() => {
+    const ids = new Set(selectedExtensionIds);
+    return (extCatalog || DEFAULT_CATALOG).filter((item) => ids.has(item.id));
+  }, [extensionKey, extCatalog]);
+  useEffect(() => {
+    if (!S || !selectedExtensions.length) return undefined;
+    let alive = true;
+    setExtError("");
+    Promise.allSettled(
+      selectedExtensions.map(async (extension) => {
+        try {
+          const result = await fetchExtensionData(extension);
+          if (alive)
+            setExtData((current) => ({ ...current, [extension.id]: result }));
+        } catch (error) {
+          if (alive) setExtError(translateError(lang, error));
+        }
+      }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [extensionKey, extCatalog]);
   const accountCounts = useMemo(() => {
     const relevant = allDebts.filter(
       (debt) => dt === "ind" || debt.debtor === (dt === "to" ? 1 : 0),
@@ -982,6 +1008,16 @@ function AppContent() {
             ))}
           </Panel>
         )}
+
+        <ExtensionQuotes
+          extensions={selectedExtensions}
+          data={extData}
+          busyId={extBusy === "all" ? "all" : ""}
+          error={extError}
+          onRefresh={refreshSelectedExtensions}
+          t={t}
+          lang={lang}
+        />
 
         <Panel s={{ marginTop: 12, padding: 10 }}>
           <Text style={{ fontWeight: "700", color: C.tx }}>
@@ -1709,6 +1745,22 @@ function AppContent() {
     commit((x) => {
       x.settings = setInstalled(x.settings, id, installed);
     });
+  async function refreshSelectedExtensions() {
+    if (!selectedExtensions.length) return;
+    setExtBusy("all");
+    setExtError("");
+    await Promise.allSettled(
+      selectedExtensions.map(async (extension) => {
+        try {
+          const result = await fetchExtensionData(extension);
+          setExtData((current) => ({ ...current, [extension.id]: result }));
+        } catch (error) {
+          setExtError(translateError(lang, error));
+        }
+      }),
+    );
+    setExtBusy("");
+  }
   const refreshExtension = async (extension) => {
     setExtBusy(extension.id);
     setExtError("");

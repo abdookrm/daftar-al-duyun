@@ -2,13 +2,19 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_CATALOG,
   normalizeCatalog,
+  parseCoinPaprikaPrices,
   parseCryptoPrices,
   parseCurrencyRates,
   parseStockQuote,
   setInstalled,
   installedIds,
 } from "../src/extensions-core.js";
-import { parseTelegramChat, redactBackupState } from "../src/cloud-core.js";
+import {
+  parseTelegramChat,
+  parseTelegramMe,
+  redactBackupState,
+  telegramErrorText,
+} from "../src/cloud-core.js";
 
 const currency = parseCurrencyRates(
   { rates: { SDG: 600.5, EUR: 0.92 } },
@@ -28,6 +34,25 @@ const crypto = parseCryptoPrices(
 assert.equal(crypto[0].label, "BTC");
 assert.equal(crypto[0].change, 1.5);
 assert.equal(crypto[1].label, "ETHEREUM");
+
+const paprika = parseCoinPaprikaPrices(
+  [
+    {
+      symbol: "ETH",
+      name: "Ethereum",
+      quotes: { USD: { price: 3000, percent_change_24h: 1.2 } },
+    },
+    {
+      symbol: "SOL",
+      name: "Solana",
+      quotes: { USD: { price: 150, percent_change_24h: -2 } },
+    },
+  ],
+  { config: { symbols: ["ETH", "SOL"], labels: { ETH: "ETH" } } },
+);
+assert.equal(paprika.length, 2);
+assert.equal(paprika[0].name, "Ethereum");
+assert.equal(paprika[1].label, "SOL");
 
 const stock = parseStockQuote(
   {
@@ -57,8 +82,11 @@ const catalog = normalizeCatalog({
     { id: "unknown-type", type: "unknown" },
   ],
 });
-assert.equal(catalog.length, 3);
-assert.ok(catalog.every((item) => item.id && item.type));
+assert.equal(catalog.length, DEFAULT_CATALOG.length);
+assert.ok(catalog.every((item) => item.id && item.type && item.category));
+assert.equal(new Set(catalog.map((item) => item.id)).size, catalog.length);
+assert.ok(catalog.some((item) => item.category === "commodities"));
+assert.ok(catalog.some((item) => item.category === "indices"));
 
 const settings = setInstalled({ currency: "SDG" }, "currency-rates", true);
 assert.deepEqual(installedIds(settings), ["currency-rates"]);
@@ -86,6 +114,53 @@ assert.throws(
   () => parseTelegramChat({ ok: true, result: [] }, "abdookrm"),
   /لم يتم العثور/,
 );
+const latestChat = parseTelegramChat(
+  {
+    ok: true,
+    result: [
+      {
+        message: {
+          chat: { id: 7, type: "group", title: "Group" },
+          from: { first_name: "Group" },
+        },
+      },
+      {
+        message: {
+          chat: { id: 9, type: "private" },
+          from: { first_name: "Latest" },
+        },
+      },
+    ],
+  },
+  "",
+);
+assert.equal(latestChat.chatId, "9");
+assert.throws(
+  () =>
+    parseTelegramChat(
+      {
+        ok: true,
+        result: [
+          {
+            message: {
+              chat: { id: 7, type: "group", title: "Group" },
+              from: { first_name: "Group" },
+            },
+          },
+        ],
+      },
+      "",
+    ),
+  /لم يتم العثور/,
+);
+const bot = parseTelegramMe({
+  ok: true,
+  result: { id: 123, is_bot: true, first_name: "Ledger", username: "ledger_bot" },
+});
+assert.equal(bot.username, "ledger_bot");
+assert.equal(bot.name, "Ledger");
+assert.match(telegramErrorText(401, {}), /غير صالح/);
+assert.match(telegramErrorText(429, {}), /كثيرة/);
 
 const original = {
   settings: {
@@ -101,4 +176,4 @@ assert.equal(redacted.settings.lang, "ar");
 assert.equal(original.settings.cloud.telegramToken, "secret");
 
 console.log("ok - extension parsers, catalog validation, install state, Telegram chat discovery, and backup redaction");
-console.log("9/9 passed");
+console.log("13/13 passed");

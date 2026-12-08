@@ -1,6 +1,7 @@
 import {
   DEFAULT_CATALOG,
   normalizeCatalog,
+  parseCoinPaprikaPrices,
   parseCryptoPrices,
   parseCurrencyRates,
   parseStockQuote,
@@ -9,7 +10,9 @@ import {
 export const CATALOG_URL =
   "https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/main/extensions/catalog.json";
 
-const fetchJson = async (url, timeout = 12000) => {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const fetchJson = async (url, timeout = 12000, attempt = 0) => {
   const controller =
     typeof AbortController === "function" ? new AbortController() : null;
   const timer = controller
@@ -20,6 +23,10 @@ const fetchJson = async (url, timeout = 12000) => {
       headers: { Accept: "application/json" },
       signal: controller?.signal,
     });
+    if (response.status === 429 && attempt < 1) {
+      await sleep(3000);
+      return fetchJson(url, timeout, attempt + 1);
+    }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json();
   } finally {
@@ -27,10 +34,41 @@ const fetchJson = async (url, timeout = 12000) => {
   }
 };
 
+let cryptoQueue = Promise.resolve();
+const fetchCryptoJson = (url) => {
+  const request = cryptoQueue.then(() => fetchJson(url));
+  cryptoQueue = request
+    .catch(() => {})
+    .then(() => sleep(1200));
+  return request;
+};
+
+let stockQueue = Promise.resolve();
+const fetchStockJson = (url) => {
+  const request = stockQueue.then(() => fetchJson(url));
+  stockQueue = request
+    .catch(() => {})
+    .then(() => sleep(150));
+  return request;
+};
+
+let paprikaCache = { at: 0, payload: null };
+const fetchPaprika = async () => {
+  if (paprikaCache.payload && Date.now() - paprikaCache.at < 60000)
+    return paprikaCache.payload;
+  const payload = await fetchJson(
+    "https://api.coinpaprika.com/v1/tickers?quotes=USD",
+  );
+  paprikaCache = { at: Date.now(), payload };
+  return payload;
+};
+
 export async function fetchExtensionCatalog() {
   try {
-    const catalog = normalizeCatalog(await fetchJson(CATALOG_URL));
-    return catalog.length ? catalog : DEFAULT_CATALOG;
+    const remote = normalizeCatalog(await fetchJson(CATALOG_URL));
+    if (!remote.length) return DEFAULT_CATALOG;
+    const ids = new Set(remote.map((item) => item.id));
+    return [...remote, ...DEFAULT_CATALOG.filter((item) => !ids.has(item.id))];
   } catch (error) {
     return DEFAULT_CATALOG;
   }
@@ -50,9 +88,17 @@ export async function fetchExtensionData(extension) {
     };
   }
   if (extension.type === "crypto") {
+    if (extension.config?.source === "coinpaprika") {
+      const payload = await fetchPaprika();
+      return {
+        fetchedAt,
+        source: extension.provider,
+        items: parseCoinPaprikaPrices(payload, extension),
+      };
+    }
     const ids = (extension.config?.ids || []).map(String).join(",");
     const vs = String(extension.config?.vs || "usd").toLowerCase();
-    const payload = await fetchJson(
+    const payload = await fetchCryptoJson(
       `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(
         ids,
       )}&vs_currencies=${encodeURIComponent(vs)}&include_24hr_change=true`,
@@ -69,18 +115,24 @@ export async function fetchExtensionData(extension) {
       : [];
     const items = await Promise.all(
       symbols.map(async (symbol) => {
-        const payload = await fetchJson(
-          `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
-            symbol,
-          )}?range=1d&interval=1d`,
-        );
-        return parseStockQuote(payload, symbol);
+        try {
+          const payload = await fetchStockJson(
+            `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+              symbol,
+            )}?range=1d&interval=1d`,
+          );
+          return parseStockQuote(payload, symbol);
+        } catch (error) {
+          return null;
+        }
       }),
     );
+    const available = items.filter(Boolean);
+    if (!available.length) throw new Error("تعذّر تحميل أسعار هذه الإضافة");
     return {
       fetchedAt,
       source: extension.provider,
-      items: items.filter(Boolean),
+      items: available,
     };
   }
   throw new Error("نوع الإضافة غير مدعوم");

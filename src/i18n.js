@@ -341,6 +341,7 @@ const EN = {
 
   // Cloud backup
   "النسخ الاحتياطي السحابي": "Cloud backup",
+  "نسخة احتياطية دفتر الديون": "Debt ledger backup",
   "احفظ رقم واتساب ومعرف تيليجرام لاستخدام محادثتك الخاصة كنسخة احتياطية. واتساب لا يسمح بالرفع التلقائي من تطبيق شخصي، لذلك يفتح زر المشاركة محادثتك لاختيارها.":
     "Save your WhatsApp number and Telegram username to use your private chat as a backup. WhatsApp does not allow automatic upload from a personal app, so the share button opens your chat for you to choose it.",
   "رقم واتساب الخاص": "Your WhatsApp number",
@@ -385,6 +386,53 @@ const EN = {
   "آخر تحديث: {time}": "Last update: {time}",
   "يُحمّل الكتالوج من GitHub. أسعار الأسهم عبر Yahoo غير رسمية وقد تتوقف أو تُحجب على الويب.":
     "The catalog is loaded from GitHub. Yahoo stock quotes are unofficial and may stop or be blocked on the web.",
+
+  // Extension selection and Telegram setup
+  "مؤشرات الإضافات": "Extension indicators",
+  "إضافات اخترتها من الإعدادات. اضغط تحديث لجلب أحدث الأسعار.":
+    "Extensions you selected in Settings. Tap Refresh to fetch the latest quotes.",
+  "لم يتم تحديث هذه الإضافة بعد.": "This extension has not been refreshed yet.",
+  "لا توجد بيانات متاحة لهذه الإضافة الآن.":
+    "No data is available for this extension right now.",
+  "المعروض: {n} من {total}": "Shown: {n} of {total}",
+  "اختر الإضافات التي تريد عرضها في الملخص، ويمكنك إخفاؤها في أي وقت. الإضافات بيانات فقط ولا تنفذ كودًا داخل التطبيق.":
+    "Choose the extensions you want to show in the summary, and hide them at any time. Extensions provide data only and do not execute code inside the app.",
+  "عملات": "Currencies",
+  "مشفرة": "Crypto",
+  "أسهم": "Stocks",
+  "سلع": "Commodities",
+  "مؤشرات": "Indices",
+  "عرض في الملخص": "Show in summary",
+  "إخفاء من الملخص": "Hide from summary",
+  "لا توجد إضافات في هذا التصنيف.": "No extensions in this category.",
+  "يُحمّل الكتالوج من GitHub. أسعار الأسهم والسلع والمؤشرات عبر Yahoo غير رسمية وقد تتوقف أو تُحجب على الويب.":
+    "The catalog is loaded from GitHub. Yahoo stock, commodity, and index quotes are unofficial and may stop or be blocked on the web.",
+  "تيليجرام: 1) أنشئ بوتًا من BotFather ثم انسخ التوكن.":
+    "Telegram: 1) Create a bot with BotFather, then copy the token.",
+  "فتح BotFather": "Open BotFather",
+  "اختبار التوكن": "Test token",
+  "ربط المحادثة": "Link chat",
+  "البوت: {name}": "Bot: {name}",
+  "2) أرسل /start إلى البوت من حسابك، ثم اضغط ربط المحادثة. يمكنك ترك معرف تيليجرام فارغًا لاختيار أحدث محادثة خاصة.":
+    "2) Send /start to the bot from your account, then tap Link chat. You can leave the Telegram username empty to use the latest private chat.",
+  "محادثة مرتبطة: {title}": "Linked chat: {title}",
+  "إلغاء الربط": "Unlink",
+  "تم إلغاء ربط المحادثة. يمكنك ربط محادثة أخرى.":
+    "The chat was unlinked. You can link another chat.",
+  "تعذّر فتح تيليجرام": "Could not open Telegram",
+  "تم التحقق من البوت: {name}": "Bot verified: {name}",
+  "توكن البوت غير صالح. انسخ التوكن كاملًا من BotFather.":
+    "The bot token is invalid. Copy the full token from BotFather.",
+  "طلبات تيليجرام كثيرة الآن. انتظر قليلًا ثم أعد المحاولة.":
+    "Too many Telegram requests right now. Wait a moment and try again.",
+  "تعذّر الاتصال بتيليجرام. تحقق من الاتصال بالإنترنت.":
+    "Could not reach Telegram. Check your internet connection.",
+  "لم يتم العثور على محادثة بهذا المعرف. أرسل رسالة إلى البوت أولًا ثم أعد المحاولة.":
+    "No chat was found for this username. Send a message to the bot first, then try again.",
+  "لم يتم العثور على محادثة. أرسل /start إلى البوت أولًا ثم أعد المحاولة.":
+    "No chat was found. Send /start to the bot first, then try again.",
+  "أدخل توكن البوت أولًا": "Enter the bot token first",
+  "تعذّر تحميل أسعار هذه الإضافة": "Could not load quotes for this extension",
 };
 
 export const normalizeLang = (lang) => (lang === "en" ? "en" : "ar");

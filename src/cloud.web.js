@@ -1,7 +1,9 @@
 import {
   backupFileName,
   parseTelegramChat,
+  parseTelegramMe,
   redactBackupState,
+  telegramErrorText,
   telegramUrl,
 } from "./cloud-core.js";
 
@@ -31,6 +33,15 @@ export async function shareBackupFile(
   return { name, uri: "" };
 }
 
+export async function validateTelegramToken(token) {
+  if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
+  const response = await fetch(telegramUrl(token, "getMe"));
+  const payload = await response.json();
+  if (!response.ok || !payload.ok)
+    throw new Error(telegramErrorText(response.status, payload));
+  return parseTelegramMe(payload);
+}
+
 export async function discoverTelegramChat(token, username) {
   const response = await fetch(
     `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
@@ -39,7 +50,7 @@ export async function discoverTelegramChat(token, username) {
   );
   const payload = await response.json();
   if (!response.ok || !payload.ok)
-    throw new Error(payload.description || "تعذّر الاتصال بتيليجرام");
+    throw new Error(telegramErrorText(response.status, payload));
   return parseTelegramChat(payload, username);
 }
 
@@ -62,6 +73,6 @@ export async function uploadTelegramBackup(
   });
   const payload = await response.json();
   if (!response.ok || !payload.ok)
-    throw new Error(payload.description || "تعذّر رفع النسخة إلى تيليجرام");
+    throw new Error(telegramErrorText(response.status, payload));
   return payload.result;
 }
