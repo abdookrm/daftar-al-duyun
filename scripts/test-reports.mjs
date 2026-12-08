@@ -3,6 +3,7 @@ import {
   buildMonthlyReport,
   buildMonthlyReportCsv,
   buildMonthlyReportHtml,
+  buildPeriodReport,
   monthKeyOf,
   monthBounds,
   shiftMonthKey,
@@ -132,6 +133,54 @@ test("monthly report excludes unknown payment debts", () => {
   );
   assert.equal(report.payments.total, 300);
   assert.equal(report.payments.count, 2);
+});
+
+test("period report supports day, week, month, and year", () => {
+  const day = buildPeriodReport(state, {
+    period: "day",
+    anchor: "2026-12-07",
+    lang: "ar",
+    today: "2026-12-08",
+  });
+  assert.equal(day.start, "2026-12-07");
+  assert.equal(day.end, "2026-12-07");
+  assert.equal(day.newDebts.total, 300);
+  assert.equal(day.payments.total, 0);
+
+  const week = buildPeriodReport(state, {
+    period: "week",
+    anchor: "2026-12-07",
+    lang: "ar",
+    today: "2026-12-08",
+  });
+  assert.equal(week.start, "2026-12-01");
+  assert.equal(week.end, "2026-12-07");
+  assert.equal(week.newDebts.total, 1300);
+  assert.equal(week.payments.total, 300);
+
+  const year = buildPeriodReport(state, {
+    period: "year",
+    anchor: "2026-12-07",
+    lang: "ar",
+    today: "2026-12-08",
+  });
+  assert.equal(year.start, "2026-01-01");
+  assert.equal(year.end, "2026-12-08");
+  assert.equal(year.newDebts.total, 1800);
+  assert.equal(year.payments.total, 300);
+});
+
+test("period report respects the top customer limit and title", () => {
+  const report = buildPeriodReport(state, {
+    period: "week",
+    anchor: "2026-12-07",
+    lang: "ar",
+    topLimit: 1,
+    today: "2026-12-08",
+  });
+  assert.equal(report.topCustomers.length, 1);
+  const csv = buildMonthlyReportCsv(report, { lang: "ar" });
+  assert.match(csv, /تقرير أسبوعي/);
 });
 
 test("CSV and HTML include the summary and escape cells", () => {

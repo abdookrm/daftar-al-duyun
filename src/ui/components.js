@@ -22,10 +22,17 @@ import {
   nativeRTL,
 } from "./theme";
 
+const glassStyle = () =>
+  C.glass && Platform.OS === "web"
+    ? { backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)" }
+    : null;
+
 export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
   const { width } = useWindowDimensions();
   const wide = width >= 720;
-  const background = c === C.mut ? C.mutBtn : c;
+  const muted = c === C.mut;
+  const background = muted ? C.mutBtn : c;
+  const foreground = muted || c === C.pri ? C.onPri : "#fff";
   return (
     <T
       onPress={disabled ? undefined : on}
@@ -37,16 +44,17 @@ export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
           paddingVertical: 10,
           paddingHorizontal: 14,
           minHeight: 40,
-          borderRadius: 12,
+          borderRadius: C.radiusSm,
           alignItems: "center",
           justifyContent: "center",
         },
+        glassStyle(),
         disabled ? { opacity: 0.55 } : null,
         wide ? { minWidth: 180, maxWidth: 520, alignSelf: "center" } : null,
         s,
       ]}
     >
-      <Text style={{ color: "#fff", fontWeight: "700" }}>{t}</Text>
+      <Text style={{ color: foreground, fontWeight: "700" }}>{t}</Text>
     </T>
   );
 };
@@ -61,10 +69,11 @@ export const Card = ({ children, on, onLongPress, delayLongPress = 450, s }) => 
         backgroundColor: C.card,
         borderColor: C.bd,
         borderWidth: 1,
-        borderRadius: 14,
+        borderRadius: C.radius,
         padding: 14,
         marginBottom: 10,
       },
+      glassStyle(),
       s,
     ]}
   >
@@ -78,10 +87,11 @@ export const Panel = ({ children, s }) => (
         backgroundColor: C.card,
         borderColor: C.bd,
         borderWidth: 1,
-        borderRadius: 14,
+        borderRadius: C.radius,
         padding: 14,
         marginBottom: 10,
       },
+      glassStyle(),
       s,
     ]}
   >
@@ -118,7 +128,7 @@ export const In = ({ style, ...p }) => {
         {
           borderWidth: 1,
           borderColor: C.bd,
-          borderRadius: 10,
+          borderRadius: C.radiusSm,
           padding: 10,
           marginVertical: 6,
           textAlign: dir === "rtl" ? "right" : "left",
@@ -250,14 +260,17 @@ export const Sheet = ({ children, footer, onClose, scrollRef }) => {
         }}
       >
         <View
-          style={{
-            maxHeight,
-            marginBottom: keyboardOffset,
-            backgroundColor: C.card,
-            borderTopLeftRadius: 18,
-            borderTopRightRadius: 18,
-            overflow: "hidden",
-          }}
+          style={[
+            {
+              maxHeight,
+              marginBottom: keyboardOffset,
+              backgroundColor: C.card,
+              borderTopLeftRadius: C.radiusLg,
+              borderTopRightRadius: C.radiusLg,
+              overflow: "hidden",
+            },
+            glassStyle(),
+          ]}
         >
           <ScrollView
             ref={scrollRef}
@@ -356,13 +369,14 @@ export const Dropdown = ({
             minHeight: 40,
             paddingVertical: 9,
             paddingHorizontal: 12,
-            borderRadius: 12,
+            borderRadius: C.radiusSm,
             borderWidth: 1,
             borderColor: C.bd,
             backgroundColor: C.card,
             alignItems: "center",
             justifyContent: "center",
           },
+          glassStyle(),
           s,
         ]}
       >
@@ -388,30 +402,33 @@ export const Dropdown = ({
               right: 0,
               bottom: 0,
               left: 0,
-              backgroundColor: "#0003",
+              backgroundColor: C.overlay,
             }}
           />
           {anchor && (
             <View
-              style={{
-                position: "absolute",
-                top: Math.min(
-                  anchor.y + 4,
-                  Math.max(8, Dimensions.get("window").height - 320),
-                ),
-                left,
-                width: menuWidth,
-                backgroundColor: C.card,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: C.bd,
-                paddingVertical: 6,
-                shadowColor: "#000",
-                shadowOpacity: 0.18,
-                shadowRadius: 12,
-                shadowOffset: { width: 0, height: 6 },
-                elevation: 10,
-              }}
+              style={[
+                {
+                  position: "absolute",
+                  top: Math.min(
+                    anchor.y + 4,
+                    Math.max(8, Dimensions.get("window").height - 320),
+                  ),
+                  left,
+                  width: menuWidth,
+                  backgroundColor: C.card,
+                  borderRadius: C.radiusSm,
+                  borderWidth: 1,
+                  borderColor: C.bd,
+                  paddingVertical: 6,
+                  shadowColor: C.shadow,
+                  shadowOpacity: 0.18,
+                  shadowRadius: 12,
+                  shadowOffset: { width: 0, height: 6 },
+                  elevation: 10,
+                },
+                glassStyle(),
+              ]}
             >
               {options.map(([key, text]) => (
                 <T

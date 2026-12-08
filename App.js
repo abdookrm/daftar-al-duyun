@@ -12,6 +12,7 @@ import {
   Platform,
   Dimensions,
   useWindowDimensions,
+  useColorScheme,
 } from "react-native";
 import {
   SafeAreaProvider,
@@ -62,6 +63,8 @@ import {
   applyTheme,
   nativeRTL,
 } from "./src/ui/theme";
+import { themeFamilyLabel } from "./src/ui/themes.js";
+import { ThemePicker } from "./src/ui/ThemePicker";
 import { showAlert } from "./src/ui/dialogs";
 import {
   Btn,
@@ -71,10 +74,8 @@ import {
   In,
   H,
   M,
-  Metric,
   Sheet,
   Dropdown,
-  SizeSlider,
 } from "./src/ui/components";
 import {
   MONTHS_AR,
@@ -93,6 +94,7 @@ import {
 } from "./src/ui/helpers";
 import { ChartPager } from "./src/ui/Charts";
 import { ReportsCard } from "./src/ui/ReportsCard";
+import { StatsCenter } from "./src/ui/StatsCenter";
 import {
   AUDIT_LIMIT,
   TRASH_LIMIT,
@@ -164,9 +166,13 @@ function AppContent() {
     [undo, setUndo] = useState(null),
     [auditNameDraft, setAuditNameDraft] = useState("");
   const { width: windowWidth } = useWindowDimensions();
+  const systemScheme = useColorScheme();
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
   const webImport = Platform.OS === "web";
-  applyTheme(S?.settings?.theme === "dark" ? "dark" : "light");
+  applyTheme(
+    S?.settings || {},
+    systemScheme === "dark" ? "dark" : "light",
+  );
   const fontScale = Math.max(
     0.85,
     Math.min(1.5, Number(S?.settings?.fontScale) || 1),
@@ -1835,6 +1841,8 @@ function AppContent() {
         densityScale: Math.max(0.75, Math.min(1.5, Number(value) || 1)),
       };
     });
+  const adjustDensity = (delta) =>
+    setDensityScale(Math.round((densityScale + delta) * 100) / 100);
   const setTiles = (value) =>
     commit((x) => {
       x.settings = { ...(x.settings || {}), tiles: Boolean(value) };
@@ -1877,13 +1885,13 @@ function AppContent() {
       margin: Math.max(3, Math.round(8 * scale)),
       avatar: Math.round(38 * scale),
       avatarFont: Math.round(16 * scale),
-      title: Math.max(11, Math.round(15 * scale)),
-      meta: Math.max(9, Math.round(12 * scale)),
-      metricTop: Math.max(4, Math.round(10 * scale)),
+      title: Math.max(15, Math.round(19 * scale)),
+      net: Math.max(18, Math.round(22 * scale)),
+      small: Math.max(9, Math.round(10 * scale)),
+      meta: Math.max(10, Math.round(12 * scale)),
       gap: Math.max(3, Math.round(8 * scale)),
     };
   })();
-  const compactCards = densityScale < 0.85;
   const debtColumns = tileMode && windowWidth >= 760 ? 2 : 1;
   const selectedContactSet = new Set(selectedContacts);
   const txMeta = (p) =>
@@ -2012,20 +2020,81 @@ function AppContent() {
               marginBottom: 6,
             }}
           >
-            <Row>
-              <Text style={{ fontWeight: "700", color: C.tx }}>
-                {t("حجم البطاقات")}
+            <Text style={{ fontWeight: "700", color: C.tx }}>
+              {t("حجم البطاقات")}
+            </Text>
+            <Row s={{ gap: 8, marginTop: 8, justifyContent: "center" }}>
+              <T
+                onPress={() => adjustDensity(-0.05)}
+                disabled={densityScale <= 0.75}
+                accessibilityRole="button"
+                accessibilityLabel={t("أصغر")}
+                accessibilityState={{ disabled: densityScale <= 0.75 }}
+                style={{
+                  width: 44,
+                  height: 40,
+                  borderRadius: C.radiusSm,
+                  borderWidth: 1,
+                  borderColor: C.bd,
+                  backgroundColor: C.card,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: densityScale <= 0.75 ? 0.45 : 1,
+                }}
+              >
+                <Text
+                  style={{
+                    color: C.tx,
+                    fontSize: 22,
+                    fontWeight: "800",
+                    lineHeight: 24,
+                  }}
+                >
+                  −
+                </Text>
+              </T>
+              <Text
+                style={{
+                  minWidth: 64,
+                  textAlign: "center",
+                  color: C.tx,
+                  fontSize: 16,
+                  fontWeight: "800",
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {Math.round(densityScale * 100)}%
               </Text>
-              <M t={`${Math.round(densityScale * 100)}%`} />
+              <T
+                onPress={() => adjustDensity(0.05)}
+                disabled={densityScale >= 1.5}
+                accessibilityRole="button"
+                accessibilityLabel={t("أكبر")}
+                accessibilityState={{ disabled: densityScale >= 1.5 }}
+                style={{
+                  width: 44,
+                  height: 40,
+                  borderRadius: C.radiusSm,
+                  borderWidth: 1,
+                  borderColor: C.bd,
+                  backgroundColor: C.card,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: densityScale >= 1.5 ? 0.45 : 1,
+                }}
+              >
+                <Text
+                  style={{
+                    color: C.tx,
+                    fontSize: 22,
+                    fontWeight: "800",
+                    lineHeight: 24,
+                  }}
+                >
+                  +
+                </Text>
+              </T>
             </Row>
-            <SizeSlider
-              value={densityScale}
-              min={0.75}
-              max={1.5}
-              step={0.05}
-              onChange={setDensityScale}
-              t={t}
-            />
             <Row s={{ marginTop: 4 }}>
               <M t={t("عرض كبلاطات على الشاشات الكبيرة")} />
               <Btn
@@ -2232,43 +2301,68 @@ function AppContent() {
                       style={{
                         flexDirection: rowDirection,
                         alignItems: "center",
-                        gap: 6,
+                        gap: densitySpec.gap,
                       }}
                     >
-                      <Text
-                        numberOfLines={1}
-                        ellipsizeMode="tail"
+                      <View
                         style={{
-                          flexShrink: 1,
-                          maxWidth: "78%",
-                          fontSize: densitySpec.title,
-                          fontWeight: "700",
-                          color: C.tx,
-                          textAlign: dir === "rtl" ? "right" : "left",
+                          flex: 1,
+                          minWidth: 0,
+                          flexDirection: rowDirection,
+                          alignItems: "center",
+                          gap: 6,
                         }}
                       >
-                        {x.name}
-                      </Text>
-                      {x.closed && (
-                        <View
+                        <Text
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
                           style={{
-                            backgroundColor: C.posSoft,
-                            borderRadius: 8,
-                            paddingHorizontal: 7,
-                            paddingVertical: 3,
+                            flexShrink: 1,
+                            fontSize: densitySpec.title,
+                            fontWeight: "800",
+                            color: C.tx,
+                            textAlign: dir === "rtl" ? "right" : "left",
                           }}
                         >
-                          <Text
+                          {x.name}
+                        </Text>
+                        {x.closed && (
+                          <View
                             style={{
-                              color: G,
-                              fontSize: 10,
-                              fontWeight: "700",
+                              backgroundColor: C.posSoft,
+                              borderRadius: 8,
+                              paddingHorizontal: 7,
+                              paddingVertical: 3,
                             }}
                           >
-                            {t("مسدّد")}
-                          </Text>
-                        </View>
-                      )}
+                            <Text
+                              style={{
+                                color: G,
+                                fontSize: 10,
+                                fontWeight: "700",
+                              }}
+                            >
+                              {t("مسدّد")}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                        style={{
+                          flexShrink: 0,
+                          maxWidth: "55%",
+                          color: col(x.val),
+                          fontSize: densitySpec.net,
+                          fontWeight: "900",
+                          fontVariant: ["tabular-nums"],
+                          textAlign: dir === "rtl" ? "left" : "right",
+                        }}
+                      >
+                        {money(x.val)}
+                      </Text>
                     </View>
                     {!!x.ph && (
                       <M
@@ -2293,41 +2387,40 @@ function AppContent() {
                         textAlign: dir === "rtl" ? "right" : "left",
                       }}
                     />
+                    <View
+                      style={{
+                        flexDirection: rowDirection,
+                        justifyContent: "center",
+                        alignItems: "center",
+                        gap: densitySpec.gap,
+                        marginTop: 2,
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: G,
+                          fontSize: densitySpec.small,
+                          fontWeight: "700",
+                          fontVariant: ["tabular-nums"],
+                        }}
+                      >
+                        {money(x.to)}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: R,
+                          fontSize: densitySpec.small,
+                          fontWeight: "700",
+                          fontVariant: ["tabular-nums"],
+                        }}
+                      >
+                        {money(x.by)}
+                      </Text>
+                    </View>
                   </View>
                 </Row>
-                <View
-                  style={{
-                    flexDirection: rowDirection,
-                    gap: densitySpec.gap,
-                    marginTop: densitySpec.metricTop,
-                    paddingTop: densitySpec.metricTop,
-                    borderTopWidth: 1,
-                    borderColor: C.bd,
-                  }}
-                >
-                  <Metric
-                    t={t}
-                    label={t("لي")}
-                    value={money(x.to)}
-                    color={G}
-                    compact={compactCards}
-                  />
-                  <Metric
-                    t={t}
-                    label={t("عليّ")}
-                    value={money(x.by)}
-                    color={R}
-                    compact={compactCards}
-                  />
-                  <Metric
-                    t={t}
-                    label={t("الصافي")}
-                    value={money(x.val)}
-                    color={col(x.val)}
-                    highlight
-                    compact={compactCards}
-                  />
-                </View>
               </Card>
             );
           }}
@@ -2710,7 +2803,22 @@ function AppContent() {
       },
       {
         action: "settings",
-        details: theme === "dark" ? t("الوضع الداكن") : t("الوضع الفاتح"),
+        details:
+          theme === "dark"
+            ? t("الوضع الداكن")
+            : theme === "auto"
+              ? t("تلقائي")
+              : t("الوضع الفاتح"),
+      },
+    );
+  const setThemeStyle = (themeStyle) =>
+    commit(
+      (x) => {
+        x.settings = { ...(x.settings || {}), themeStyle };
+      },
+      {
+        action: "settings",
+        details: themeFamilyLabel(themeStyle, lang),
       },
     );
   const setFontScale = (fontScale) =>
@@ -3131,10 +3239,18 @@ function AppContent() {
   );
   const settingsSummaryFor = (id) => {
     const cloud = S?.settings?.cloud || {};
-    if (id === "appearance")
-      return `${currency} · ${lang === "en" ? "English" : "العربية"} · ${
-        S?.settings?.theme === "dark" ? t("داكن") : t("فاتح")
-      } · ${Math.round(fontScale * 100)}%`;
+    if (id === "appearance") {
+      const modeLabel =
+        S?.settings?.theme === "auto"
+          ? t("تلقائي")
+          : C.isDark
+            ? t("داكن")
+            : t("فاتح");
+      return `${currency} · ${lang === "en" ? "English" : "العربية"} · ${themeFamilyLabel(
+        S?.settings?.themeStyle,
+        lang,
+      )} · ${modeLabel} · ${Math.round(fontScale * 100)}%`;
+    }
     if (id === "security") return lockConfig ? t("مفعّل") : t("غير مفعّل");
     if (id === "backup")
       return cloud.telegramChatId ? t("تيليجرام متصل") : t("تيليجرام غير متصل");
@@ -3151,6 +3267,11 @@ function AppContent() {
       });
     return "";
   };
+  const activeThemeMode =
+    S?.settings?.theme === "dark" || S?.settings?.theme === "auto"
+      ? S.settings.theme
+      : "light";
+  const activeThemeStyle = S?.settings?.themeStyle || "material";
   const renderAppearanceSettings = () => (
     <>
       <Card>
@@ -3184,23 +3305,36 @@ function AppContent() {
       <Card>
         <Text style={{ fontWeight: "700" }}>{t("المظهر وحجم الخط")}</Text>
         <M
-          t={t("اختر الوضع الفاتح أو الداكن، وكبّر الخط إذا كنت تحتاج قراءة أوضح.")}
+          t={t(
+            "اختر الوضع وعائلة الألوان، وكبّر الخط إذا كنت تحتاج قراءة أوضح.",
+          )}
           s={{ marginVertical: 6 }}
         />
-        <Row s={{ gap: 8 }}>
-          <Btn
-            t={t("فاتح")}
-            c={S.settings?.theme === "dark" ? C.mut : C.pri}
-            on={() => setTheme("light")}
-            s={{ flex: 1 }}
-          />
-          <Btn
-            t={t("داكن")}
-            c={S.settings?.theme === "dark" ? C.pri : C.mut}
-            on={() => setTheme("dark")}
-            s={{ flex: 1 }}
-          />
+        <Row s={{ gap: 6 }}>
+          {[
+            ["light", "فاتح"],
+            ["dark", "داكن"],
+            ["auto", "تلقائي"],
+          ].map(([mode, label]) => (
+            <Btn
+              key={mode}
+              t={t(label)}
+              c={activeThemeMode === mode ? C.pri : C.mut}
+              on={() => setTheme(mode)}
+              s={{ flex: 1, minWidth: 0, paddingHorizontal: 6 }}
+            />
+          ))}
         </Row>
+        <M
+          t={t("عائلة المظهر")}
+          s={{ marginTop: 10, fontWeight: "700", color: C.tx }}
+        />
+        <ThemePicker
+          value={activeThemeStyle}
+          mode={C.mode}
+          lang={lang}
+          onChange={setThemeStyle}
+        />
         <M
           t={t("حجم الخط")}
           s={{ marginTop: 10, fontWeight: "700", color: C.tx }}
@@ -3228,7 +3362,7 @@ function AppContent() {
             color: C.tx,
             backgroundColor: C.soft,
             padding: 10,
-            borderRadius: 10,
+            borderRadius: C.radiusSm,
           }}
         />
       </Card>
@@ -3564,7 +3698,14 @@ function AppContent() {
   );
 
   const body =
-    Debt || Contact || { home: Home, debts: Debts, set: Settings }[tab];
+    Debt ||
+    Contact ||
+    {
+      home: Home,
+      debts: Debts,
+      stats: <StatsCenter state={S} t={t} lang={lang} money={money} />,
+      set: Settings,
+    }[tab];
   const p = m?.k === "tx" && m.p;
   return (
     <FontScaleContext.Provider value={fontScale}>
@@ -3577,7 +3718,7 @@ function AppContent() {
         }}
       >
         <StatusBar
-          barStyle={S?.settings?.theme === "dark" ? "light-content" : "dark-content"}
+          barStyle={C.isDark ? "light-content" : "dark-content"}
           backgroundColor={C.bg}
         />
         <View
@@ -3633,6 +3774,7 @@ function AppContent() {
           {[
             ["home", t("الملخص")],
             ["debts", t("الديون")],
+            ["stats", t("الإحصائيات")],
             ["set", t("الإعدادات")],
           ].map(([k, l]) => (
             <T

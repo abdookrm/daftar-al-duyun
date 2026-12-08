@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text as RNText,
 } from "react-native";
+import { resolveTheme } from "./themes.js";
 
 I18nManager.allowRTL(true);
 
@@ -12,43 +13,16 @@ export const nativeRTL = Platform.OS !== "web" && I18nManager.isRTL;
 export const DirContext = React.createContext("rtl");
 export const FontScaleContext = React.createContext(1);
 
-export const G = "#15803d";
-export const R = "#dc2626";
+export const C = { ...resolveTheme({ theme: "light", themeStyle: "material" }) };
+export let G = C.success;
+export let R = C.danger;
 
-const LIGHT = {
-  bg: "#f5f6f8",
-  card: "#fff",
-  input: "#fff",
-  bd: "#e3e6eb",
-  tx: "#1c2430",
-  mut: "#6b7686",
-  mutBtn: "#6b7686",
-  soft: "#eef1f5",
-  pri: "#1e4fa3",
-  posSoft: "#e9f7ee",
-  negSoft: "#fdecec",
-  overlay: "#0008",
-};
-
-const DARK = {
-  bg: "#0b1220",
-  card: "#151f32",
-  input: "#101a2b",
-  bd: "#2a3850",
-  tx: "#e8eef7",
-  mut: "#a9b7ca",
-  mutBtn: "#334155",
-  soft: "#1d2a40",
-  pri: "#4f8ef7",
-  posSoft: "#12301f",
-  negSoft: "#3a1518",
-  overlay: "#000a",
-};
-
-export const C = { ...LIGHT };
-
-export const applyTheme = (mode) => {
-  Object.assign(C, mode === "dark" ? DARK : LIGHT);
+export const applyTheme = (settings = {}, systemMode = "light") => {
+  const next = resolveTheme(settings, systemMode);
+  Object.assign(C, next);
+  G = next.success;
+  R = next.danger;
+  return next;
 };
 
 const scaled = (style, scale) => {

@@ -3,11 +3,17 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import {
   buildMonthlyReport,
-  buildMonthlyReportCsv,
-  buildMonthlyReportHtml,
+  buildPeriodReport,
+  buildReportCsv,
+  buildReportHtml,
 } from "./reports-core.js";
 
-const fileName = (month, extension) => `monthly-report-${month}.${extension}`;
+const fileName = (report, extension) =>
+  report.period === "month" && report.month
+    ? `monthly-report-${report.month}.${extension}`
+    : `${report.period}-report-${report.start}${
+        report.end !== report.start ? `_${report.end}` : ""
+      }.${extension}`;
 
 const shareFile = async (uri, mimeType, dialogTitle, t) => {
   if (!(await Sharing.isAvailableAsync()))
@@ -16,18 +22,46 @@ const shareFile = async (uri, mimeType, dialogTitle, t) => {
   return uri;
 };
 
+const shareCsv = async (report, { lang, dialogTitle, t }) => {
+  const csv = buildReportCsv(report, { lang });
+  const name = fileName(report, "csv");
+  const uri = `${FS.cacheDirectory}${name}`;
+  await FS.writeAsStringAsync(uri, csv, { encoding: FS.EncodingType.UTF8 });
+  await shareFile(uri, "text/csv", dialogTitle, t);
+  return { name, uri, report };
+};
+
+const sharePdf = async (report, { lang, dialogTitle, t }) => {
+  const html = buildReportHtml(report, { lang });
+  const result = await Print.printToFileAsync({ html });
+  const name = fileName(report, "pdf");
+  await shareFile(result.uri, "application/pdf", dialogTitle, t);
+  return { name, uri: result.uri, report };
+};
+
+export async function shareReportCsv(
+  state,
+  { period = "month", anchor, lang = "ar", topLimit = 7, dialogTitle = "تقرير", t = (text) => text } = {},
+) {
+  const report = buildPeriodReport(state, { period, anchor, lang, topLimit });
+  return shareCsv(report, { lang, dialogTitle, t });
+}
+
+export async function shareReportPdf(
+  state,
+  { period = "month", anchor, lang = "ar", topLimit = 7, dialogTitle = "تقرير", t = (text) => text } = {},
+) {
+  const report = buildPeriodReport(state, { period, anchor, lang, topLimit });
+  return sharePdf(report, { lang, dialogTitle, t });
+}
+
 export async function shareMonthlyReportCsv(
   state,
   month,
   { lang = "ar", dialogTitle = "تقرير شهري", t = (text) => text } = {},
 ) {
   const report = buildMonthlyReport(state, month, { lang });
-  const csv = buildMonthlyReportCsv(report, { lang });
-  const name = fileName(report.month, "csv");
-  const uri = `${FS.cacheDirectory}${name}`;
-  await FS.writeAsStringAsync(uri, csv, { encoding: FS.EncodingType.UTF8 });
-  await shareFile(uri, "text/csv", dialogTitle, t);
-  return { name, uri, report };
+  return shareCsv(report, { lang, dialogTitle, t });
 }
 
 export async function shareMonthlyReportPdf(
@@ -36,9 +70,5 @@ export async function shareMonthlyReportPdf(
   { lang = "ar", dialogTitle = "تقرير شهري", t = (text) => text } = {},
 ) {
   const report = buildMonthlyReport(state, month, { lang });
-  const html = buildMonthlyReportHtml(report, { lang });
-  const result = await Print.printToFileAsync({ html });
-  const name = fileName(report.month, "pdf");
-  await shareFile(result.uri, "application/pdf", dialogTitle, t);
-  return { name, uri: result.uri, report };
+  return sharePdf(report, { lang, dialogTitle, t });
 }

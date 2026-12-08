@@ -1,4 +1,5 @@
 import { currencyOf, formatAmount, localDateKey } from "./format.js";
+import { buildAnalytics, rangeForPeriod } from "./analytics-core.js";
 
 const num = (value) => {
   const parsed = Number(value);
@@ -59,6 +60,26 @@ const monthLabel = (key, lang) => {
   );
 };
 
+const dayLabel = (key, lang) => {
+  const [year, month, day] = String(key || "")
+    .split("-")
+    .map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.toLocaleDateString(lang === "ar" ? "ar" : "en", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+};
+
+const periodLabel = (period, range, lang) => {
+  if (period === "day") return dayLabel(range.start, lang);
+  if (period === "week")
+    return `${dayLabel(range.start, lang)} — ${dayLabel(range.end, lang)}`;
+  if (period === "year") return String(range.start).slice(0, 4);
+  return monthLabel(range.start, lang);
+};
+
 const debtContact = (state, debt) =>
   (state?.contacts || []).find(
     (contact) => Number(contact.id) === Number(debt?.c),
@@ -72,16 +93,14 @@ const paymentTitle = (payment, lang) =>
   payment?.r ||
   (lang === "ar" ? "دفعة بدون وصف" : "Payment without description");
 
-export function buildMonthlyReport(
+const buildRangeReport = (
   state,
-  key,
-  { lang = "ar", today = localDateKey() } = {},
-) {
-  const month = String(key || monthKeyOf()).slice(0, 7);
-  const bounds = monthBounds(month);
-  const currentMonth = monthKeyOf(today);
-  const asOf = month === currentMonth ? datePart(today) : bounds.end;
-  const before = dayBefore(bounds.start);
+  range,
+  { lang = "ar", topLimit = 7, period = "month", label = "", month = "" } = {},
+) => {
+  const { start, end } = range;
+  const asOf = range.asOf || end;
+  const before = dayBefore(start);
   const debts = Array.isArray(state?.debts) ? state.debts : [];
   const pays = Array.isArray(state?.pays) ? state.pays : [];
   const contacts = Array.isArray(state?.contacts) ? state.contacts : [];
@@ -120,7 +139,7 @@ export function buildMonthlyReport(
   let newDebtsNet = 0;
   for (const debt of debts) {
     const created = debtDate(debt);
-    if (!created || created < bounds.start || created > asOf) continue;
+    if (!created || created < start || created > asOf) continue;
     const amount = Math.abs(num(debt.ao));
     const signed = debt.debtor ? amount : -amount;
     newDebtsTotal += amount;
@@ -146,7 +165,7 @@ export function buildMonthlyReport(
   let paymentsOut = 0;
   for (const payment of pays) {
     const date = paymentDate(payment);
-    if (!date || date < bounds.start || date > asOf) continue;
+    if (!date || date < start || date > asOf) continue;
     const debt = debtById.get(String(payment.d));
     if (!debt) continue;
     const amount = Math.abs(num(payment.a));
@@ -207,7 +226,7 @@ export function buildMonthlyReport(
   };
   for (const debt of debts) {
     const created = debtDate(debt);
-    if (!created || created < bounds.start || created > asOf) continue;
+    if (!created || created < start || created > asOf) continue;
     const contact = debtContact(state, debt);
     const row = customerRow(contact, `debt-${debt.id}`);
     const amount = Math.abs(num(debt.ao));
@@ -217,7 +236,7 @@ export function buildMonthlyReport(
   }
   for (const payment of pays) {
     const date = paymentDate(payment);
-    if (!date || date < bounds.start || date > asOf) continue;
+    if (!date || date < start || date > asOf) continue;
     const debt = debtById.get(String(payment.d));
     if (!debt) continue;
     const contact = debtContact(state, debt);
@@ -230,15 +249,17 @@ export function buildMonthlyReport(
   const topCustomers = [...customers.values()]
     .filter((row) => row.activity > 0)
     .sort((left, right) => right.activity - left.activity)
-    .slice(0, 5);
+    .slice(0, Math.max(1, Math.min(30, Number(topLimit) || 7)));
 
   return {
+    period,
     month,
-    label: monthLabel(month, lang),
-    start: bounds.start,
-    end: bounds.end,
+    label,
+    start,
+    end,
     asOf,
     currency,
+    topLimit,
     counts: {
       contacts: contacts.length,
       newDebts: newDebtRows.length,
@@ -271,7 +292,76 @@ export function buildMonthlyReport(
     },
     topCustomers,
   };
+};
+
+export function buildMonthlyReport(
+  state,
+  key,
+  { lang = "ar", today = localDateKey(), topLimit = 5 } = {},
+) {
+  const month = String(key || monthKeyOf()).slice(0, 7);
+  const bounds = monthBounds(month);
+  const currentMonth = monthKeyOf(today);
+  const asOf = month === currentMonth ? datePart(today) : bounds.end;
+  return buildRangeReport(
+    state,
+    { start: bounds.start, end: bounds.end, asOf },
+    {
+      lang,
+      topLimit,
+      period: "month",
+      label: monthLabel(month, lang),
+      month,
+    },
+  );
 }
+
+export function buildPeriodReport(
+  state,
+  {
+    period = "month",
+    anchor = localDateKey(),
+    lang = "ar",
+    topLimit = 7,
+    today = localDateKey(),
+  } = {},
+) {
+  const safePeriod = ["day", "week", "month", "year"].includes(period)
+    ? period
+    : "month";
+  const safeToday = datePart(today) || localDateKey();
+  const safeAnchor = datePart(anchor) || safeToday;
+  const range = rangeForPeriod(safePeriod, safeAnchor, safeToday);
+  const asOf = range.end;
+  const report = buildRangeReport(
+    state,
+    { start: range.start, end: range.end, asOf },
+    {
+      lang,
+      topLimit,
+      period: safePeriod,
+      label: periodLabel(safePeriod, range, lang),
+    },
+  );
+  return {
+    ...report,
+    analytics: buildAnalytics(state, {
+      period: safePeriod,
+      anchor: safeAnchor,
+      lang,
+      topLimit,
+      today: asOf,
+      includeWindows: false,
+    }),
+  };
+}
+
+const reportTitle = (period, ar) => {
+  if (period === "day") return ar ? "تقرير يومي" : "Daily report";
+  if (period === "week") return ar ? "تقرير أسبوعي" : "Weekly report";
+  if (period === "year") return ar ? "تقرير سنوي" : "Yearly report";
+  return ar ? "تقرير شهري" : "Monthly report";
+};
 
 const csvCell = (value) => {
   const text = value == null ? "" : String(value);
@@ -289,7 +379,7 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
   const money = (value) => formatAmount(value, report.currency);
   const labels = ar
     ? {
-        title: "تقرير شهري",
+        title: reportTitle(report.period, true),
         period: "الفترة",
         asOf: "حتى تاريخ",
         currency: "العملة",
@@ -316,7 +406,7 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
         none: "لا توجد بيانات",
       }
     : {
-        title: "Monthly report",
+        title: reportTitle(report.period, false),
         period: "Period",
         asOf: "As of",
         currency: "Currency",
@@ -343,7 +433,13 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
         none: "No data",
       };
   const lines = [];
-  lines.push(csvRow([labels.title, report.label]));
+  lines.push(
+    csvRow([
+      lang === "ar" ? "دفتر الديون" : "Daftar Al-Duyun",
+      labels.title,
+      report.label,
+    ]),
+  );
   lines.push(csvRow([labels.period, `${report.start} - ${report.end}`]));
   lines.push(csvRow([labels.asOf, report.asOf]));
   lines.push(csvRow([labels.currency, report.currency]));
@@ -473,7 +569,7 @@ const escapeHtml = (value) =>
 export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
   const ar = lang === "ar";
   const money = (value) => formatAmount(value, report.currency);
-  const title = ar ? "تقرير شهري" : "Monthly report";
+  const title = reportTitle(report.period, ar);
   const labels = ar
     ? {
         period: "الفترة",
@@ -493,6 +589,20 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         amount: "المبلغ",
         count: "العدد",
         none: "لا توجد بيانات",
+        movement: "حركة الرصيد",
+        opening: "رصيد البداية",
+        additions: "الإضافات",
+        reductions: "الخصومات",
+        closing: "رصيد النهاية",
+        toMe: "لي",
+        byMe: "عليّ",
+        aging: "أعمار الديون",
+        bucket: "الفئة",
+        customers: "الزبائن",
+        share: "النسبة",
+        amountBands: "فئات المبالغ",
+        frequency: "فئات التكرار",
+        operations: "العمليات",
       }
     : {
         period: "Period",
@@ -512,6 +622,20 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         amount: "Amount",
         count: "Count",
         none: "No data",
+        movement: "Balance movement",
+        opening: "Opening balance",
+        additions: "Additions",
+        reductions: "Reductions",
+        closing: "Closing balance",
+        toMe: "Owed to me",
+        byMe: "I owe",
+        aging: "Debt aging",
+        bucket: "Band",
+        customers: "Customers",
+        share: "Share",
+        amountBands: "Amount bands",
+        frequency: "Frequency bands",
+        operations: "Operations",
       };
   const table = (head, rows) =>
     `<table><thead><tr>${head
@@ -528,6 +652,69 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
             .join("")
         : `<tr><td colspan="${head.length}">${escapeHtml(labels.none)}</td></tr>`
     }</tbody></table>`;
+  const analytics = report.analytics;
+  const labelOf = (label) => (label ? label[ar ? "ar" : "en"] : "");
+  const movementTable = analytics
+    ? `<h2>${escapeHtml(labels.movement)}</h2>${table(
+        [
+          labels.bucket,
+          labels.opening,
+          labels.additions,
+          labels.reductions,
+          labels.closing,
+          labels.netChange,
+        ],
+        [
+          [
+            labels.toMe,
+            money(analytics.to.balance.opening),
+            money(analytics.to.movement.additions),
+            money(analytics.to.movement.reductions),
+            money(analytics.to.balance.closing),
+            money(analytics.to.balance.change),
+          ],
+          [
+            labels.byMe,
+            money(analytics.by.balance.opening),
+            money(analytics.by.movement.additions),
+            money(analytics.by.movement.reductions),
+            money(analytics.by.balance.closing),
+            money(analytics.by.balance.change),
+          ],
+        ],
+      )}`
+    : "";
+  const agingTable = analytics
+    ? `<h2>${escapeHtml(labels.aging)}</h2>${table(
+        [labels.bucket, labels.count, labels.amount, labels.customers, labels.share],
+        analytics.to.aging.rows.map((row) => [
+          labelOf(row.label),
+          row.count,
+          money(row.amount),
+          row.customers,
+          `${row.share}%`,
+        ]),
+      )}`
+    : "";
+  const bucketTable = analytics
+    ? `<h2>${escapeHtml(labels.amountBands)}</h2>${table(
+        [labels.bucket, labels.count, labels.amount, labels.share],
+        analytics.to.buckets.map((row) => [
+          labelOf(row.label),
+          row.count,
+          money(row.total),
+          `${row.share}%`,
+        ]),
+      )}<h2>${escapeHtml(labels.frequency)}</h2>${table(
+        [labels.bucket, labels.customers, labels.operations, labels.amount],
+        analytics.to.frequency.map((row) => [
+          labelOf(row.label),
+          row.customers,
+          row.operations,
+          money(row.activity),
+        ]),
+      )}`
+    : "";
   return `<!doctype html>
 <html lang="${ar ? "ar" : "en"}" dir="${ar ? "rtl" : "ltr"}">
 <head>
@@ -564,6 +751,9 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
   <div class="box">${escapeHtml(labels.netChange)}<strong class="${report.netChange >= 0 ? "good" : "bad"}">${escapeHtml(money(report.netChange))}</strong></div>
   <div class="box">${escapeHtml(labels.overdue)}<strong class="bad">${escapeHtml(money(report.overdue.total))}</strong><span class="muted">${escapeHtml(labels.count)}: ${report.overdue.count}</span></div>
 </div>
+${movementTable}
+${agingTable}
+${bucketTable}
 <h2>${escapeHtml(labels.top)}</h2>
 ${table(
   [labels.customer, labels.activity, labels.newDebts, labels.payments, labels.netChange],
@@ -598,3 +788,6 @@ ${table(
 </body>
 </html>`;
 }
+
+export const buildReportCsv = buildMonthlyReportCsv;
+export const buildReportHtml = buildMonthlyReportHtml;

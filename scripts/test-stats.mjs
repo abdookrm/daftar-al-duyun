@@ -45,6 +45,10 @@ assert.equal(stats.totals.cashIn, 50);
 assert.equal(stats.totals.cashOut, 140);
 assert.equal(stats.totals.volume, 190);
 assert.equal(stats.activity.lastPaymentAt, "2026-03-01T10:00:00.000Z");
+assert.equal(stats.analytics.period, "month");
+assert.equal(stats.analytics.to.balance.closing, 60);
+assert.equal(stats.analytics.by.balance.closing, 50);
+assert.equal(stats.analytics.to.aging.openAmount, 60);
 
 const parsed = parseStatsSnapshot(JSON.stringify(stats));
 assert.deepEqual(parsed, stats);

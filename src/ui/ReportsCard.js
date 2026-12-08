@@ -4,15 +4,9 @@ import { Btn, M, Panel, Row } from "./components";
 import { C, G, R, Text } from "./theme";
 import { showAlert } from "./dialogs";
 import { translateError } from "../i18n";
-import {
-  buildMonthlyReport,
-  monthKeyOf,
-  shiftMonthKey,
-} from "../reports-core.js";
-import {
-  shareMonthlyReportCsv,
-  shareMonthlyReportPdf,
-} from "../reports";
+import { buildPeriodReport } from "../reports-core.js";
+import { localDateKey } from "../format.js";
+import { shareReportCsv, shareReportPdf } from "../reports";
 
 const MetricBox = ({ label, value, color = C.tx, hint, t }) => (
   <View
@@ -37,18 +31,42 @@ const MetricBox = ({ label, value, color = C.tx, hint, t }) => (
   </View>
 );
 
+const shiftAnchor = (value, period, delta) => {
+  const [year, month, day] = String(value).split("-").map(Number);
+  if (period === "day")
+    return localDateKey(new Date(year, month - 1, day + delta));
+  if (period === "week")
+    return localDateKey(new Date(year, month - 1, day + delta * 7));
+  if (period === "month")
+    return localDateKey(new Date(year, month - 1 + delta, 1));
+  return `${year + delta}-01-01`;
+};
+
+const PERIODS = ["day", "week", "month", "year"];
+const LIMITS = [7, 10, 15, 20, 30];
+
 export const ReportsCard = ({ state, t, lang, money }) => {
   const dir = lang === "en" ? "ltr" : "rtl";
   const previousGlyph = dir === "rtl" ? "→" : "←";
   const nextGlyph = dir === "rtl" ? "←" : "→";
-  const [month, setMonth] = useState(() => monthKeyOf(new Date()));
+  const [period, setPeriod] = useState("month");
+  const [anchor, setAnchor] = useState(() => localDateKey());
+  const [topLimit, setTopLimit] = useState(7);
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
-  const currentMonth = monthKeyOf(new Date());
-  const nextDisabled = month >= currentMonth;
   const report = useMemo(
-    () => buildMonthlyReport(state, month, { lang }),
-    [state, month, lang],
+    () => buildPeriodReport(state, { period, anchor, lang, topLimit }),
+    [state, period, anchor, lang, topLimit],
+  );
+  const nextDisabled = report.end >= localDateKey();
+  const periodLabel = t(
+    period === "day"
+      ? "يومي"
+      : period === "week"
+        ? "أسبوعي"
+        : period === "month"
+          ? "شهري"
+          : "سنوي",
   );
 
   const run = async (kind) => {
@@ -56,19 +74,19 @@ export const ReportsCard = ({ state, t, lang, money }) => {
     setBusy(kind);
     setStatus("");
     try {
+      const options = {
+        period,
+        anchor,
+        lang,
+        topLimit,
+        dialogTitle: t("تقرير {period}", { period: periodLabel }),
+        t,
+      };
       if (kind === "csv") {
-        await shareMonthlyReportCsv(state, month, {
-          lang,
-          dialogTitle: t("تقرير شهري"),
-          t,
-        });
+        await shareReportCsv(state, options);
         setStatus(t("تم تجهيز تقرير CSV."));
       } else {
-        await shareMonthlyReportPdf(state, month, {
-          lang,
-          dialogTitle: t("تقرير شهري"),
-          t,
-        });
+        await shareReportPdf(state, options);
         setStatus(t("تم تجهيز تقرير PDF."));
       }
     } catch (error) {
@@ -83,22 +101,22 @@ export const ReportsCard = ({ state, t, lang, money }) => {
       <Row>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontWeight: "700", color: C.tx }}>
-            {t("التقارير الشهرية")}
+            {t("التقارير")}
           </Text>
-          <M t={t("ديون جديدة، مدفوعات، صافي التغير، المتأخرات، وأعلى الزبائن.")} />
+          <M t={t("ملخص الفترة، أعلى الزبائن، وتصدير CSV أو PDF.")} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Btn
             t={previousGlyph}
             c={C.mut}
-            on={() => setMonth((value) => shiftMonthKey(value, -1))}
+            on={() => setAnchor((value) => shiftAnchor(value, period, -1))}
             disabled={!!busy}
             s={{ minWidth: 36, paddingHorizontal: 10, paddingVertical: 6 }}
           />
           <Text
             numberOfLines={1}
             style={{
-              minWidth: 110,
+              minWidth: 120,
               textAlign: "center",
               fontWeight: "700",
               color: C.tx,
@@ -109,12 +127,41 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           <Btn
             t={nextGlyph}
             c={C.mut}
-            on={() => setMonth((value) => shiftMonthKey(value, 1))}
+            on={() => setAnchor((value) => shiftAnchor(value, period, 1))}
             disabled={nextDisabled || !!busy}
             s={{ minWidth: 36, paddingHorizontal: 10, paddingVertical: 6 }}
           />
         </View>
       </Row>
+
+      <Row s={{ gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+        {PERIODS.map((value) => {
+          const active = value === period;
+          return (
+            <Btn
+              key={value}
+              t={t(
+                value === "day"
+                  ? "يومي"
+                  : value === "week"
+                    ? "أسبوعي"
+                    : value === "month"
+                      ? "شهري"
+                      : "سنوي",
+              )}
+              c={active ? C.pri : C.mut}
+              on={() => {
+                setPeriod(value);
+                setAnchor(localDateKey());
+                setStatus("");
+              }}
+              disabled={!!busy}
+              s={{ flex: 1, paddingVertical: 6 }}
+            />
+          );
+        })}
+      </Row>
+
       <View
         style={{
           flexDirection: "row",
@@ -149,11 +196,23 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           hint={t("{n} حساب متأخر", { n: report.overdue.count })}
         />
       </View>
-      <Row s={{ marginTop: 10 }}>
+
+      <Row s={{ marginTop: 10, gap: 6, flexWrap: "wrap" }}>
         <Text style={{ fontWeight: "700", color: C.tx }}>
           {t("أعلى الزبائن")}
         </Text>
         <M t={t("حسب حجم النشاط")} s={{ fontSize: 10 }} />
+        <View style={{ flex: 1 }} />
+        {LIMITS.map((value) => (
+          <Btn
+            key={value}
+            t={String(value)}
+            c={value === topLimit ? C.pri : C.mut}
+            on={() => setTopLimit(value)}
+            disabled={!!busy}
+            s={{ minWidth: 0, paddingHorizontal: 9, paddingVertical: 3 }}
+          />
+        ))}
       </Row>
       {report.topCustomers.length ? (
         report.topCustomers.map((customer) => (
@@ -190,7 +249,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           </Row>
         ))
       ) : (
-        <M t={t("لا توجد حركة في هذا الشهر.")} s={{ marginTop: 8 }} />
+        <M t={t("لا توجد حركة في هذه الفترة.")} s={{ marginTop: 8 }} />
       )}
       <Row s={{ gap: 8, marginTop: 10 }}>
         <Btn

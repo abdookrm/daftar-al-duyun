@@ -1,4 +1,5 @@
 import { currencyOf, localDateKey } from "./format.js";
+import { buildAnalytics } from "./analytics-core.js";
 
 export const STATS_FORMAT = "daftar-al-duyun-stats";
 export const STATS_VERSION = 1;
@@ -78,6 +79,26 @@ export function buildStatsSnapshot(
     if (incurred > lastDebtAt) lastDebtAt = incurred;
   }
 
+  const compactSide = (side) => ({
+    balance: side.balance,
+    movement: side.movement,
+    rates: side.rates,
+    aging: {
+      openAmount: side.aging.openAmount,
+      openCount: side.aging.openCount,
+      overdueAmount: side.aging.overdueAmount,
+      overdueCount: side.aging.overdueCount,
+    },
+    buckets: side.buckets,
+    frequency: side.frequency,
+  });
+  const analytics = buildAnalytics(state, {
+    period: "month",
+    anchor: today,
+    today,
+    includeWindows: false,
+  });
+
   return {
     format: STATS_FORMAT,
     version: STATS_VERSION,
@@ -110,6 +131,13 @@ export function buildStatsSnapshot(
     activity: {
       lastDebtAt: lastDebtAt || null,
       lastPaymentAt: lastPaymentAt || null,
+    },
+    analytics: {
+      period: analytics.period,
+      anchor: analytics.anchor,
+      range: analytics.range,
+      to: compactSide(analytics.to),
+      by: compactSide(analytics.by),
     },
   };
 }

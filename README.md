@@ -131,12 +131,12 @@ npm run test:settings
 لتشغيل كل الاختبارات معًا:
 
 ```bash
-npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:reports && npm run test:trash && npm run test:settings
+npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics
 ```
 
 ## البناء السحابي والإصدارات
 
-يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.0.14` و`1.1.0`.
+يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.1.0` و`1.2.0`.
 
 بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android.
 
