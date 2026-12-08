@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - main
+    # Documentation-only commits must not build APKs or create/update a release.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "release-notes/**"
+      - ".github/**"
+      - ".gitignore"
+      - "LICENSE"
   workflow_dispatch:
     inputs:
       publish:
