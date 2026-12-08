@@ -1,0 +1,343 @@
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  Notification,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  protocol,
+  safeStorage,
+  session,
+  shell,
+} = require("electron");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+
+const APP_ORIGIN = "app://bundle";
+const WEB_DIR = path.join(__dirname, "web");
+const LOCK_KEY = "daftar-al-duyun.app-lock";
+const LOCK_FILE = () => path.join(app.getPath("userData"), "app-lock.bin");
+const MAX_DATABASE_BYTES = 50 * 1024 * 1024;
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "app",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+    },
+  },
+]);
+
+if (process.platform === "linux") {
+  app.commandLine.appendSwitch("ozone-platform-hint", "auto");
+}
+
+let mainWindow = null;
+
+const contentTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".map": "application/json; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+const isTrustedSender = (event) => {
+  const url = event.senderFrame?.url || "";
+  return url === APP_ORIGIN || url.startsWith(`${APP_ORIGIN}/`);
+};
+
+const assertTrusted = (event) => {
+  if (!isTrustedSender(event)) throw new Error("Untrusted desktop IPC sender");
+};
+
+const encryptionAvailable = () => {
+  try {
+    return safeStorage.isEncryptionAvailable();
+  } catch (error) {
+    return false;
+  }
+};
+
+const registerAppProtocol = () => {
+  protocol.handle("app", async (request) => {
+    if (request.method !== "GET" && request.method !== "HEAD")
+      return new Response("Method not allowed", { status: 405 });
+    let pathname;
+    try {
+      const url = new URL(request.url);
+      if (url.host !== "bundle") return new Response("Not found", { status: 404 });
+      pathname = decodeURIComponent(url.pathname);
+    } catch (error) {
+      return new Response("Bad request", { status: 400 });
+    }
+    if (!pathname || pathname === "/") pathname = "/index.html";
+    const filePath = path.resolve(WEB_DIR, `.${pathname}`);
+    if (filePath !== WEB_DIR && !filePath.startsWith(`${WEB_DIR}${path.sep}`))
+      return new Response("Forbidden", { status: 403 });
+    try {
+      const data = await fs.readFile(filePath);
+      const headers = {
+        "content-type": contentTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream",
+        "cache-control": "no-cache",
+      };
+      return new Response(request.method === "HEAD" ? null : data, { headers });
+    } catch (error) {
+      return new Response("Not found", { status: 404 });
+    }
+  });
+};
+
+const openExternal = async (url) => {
+  let parsed;
+  try {
+    parsed = new URL(String(url || ""));
+  } catch (error) {
+    return false;
+  }
+  if (!["http:", "https:", "mailto:"].includes(parsed.protocol)) return false;
+  await shell.openExternal(parsed.toString());
+  return true;
+};
+
+const readLockValue = async () => {
+  let data;
+  try {
+    data = await fs.readFile(LOCK_FILE());
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  if (!data.length) return null;
+  if (data[0] === 1) {
+    try {
+      if (!encryptionAvailable()) return null;
+      return safeStorage.decryptString(data.subarray(1));
+    } catch (error) {
+      return null;
+    }
+  }
+  if (data[0] === 0) return data.subarray(1).toString("utf8");
+  return null;
+};
+
+const writeLockValue = async (value) => {
+  const text = String(value ?? "");
+  let header = 0;
+  let body = Buffer.from(text, "utf8");
+  try {
+    if (encryptionAvailable()) {
+      header = 1;
+      body = safeStorage.encryptString(text);
+    }
+  } catch (error) {
+    header = 0;
+    body = Buffer.from(text, "utf8");
+  }
+  await fs.mkdir(path.dirname(LOCK_FILE()), { recursive: true });
+  await fs.writeFile(LOCK_FILE(), Buffer.concat([Buffer.from([header]), body]), {
+    mode: 0o600,
+  });
+  await fs.chmod(LOCK_FILE(), 0o600).catch(() => {});
+};
+
+const registerIpc = () => {
+  ipcMain.handle("desktop:app-info", (event) => {
+    assertTrusted(event);
+    return {
+      version: app.getVersion(),
+      platform: process.platform,
+      arch: process.arch,
+      packaged: app.isPackaged,
+      encryptionAvailable: encryptionAvailable(),
+    };
+  });
+
+  ipcMain.handle("desktop:open-external", async (event, url) => {
+    assertTrusted(event);
+    return openExternal(url);
+  });
+
+  ipcMain.handle("desktop:notify", (event, payload) => {
+    assertTrusted(event);
+    if (!Notification.isSupported()) return false;
+    const title = String(payload?.title || "دفتر الديون").slice(0, 120);
+    const body = String(payload?.body || "").slice(0, 500);
+    new Notification({ title, body }).show();
+    return true;
+  });
+
+  ipcMain.handle("desktop:pick-database", async (event) => {
+    assertTrusted(event);
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: "استيراد قاعدة بيانات دفتر الديون",
+      properties: ["openFile"],
+      filters: [
+        { name: "SQLite", extensions: ["db", "sqlite", "sqlite3", "db3"] },
+        { name: "كل الملفات", extensions: ["*"] },
+      ],
+    });
+    if (result.canceled || !result.filePaths?.[0]) return null;
+    return result.filePaths[0];
+  });
+
+  ipcMain.handle("desktop:read-database", async (event, filePath) => {
+    assertTrusted(event);
+    const resolved = path.resolve(String(filePath || ""));
+    if (!/\.(db|sqlite|sqlite3|db3)$/i.test(resolved))
+      throw new Error("ملف قاعدة البيانات غير مدعوم");
+    const info = await fs.stat(resolved);
+    if (!info.isFile() || info.size > MAX_DATABASE_BYTES)
+      throw new Error("حجم ملف قاعدة البيانات غير مناسب");
+    const data = await fs.readFile(resolved);
+    return { name: path.basename(resolved), base64: data.toString("base64") };
+  });
+
+  ipcMain.handle("secure-store:get", async (event, key) => {
+    assertTrusted(event);
+    if (key !== LOCK_KEY) throw new Error("Unsupported secure-store key");
+    return readLockValue();
+  });
+
+  ipcMain.handle("secure-store:set", async (event, key, value) => {
+    assertTrusted(event);
+    if (key !== LOCK_KEY) throw new Error("Unsupported secure-store key");
+    await writeLockValue(value);
+    return true;
+  });
+
+  ipcMain.handle("secure-store:delete", async (event, key) => {
+    assertTrusted(event);
+    if (key !== LOCK_KEY) throw new Error("Unsupported secure-store key");
+    await fs.rm(LOCK_FILE(), { force: true });
+    return true;
+  });
+};
+
+const createMenu = () => {
+  const template = [
+    {
+      label: "ملف",
+      submenu: [{ role: "quit", label: "خروج" }],
+    },
+    {
+      label: "عرض",
+      submenu: [
+        { role: "reload", label: "إعادة تحميل" },
+        ...(app.isPackaged
+          ? []
+          : [{ role: "toggleDevTools", label: "أدوات المطور" }]),
+        { type: "separator" },
+        { role: "resetZoom", label: "الحجم الأصلي" },
+        { role: "zoomIn", label: "تكبير" },
+        { role: "zoomOut", label: "تصغير" },
+        { type: "separator" },
+        { role: "togglefullscreen", label: "ملء الشاشة" },
+      ],
+    },
+    {
+      label: "مساعدة",
+      submenu: [
+        {
+          label: "حول التطبيق",
+          click: () => app.showAboutPanel(),
+        },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+};
+
+const createWindow = () => {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 900,
+    minHeight: 600,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: "#f6f7f9",
+    title: "دفتر الديون",
+    icon: path.join(__dirname, "build", "icon.png"),
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+
+  mainWindow.once("ready-to-show", () => mainWindow?.show());
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    openExternal(url).catch(() => {});
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (url === APP_ORIGIN || url.startsWith(`${APP_ORIGIN}/`)) return;
+    event.preventDefault();
+    openExternal(url).catch(() => {});
+  });
+  mainWindow.webContents.on("will-attach-webview", (event) => {
+    event.preventDefault();
+  });
+
+  mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
+};
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+
+  app.whenReady().then(() => {
+    app.setAppUserModelId("com.abdookrm.debtsledger");
+    nativeTheme.themeSource = "light";
+    app.setAboutPanelOptions({
+      applicationName: "دفتر الديون",
+      applicationVersion: app.getVersion(),
+      copyright: "دفتر الديون",
+    });
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => {
+      callback(false);
+    });
+    registerAppProtocol();
+    registerIpc();
+    createMenu();
+    createWindow();
+
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+}

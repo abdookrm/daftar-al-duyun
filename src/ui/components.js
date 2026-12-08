@@ -28,10 +28,12 @@ export const Btn = ({ t, on, c = C.pri, s }) => (
     <Text style={{ color: "#fff", fontWeight: "700" }}>{t}</Text>
   </T>
 );
-export const Card = ({ children, on, s }) => (
+export const Card = ({ children, on, onLongPress, delayLongPress = 450, s }) => (
   <T
-    disabled={!on}
+    disabled={!on && !onLongPress}
     onPress={on}
+    onLongPress={onLongPress}
+    delayLongPress={delayLongPress}
     style={[
       {
         backgroundColor: C.card,
@@ -112,7 +114,7 @@ export const H = ({ t }) => (
 export const M = ({ t, s }) => (
   <Text style={[{ color: C.mut, fontSize: 13 }, s]}>{t}</Text>
 );
-export const Metric = ({ label, value, color, highlight, t }) => {
+export const Metric = ({ label, value, color, highlight, compact, t }) => {
   const dir = useContext(DirContext);
   const clean = String(value || "").replace(/\u200E/g, "").trim();
   const [amount, ...currency] = clean.split(" ");
@@ -123,12 +125,15 @@ export const Metric = ({ label, value, color, highlight, t }) => {
         minWidth: 0,
         backgroundColor: highlight ? C.soft : "transparent",
         borderRadius: 10,
-        paddingVertical: highlight ? 8 : 4,
+        paddingVertical: highlight ? (compact ? 4 : 8) : compact ? 2 : 4,
         paddingHorizontal: 2,
         alignItems: "center",
       }}
     >
-      <M t={label} s={{ textAlign: "center", fontSize: 11 }} />
+      <M
+        t={label}
+        s={{ textAlign: "center", fontSize: compact ? 9 : 11 }}
+      />
       <View
         style={{
           flexDirection: dir === "rtl" ? "row-reverse" : "row",
@@ -144,7 +149,7 @@ export const Metric = ({ label, value, color, highlight, t }) => {
           style={{
             color,
             fontWeight: "800",
-            fontSize: 13,
+            fontSize: compact ? 11 : 13,
             textAlign: "center",
             fontVariant: ["tabular-nums"],
           }}
@@ -156,7 +161,7 @@ export const Metric = ({ label, value, color, highlight, t }) => {
             style={{
               color,
               fontWeight: "700",
-              fontSize: 9,
+              fontSize: compact ? 8 : 9,
               marginHorizontal: 2,
             }}
           >

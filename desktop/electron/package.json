@@ -1,0 +1,101 @@
+{
+  "name": "daftar-al-duyun-desktop",
+  "version": "1.0.11",
+  "private": true,
+  "description": "دفتر الديون — نسخة سطح المكتب (Linux / Windows)",
+  "author": {
+    "name": "abdookrm",
+    "email": "abdookrm@users.noreply.github.com"
+  },
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:linux": "electron-builder --linux dir --publish never",
+    "dist:linux": "electron-builder --linux AppImage deb rpm --publish never",
+    "pack:win": "electron-builder --win dir --publish never",
+    "dist:win": "electron-builder --win nsis portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.abdookrm.debtsledger",
+    "productName": "دفتر الديون",
+    "artifactName": "daftar-al-duyun-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "build/icon.png",
+      "build/icon.ico",
+      "web/**/*"
+    ],
+    "asar": true,
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png",
+      "executableName": "daftar-al-duyun",
+      "synopsis": "دفتر الديون — إدارة الديون والعملاء",
+      "description": "تطبيق دفتر الديون لإدارة الحسابات والديون والدفعات، نسخة سطح المكتب.",
+      "maintainer": "abdookrm <abdookrm@users.noreply.github.com>",
+      "syncDesktopName": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "دفتر الديون",
+      "artifactName": "daftar-al-duyun-${version}-windows-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "daftar-al-duyun-${version}-windows-${arch}-portable.${ext}"
+    },
+    "executableName": "daftar-al-duyun",
+    "rpm": {
+      "depends": [
+        "gtk3",
+        "libnotify",
+        "nss",
+        "libXScrnSaver",
+        "(libXtst or libXtst6)",
+        "xdg-utils",
+        "at-spi2-core",
+        "(libuuid or libuuid1)",
+        "libsecret"
+      ]
+    }
+  },
+  "homepage": "https://github.com/abdookrm/daftar-al-duyun",
+  "desktopName": "daftar-al-duyun.desktop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/abdookrm/daftar-al-duyun.git"
+  }
+}

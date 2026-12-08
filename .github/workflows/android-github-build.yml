@@ -281,7 +281,7 @@ jobs:
             exit 1
           fi
           release_flags=(--prerelease=false --latest)
-          title="دفتر الديون Android ${RELEASE_VERSION}"
+          title="دفتر الديون ${RELEASE_VERSION}"
           if [ "${PRERELEASE:-false}" = "true" ]; then
             release_flags=(--prerelease --latest=false)
             title="${title} Beta"

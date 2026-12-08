@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "extensions": [
     {
       "id": "currency-usd",
@@ -82,6 +82,66 @@
           "SDG",
           "QAR"
         ]
+      }
+    },
+    {
+      "id": "currency-usdt-sdg-p2p",
+      "type": "currency",
+      "category": "currency",
+      "version": "1.0.0",
+      "name": "USDT parallel-market price (Sudan)",
+      "nameAr": "سعر USDT في السوق الموازي (السودان)",
+      "description": "Peer-to-peer USDT prices against the Sudanese pound from Binance P2P. Informational only; availability and rates vary by advertiser.",
+      "descriptionAr": "أسعار USDT مقابل الجنيه السوداني من عروض Binance P2P. للاطلاع فقط، وقد تختلف الأسعار والتوفر حسب المعلن.",
+      "provider": "Binance P2P",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://p2p.binance.com",
+      "config": {
+        "source": "binance-p2p",
+        "asset": "USDT",
+        "fiat": "SDG",
+        "tradeType": "BUY",
+        "rows": 10
+      }
+    },
+    {
+      "id": "currency-usdt-egp-p2p",
+      "type": "currency",
+      "category": "currency",
+      "version": "1.0.0",
+      "name": "USDT parallel-market price (Egypt)",
+      "nameAr": "سعر USDT في السوق الموازي (مصر)",
+      "description": "Peer-to-peer USDT prices against the Egyptian pound from Binance P2P. Informational only.",
+      "descriptionAr": "أسعار USDT مقابل الجنيه المصري من عروض Binance P2P. للاطلاع فقط.",
+      "provider": "Binance P2P",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://p2p.binance.com",
+      "config": {
+        "source": "binance-p2p",
+        "asset": "USDT",
+        "fiat": "EGP",
+        "tradeType": "BUY",
+        "rows": 10
+      }
+    },
+    {
+      "id": "currency-usdt-sar-p2p",
+      "type": "currency",
+      "category": "currency",
+      "version": "1.0.0",
+      "name": "USDT parallel-market price (Saudi Arabia)",
+      "nameAr": "سعر USDT في السوق الموازي (السعودية)",
+      "description": "Peer-to-peer USDT prices against the Saudi riyal from Binance P2P. Informational only.",
+      "descriptionAr": "أسعار USDT مقابل الريال السعودي من عروض Binance P2P. للاطلاع فقط.",
+      "provider": "Binance P2P",
+      "license": "Public endpoint / unofficial",
+      "homepage": "https://p2p.binance.com",
+      "config": {
+        "source": "binance-p2p",
+        "asset": "USDT",
+        "fiat": "SAR",
+        "tradeType": "BUY",
+        "rows": 10
       }
     },
     {

@@ -1,0 +1,163 @@
+name: Desktop Release Build
+
+on:
+  workflow_run:
+    workflows:
+      - Android GitHub Build
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload desktop assets to the existing GitHub Release for the current version"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  linux:
+    name: Build Linux packages
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/electron/package-lock.json
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - name: Export web bundle
+        run: npm run desktop:web
+
+      - name: Install desktop dependencies
+        run: npm --prefix desktop/electron ci
+
+      - name: Install Linux packaging tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y rpm fakeroot
+
+      - name: Build AppImage, deb and rpm
+        run: npm --prefix desktop/electron run dist:linux
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: |
+            desktop/electron/dist/*.AppImage
+            desktop/electron/dist/*.deb
+            desktop/electron/dist/*.rpm
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    name: Build Windows installers
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/electron/package-lock.json
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - name: Export web bundle
+        run: npm run desktop:web
+
+      - name: Install desktop dependencies
+        run: npm --prefix desktop/electron ci
+
+      - name: Build NSIS and portable EXE
+        run: npm --prefix desktop/electron run dist:win
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: desktop/electron/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Attach desktop assets to GitHub Release
+    needs:
+      - linux
+      - windows
+    if: |
+      always() &&
+      needs.linux.result == 'success' &&
+      needs.windows.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' && inputs.publish == true || github.event_name == 'workflow_run')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./app.json').expo.version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Desktop release version: $VERSION"
+
+      - name: Download desktop artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: desktop-artifacts
+
+      - name: Upload assets to the existing release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::warning::No GitHub Release $VERSION exists yet. Desktop artifacts remain available as workflow artifacts."
+            exit 0
+          fi
+          mapfile -d '' files < <(find desktop-artifacts -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.exe' \) -print0)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No desktop package files were found."
+            exit 1
+          fi
+          printf 'Uploading %s files:\n' "${#files[@]}"
+          printf '  %s\n' "${files[@]}"
+          gh release upload "$VERSION" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber

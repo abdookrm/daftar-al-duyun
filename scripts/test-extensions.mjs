@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_CATALOG,
   normalizeCatalog,
+  parseBinanceP2P,
   parseCoinPaprikaPrices,
   parseCryptoPrices,
   parseCurrencyRates,
@@ -54,6 +55,22 @@ assert.equal(paprika.length, 2);
 assert.equal(paprika[0].name, "Ethereum");
 assert.equal(paprika[1].label, "SOL");
 
+const p2p = parseBinanceP2P(
+  {
+    data: [
+      { adv: { price: "12000" } },
+      { adv: { price: "12333.5" } },
+      { adv: { price: "11950" } },
+    ],
+  },
+  { config: { asset: "USDT", fiat: "SDG" } },
+);
+assert.equal(p2p.length, 3);
+assert.equal(p2p[0].label, "USDT/SDG");
+assert.equal(p2p[0].value, 11950);
+assert.equal(p2p[2].value, 12333.5);
+assert.ok(p2p[1].value > p2p[0].value && p2p[1].value < p2p[2].value);
+
 const stock = parseStockQuote(
   {
     chart: {
@@ -87,6 +104,7 @@ assert.ok(catalog.every((item) => item.id && item.type && item.category));
 assert.equal(new Set(catalog.map((item) => item.id)).size, catalog.length);
 assert.ok(catalog.some((item) => item.category === "commodities"));
 assert.ok(catalog.some((item) => item.category === "indices"));
+assert.ok(catalog.some((item) => item.config?.source === "binance-p2p"));
 
 const settings = setInstalled({ currency: "SDG" }, "currency-rates", true);
 assert.deepEqual(installedIds(settings), ["currency-rates"]);
@@ -176,4 +194,4 @@ assert.equal(redacted.settings.lang, "ar");
 assert.equal(original.settings.cloud.telegramToken, "secret");
 
 console.log("ok - extension parsers, catalog validation, install state, Telegram chat discovery, and backup redaction");
-console.log("13/13 passed");
+console.log("14/14 passed");

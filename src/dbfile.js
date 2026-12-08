@@ -45,12 +45,19 @@ const step = async (name, fn) => {
   try { return await fn(); } catch (e) { throw new Error(`${name}: ${e.message || e}`); }
 };
 
-export async function importDb() {
-  const result = await DP.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
-  if (result.canceled) return null;
-  const asset = result.assets?.[0];
-  if (!asset?.uri) return null;
-  const bytes = await step('قراءة الملف', async () => fromB64(await FS.readAsStringAsync(asset.uri, { encoding: B64 })));
+export async function importDb(sourceUri) {
+  let uri = sourceUri;
+  if (!uri) {
+    const result = await DP.getDocumentAsync({
+      type: '*/*',
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (result.canceled) return null;
+    uri = result.assets?.[0]?.uri;
+  }
+  if (!uri) return null;
+  const bytes = await step('قراءة الملف', async () => fromB64(await FS.readAsStringAsync(uri, { encoding: B64 })));
   if (String.fromCharCode(...bytes.slice(0, 6)) !== 'SQLite') throw new Error('الملف ليس قاعدة SQLite صحيحة');
   const db = await step('فتح القاعدة', () => SQLite.deserializeDatabaseAsync(bytes));
   try {

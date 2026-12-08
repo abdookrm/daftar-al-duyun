@@ -59,7 +59,8 @@ const aggregate = (debts, pays, points) => {
         paid += debtPayments[index].amount;
         index += 1;
       }
-      const value = start && start > point.end ? 0 : amount + paid;
+      const value =
+        point.future || (start && start > point.end) ? 0 : amount + paid;
       if (debt.debtor) point.to += value;
       else point.by += value;
     }
@@ -70,7 +71,7 @@ const aggregate = (debts, pays, points) => {
     if (!start) continue;
     const amount = Number(debt.ao) || 0;
     for (const point of result) {
-      if (start < point.start || start > point.end) continue;
+      if (point.future || start < point.start || start > point.end) continue;
       if (debt.debtor) point.newTo += amount;
       else point.newBy += amount;
       point.debtCount += 1;
@@ -82,7 +83,7 @@ const aggregate = (debts, pays, points) => {
     const amount = Number(pay.a) || 0;
     if (!date || !amount) continue;
     for (const point of result) {
-      if (date < point.start || date > point.end) continue;
+      if (point.future || date < point.start || date > point.end) continue;
       if (amount > 0) point.payIn += amount;
       else point.payOut += Math.abs(amount);
       point.payCount += 1;
@@ -167,6 +168,7 @@ export const buildMonthSeries = (debts, pays, endDate = new Date()) => {
       date: dateKey(date),
       label: String(day),
       weekday: date.getDay(),
+      future: date > endDate,
     });
   }
   return aggregate(debts, pays, points);
@@ -179,16 +181,17 @@ export const buildMonthWeekSeries = (debts, pays, endDate = new Date()) => {
     const chunk = daily.slice(index, index + 7);
     const last = chunk[chunk.length - 1];
     const first = chunk[0];
+    const lastActive = [...chunk].reverse().find((point) => !point.future) || first;
     const sum = (key) => chunk.reduce((total, point) => total + point[key], 0);
-    const total = Math.abs(last.to) + Math.abs(last.by);
+    const total = Math.abs(lastActive.to) + Math.abs(lastActive.by);
     weeks.push({
       start: first.start,
       end: last.end,
-      date: last.date,
+      date: lastActive.date,
       label: `${first.label}-${last.label}`,
       weekday: first.weekday,
-      to: last.to,
-      by: last.by,
+      to: lastActive.to,
+      by: lastActive.by,
       newTo: sum("newTo"),
       newBy: sum("newBy"),
       payIn: sum("payIn"),
@@ -201,9 +204,10 @@ export const buildMonthWeekSeries = (debts, pays, endDate = new Date()) => {
       volume: sum("volume"),
       txCount: sum("txCount"),
       total,
-      toPct: total ? Math.round((Math.abs(last.to) / total) * 100) : 0,
-      byPct: total ? Math.round((Math.abs(last.by) / total) * 100) : 0,
+      toPct: total ? Math.round((Math.abs(lastActive.to) / total) * 100) : 0,
+      byPct: total ? Math.round((Math.abs(lastActive.by) / total) * 100) : 0,
       current: endDate >= first.start && endDate <= last.end,
+      future: chunk.every((point) => point.future),
     });
   }
   return weeks;
@@ -230,6 +234,7 @@ export const buildMonthlySeries = (
       label: labels?.[monthStart.getMonth()] || String(monthStart.getMonth() + 1),
       month: monthStart.getMonth(),
       year: monthStart.getFullYear(),
+      future: monthStart > endDate,
     });
   }
   return aggregate(debts, pays, points);
@@ -252,6 +257,7 @@ export const buildYearSeries = (
       label: labels?.[month] || String(month + 1),
       month,
       year,
+      future: monthStart > endDate,
     });
   }
   return aggregate(debts, pays, points);

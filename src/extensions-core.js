@@ -84,6 +84,66 @@ export const DEFAULT_CATALOG = [
     }
   },
   {
+    "id": "currency-usdt-sdg-p2p",
+    "type": "currency",
+    "category": "currency",
+    "version": "1.0.0",
+    "name": "USDT parallel-market price (Sudan)",
+    "nameAr": "سعر USDT في السوق الموازي (السودان)",
+    "description": "Peer-to-peer USDT prices against the Sudanese pound from Binance P2P. Informational only; availability and rates vary by advertiser.",
+    "descriptionAr": "أسعار USDT مقابل الجنيه السوداني من عروض Binance P2P. للاطلاع فقط، وقد تختلف الأسعار والتوفر حسب المعلن.",
+    "provider": "Binance P2P",
+    "license": "Public endpoint / unofficial",
+    "homepage": "https://p2p.binance.com",
+    "config": {
+      "source": "binance-p2p",
+      "asset": "USDT",
+      "fiat": "SDG",
+      "tradeType": "BUY",
+      "rows": 10
+    }
+  },
+  {
+    "id": "currency-usdt-egp-p2p",
+    "type": "currency",
+    "category": "currency",
+    "version": "1.0.0",
+    "name": "USDT parallel-market price (Egypt)",
+    "nameAr": "سعر USDT في السوق الموازي (مصر)",
+    "description": "Peer-to-peer USDT prices against the Egyptian pound from Binance P2P. Informational only.",
+    "descriptionAr": "أسعار USDT مقابل الجنيه المصري من عروض Binance P2P. للاطلاع فقط.",
+    "provider": "Binance P2P",
+    "license": "Public endpoint / unofficial",
+    "homepage": "https://p2p.binance.com",
+    "config": {
+      "source": "binance-p2p",
+      "asset": "USDT",
+      "fiat": "EGP",
+      "tradeType": "BUY",
+      "rows": 10
+    }
+  },
+  {
+    "id": "currency-usdt-sar-p2p",
+    "type": "currency",
+    "category": "currency",
+    "version": "1.0.0",
+    "name": "USDT parallel-market price (Saudi Arabia)",
+    "nameAr": "سعر USDT في السوق الموازي (السعودية)",
+    "description": "Peer-to-peer USDT prices against the Saudi riyal from Binance P2P. Informational only.",
+    "descriptionAr": "أسعار USDT مقابل الريال السعودي من عروض Binance P2P. للاطلاع فقط.",
+    "provider": "Binance P2P",
+    "license": "Public endpoint / unofficial",
+    "homepage": "https://p2p.binance.com",
+    "config": {
+      "source": "binance-p2p",
+      "asset": "USDT",
+      "fiat": "SAR",
+      "tradeType": "BUY",
+      "rows": 10
+    }
+  },
+  {
     "id": "crypto-major",
     "type": "crypto",
     "category": "crypto",
@@ -654,6 +714,43 @@ export function parseCurrencyRates(payload, extension) {
       change: null,
     }))
     .filter((item) => item.value !== null);
+}
+
+export function parseBinanceP2P(payload, extension) {
+  const asset = String(extension?.config?.asset || "USDT").toUpperCase();
+  const fiat = String(extension?.config?.fiat || "SDG").toUpperCase();
+  const prices = (Array.isArray(payload?.data) ? payload.data : [])
+    .map((item) => number(item?.adv?.price))
+    .filter((value) => value !== null && value > 0)
+    .sort((left, right) => left - right);
+  if (!prices.length) return [];
+  const count = prices.length;
+  const min = prices[0];
+  const max = prices[count - 1];
+  const average = prices.reduce((total, value) => total + value, 0) / count;
+  return [
+    {
+      label: `${asset}/${fiat}`,
+      name: `Binance P2P · أفضل سعر (${count})`,
+      value: min,
+      unit: fiat,
+      change: null,
+    },
+    {
+      label: `${asset}/${fiat}`,
+      name: "Binance P2P · متوسط السوق",
+      value: average,
+      unit: fiat,
+      change: null,
+    },
+    {
+      label: `${asset}/${fiat}`,
+      name: "Binance P2P · أعلى سعر",
+      value: max,
+      unit: fiat,
+      change: null,
+    },
+  ];
 }
 
 export function parseCryptoPrices(payload, extension) {

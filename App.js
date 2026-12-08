@@ -5,6 +5,7 @@ import {
   FlatList,
   ScrollView,
   Alert,
+  AppState,
   StatusBar,
   BackHandler,
   Linking,
@@ -73,6 +74,15 @@ import { ChartPager } from "./src/ui/Charts";
 import { CloudCard } from "./src/ui/CloudCard";
 import { ExtensionsCard } from "./src/ui/ExtensionsCard";
 import { ExtensionQuotes } from "./src/ui/ExtensionQuotes";
+import { LockScreen } from "./src/ui/LockScreen";
+import { PinPrompt } from "./src/ui/PinPrompt";
+import { SecurityCard } from "./src/ui/SecurityCard";
+import {
+  authenticateBiometric,
+  getBiometricStatus,
+  readLockConfig,
+  verifyLockPin,
+} from "./src/lock";
 import { TxModal, ContactModal, DebtModal } from "./src/ui/Modals";
 
 function AppContent() {
@@ -92,14 +102,37 @@ function AppContent() {
     [extCatalog, setExtCatalog] = useState(null),
     [extData, setExtData] = useState({}),
     [extBusy, setExtBusy] = useState(""),
-    [extError, setExtError] = useState("");
+    [extError, setExtError] = useState(""),
+    [lockConfig, setLockConfig] = useState(null),
+    [lockReady, setLockReady] = useState(false),
+    [locked, setLocked] = useState(false),
+    [unlockBusy, setUnlockBusy] = useState(false),
+    [unlockError, setUnlockError] = useState(""),
+    [pinPrompt, setPinPrompt] = useState(null),
+    [pinBusy, setPinBusy] = useState(false),
+    [pinError, setPinError] = useState(""),
+    [biometricStatus, setBiometricStatus] = useState({
+      available: false,
+      enrolled: false,
+      label: "",
+    }),
+    [selectMode, setSelectMode] = useState(false),
+    [selectedContacts, setSelectedContacts] = useState([]),
+    [contactAction, setContactAction] = useState(null),
+    [openSections, setOpenSections] = useState({ appearance: true });
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
   const currency = currencyOf(S);
   const money = (value) => `\u200E${formatAmount(value, currency)}\u200E`;
   const t = (text, vars) => translate(lang, text, vars);
   const dir = lang === "ar" ? "rtl" : "ltr";
+  const density = S?.settings?.density || "comfortable";
   const ref = useRef(null);
   const saveErrorShown = useRef(false);
+  const pendingDbUri = useRef(null);
+  const initialUrlHandled = useRef(false);
+  const importDbRef = useRef(null);
+  const appReadyRef = useRef(false);
+  appReadyRef.current = lockReady && !locked && Boolean(S);
   const persistSafe = (state) =>
     persist(state).catch(() => {
       if (saveErrorShown.current) return;
@@ -135,6 +168,54 @@ function AppContent() {
     });
   }, []);
   useEffect(() => {
+    let alive = true;
+    Promise.all([readLockConfig(), getBiometricStatus()])
+      .then(([config, status]) => {
+        if (!alive) return;
+        setLockConfig(config);
+        setLocked(Boolean(config));
+        setBiometricStatus(status);
+      })
+      .finally(() => {
+        if (alive) setLockReady(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!lockConfig) return undefined;
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "background" || next === "inactive") setLocked(true);
+    });
+    return () => subscription.remove();
+  }, [lockConfig]);
+  useEffect(() => {
+    const openUri = (url) => {
+      const value = String(url || "");
+      if (!/^(content|file):/i.test(value)) return;
+      if (appReadyRef.current && importDbRef.current) {
+        importDbRef.current(value);
+      } else {
+        pendingDbUri.current = value;
+      }
+    };
+    if (!initialUrlHandled.current) {
+      initialUrlHandled.current = true;
+      Linking.getInitialURL()
+        .then((url) => url && openUri(url))
+        .catch(() => {});
+    }
+    const subscription = Linking.addEventListener("url", ({ url }) => openUri(url));
+    return () => subscription?.remove?.();
+  }, []);
+  useEffect(() => {
+    if (!lockReady || locked || !S || !pendingDbUri.current) return;
+    const pending = pendingDbUri.current;
+    pendingDbUri.current = null;
+    importDbRef.current?.(pending);
+  }, [lockReady, locked, S]);
+  useEffect(() => {
     if (Platform.OS !== "android" || !S) return undefined;
     checkForUpdate().then((update) => {
       if (!update) return;
@@ -162,6 +243,80 @@ function AppContent() {
     });
     return () => h.remove();
   }, [sub]);
+  useEffect(() => {
+    if (!locked) return undefined;
+    const h = BackHandler.addEventListener("hardwareBackPress", () => true);
+    return () => h.remove();
+  }, [locked]);
+  const unlockWithPin = async (pin) => {
+    if (unlockBusy) return;
+    setUnlockBusy(true);
+    setUnlockError("");
+    try {
+      if (await verifyLockPin(pin, lockConfig)) setLocked(false);
+      else setUnlockError(t("رمز PIN غير صحيح"));
+    } catch (error) {
+      setUnlockError(t("تعذّر التحقق."));
+    } finally {
+      setUnlockBusy(false);
+    }
+  };
+  const unlockWithBiometric = async () => {
+    if (unlockBusy || !lockConfig?.biometric) return;
+    setUnlockBusy(true);
+    setUnlockError("");
+    try {
+      const ok = await authenticateBiometric({
+        promptMessage: t("فتح التطبيق"),
+        cancelLabel: t("إلغاء"),
+      });
+      if (ok) setLocked(false);
+      else setUnlockError(t("تم إلغاء التحقق."));
+    } catch (error) {
+      setUnlockError(t("تعذّر التحقق من البصمة."));
+    } finally {
+      setUnlockBusy(false);
+    }
+  };
+  const updateLockConfig = (next) => {
+    setLockConfig(next);
+    if (!next) {
+      setLocked(false);
+      setUnlockError("");
+    }
+  };
+  const requestLockPin = (title, message) => {
+    if (!lockConfig) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      setPinError("");
+      setPinPrompt({ title, message, resolve });
+    });
+  };
+  const cancelLockPin = () => {
+    if (pinBusy) return;
+    const pending = pinPrompt;
+    setPinPrompt(null);
+    setPinError("");
+    pending?.resolve(false);
+  };
+  const submitLockPin = async (pin) => {
+    if (!pinPrompt || pinBusy) return;
+    setPinBusy(true);
+    setPinError("");
+    try {
+      if (await verifyLockPin(pin, lockConfig)) {
+        const pending = pinPrompt;
+        setPinPrompt(null);
+        pending?.resolve(true);
+      } else {
+        setPinError(t("رمز PIN غير صحيح"));
+      }
+    } catch (error) {
+      setPinError(t("تعذّر التحقق."));
+    } finally {
+      setPinBusy(false);
+    }
+  };
   const commit = (fn) => {
     const o = ref.current,
       s = {
@@ -572,6 +727,34 @@ function AppContent() {
         : [],
     [S, dbt],
   );
+  if (!lockReady)
+    return (
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <Text style={{ textAlign: "center" }}>{t("جارٍ التحميل…")}</Text>
+      </View>
+    );
+  if (lockConfig && locked)
+    return (
+      <DirContext.Provider value={dir}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: C.bg,
+            paddingTop: StatusBar.currentHeight || 44,
+          }}
+        >
+          <LockScreen
+            t={t}
+            config={lockConfig}
+            biometricStatus={biometricStatus}
+            busy={unlockBusy}
+            error={unlockError}
+            onPin={unlockWithPin}
+            onBiometric={unlockWithBiometric}
+          />
+        </View>
+      </DirContext.Provider>
+    );
   if (!S)
     return (
       <View style={{ flex: 1, justifyContent: "center" }}>
@@ -663,9 +846,10 @@ function AppContent() {
       ],
     );
   };
-  const settleContact = (c) => {
+  const settleContacts = (contactIds, after) => {
+    const contactSet = new Set(contactIds);
     const debts = allDebts.filter(
-      (d) => d.c === c.id && Math.abs(bal(d)) >= 0.005,
+      (d) => contactSet.has(d.c) && Math.abs(bal(d)) >= 0.005,
     );
     if (!debts.length) {
       Alert.alert(
@@ -676,14 +860,18 @@ function AppContent() {
     }
     Alert.alert(
       t("سداد الدين الكلي"),
-      t(
-        "سيتم تصفير كل حسابات هذا الزبون وتسجيل عملية سداد لكل حساب. هل تريد المتابعة؟",
-      ),
+      contactIds.length === 1
+        ? t(
+            "سيتم تصفير كل حسابات هذا الزبون وتسجيل عملية سداد لكل حساب. هل تريد المتابعة؟",
+          )
+        : t(
+            "سيتم تصفير كل حسابات الزبائن المحددين وتسجيل عملية سداد لكل حساب. هل تريد المتابعة؟",
+          ),
       [
         { text: t("إلغاء"), style: "cancel" },
         {
           text: t("سداد"),
-          onPress: () =>
+          onPress: () => {
             commit((x) => {
               const balances = debts.map((d) => ({ d, b: bal(d) }));
               balances.forEach(({ d, b }) => {
@@ -705,11 +893,14 @@ function AppContent() {
                   ? { ...d, settled: true, closed: today() }
                   : d,
               );
-            }),
+            });
+            after?.();
+          },
         },
       ],
     );
   };
+  const settleContact = (c) => settleContacts([c.id]);
   const delDebt = (d) =>
     Alert.alert(t("حذف هذا الدين وكل معاملاته؟"), "", [
       { text: t("إلغاء") },
@@ -725,25 +916,61 @@ function AppContent() {
         },
       },
     ]);
-  const removeContact = (c, after) =>
-    Alert.alert(t("حذف الزبون وكل ديونه؟"), "", [
-      { text: t("إلغاء") },
-      {
-        text: t("حذف"),
-        style: "destructive",
-        onPress: () => {
-          commit((x) => {
-            const ids = new Set(
-              x.debts.filter((d) => d.c === c.id).map((d) => d.id),
-            );
-            x.contacts = x.contacts.filter((k) => k.id !== c.id);
-            x.debts = x.debts.filter((d) => d.c !== c.id);
-            x.pays = x.pays.filter((q) => !ids.has(q.d));
-          });
-          after?.();
+  const removeContacts = (contactIds, after) => {
+    const contactSet = new Set(contactIds);
+    if (!contactSet.size) return;
+    Alert.alert(
+      contactIds.length === 1
+        ? t("حذف الزبون وكل ديونه؟")
+        : t("حذف الزبائن المحددين وكل ديونهم؟"),
+      contactIds.length === 1
+        ? ""
+        : t("سيتم حذف {n} زبون وكل ديونهم ودفعاتهم نهائيًا.", {
+            n: contactIds.length,
+          }),
+      [
+        { text: t("إلغاء") },
+        {
+          text: t("حذف"),
+          style: "destructive",
+          onPress: () => {
+            commit((x) => {
+              const ids = new Set(
+                x.debts.filter((d) => contactSet.has(d.c)).map((d) => d.id),
+              );
+              x.contacts = x.contacts.filter((k) => !contactSet.has(k.id));
+              x.debts = x.debts.filter((d) => !contactSet.has(d.c));
+              x.pays = x.pays.filter((q) => !ids.has(q.d));
+            });
+            after?.();
+          },
         },
-      },
-    ]);
+      ],
+    );
+  };
+  const removeContact = (c, after) => removeContacts([c.id], after);
+  const toggleContactSelection = (id) =>
+    setSelectedContacts((previous) =>
+      previous.includes(id)
+        ? previous.filter((value) => value !== id)
+        : [...previous, id],
+    );
+  const clearContactSelection = () => {
+    setSelectMode(false);
+    setSelectedContacts([]);
+  };
+  const selectAllContacts = () => {
+    setSelectMode(true);
+    setSelectedContacts(rows.map((row) => row.c));
+  };
+  const settleSelectedContacts = () => {
+    if (!selectedContacts.length) return;
+    settleContacts(selectedContacts, clearContactSelection);
+  };
+  const removeSelectedContacts = () => {
+    if (!selectedContacts.length) return;
+    removeContacts(selectedContacts, clearContactSelection);
+  };
 
   const dueText = (days) =>
     days < 0
@@ -775,138 +1002,6 @@ function AppContent() {
             s={{ textAlign: "center", fontSize: 12 }}
           />
         </Card>
-
-        <Panel>
-          <Row>
-            <Text style={{ fontWeight: "700", color: C.tx }}>
-              {t("حجم الحركة")}
-            </Text>
-            <M t={t("{n} عملية", { n: ledgerTotals.txCount })} />
-          </Row>
-          <M
-            t={t(
-              "الداخل والخارج من كل الديون والدفعات، بما فيها المسددة والمصفرة.",
-            )}
-            s={{ marginTop: 4 }}
-          />
-          <View
-            style={{
-              flexDirection: dir === "rtl" ? "row-reverse" : "row",
-              gap: 8,
-              marginTop: 12,
-            }}
-          >
-            <View
-              style={{
-                flex: 1,
-                backgroundColor: "#e9f7ee",
-                borderRadius: 12,
-                padding: 12,
-              }}
-            >
-              <M t={t("الداخل")} />
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={{
-                  color: G,
-                  fontWeight: "800",
-                  fontSize: 16,
-                  marginTop: 4,
-                  fontVariant: ["tabular-nums"],
-                }}
-              >
-                {money(ledgerTotals.cashIn)}
-              </Text>
-              <M
-                t={t("{pct}% من الحركة", {
-                  pct: ledgerTotals.volume
-                    ? Math.round(
-                        (ledgerTotals.cashIn / ledgerTotals.volume) * 100,
-                      )
-                    : 0,
-                })}
-                s={{ fontSize: 11, marginTop: 2 }}
-              />
-            </View>
-            <View
-              style={{
-                flex: 1,
-                backgroundColor: "#fdecec",
-                borderRadius: 12,
-                padding: 12,
-              }}
-            >
-              <M t={t("الخارج")} />
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={{
-                  color: R,
-                  fontWeight: "800",
-                  fontSize: 16,
-                  marginTop: 4,
-                  fontVariant: ["tabular-nums"],
-                }}
-              >
-                {money(ledgerTotals.cashOut)}
-              </Text>
-              <M
-                t={t("{pct}% من الحركة", {
-                  pct: ledgerTotals.volume
-                    ? Math.round(
-                        (ledgerTotals.cashOut / ledgerTotals.volume) * 100,
-                      )
-                    : 0,
-                })}
-                s={{ fontSize: 11, marginTop: 2 }}
-              />
-            </View>
-          </View>
-          <View
-            style={{
-              height: 10,
-              borderRadius: 5,
-              overflow: "hidden",
-              backgroundColor: C.soft,
-              marginTop: 12,
-              flexDirection: dir === "rtl" ? "row-reverse" : "row",
-            }}
-          >
-            <View
-              style={{
-                width: `${ledgerTotals.volume ? Math.max(2, (ledgerTotals.cashIn / ledgerTotals.volume) * 100) : 50}%`,
-                backgroundColor: G,
-              }}
-            />
-            <View
-              style={{
-                flex: 1,
-                backgroundColor: R,
-              }}
-            />
-          </View>
-          <Row s={{ marginTop: 8 }}>
-            <M t={t("صافي التدفق")} />
-            <Text
-              style={{
-                color: col(ledgerTotals.net),
-                fontWeight: "700",
-                fontSize: 14,
-              }}
-            >
-              {money(ledgerTotals.net)}
-            </Text>
-          </Row>
-          <M
-            t={t("ديون: {d} · دفعات: {p} · مسددة: {s}", {
-              d: ledgerTotals.debtCount,
-              p: ledgerTotals.payCount,
-              s: ledgerTotals.settledCount,
-            })}
-            s={{ marginTop: 4, fontSize: 11 }}
-          />
-        </Panel>
 
         <Row s={{ gap: 8, marginBottom: 10 }}>
           <View
@@ -1041,6 +1136,138 @@ function AppContent() {
             />
           )}
         </Panel>
+        <Panel>
+          <Row>
+            <Text style={{ fontWeight: "700", color: C.tx }}>
+              {t("حجم الحركة")}
+            </Text>
+            <M t={t("{n} عملية", { n: ledgerTotals.txCount })} />
+          </Row>
+          <M
+            t={t(
+              "الداخل والخارج من كل الديون والدفعات، بما فيها المسددة والمصفرة.",
+            )}
+            s={{ marginTop: 4 }}
+          />
+          <View
+            style={{
+              flexDirection: dir === "rtl" ? "row-reverse" : "row",
+              gap: 8,
+              marginTop: 12,
+            }}
+          >
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: "#e9f7ee",
+                borderRadius: 12,
+                padding: 12,
+              }}
+            >
+              <M t={t("الداخل")} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  color: G,
+                  fontWeight: "800",
+                  fontSize: 16,
+                  marginTop: 4,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {money(ledgerTotals.cashIn)}
+              </Text>
+              <M
+                t={t("{pct}% من الحركة", {
+                  pct: ledgerTotals.volume
+                    ? Math.round(
+                        (ledgerTotals.cashIn / ledgerTotals.volume) * 100,
+                      )
+                    : 0,
+                })}
+                s={{ fontSize: 11, marginTop: 2 }}
+              />
+            </View>
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: "#fdecec",
+                borderRadius: 12,
+                padding: 12,
+              }}
+            >
+              <M t={t("الخارج")} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  color: R,
+                  fontWeight: "800",
+                  fontSize: 16,
+                  marginTop: 4,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {money(ledgerTotals.cashOut)}
+              </Text>
+              <M
+                t={t("{pct}% من الحركة", {
+                  pct: ledgerTotals.volume
+                    ? Math.round(
+                        (ledgerTotals.cashOut / ledgerTotals.volume) * 100,
+                      )
+                    : 0,
+                })}
+                s={{ fontSize: 11, marginTop: 2 }}
+              />
+            </View>
+          </View>
+          <View
+            style={{
+              height: 10,
+              borderRadius: 5,
+              overflow: "hidden",
+              backgroundColor: C.soft,
+              marginTop: 12,
+              flexDirection: dir === "rtl" ? "row-reverse" : "row",
+            }}
+          >
+            <View
+              style={{
+                width: `${ledgerTotals.volume ? Math.max(2, (ledgerTotals.cashIn / ledgerTotals.volume) * 100) : 50}%`,
+                backgroundColor: G,
+              }}
+            />
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: R,
+              }}
+            />
+          </View>
+          <Row s={{ marginTop: 8 }}>
+            <M t={t("صافي التدفق")} />
+            <Text
+              style={{
+                color: col(ledgerTotals.net),
+                fontWeight: "700",
+                fontSize: 14,
+              }}
+            >
+              {money(ledgerTotals.net)}
+            </Text>
+          </Row>
+          <M
+            t={t("ديون: {d} · دفعات: {p} · مسددة: {s}", {
+              d: ledgerTotals.debtCount,
+              p: ledgerTotals.payCount,
+              s: ledgerTotals.settledCount,
+            })}
+            s={{ marginTop: 4, fontSize: 11 }}
+          />
+        </Panel>
+
       </ScrollView>
       <Row
         s={{
@@ -1123,6 +1350,33 @@ function AppContent() {
           ["week", t("هذا الأسبوع")],
         ];
   const addPayment = (d) => setM({ k: "tx", p: { d: d.id } });
+  const setDensity = (value) =>
+    commit((x) => {
+      x.settings = { ...(x.settings || {}), density: value };
+    });
+  const densityOptions = [
+    ["cards", t("بطاقات")],
+    ["medium", t("متوسط")],
+    ["comfortable", t("مريح")],
+    ["compact", t("مكثف")],
+  ];
+  const densitySpec =
+    {
+      cards: { padding: 14, margin: 10, avatar: 46, avatarFont: 19, title: 16, meta: 12, metricTop: 12, gap: 8 },
+      medium: { padding: 10, margin: 6, avatar: 32, avatarFont: 14, title: 14, meta: 11, metricTop: 8, gap: 6 },
+      comfortable: { padding: 12, margin: 8, avatar: 38, avatarFont: 16, title: 15, meta: 12, metricTop: 10, gap: 8 },
+      compact: { padding: 8, margin: 4, avatar: 26, avatarFont: 12, title: 13, meta: 10, metricTop: 6, gap: 4 },
+    }[density] || {
+      padding: 12,
+      margin: 8,
+      avatar: 38,
+      avatarFont: 16,
+      title: 15,
+      meta: 12,
+      metricTop: 10,
+      gap: 8,
+    };
+  const selectedContactSet = new Set(selectedContacts);
   const txMeta = (p) =>
     [txStamp(p), p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
       .filter(Boolean)
@@ -1191,6 +1445,54 @@ function AppContent() {
           value={q}
           onChangeText={setQ}
         />
+        <Row s={{ marginTop: 4, marginBottom: 2 }}>
+          <M t={t("كثافة العرض")} />
+          <M
+            t={
+              densityOptions.find(([key]) => key === density)?.[1] ||
+              t("مريح")
+            }
+          />
+        </Row>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0, flexShrink: 0 }}
+          contentContainerStyle={{
+            paddingVertical: 4,
+            gap: 6,
+            alignItems: "center",
+          }}
+        >
+          {densityOptions.map(([key, label]) => (
+            <T
+              key={key}
+              onPress={() => setDensity(key)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: density === key ? C.pri : C.bd,
+                backgroundColor: density === key ? C.pri : C.card,
+              }}
+            >
+              <Text
+                style={{
+                  color: density === key ? "#fff" : C.tx,
+                  fontSize: 11,
+                  fontWeight: density === key ? "700" : "400",
+                }}
+              >
+                {label}
+              </Text>
+            </T>
+          ))}
+        </ScrollView>
+        <M
+          t={t("اضغط مطولًا على بطاقة زبون لسداد الدين أو تعديله أو حذفه.")}
+          s={{ fontSize: 10, marginBottom: 2 }}
+        />
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -1247,6 +1549,47 @@ function AppContent() {
             </T>
           </Row>
         )}
+        {selectMode && (
+          <View
+            style={{
+              backgroundColor: C.soft,
+              borderRadius: 10,
+              padding: 8,
+              marginBottom: 6,
+            }}
+          >
+            <Row>
+              <Text style={{ fontWeight: "700", color: C.tx }}>
+                {t("تم تحديد {n}", { n: selectedContacts.length })}
+              </Text>
+              <T onPress={clearContactSelection}>
+                <Text style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}>
+                  {t("إلغاء التحديد")}
+                </Text>
+              </T>
+            </Row>
+            <Row s={{ gap: 6, marginTop: 6 }}>
+              <Btn
+                t={t("سداد المحدد")}
+                c={G}
+                on={selectedContacts.length ? settleSelectedContacts : undefined}
+                s={{ flex: 1, padding: 8 }}
+              />
+              <Btn
+                t={t("حذف المحدد")}
+                c={R}
+                on={selectedContacts.length ? removeSelectedContacts : undefined}
+                s={{ flex: 1, padding: 8 }}
+              />
+              <Btn
+                t={t("تحديد الكل")}
+                c={C.mut}
+                on={selectAllContacts}
+                s={{ flex: 1, padding: 8 }}
+              />
+            </Row>
+          </View>
+        )}
         <FlatList
           data={rows}
           keyExtractor={(x) => "c" + x.c}
@@ -1260,129 +1603,180 @@ function AppContent() {
               s={{ textAlign: "center", marginTop: 24 }}
             />
           }
-          renderItem={({ item: x }) => (
-            <Card on={() => setSub({ k: "contact", id: x.c })}>
-              <Row s={{ alignItems: "center" }}>
-                <View
-                  style={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: 21,
-                    backgroundColor: C.soft,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{ fontSize: 18, fontWeight: "700", color: C.pri }}
-                  >
-                    {String(x.name || "?").trim().charAt(0)}
-                  </Text>
-                </View>
-                <View
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    marginHorizontal: 10,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: dir === "rtl" ? "row-reverse" : "row",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
+          renderItem={({ item: x }) => {
+            const selected = selectedContactSet.has(x.c);
+            return (
+              <Card
+                on={() => {
+                  if (selectMode) toggleContactSelection(x.c);
+                  else setSub({ k: "contact", id: x.c });
+                }}
+                onLongPress={() => setContactAction(x)}
+                s={{
+                  padding: densitySpec.padding,
+                  marginBottom: densitySpec.margin,
+                  borderColor: selected ? C.pri : C.bd,
+                  borderWidth: selected ? 2 : 1,
+                }}
+              >
+                <Row s={{ alignItems: "center" }}>
+                  {selectMode && (
+                    <View
                       style={{
-                        flexShrink: 1,
-                        maxWidth: "78%",
-                        fontSize: 16,
-                        fontWeight: "700",
-                        color: C.tx,
-                        textAlign: dir === "rtl" ? "right" : "left",
+                        width: 22,
+                        height: 22,
+                        borderRadius: 11,
+                        borderWidth: 2,
+                        borderColor: selected ? C.pri : C.bd,
+                        backgroundColor: selected ? C.pri : "#fff",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        marginHorizontal: 4,
                       }}
                     >
-                      {x.name}
-                    </Text>
-                    {x.closed && (
-                      <View
-                        style={{
-                          backgroundColor: "#e9f7ee",
-                          borderRadius: 8,
-                          paddingHorizontal: 7,
-                          paddingVertical: 3,
-                        }}
-                      >
+                      {selected && (
                         <Text
                           style={{
-                            color: G,
-                            fontSize: 10,
+                            color: "#fff",
+                            fontSize: 12,
                             fontWeight: "700",
                           }}
                         >
-                          {t("مسدّد")}
+                          ✓
                         </Text>
-                      </View>
-                    )}
+                      )}
+                    </View>
+                  )}
+                  <View
+                    style={{
+                      width: densitySpec.avatar,
+                      height: densitySpec.avatar,
+                      borderRadius: densitySpec.avatar / 2,
+                      backgroundColor: C.soft,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: densitySpec.avatarFont,
+                        fontWeight: "700",
+                        color: C.pri,
+                      }}
+                    >
+                      {String(x.name || "?").trim().charAt(0)}
+                    </Text>
                   </View>
-                  {!!x.ph && (
+                  <View
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      marginHorizontal: densitySpec.gap,
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: dir === "rtl" ? "row-reverse" : "row",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                        style={{
+                          flexShrink: 1,
+                          maxWidth: "78%",
+                          fontSize: densitySpec.title,
+                          fontWeight: "700",
+                          color: C.tx,
+                          textAlign: dir === "rtl" ? "right" : "left",
+                        }}
+                      >
+                        {x.name}
+                      </Text>
+                      {x.closed && (
+                        <View
+                          style={{
+                            backgroundColor: "#e9f7ee",
+                            borderRadius: 8,
+                            paddingHorizontal: 7,
+                            paddingVertical: 3,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: G,
+                              fontSize: 10,
+                              fontWeight: "700",
+                            }}
+                          >
+                            {t("مسدّد")}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    {!!x.ph && (
+                      <M
+                        t={x.ph}
+                        s={{
+                          marginTop: 1,
+                          fontSize: densitySpec.meta,
+                          textAlign: dir === "rtl" ? "right" : "left",
+                        }}
+                      />
+                    )}
                     <M
-                      t={x.ph}
+                      t={countText(
+                        lang,
+                        x.debts.length,
+                        "حساب واحد",
+                        "{n} حسابات",
+                      )}
                       s={{
                         marginTop: 1,
+                        fontSize: densitySpec.meta,
                         textAlign: dir === "rtl" ? "right" : "left",
                       }}
                     />
-                  )}
-                  <M
-                    t={countText(
-                      lang,
-                      x.debts.length,
-                      "حساب واحد",
-                      "{n} حسابات",
-                    )}
-                    s={{
-                      marginTop: 1,
-                      textAlign: dir === "rtl" ? "right" : "left",
-                    }}
+                  </View>
+                </Row>
+                <View
+                  style={{
+                    flexDirection: dir === "rtl" ? "row-reverse" : "row",
+                    gap: densitySpec.gap,
+                    marginTop: densitySpec.metricTop,
+                    paddingTop: densitySpec.metricTop,
+                    borderTopWidth: 1,
+                    borderColor: C.bd,
+                  }}
+                >
+                  <Metric
+                    t={t}
+                    label={t("لي")}
+                    value={money(x.to)}
+                    color={G}
+                    compact={density === "compact"}
+                  />
+                  <Metric
+                    t={t}
+                    label={t("عليّ")}
+                    value={money(x.by)}
+                    color={R}
+                    compact={density === "compact"}
+                  />
+                  <Metric
+                    t={t}
+                    label={t("الصافي")}
+                    value={money(x.val)}
+                    color={col(x.val)}
+                    highlight
+                    compact={density === "compact"}
                   />
                 </View>
-              </Row>
-              <View
-                style={{
-                  flexDirection: dir === "rtl" ? "row-reverse" : "row",
-                  gap: 8,
-                  marginTop: 12,
-                  paddingTop: 10,
-                  borderTopWidth: 1,
-                  borderColor: C.bd,
-                }}
-              >
-                <Metric
-                  t={t}
-                  label={t("لي")}
-                  value={money(x.to)}
-                  color={G}
-                />
-                <Metric
-                  t={t}
-                  label={t("عليّ")}
-                  value={money(x.by)}
-                  color={R}
-                />
-                <Metric
-                  t={t}
-                  label={t("الصافي")}
-                  value={money(x.val)}
-                  color={col(x.val)}
-                  highlight
-                />
-              </View>
-            </Card>
-          )}
+              </Card>
+            );
+          }}
         />
         <Row
           s={{
@@ -1842,6 +2236,69 @@ function AppContent() {
       ? `\n\n${t("تنبيهات الاستيراد")}:\n${lines.join("\n")}`
       : "";
   };
+  const importDatabase = async (uri) => {
+    try {
+      const d = await importDb(uri);
+      if (!d) return;
+      const unlocked = await requestLockPin(
+        t("تأكيد رمز قفل التطبيق"),
+        t("أدخل رمز PIN لتأكيد استيراد قاعدة البيانات."),
+      );
+      if (!unlocked) return;
+      Alert.alert(
+        t("استيراد"),
+        t(
+          "{c} زبون و{d} دين و{p} معاملة. استبدال البيانات الحالية؟",
+          {
+            c: d.contacts.length,
+            d: d.debts.length,
+            p: d.pays.length,
+          },
+        ) +
+          importAdapterText(d.adapter) +
+          importWarningText(d.warnings),
+        [
+          { text: t("إلغاء") },
+          {
+            text: t("استبدال"),
+            onPress: async () => {
+              const previous = ref.current;
+              try {
+                const backupUri = await backup(previous, "before-import");
+                const { warnings, adapter, ...imported } = d;
+                const next = normalizeState({
+                  ...imported,
+                  settings: previous.settings,
+                });
+                await persist(next);
+                ref.current = next;
+                setS(next);
+                Alert.alert(
+                  t("تم الاستيراد"),
+                  t(
+                    "تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n{uri}",
+                    { uri: backupUri },
+                  ) + importWarningText(warnings),
+                );
+              } catch (e) {
+                ref.current = previous;
+                setS(previous);
+                Alert.alert(
+                  t("تعذّر إنشاء نسخة احتياطية"),
+                  t("لم تُستبدل البيانات الحالية. {error}", {
+                    error: translateError(lang, e),
+                  }),
+                );
+              }
+            },
+          },
+        ],
+      );
+    } catch (e) {
+      Alert.alert(t("خطأ"), translateError(lang, e));
+    }
+  };
+  importDbRef.current = importDatabase;
   const integrityIssueText = (issue) => {
     const labels = {
       duplicateIds: "معرفات مكررة: {n}",
@@ -1854,205 +2311,228 @@ function AppContent() {
       n: issue.count,
     });
   };
+  const SettingSection = ({ id, title, subtitle, children }) => {
+    const open = Boolean(openSections[id]);
+    return (
+      <Panel s={{ padding: 0, overflow: "hidden" }}>
+        <T
+          onPress={() =>
+            setOpenSections((previous) => ({
+              ...previous,
+              [id]: !previous[id],
+            }))
+          }
+          style={{
+            padding: 14,
+            flexDirection: dir === "rtl" ? "row-reverse" : "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontWeight: "700", color: C.tx }}>{title}</Text>
+            {!!subtitle && (
+              <M t={subtitle} s={{ fontSize: 11, marginTop: 2 }} />
+            )}
+          </View>
+          <Text style={{ color: C.pri, fontSize: 20, fontWeight: "700" }}>
+            {open ? "−" : "+"}
+          </Text>
+        </T>
+        {open && (
+          <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
+            {children}
+          </View>
+        )}
+      </Panel>
+    );
+  };
   const Settings = (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
       <H t={t("الإعدادات")} />
-      <Card>
-        <Text style={{ fontWeight: "700" }}>{t("العملة")}</Text>
-        <M
-          t={t("تظهر العملة بجانب المبالغ في الشاشات والتقارير.")}
-          s={{ marginVertical: 6 }}
+      <SettingSection
+        id="appearance"
+        title={t("المظهر واللغة والقفل")}
+        subtitle={t("العملة واللغة وقفل التطبيق")}
+      >
+        <Card>
+          <Text style={{ fontWeight: "700" }}>{t("العملة")}</Text>
+          <M
+            t={t("تظهر العملة بجانب المبالغ في الشاشات والتقارير.")}
+            s={{ marginVertical: 6 }}
+          />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {["SDG", "USD", "SAR", "AED", "EGP", "EUR"].map((code) => (
+              <Btn
+                key={code}
+                t={code}
+                c={currency === code ? C.pri : C.mut}
+                on={() => setCurrency(code)}
+                s={{ minWidth: 72, marginHorizontal: 0 }}
+              />
+            ))}
+          </View>
+          <M t={t("العملة الحالية: {currency}", { currency })} />
+        </Card>
+        <Card>
+          <Text style={{ fontWeight: "700" }}>{t("اللغة / Language")}</Text>
+          <Btn
+            t={t(S.settings?.lang === "en" ? "العربية" : "English")}
+            c={C.mut}
+            s={{ marginTop: 8 }}
+            on={toggleLanguage}
+          />
+        </Card>
+        <SecurityCard config={lockConfig} onChange={updateLockConfig} t={t} />
+      </SettingSection>
+
+      <SettingSection
+        id="backup"
+        title={t("التخزين الاحتياطي")}
+        subtitle={t("النسخ المحلية والسحابية واستيراد قاعدة البيانات")}
+      >
+        <CloudCard
+          state={S}
+          settings={S.settings}
+          onSave={saveCloud}
+          t={t}
+          lang={lang}
         />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {["SDG", "USD", "SAR", "AED", "EGP", "EUR"].map((code) => (
-            <Btn
-              key={code}
-              t={code}
-              c={currency === code ? C.pri : C.mut}
-              on={() => setCurrency(code)}
-              s={{ minWidth: 72, marginHorizontal: 0 }}
-            />
-          ))}
-        </View>
-        <M t={t("العملة الحالية: {currency}", { currency })} />
-      </Card>
-      <Card>
-        <Text style={{ fontWeight: "700" }}>{t("اللغة / Language")}</Text>
-        <Btn
-          t={t(S.settings?.lang === "en" ? "العربية" : "English")}
-          c={C.mut}
-          s={{ marginTop: 8 }}
-          on={toggleLanguage}
+        <Card>
+          <Text style={{ fontWeight: "700" }}>
+            {t("النسخ الاحتياطية التلقائية")}
+          </Text>
+          <M
+            t={t(
+              "تُحفظ نسخة يومية تلقائيًا، ويُحتفظ بآخر 7 نسخ. الاستعادة تستبدل البيانات الحالية بعد أخذ نسخة أمان.",
+            )}
+            s={{ marginVertical: 6 }}
+          />
+          <Btn
+            t={t("عرض النسخ الاحتياطية")}
+            c={C.mut}
+            on={refreshBackups}
+          />
+          {backups &&
+            (backups.length ? (
+              backups.map((item) => (
+                <Row key={item.id} s={{ marginTop: 8 }}>
+                  <M t={dateLabel(item.date)} />
+                  <Btn
+                    t={t("استعادة")}
+                    c={G}
+                    on={() => restoreBackup(item)}
+                  />
+                </Row>
+              ))
+            ) : (
+              <M
+                t={t("لا توجد نسخ احتياطية تلقائية بعد.")}
+                s={{ marginTop: 8 }}
+              />
+            ))}
+        </Card>
+        <Card>
+          <Text style={{ fontWeight: "700" }}>
+            {t("استيراد قاعدة بيانات SQLite")}
+          </Text>
+          <M
+            t={t(
+              "يدعم .db و.sqlite و.sqlite3 وأي ملف SQLite صالح من مدير ملفات Android.",
+            )}
+            s={{ marginVertical: 6 }}
+          />
+          <Btn
+            t={t("اختيار ملف قاعدة البيانات")}
+            s={{ marginTop: 8 }}
+            on={() => importDatabase()}
+          />
+          <Btn
+            t={t("تصدير .db")}
+            c={C.mut}
+            s={{ marginTop: 8 }}
+            on={async () => {
+              try {
+                const result = await exportDb(
+                  S,
+                  t("تصدير قاعدة بيانات دفتر الديون"),
+                );
+                Alert.alert(
+                  t("تم تصدير قاعدة البيانات"),
+                  t("اسم الملف: {name}\nالموقع: {location}", {
+                    name: result.name,
+                    location: translateError(lang, result.location),
+                  }),
+                );
+              } catch (e) {
+                Alert.alert(t("فشل التصدير"), translateError(lang, e));
+              }
+            }}
+          />
+        </Card>
+      </SettingSection>
+
+      <SettingSection
+        id="extensions"
+        title={t("الإضافات")}
+        subtitle={t("أسعار العملات والعملات المشفرة والأسهم")}
+      >
+        <ExtensionsCard
+          catalog={extCatalog}
+          installed={installedIds(S.settings)}
+          data={extData}
+          busyId={extBusy}
+          error={extError}
+          onToggle={toggleExtension}
+          onRefresh={refreshExtension}
+          t={t}
+          lang={lang}
         />
-      </Card>
-      <CloudCard
-        state={S}
-        settings={S.settings}
-        onSave={saveCloud}
-        t={t}
-        lang={lang}
-      />
-      <ExtensionsCard
-        catalog={extCatalog}
-        installed={installedIds(S.settings)}
-        data={extData}
-        busyId={extBusy}
-        error={extError}
-        onToggle={toggleExtension}
-        onRefresh={refreshExtension}
-        t={t}
-        lang={lang}
-      />
-      <Card>
-        <Text style={{ fontWeight: "700" }}>{t("سلامة البيانات")}</Text>
-        <M
-          t={t("افحص البيانات دون تعديلها لاكتشاف المراجع المفقودة أو التواريخ غير الصالحة.")}
-          s={{ marginVertical: 6 }}
-        />
-        <Btn
-          t={t("فحص سلامة البيانات")}
-          c={C.mut}
-          on={() => {
-            const issues = inspectState(ref.current);
-            Alert.alert(
-              t("فحص سلامة البيانات"),
-              issues.length
-                ? issues.map(integrityIssueText).join("\n")
-                : t("لا توجد مشاكل في سلامة البيانات."),
-            );
-          }}
-        />
-      </Card>
-      <Card>
-        <Text style={{ fontWeight: "700" }}>
-          {t("النسخ الاحتياطية التلقائية")}
-        </Text>
-        <M
-          t={t(
-            "تُحفظ نسخة يومية تلقائيًا، ويُحتفظ بآخر 7 نسخ. الاستعادة تستبدل البيانات الحالية بعد أخذ نسخة أمان.",
-          )}
-          s={{ marginVertical: 6 }}
-        />
-        <Btn
-          t={t("عرض النسخ الاحتياطية")}
-          c={C.mut}
-          on={refreshBackups}
-        />
-        {backups &&
-          (backups.length ? (
-            backups.map((item) => (
-              <Row key={item.id} s={{ marginTop: 8 }}>
-                <M t={dateLabel(item.date)} />
-                <Btn
-                  t={t("استعادة")}
-                  c={G}
-                  on={() => restoreBackup(item)}
-                />
-              </Row>
-            ))
-          ) : (
-            <M t={t("لا توجد نسخ احتياطية تلقائية بعد.")} s={{ marginTop: 8 }} />
-          ))}
-      </Card>
-      <Card>
-        <Text style={{ fontWeight: "700" }}>
-          {t("قاعدة بيانات التطبيق الآخر (.db)")}
-        </Text>
-        <Btn
-          t={t("استيراد .db")}
-          s={{ marginTop: 8 }}
-          on={async () => {
-            try {
-              const d = await importDb();
-              if (!d) return;
+      </SettingSection>
+
+      <SettingSection
+        id="data"
+        title={t("سلامة البيانات")}
+        subtitle={t("فحص البيانات دون تعديلها")}
+      >
+        <Card>
+          <Text style={{ fontWeight: "700" }}>{t("سلامة البيانات")}</Text>
+          <M
+            t={t(
+              "افحص البيانات دون تعديلها لاكتشاف المراجع المفقودة أو التواريخ غير الصالحة.",
+            )}
+            s={{ marginVertical: 6 }}
+          />
+          <Btn
+            t={t("فحص سلامة البيانات")}
+            c={C.mut}
+            on={() => {
+              const issues = inspectState(ref.current);
               Alert.alert(
-                t("استيراد"),
-                t(
-                  "{c} زبون و{d} دين و{p} معاملة. استبدال البيانات الحالية؟",
-                  {
-                    c: d.contacts.length,
-                    d: d.debts.length,
-                    p: d.pays.length,
-                  },
-                ) +
-                  importAdapterText(d.adapter) +
-                  importWarningText(d.warnings),
-                [
-                  { text: t("إلغاء") },
-                  {
-                    text: t("استبدال"),
-                    onPress: async () => {
-                      const previous = ref.current;
-                      try {
-                        const backupUri = await backup(
-                          previous,
-                          "before-import",
-                        );
-                        const { warnings, adapter, ...imported } = d;
-                        const next = normalizeState({
-                          ...imported,
-                          settings: previous.settings,
-                        });
-                        await persist(next);
-                        ref.current = next;
-                        setS(next);
-                        Alert.alert(
-                          t("تم الاستيراد"),
-                          t(
-                            "تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n{uri}",
-                            { uri: backupUri },
-                          ) + importWarningText(warnings),
-                        );
-                      } catch (e) {
-                        ref.current = previous;
-                        setS(previous);
-                        Alert.alert(
-                          t("تعذّر إنشاء نسخة احتياطية"),
-                          t("لم تُستبدل البيانات الحالية. {error}", {
-                            error: translateError(lang, e),
-                          }),
-                        );
-                      }
-                    },
-                  },
-                ],
+                t("فحص سلامة البيانات"),
+                issues.length
+                  ? issues.map(integrityIssueText).join("\n")
+                  : t("لا توجد مشاكل في سلامة البيانات."),
               );
-            } catch (e) {
-              Alert.alert(t("خطأ"), translateError(lang, e));
-            }
-          }}
-        />
-        <Btn
-          t={t("تصدير .db")}
-          c={C.mut}
-          s={{ marginTop: 8 }}
-          on={async () => {
-            try {
-              const result = await exportDb(
-                S,
-                t("تصدير قاعدة بيانات دفتر الديون"),
-              );
-              Alert.alert(
-                t("تم تصدير قاعدة البيانات"),
-                t("اسم الملف: {name}\nالموقع: {location}", {
-                  name: result.name,
-                  location: translateError(lang, result.location),
-                }),
-              );
-            } catch (e) {
-              Alert.alert(t("فشل التصدير"), translateError(lang, e));
-            }
-          }}
-        />
-      </Card>
-      <Card>
-        <Text style={{ fontWeight: "700" }}>{t("حول التطبيق")}</Text>
-        <M
-          t={t("معلومات الإصدار الحالي والإصدارات السابقة")}
-          s={{ marginVertical: 6 }}
-        />
-        <Btn t={t("عرض معلومات الإصدار")} c={C.mut} on={openAbout} />
-      </Card>
+            }}
+          />
+        </Card>
+      </SettingSection>
+
+      <SettingSection
+        id="about"
+        title={t("حول التطبيق")}
+        subtitle={t("معلومات الإصدار الحالي والإصدارات السابقة")}
+      >
+        <Card>
+          <Text style={{ fontWeight: "700" }}>{t("حول التطبيق")}</Text>
+          <M
+            t={t("معلومات الإصدار الحالي والإصدارات السابقة")}
+            s={{ marginVertical: 6 }}
+          />
+          <Btn t={t("عرض معلومات الإصدار")} c={C.mut} on={openAbout} />
+        </Card>
+      </SettingSection>
     </ScrollView>
   );
 
@@ -2197,6 +2677,65 @@ function AppContent() {
           }
           t={t}
         />
+      )}
+      <PinPrompt
+        visible={Boolean(pinPrompt)}
+        title={pinPrompt?.title}
+        message={pinPrompt?.message}
+        busy={pinBusy}
+        error={pinError}
+        onCancel={cancelLockPin}
+        onSubmit={submitLockPin}
+        t={t}
+      />
+      {contactAction && (
+        <Sheet onClose={() => setContactAction(null)}>
+          <H t={String(contactAction.name || t("زبون"))} />
+          <M
+            t={t("اختر إجراءً لهذا الزبون.")}
+            s={{ marginBottom: 10 }}
+          />
+          <Btn
+            t={t("سداد الدين الكلي")}
+            c={G}
+            on={() => {
+              const contact = contactAction;
+              setContactAction(null);
+              settleContact(contact);
+            }}
+            s={{ marginBottom: 8 }}
+          />
+          <Btn
+            t={t("تعديل البيانات")}
+            c={C.mut}
+            on={() => {
+              setM({ k: "name", c: contactAction });
+              setContactAction(null);
+            }}
+            s={{ marginBottom: 8 }}
+          />
+          <Btn
+            t={t("تحديد متعدد")}
+            c={C.pri}
+            on={() => {
+              setSelectMode(true);
+              setSelectedContacts([contactAction.c]);
+              setContactAction(null);
+              setTab("debts");
+              setSub(null);
+            }}
+            s={{ marginBottom: 8 }}
+          />
+          <Btn
+            t={t("حذف الزبون")}
+            c={R}
+            on={() => {
+              const contact = contactAction;
+              setContactAction(null);
+              removeContact(contact, () => setSub(null));
+            }}
+          />
+        </Sheet>
       )}
       {about && (
         <Sheet onClose={() => setAbout(null)}>

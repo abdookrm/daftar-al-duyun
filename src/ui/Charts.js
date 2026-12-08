@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import Svg, {
   Defs,
@@ -9,11 +9,12 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import { M, Row } from "./components";
-import { C, G, R, Text } from "./theme";
+import { C, G, R, Text, nativeRTL } from "./theme";
 import { col, f, localDateKey } from "./helpers";
 
 export const BarChart = ({ data, width, t, height = 250, heading, currency, money }) => {
   const [selected, setSelected] = useState(null);
+  useEffect(() => setSelected(null), [data]);
   const top = heading ? 30 : 12;
   const bottom = 8;
   const plotHeight = height - top - bottom;
@@ -311,10 +312,28 @@ export const BarChart = ({ data, width, t, height = 250, heading, currency, mone
 export const ChartPager = ({ pages, width, t, currency, money }) => {
   const [page, setPage] = useState(0);
   const ref = useRef(null);
+  const reverse = nativeRTL;
+  const visualIndex = (index) => (reverse ? pages.length - 1 - index : index);
+  const pageFromOffset = (offset) => {
+    const visual = Math.max(
+      0,
+      Math.min(pages.length - 1, Math.round(offset / width)),
+    );
+    return reverse ? pages.length - 1 - visual : visual;
+  };
   const go = (index) => {
     setPage(index);
-    ref.current?.scrollTo({ x: index * width, animated: true });
+    ref.current?.scrollTo({ x: visualIndex(index) * width, animated: true });
   };
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      ref.current?.scrollTo({
+        x: visualIndex(page) * width,
+        animated: false,
+      });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [width, pages.length, reverse]);
   return (
     <View>
       <ScrollView
@@ -324,15 +343,7 @@ export const ChartPager = ({ pages, width, t, currency, money }) => {
         showsHorizontalScrollIndicator={false}
         style={{ width }}
         onMomentumScrollEnd={(event) =>
-          setPage(
-            Math.max(
-              0,
-              Math.min(
-                pages.length - 1,
-                Math.round(event.nativeEvent.contentOffset.x / width),
-              ),
-            ),
-          )
+          setPage(pageFromOffset(event.nativeEvent.contentOffset.x))
         }
       >
         {pages.map((item) => (

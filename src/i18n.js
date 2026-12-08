@@ -433,6 +433,96 @@ const EN = {
     "No chat was found. Send /start to the bot first, then try again.",
   "أدخل توكن البوت أولًا": "Enter the bot token first",
   "تعذّر تحميل أسعار هذه الإضافة": "Could not load quotes for this extension",
+
+  // App lock
+  "قفل التطبيق": "App lock",
+  "احمِ التطبيق برمز PIN أو بصمة الجهاز عند الفتح أو العودة من الخلفية.":
+    "Protect the app with a PIN or device biometrics when opening it or returning from the background.",
+  "قفل التطبيق متاح على Android وiOS فقط.":
+    "App lock is available on Android and iOS only.",
+  "البصمة أو الوجه": "Biometrics",
+  "البصمة": "Fingerprint",
+  "الوجه": "Face",
+  "البصمة أو الوجه متاحة: {label}": "Biometrics available: {label}",
+  "البصمة أو الوجه غير مسجلة في الجهاز.":
+    "No fingerprint or face is enrolled on this device.",
+  "البصمة أو الوجه غير متاحة على هذا الجهاز.":
+    "Biometrics are not available on this device.",
+  "البصمة أو الوجه غير متاحة على الويب. استخدم رمز PIN.":
+    "Biometrics are not available on the web. Use a PIN.",
+  "البصمة أو الوجه غير متاحة على سطح المكتب. استخدم رمز PIN.":
+    "Biometrics are not available on desktop. Use a PIN.",
+  "قفل التطبيق مفعّل": "App lock is enabled",
+  "البصمة أو الوجه: {state}": "Biometrics: {state}",
+  "مفعّلة": "enabled",
+  "غير مفعّلة": "disabled",
+  "تغيير رمز PIN": "Change PIN",
+  "تعطيل القفل": "Disable lock",
+  "الرمز الحالي": "Current PIN",
+  "رمز PIN الجديد (4-8 أرقام)": "New PIN (4-8 digits)",
+  "تأكيد رمز PIN الجديد": "Confirm new PIN",
+  "جارٍ الحفظ…": "Saving…",
+  "حفظ الرمز": "Save PIN",
+  "رمز PIN (4-8 أرقام)": "PIN (4-8 digits)",
+  "تأكيد رمز PIN": "Confirm PIN",
+  "استخدام البصمة أو الوجه": "Use biometrics",
+  "يمكنك استخدامها بدل إدخال الرمز عند فتح التطبيق.":
+    "Use it instead of entering the PIN when opening the app.",
+  "تفعيل قفل التطبيق": "Enable app lock",
+  "تم تفعيل قفل التطبيق.": "App lock enabled.",
+  "تم تغيير رمز PIN.": "PIN changed.",
+  "تم تعطيل قفل التطبيق.": "App lock disabled.",
+  "تم تحديث إعداد البصمة.": "Biometric setting updated.",
+  "رمز PIN غير صالح. استخدم 4 إلى 8 أرقام.":
+    "Invalid PIN. Use 4 to 8 digits.",
+  "الرمزان غير متطابقين.": "The PINs do not match.",
+  "الرمز الحالي غير صحيح.": "The current PIN is incorrect.",
+  "التطبيق مقفل": "App locked",
+  "أدخل رمز PIN للمتابعة.": "Enter your PIN to continue.",
+  "رمز PIN": "PIN",
+  "جارٍ التحقق…": "Verifying…",
+  "فتح بالبصمة أو الوجه": "Unlock with biometrics",
+  "تم إلغاء التحقق.": "Verification was cancelled.",
+  "رمز PIN غير صحيح": "Incorrect PIN",
+  "تعذّر التحقق من البصمة.": "Could not verify biometrics.",
+  "تعذّر التحقق.": "Verification failed.",
+  "تعذّر حفظ إعدادات القفل.": "Could not save the app lock settings.",
+  "تأكيد رمز قفل التطبيق": "Confirm app lock PIN",
+  "أدخل رمز PIN لتأكيد استيراد قاعدة البيانات.":
+    "Enter your PIN to confirm importing the database.",
+  "كثافة العرض": "Display density",
+  "اضغط مطولًا على بطاقة زبون لسداد الدين أو تعديله أو حذفه.":
+    "Long-press a customer card to settle, edit, or delete it.",
+  "بطاقات": "Cards",
+  "متوسط": "Medium",
+  "مريح": "Comfortable",
+  "مكثف": "Compact",
+  "تم تحديد {n}": "{n} selected",
+  "إلغاء التحديد": "Clear selection",
+  "سداد المحدد": "Settle selected",
+  "حذف المحدد": "Delete selected",
+  "تحديد الكل": "Select all",
+  "تحديد متعدد": "Multi-select",
+  "اختر إجراءً لهذا الزبون.": "Choose an action for this customer.",
+  "حذف الزبائن المحددين وكل ديونهم؟": "Delete selected customers and all their debts?",
+  "سيتم حذف {n} زبون وكل ديونهم ودفعاتهم نهائيًا.":
+    "This will permanently delete {n} customers, all their debts, and payments.",
+  "سيتم تصفير كل حسابات الزبائن المحددين وتسجيل عملية سداد لكل حساب. هل تريد المتابعة؟":
+    "All accounts for the selected customers will be settled and a payment will be recorded for each account. Continue?",
+  "المظهر واللغة والقفل": "Appearance, language, and lock",
+  "العملة واللغة وقفل التطبيق": "Currency, language, and app lock",
+  "التخزين الاحتياطي": "Backup storage",
+  "النسخ المحلية والسحابية واستيراد قاعدة البيانات":
+    "Local and cloud backups, plus database import",
+  "أسعار العملات والعملات المشفرة والأسهم":
+    "Currency, crypto, and stock quotes",
+  "فحص البيانات دون تعديلها": "Inspect data without modifying it",
+  "تأكيد": "Confirm",
+  "استيراد قاعدة بيانات SQLite": "Import SQLite database",
+  "يدعم .db و.sqlite و.sqlite3 وأي ملف SQLite صالح من مدير ملفات Android.":
+    "Supports .db, .sqlite, .sqlite3, and any valid SQLite file from the Android file manager.",
+  "اختيار ملف قاعدة البيانات": "Choose database file",
+  "فتح التطبيق": "Unlock app",
 };
 
 export const normalizeLang = (lang) => (lang === "en" ? "en" : "ar");

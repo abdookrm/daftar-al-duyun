@@ -14,3 +14,9 @@ ios/
 !.env.example
 .DS_Store
 npm-debug.log*
+
+# Electron desktop build output
+desktop/electron/node_modules/
+desktop/electron/web/
+desktop/electron/dist/
+desktop/electron/out/

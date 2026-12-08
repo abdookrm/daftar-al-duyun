@@ -41,6 +41,8 @@ test('week starts on Saturday and uses seven days', () => {
   assert.equal(series[6].weekday, 5);
   assert.equal(series[2].to, 800);
   assert.equal(series[2].by, 500);
+  assert.equal(series[3].to, 0);
+  assert.equal(series[3].by, 0);
 });
 
 test('month uses the full calendar month', () => {
@@ -48,8 +50,10 @@ test('month uses the full calendar month', () => {
   assert.equal(series.length, 31);
   assert.equal(series[0].date, '2026-12-01');
   assert.equal(series[30].date, '2026-12-31');
-  assert.equal(series[30].to, 800);
-  assert.equal(series[30].by, 500);
+  assert.equal(series[30].to, 0);
+  assert.equal(series[30].by, 0);
+  assert.equal(series[6].to, 800);
+  assert.equal(series[6].by, 500);
 });
 
 test('year has twelve month bars and respects debt start dates', () => {
@@ -104,6 +108,23 @@ test('month chart groups days into readable weekly buckets', () => {
   assert.equal(series[0].newBy, 500);
   assert.equal(series[0].payOut, 200);
   assert.equal(series[0].current, true);
+  assert.equal(series[1].to, 0);
+  assert.equal(series[1].by, 0);
+  assert.equal(series[4].to, 0);
+  assert.equal(series[4].by, 0);
+});
+
+test('future months stay empty instead of repeating the current balance', () => {
+  const series = buildYearSeries(
+    [{ id: 30, debtor: 1, ao: 1000, di: '2026-01-01' }],
+    [],
+    new Date(2026, 5, 15),
+    ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'],
+  );
+  assert.equal(series[5].to, 1000);
+  assert.equal(series[6].to, 0);
+  assert.equal(series[11].to, 0);
+  assert.equal(series[11].by, 0);
 });
 
 test('invalid dates do not create phantom balances', () => {

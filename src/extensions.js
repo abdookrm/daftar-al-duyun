@@ -1,6 +1,7 @@
 import {
   DEFAULT_CATALOG,
   normalizeCatalog,
+  parseBinanceP2P,
   parseCoinPaprikaPrices,
   parseCryptoPrices,
   parseCurrencyRates,
@@ -63,6 +64,37 @@ const fetchPaprika = async () => {
   return payload;
 };
 
+const fetchBinanceP2P = async (config = {}) => {
+  const controller =
+    typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+  try {
+    const response = await fetch(
+      "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search",
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          page: 1,
+          rows: Math.max(1, Math.min(20, Number(config.rows) || 10)),
+          payTypes: [],
+          asset: String(config.asset || "USDT").toUpperCase(),
+          fiat: String(config.fiat || "SDG").toUpperCase(),
+          tradeType: String(config.tradeType || "BUY").toUpperCase(),
+        }),
+        signal: controller?.signal,
+      },
+    );
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
 export async function fetchExtensionCatalog() {
   try {
     const remote = normalizeCatalog(await fetchJson(CATALOG_URL));
@@ -77,6 +109,14 @@ export async function fetchExtensionCatalog() {
 export async function fetchExtensionData(extension) {
   const fetchedAt = new Date().toISOString();
   if (extension.type === "currency") {
+    if (extension.config?.source === "binance-p2p") {
+      const payload = await fetchBinanceP2P(extension.config);
+      return {
+        fetchedAt,
+        source: extension.provider,
+        items: parseBinanceP2P(payload, extension),
+      };
+    }
     const base = String(extension.config?.base || "USD").toUpperCase();
     const payload = await fetchJson(
       `https://open.er-api.com/v6/latest/${encodeURIComponent(base)}`,

@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const read = (path) => fs.readFileSync(path, "utf8");
+const app = JSON.parse(read("app.json")).expo;
+const pkg = JSON.parse(read("desktop/electron/package.json"));
+const rootPkg = JSON.parse(read("package.json"));
+const main = read("desktop/electron/main.js");
+const preload = read("desktop/electron/preload.js");
+const lock = read("src/lock.js");
+const workflow = read(".github/workflows/desktop-release.yml");
+
+assert.match(app.version, /^\d+\.\d+\.\d+$/);
+assert.equal(pkg.version, app.version);
+assert.equal(pkg.main, "main.js");
+assert.ok(fs.existsSync("desktop/electron/main.js"));
+assert.ok(fs.existsSync("desktop/electron/preload.js"));
+assert.ok(fs.existsSync("desktop/electron/build/icon.png"));
+assert.ok(fs.existsSync("desktop/electron/build/icon.ico"));
+assert.ok(pkg.build.files.includes("web/**/*"));
+assert.deepEqual(pkg.build.linux.target, ["AppImage", "deb", "rpm"]);
+assert.deepEqual(pkg.build.win.target.map((entry) => entry.target), ["nsis", "portable"]);
+assert.equal(pkg.build.executableName, "daftar-al-duyun");
+assert.match(pkg.scripts["dist:linux"], /--publish never/);
+assert.match(pkg.scripts["dist:win"], /--publish never/);
+assert.ok(pkg.build.rpm.depends.includes("libsecret"));
+assert.ok(fs.existsSync("desktop/README.md"));
+assert.ok(fs.existsSync(`release-notes/${app.version}.md`));
+assert.match(rootPkg.scripts["desktop:web"], /--clear/);
+assert.match(main, /contextIsolation:\s*true/);
+assert.match(main, /nodeIntegration:\s*false/);
+assert.match(main, /sandbox:\s*true/);
+assert.match(main, /protocol\.handle\("app"/);
+assert.match(main, /app:\/\/bundle/);
+assert.match(main, /safeStorage/);
+assert.match(preload, /contextBridge\.exposeInMainWorld\("daftarDesktop"/);
+assert.match(preload, /secureStore/);
+assert.match(lock, /isDesktopApp/);
+assert.match(lock, /globalThis\.daftarDesktop/);
+assert.match(workflow, /workflow_run:/);
+assert.match(workflow, /gh release upload/);
+
+console.log("ok - desktop config, version, security defaults, platform targets, and release workflow");
