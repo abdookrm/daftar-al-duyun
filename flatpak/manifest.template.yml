@@ -24,9 +24,10 @@ modules:
         CI: '1'
         EXPO_NO_TELEMETRY: '1'
     build-commands:
-      - export npm_config_cache="$PWD/flatpak-node/npm-cache"
-      - npm ci --offline --omit=dev --no-audit --no-fund
-      - npm run export:web
+      - |
+        export npm_config_cache="$PWD/flatpak-node/npm-cache"
+        npm ci --offline --omit=dev --no-audit --no-fund
+        npm run export:web
       - install -d "${FLATPAK_DEST}/daftar-al-duyun"
       - cp -a electron/. "${FLATPAK_DEST}/daftar-al-duyun/"
       - rm -f "${FLATPAK_DEST}/daftar-al-duyun/resources/default_app.asar"
