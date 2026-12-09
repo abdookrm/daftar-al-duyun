@@ -987,6 +987,12 @@ const EN = {
   "ملخص الفترة، أعلى الزبائن، وتصدير CSV أو PDF.":
     "Period summary, top customers, and CSV or PDF export.",
   "تقرير {period}": "{period} report",
+  "التقرير السنوي PDF مختصر بإجماليات شهرية، وCSV يحتفظ بالتفاصيل الكاملة.":
+    "The yearly PDF is condensed into monthly totals; CSV keeps the full details.",
+  "تعذّر تصدير التقرير. أعد المحاولة أو صدّر تقريرًا شهريًا.":
+    "Could not export the report. Try again or export a monthly report.",
+  "تعذّر إنشاء ملف PDF. أعد المحاولة أو صدّر تقريرًا شهريًا.":
+    "Could not create the PDF file. Try again or export a monthly report.",
   "الفترة": "Period",
 
   // Screen tabs and statistics cache

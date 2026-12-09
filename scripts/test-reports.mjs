@@ -168,6 +168,38 @@ test("period report supports day, week, month, and year", () => {
   assert.equal(year.end, "2026-12-08");
   assert.equal(year.newDebts.total, 1800);
   assert.equal(year.payments.total, 300);
+  assert.equal(year.monthly.length, 12);
+  assert.equal(year.monthly[0].month, "2026-01");
+  assert.equal(year.monthly[10].newDebts, 500);
+  assert.equal(year.monthly[10].payments, 0);
+  assert.equal(year.monthly[11].newDebts, 1300);
+  assert.equal(year.monthly[11].payments, 300);
+  assert.equal(year.monthly[11].netChange, 1200);
+  assert.equal(
+    year.monthly.reduce((sum, row) => sum + row.newDebts, 0),
+    year.newDebts.total,
+  );
+  assert.equal(
+    year.monthly.reduce((sum, row) => sum + row.payments, 0),
+    year.payments.total,
+  );
+});
+
+test("yearly HTML is condensed into monthly totals without transaction rows", () => {
+  const report = buildPeriodReport(state, {
+    period: "year",
+    anchor: "2026-12-07",
+    lang: "ar",
+    today: "2026-12-08",
+  });
+  const html = buildMonthlyReportHtml(report, { lang: "ar" });
+  assert.match(html, /الملخص الشهري/);
+  assert.match(html, /يناير 2026/);
+  assert.match(html, /الإجمالي/);
+  assert.doesNotMatch(html, /تفاصيل الديون الجديدة/);
+  assert.doesNotMatch(html, /تفاصيل المدفوعات/);
+  assert.doesNotMatch(html, /بضاعة/);
+  assert.ok(html.length < 20000);
 });
 
 test("period report respects the top customer limit and title", () => {

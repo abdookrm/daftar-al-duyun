@@ -251,6 +251,43 @@ const buildRangeReport = (
     .sort((left, right) => right.activity - left.activity)
     .slice(0, Math.max(1, Math.min(30, Number(topLimit) || 7)));
 
+  const monthlyMap = new Map();
+  const monthRow = (key) => {
+    if (!monthlyMap.has(key)) {
+      monthlyMap.set(key, {
+        month: key,
+        label: monthLabel(key, lang),
+        newDebts: 0,
+        newDebtsCount: 0,
+        payments: 0,
+        paymentsCount: 0,
+        netChange: 0,
+      });
+    }
+    return monthlyMap.get(key);
+  };
+  for (const row of newDebtRows) {
+    const month = monthRow(row.date.slice(0, 7));
+    month.newDebts += row.amount;
+    month.newDebtsCount += 1;
+    month.netChange += row.signed;
+  }
+  for (const row of paymentRows) {
+    const month = monthRow(row.date.slice(0, 7));
+    month.payments += row.amount;
+    month.paymentsCount += 1;
+    month.netChange += row.effect;
+  }
+  if (period === "year") {
+    const year = start.slice(0, 4);
+    const lastMonth = Number(asOf.slice(5, 7)) || 12;
+    for (let month = 1; month <= lastMonth; month += 1)
+      monthRow(`${year}-${String(month).padStart(2, "0")}`);
+  }
+  const monthly = [...monthlyMap.values()].sort((left, right) =>
+    left.month.localeCompare(right.month),
+  );
+
   return {
     period,
     month,
@@ -291,6 +328,7 @@ const buildRangeReport = (
       rows: overdueRows,
     },
     topCustomers,
+    monthly,
   };
 };
 
@@ -603,6 +641,11 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         amountBands: "فئات المبالغ",
         frequency: "فئات التكرار",
         operations: "العمليات",
+        monthlySummary: "الملخص الشهري",
+        month: "الشهر",
+        total: "الإجمالي",
+        annualHint:
+          "التقرير السنوي مختصر بإجماليات شهرية. لتفاصيل الحركات اليومية، صدّر تقريرًا شهريًا أو ملف CSV.",
       }
     : {
         period: "Period",
@@ -636,6 +679,11 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         amountBands: "Amount bands",
         frequency: "Frequency bands",
         operations: "Operations",
+        monthlySummary: "Monthly summary",
+        month: "Month",
+        total: "Total",
+        annualHint:
+          "The yearly report is condensed into monthly totals. For daily transaction details, export a monthly report or CSV.",
       };
   const table = (head, rows) =>
     `<table><thead><tr>${head
@@ -715,6 +763,31 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         ]),
       )}`
     : "";
+  const annual = report.period === "year";
+  const monthlyTable = annual
+    ? `<h2>${escapeHtml(labels.monthlySummary)}</h2>${table(
+        [
+          labels.month,
+          `${labels.newDebts} (${labels.count})`,
+          `${labels.payments} (${labels.count})`,
+          labels.netChange,
+        ],
+        [
+          ...(report.monthly || []).map((row) => [
+            row.label,
+            `${money(row.newDebts)} (${row.newDebtsCount})`,
+            `${money(row.payments)} (${row.paymentsCount})`,
+            money(row.netChange),
+          ]),
+          [
+            labels.total,
+            `${money(report.newDebts.total)} (${report.newDebts.count})`,
+            `${money(report.payments.total)} (${report.payments.count})`,
+            money(report.netChange),
+          ],
+        ],
+      )}<p class="muted">${escapeHtml(labels.annualHint)}</p>`
+    : "";
   return `<!doctype html>
 <html lang="${ar ? "ar" : "en"}" dir="${ar ? "rtl" : "ltr"}">
 <head>
@@ -731,6 +804,9 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
   .box { border: 1px solid #e3e6eb; border-radius: 8px; padding: 10px; }
   .box strong { display: block; font-size: 17px; margin-top: 4px; }
   table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  h2 { page-break-after: avoid; }
   th, td { border-bottom: 1px solid #e3e6eb; padding: 6px 4px; text-align: start; }
   th { background: #f5f6f8; font-weight: 700; }
   .good { color: #15803d; }
@@ -751,6 +827,7 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
   <div class="box">${escapeHtml(labels.netChange)}<strong class="${report.netChange >= 0 ? "good" : "bad"}">${escapeHtml(money(report.netChange))}</strong></div>
   <div class="box">${escapeHtml(labels.overdue)}<strong class="bad">${escapeHtml(money(report.overdue.total))}</strong><span class="muted">${escapeHtml(labels.count)}: ${report.overdue.count}</span></div>
 </div>
+${monthlyTable}
 ${movementTable}
 ${agingTable}
 ${bucketTable}
@@ -765,7 +842,10 @@ ${table(
     money(row.net),
   ]),
 )}
-<h2>${escapeHtml(labels.newDebtDetails)}</h2>
+${
+  annual
+    ? ""
+    : `<h2>${escapeHtml(labels.newDebtDetails)}</h2>
 ${table(
   [labels.date, labels.customer, labels.description, labels.amount],
   report.newDebts.rows.map((row) => [
@@ -784,7 +864,8 @@ ${table(
     row.description,
     money(row.amount),
   ]),
-)}
+)}`
+}
 </body>
 </html>`;
 }

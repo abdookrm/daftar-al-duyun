@@ -94,7 +94,13 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         else setStatus(t("تم فتح نافذة الطباعة."));
       }
     } catch (error) {
-      showAlert(t("تعذّر تصدير التقرير"), translateError(lang, error));
+      const message = translateError(lang, error);
+      showAlert(
+        t("تعذّر تصدير التقرير"),
+        message.length > 240
+          ? t("تعذّر تصدير التقرير. أعد المحاولة أو صدّر تقريرًا شهريًا.")
+          : message,
+      );
     } finally {
       setBusy("");
     }
@@ -272,6 +278,14 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           s={{ flex: 1 }}
         />
       </Row>
+      {period === "year" && (
+        <M
+          t={t(
+            "التقرير السنوي PDF مختصر بإجماليات شهرية، وCSV يحتفظ بالتفاصيل الكاملة.",
+          )}
+          s={{ marginTop: 6, fontSize: 10 }}
+        />
+      )}
       {!!status && (
         <M t={status} s={{ marginTop: 6, color: G, fontWeight: "700" }} />
       )}

@@ -287,11 +287,14 @@ const registerIpc = () => {
         spellcheck: false,
       },
     });
+    const tempHtml = path.join(
+      app.getPath("temp"),
+      `daftar-report-${process.pid}-${Date.now()}.html`,
+    );
     try {
       pdfWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-      await pdfWindow.loadURL(
-        `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
-      );
+      await fs.writeFile(tempHtml, html, "utf8");
+      await pdfWindow.loadFile(tempHtml);
       const pdf = await pdfWindow.webContents.printToPDF({
         printBackground: true,
         pageSize: "A4",
@@ -305,7 +308,11 @@ const registerIpc = () => {
       });
       await fs.writeFile(target, pdf);
       return target;
+    } catch (error) {
+      console.error("Failed to save PDF report", error);
+      throw new Error("تعذّر إنشاء ملف PDF. أعد المحاولة أو صدّر تقريرًا شهريًا.");
     } finally {
+      await fs.unlink(tempHtml).catch(() => {});
       if (!pdfWindow.isDestroyed()) pdfWindow.destroy();
     }
   });
