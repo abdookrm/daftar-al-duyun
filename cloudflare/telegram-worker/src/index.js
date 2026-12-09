@@ -1,0 +1,375 @@
+const JSON_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store",
+};
+
+class HttpError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const cors = (env) => ({
+  "access-control-allow-origin": env.APP_ORIGIN || "*",
+  "access-control-allow-headers": "authorization, content-type",
+  "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
+});
+
+const json = (data, status = 200, env) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { ...JSON_HEADERS, ...cors(env) },
+  });
+
+const ok = (data, env) => json({ ok: true, ...data }, 200, env);
+const fail = (message, status = 400, env) =>
+  json({ ok: false, error: message }, status, env);
+
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+const randomCode = (length = 8) => {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(bytes, (byte) => ALPHABET[byte % ALPHABET.length]).join("");
+};
+
+const randomToken = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+const tg = async (env, method, payload) => {
+  const response = await fetch(
+    `https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,
+    {
+      method: payload ? "POST" : "GET",
+      headers: payload ? { "content-type": "application/json" } : undefined,
+      body: payload ? JSON.stringify(payload) : undefined,
+    },
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.ok)
+    throw new HttpError(
+      data?.description || `Telegram HTTP ${response.status}`,
+      502,
+    );
+  return data.result;
+};
+
+const sendDocument = async (env, chatId, file, fileName, caption) => {
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  if (caption) form.append("caption", caption);
+  form.append("document", file, fileName);
+  const response = await fetch(
+    `https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`,
+    { method: "POST", body: form },
+  );
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.ok)
+    throw new HttpError(
+      data?.description || `Telegram HTTP ${response.status}`,
+      502,
+    );
+  return data.result;
+};
+
+const chatTitle = (message) =>
+  message.chat.title ||
+  [message.from?.first_name, message.from?.last_name]
+    .filter(Boolean)
+    .join(" ") ||
+  message.chat.username ||
+  String(message.chat.id);
+
+const isStatsFile = (name) => /(^|[-_])stats([-_.]|$)/i.test(name);
+const isDatabaseFile = (name) =>
+  /^daftar-al-duyun-(db-)?\d{4}-\d{2}-\d{2}\.json$/i.test(name);
+
+const messageKind = (message) => {
+  const name = String(message.document?.file_name || "");
+  if (isStatsFile(name)) return "stats";
+  if (isDatabaseFile(name)) return "database";
+  return "";
+};
+
+const storeMessage = async (env, chatId, message, kind, caption) => {
+  const document = message.document || {};
+  const messageId = String(message.message_id || "");
+  if (!messageId || !document.file_id) return null;
+  const entry = {
+    messageId,
+    chatId: String(chatId),
+    kind: kind || "database",
+    fileId: document.file_id,
+    fileName: document.file_name || "",
+    date: String(message.date || Math.floor(Date.now() / 1000)),
+    caption: caption || message.caption || "",
+  };
+  await env.KV.put(`msg:${entry.chatId}:${entry.messageId}`, JSON.stringify(entry));
+  return entry;
+};
+
+const deviceFromRequest = async (request, env) => {
+  const header = request.headers.get("authorization") || "";
+  const token = header.match(/^Bearer\s+(.+)$/i)?.[1] || "";
+  if (!token) throw new HttpError("مطلوب ربط الحساب أولًا.", 401);
+  const raw = await env.KV.get(`device:${token}`);
+  if (!raw) throw new HttpError("جلسة الربط غير صالحة. أعد الربط.", 401);
+  return { token, ...JSON.parse(raw) };
+};
+
+const handleWebhook = async (request, env) => {
+  const secret = request.headers.get("x-telegram-bot-api-secret-token");
+  if (!env.TELEGRAM_WEBHOOK_SECRET || secret !== env.TELEGRAM_WEBHOOK_SECRET)
+    return new Response("forbidden", { status: 403 });
+  const update = await request.json().catch(() => null);
+  const message = update?.message || update?.channel_post;
+  if (!message?.chat || message.chat.type !== "private")
+    return new Response("ok");
+  const text = String(message.text || "");
+  const match = text.match(/^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Z0-9]{4,16})\b/i);
+  if (match) {
+    const code = match[1].toUpperCase();
+    const raw = await env.KV.get(`link:${code}`);
+    if (raw) {
+      const link = JSON.parse(raw);
+      await env.KV.put(
+        `link:${code}`,
+        JSON.stringify({
+          ...link,
+          chatId: String(message.chat.id),
+          title: chatTitle(message),
+          username: message.from?.username || "",
+          at: Date.now(),
+        }),
+        { expirationTtl: 600 },
+      );
+    }
+  }
+  const kind = messageKind(message);
+  if (kind)
+    await storeMessage(
+      env,
+      String(message.chat.id),
+      message,
+      kind,
+      message.caption || "",
+    );
+  return new Response("ok");
+};
+
+const linkStart = async (request, env) => {
+  const username = String(env.BOT_USERNAME || "").replace(/^@+/, "");
+  if (!username) throw new HttpError("BOT_USERNAME غير مضبوط.", 500);
+  const code = randomCode(8);
+  await env.KV.put(
+    `link:${code}`,
+    JSON.stringify({ createdAt: Date.now() }),
+    { expirationTtl: 600 },
+  );
+  return ok(
+    {
+      code,
+      url: `https://t.me/${username}?start=${code}`,
+      expiresIn: 600,
+    },
+    env,
+  );
+};
+
+const setupWebhook = async (request, env, url) => {
+  const key = String(url.searchParams.get("key") || "");
+  if (!env.SETUP_KEY || key !== env.SETUP_KEY)
+    throw new HttpError("forbidden", 403);
+  const webhookUrl = `${url.origin}/telegram/webhook`;
+  const result = await tg(env, "setWebhook", {
+    url: webhookUrl,
+    secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+    allowed_updates: ["message"],
+    drop_pending_updates: true,
+  });
+  return ok({ webhook: webhookUrl, result }, env);
+};
+
+const linkStatus = async (url, env) => {
+  const code = String(url.searchParams.get("code") || "")
+    .trim()
+    .toUpperCase();
+  if (!code) throw new HttpError("أدخل كود الربط.", 400);
+  const raw = await env.KV.get(`link:${code}`);
+  if (!raw) return ok({ linked: false }, env);
+  const link = JSON.parse(raw);
+  if (!link.chatId) return ok({ linked: false }, env);
+  const deviceToken = randomToken();
+  const device = {
+    chatId: String(link.chatId),
+    title: link.title || "",
+    username: link.username || "",
+    linkedAt: Date.now(),
+  };
+  await env.KV.put(`device:${deviceToken}`, JSON.stringify(device));
+  await env.KV.delete(`link:${code}`);
+  return ok({ linked: true, deviceToken, chat: device }, env);
+};
+
+const me = async (request, env) => {
+  const device = await deviceFromRequest(request, env);
+  return ok(
+    {
+      chat: {
+        chatId: device.chatId,
+        title: device.title,
+        username: device.username,
+      },
+    },
+    env,
+  );
+};
+
+const uploadBackup = async (request, env) => {
+  const device = await deviceFromRequest(request, env);
+  const form = await request.formData();
+  const file = form.get("file") || form.get("document");
+  if (!file || typeof file === "string")
+    throw new HttpError("أرفق ملف النسخة الاحتياطية.", 400);
+  const kind =
+    String(form.get("kind") || "database") === "stats" ? "stats" : "database";
+  const caption = String(form.get("caption") || "");
+  const fileName = String(
+    form.get("fileName") || file.name || `daftar-al-duyun-${kind}.json`,
+  );
+  const message = await sendDocument(
+    env,
+    device.chatId,
+    file,
+    fileName,
+    caption,
+  );
+  const backup = await storeMessage(
+    env,
+    device.chatId,
+    message,
+    kind,
+    caption,
+  );
+  return ok(
+    {
+      backup,
+      messageId: String(message.message_id || ""),
+      fileId: message.document?.file_id || "",
+    },
+    env,
+  );
+};
+
+const listBackups = async (request, env, url) => {
+  const device = await deviceFromRequest(request, env);
+  const kind = String(url.searchParams.get("kind") || "").trim();
+  const prefix = `msg:${device.chatId}:`;
+  const entries = [];
+  let cursor;
+  do {
+    const options = { prefix, limit: 1000 };
+    if (cursor) options.cursor = cursor;
+    const page = await env.KV.list(options);
+    for (const key of page.keys) {
+      const raw = await env.KV.get(key.name);
+      if (raw) entries.push(JSON.parse(raw));
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  const backups = entries
+    .filter((entry) => !kind || entry.kind === kind)
+    .sort((left, right) => Number(left.date) - Number(right.date));
+  return ok({ backups }, env);
+};
+
+const downloadBackup = async (request, env, messageId) => {
+  const device = await deviceFromRequest(request, env);
+  const raw = await env.KV.get(`msg:${device.chatId}:${messageId}`);
+  if (!raw) throw new HttpError("النسخة غير موجودة.", 404);
+  const entry = JSON.parse(raw);
+  const file = await tg(env, "getFile", { file_id: entry.fileId });
+  const upstream = await fetch(
+    `https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,
+  );
+  if (!upstream.ok)
+    throw new HttpError(`Telegram file HTTP ${upstream.status}`, 502);
+  const safeName = String(entry.fileName || "backup.json").replace(
+    /["\r\n]/g,
+    "_",
+  );
+  const headers = new Headers({
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "content-disposition": `attachment; filename="${safeName}"`,
+  });
+  return new Response(upstream.body, { status: 200, headers });
+};
+
+const deleteBackup = async (request, env, messageId) => {
+  const device = await deviceFromRequest(request, env);
+  const key = `msg:${device.chatId}:${messageId}`;
+  const raw = await env.KV.get(key);
+  if (!raw) throw new HttpError("النسخة غير موجودة.", 404);
+  await tg(env, "deleteMessage", {
+    chat_id: device.chatId,
+    message_id: Number(messageId),
+  });
+  await env.KV.delete(key);
+  return ok({ deleted: true }, env);
+};
+
+const unlink = async (request, env) => {
+  const device = await deviceFromRequest(request, env);
+  await env.KV.delete(`device:${device.token}`);
+  return ok({ unlinked: true }, env);
+};
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === "OPTIONS")
+      return new Response(null, { status: 204, headers: cors(env) });
+    try {
+      if (url.pathname === "/api/health")
+        return ok({ service: "daftar-telegram-worker" }, env);
+      if (url.pathname === "/telegram/webhook" && request.method === "POST")
+        return handleWebhook(request, env);
+      if (
+        url.pathname === "/api/link/start" &&
+        (request.method === "POST" || request.method === "GET")
+      )
+        return linkStart(request, env);
+      if (url.pathname === "/api/link/status" && request.method === "GET")
+        return linkStatus(url, env);
+      if (url.pathname === "/api/setup" && request.method === "GET")
+        return setupWebhook(request, env, url);
+      if (url.pathname === "/api/me" && request.method === "GET")
+        return me(request, env);
+      if (url.pathname === "/api/backups" && request.method === "GET")
+        return listBackups(request, env, url);
+      if (url.pathname === "/api/backup" && request.method === "POST")
+        return uploadBackup(request, env);
+      const match = url.pathname.match(/^\/api\/backup\/([^/]+)$/);
+      if (match && request.method === "GET")
+        return downloadBackup(
+          request,
+          env,
+          decodeURIComponent(match[1]),
+        );
+      if (match && request.method === "DELETE")
+        return deleteBackup(request, env, decodeURIComponent(match[1]));
+      if (url.pathname === "/api/unlink" && request.method === "POST")
+        return unlink(request, env);
+      return fail("المسار غير موجود.", 404, env);
+    } catch (error) {
+      return fail(
+        error?.message || "خطأ غير متوقع.",
+        Number(error?.status) || 500,
+        env,
+      );
+    }
+  },
+};

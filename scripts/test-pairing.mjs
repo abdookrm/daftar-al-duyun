@@ -11,6 +11,8 @@ const source = {
     whatsapp: "+249900000000",
     telegram: "my_bot",
     telegramToken: "123:secret",
+    telegramDeviceToken: "device-secret",
+    telegramWorkerUrl: "https://worker.test",
     telegramChatId: "77",
     telegramChatTitle: "My chat",
     telegramLastDbFileId: "db-file",
@@ -23,38 +25,34 @@ const source = {
   },
 };
 
-const withToken = buildPairingSettingsPackage(source, {
-  includeToken: true,
+const pairing = buildPairingSettingsPackage(source, {
   generatedAt: "2026-12-07T00:00:00.000Z",
   deviceName: "phone",
 });
-assert.equal(withToken.format, PAIRING_FORMAT);
-assert.equal(withToken.version, 1);
-assert.equal(withToken.telegram.telegramToken, "123:secret");
-assert.equal(withToken.telegram.telegramChatId, "77");
-assert.equal(withToken.telegram.telegramStats.version, 1);
+assert.equal(pairing.format, PAIRING_FORMAT);
+assert.equal(pairing.version, 1);
+assert.equal(pairing.telegram.telegramToken, undefined);
+assert.equal(pairing.telegram.telegramDeviceToken, undefined);
+assert.equal(pairing.telegram.telegramWorkerUrl, "https://worker.test");
+assert.equal(pairing.telegram.telegramChatId, "77");
+assert.equal(pairing.telegram.telegramStats.version, 1);
 
-const withoutToken = buildPairingSettingsPackage(source, {
-  includeToken: false,
-});
-assert.equal(withoutToken.telegram.telegramToken, undefined);
-assert.equal(withoutToken.telegram.telegramChatId, "77");
-
-const target = { lang: "en", cloud: { telegramToken: "old:token" } };
-const merged = applyPairingSettingsPackage(target, withToken);
+const target = {
+  lang: "en",
+  cloud: { telegramToken: "old:token", telegramDeviceToken: "old-device" },
+};
+const merged = applyPairingSettingsPackage(target, pairing);
 assert.equal(merged.lang, "en");
-assert.equal(merged.cloud.telegramToken, "123:secret");
+assert.equal(merged.cloud.telegramToken, "old:token");
+assert.equal(merged.cloud.telegramDeviceToken, "old-device");
+assert.equal(merged.cloud.telegramWorkerUrl, "https://worker.test");
 assert.equal(merged.cloud.telegramChatId, "77");
 assert.equal(merged.cloud.telegramStats.version, 1);
 assert.equal(target.cloud.telegramToken, "old:token");
-
-const noToken = applyPairingSettingsPackage({}, withoutToken);
-assert.equal(noToken.cloud.telegramToken, undefined);
-assert.equal(noToken.cloud.telegramChatId, "77");
 
 assert.throws(
   () => applyPairingSettingsPackage({}, { format: "other", version: 1 }),
   /اقتران/,
 );
 
-console.log("ok - pairing package includes Telegram settings and token policy");
+console.log("ok - pairing package excludes Telegram secrets and includes the Worker URL");

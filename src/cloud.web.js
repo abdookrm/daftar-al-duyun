@@ -1,15 +1,12 @@
 import {
   backupCaption,
   backupFileName,
-  parseTelegramChat,
-  parseTelegramMe,
   redactBackupState,
-  telegramErrorText,
-  telegramUrl,
 } from "./cloud-core.js";
 import { buildStatsSnapshot } from "./stats-core.js";
 import { sanitizeStateForStorage } from "./secret-sanitize.js";
 import { assertStateIntegrity } from "./state.js";
+import { uploadWorkerFile } from "./telegram-worker.js";
 
 const jsonBlob = (state) =>
   new Blob([JSON.stringify(state)], { type: "application/json" });
@@ -38,79 +35,50 @@ export async function shareBackupFile(
   return { name, uri: "" };
 }
 
-export async function validateTelegramToken(token) {
-  if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
-  const response = await fetch(telegramUrl(token, "getMe"));
-  const payload = await response.json();
-  if (!response.ok || !payload.ok)
-    throw new Error(telegramErrorText(response.status, payload));
-  return parseTelegramMe(payload);
-}
-
-export async function discoverTelegramChat(token, username) {
-  const response = await fetch(
-    `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
-      JSON.stringify(["message", "channel_post"]),
-    )}`,
-  );
-  const payload = await response.json();
-  if (!response.ok || !payload.ok)
-    throw new Error(telegramErrorText(response.status, payload));
-  return parseTelegramChat(payload, username);
-}
-
 export async function uploadTelegramBackup(
   state,
   {
-    token,
-    chatId,
+    workerUrl,
+    deviceToken,
     dialogTitle = "نسخة احتياطية دفتر الديون",
     proof = null,
   } = {},
 ) {
-  if (!token || !chatId) throw new Error("أدخل توكن البوت ومعرف المحادثة");
+  if (!deviceToken) throw new Error("اربط محادثة تيليجرام أولًا.");
   assertStateIntegrity(state);
-  const form = new FormData();
-  form.append("chat_id", String(chatId));
-  form.append("caption", backupCaption(dialogTitle, proof));
-  form.append(
-    "document",
-    jsonBlob(sanitizeStateForStorage(redactBackupState(state, proof))),
-    backupFileName("daftar-al-duyun-db"),
-  );
-  const response = await fetch(telegramUrl(token, "sendDocument"), {
-    method: "POST",
-    body: form,
+  return uploadWorkerFile({
+    workerUrl,
+    deviceToken,
+    file: jsonBlob(
+      sanitizeStateForStorage(redactBackupState(state, proof)),
+    ),
+    fileName: backupFileName("daftar-al-duyun-db"),
+    kind: "database",
+    caption: backupCaption(dialogTitle, proof),
   });
-  const payload = await response.json();
-  if (!response.ok || !payload.ok)
-    throw new Error(telegramErrorText(response.status, payload));
-  return payload.result;
 }
 
 export async function uploadTelegramStats(
   state,
-  { token, chatId, appVersion = "", dialogTitle = "إحصائيات دفتر الديون" } = {},
+  {
+    workerUrl,
+    deviceToken,
+    appVersion = "",
+    dialogTitle = "إحصائيات دفتر الديون",
+  } = {},
 ) {
-  if (!token || !chatId) throw new Error("أدخل توكن البوت ومعرف المحادثة");
+  if (!deviceToken) throw new Error("اربط محادثة تيليجرام أولًا.");
   const stats = buildStatsSnapshot(state, { appVersion });
   const name = backupFileName("daftar-al-duyun-stats");
-  const form = new FormData();
-  form.append("chat_id", String(chatId));
-  form.append("caption", dialogTitle);
-  form.append(
-    "document",
-    new Blob([JSON.stringify(stats)], { type: "application/json" }),
-    name,
-  );
-  const response = await fetch(telegramUrl(token, "sendDocument"), {
-    method: "POST",
-    body: form,
+  const result = await uploadWorkerFile({
+    workerUrl,
+    deviceToken,
+    file: new Blob([JSON.stringify(stats)], { type: "application/json" }),
+    fileName: name,
+    kind: "stats",
+    caption: dialogTitle,
   });
-  const payload = await response.json();
-  if (!response.ok || !payload.ok)
-    throw new Error(telegramErrorText(response.status, payload));
-  return { ...payload.result, stats };
+  return { ...result, stats };
 }
 
 export {
@@ -118,7 +86,11 @@ export {
   deleteTelegramMessage,
   downloadTelegramBackup,
   downloadTelegramStats,
+  findTelegramBackup,
   listTelegramBackups,
   resolveTelegramChatPhoto,
-  telegramFileUrl,
-} from "./cloud-core.js";
+  unlinkTelegramWorker,
+  validateTelegramWorker,
+  startTelegramLink,
+  pollTelegramLink,
+} from "./telegram-worker.js";

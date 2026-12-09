@@ -1,0 +1,12 @@
+name = "daftar-telegram-worker"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+BOT_USERNAME = "DaftarAlDuyunBot"
+APP_ORIGIN = "*"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "PUT_KV_NAMESPACE_ID_HERE"

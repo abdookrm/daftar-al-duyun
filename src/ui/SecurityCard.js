@@ -61,6 +61,7 @@ export function SecurityCard({ config, onChange, t }) {
     setBusy(true);
     setError("");
     setNotice("");
+    await new Promise((resolve) => setTimeout(resolve, 0));
     try {
       await action();
     } catch (e) {
@@ -93,6 +94,7 @@ export function SecurityCard({ config, onChange, t }) {
       if (!(await verifyLockPin(currentPin, config)))
         throw new Error("الرمز الحالي غير صحيح.");
       validateNewPin();
+      await new Promise((resolve) => setTimeout(resolve, 0));
       const next = await createLockConfig(pin, config?.biometric);
       await saveLockConfig(next);
       onChange(next);

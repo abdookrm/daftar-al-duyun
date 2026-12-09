@@ -29,8 +29,8 @@ import {
 } from "./src/store";
 import { assertStateIntegrity, normalizeState, inspectState } from "./src/state";
 import {
-  hydrateTelegramToken,
-  persistTelegramToken,
+  hydrateTelegramDeviceToken,
+  persistTelegramDeviceToken,
 } from "./src/secret-store";
 import { startDailyStats } from "./src/daily-stats";
 import { importDb, exportDb } from "./src/dbfile";
@@ -40,7 +40,8 @@ import {
   uploadTelegramBackup,
   uploadTelegramStats,
 } from "./src/cloud";
-import { mergeTelegramFileHistory, telegramFileUrl } from "./src/cloud-core";
+import { mergeTelegramFileHistory } from "./src/cloud-core";
+import { telegramWorkerUrl } from "./src/telegram-worker";
 import { backupProofFromLock } from "./src/backup-auth.js";
 import {
   completeDropboxAuth,
@@ -147,6 +148,8 @@ import {
   verifyLockPin,
 } from "./src/lock";
 import { TxModal, ContactModal, DebtModal } from "./src/ui/Modals";
+
+const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function AppContent() {
   const insets = useSafeAreaInsets();
@@ -274,7 +277,7 @@ function AppContent() {
     });
   useEffect(() => {
     load().then(async ({ state, error, recovered }) => {
-      const hydratedBase = await hydrateTelegramToken(state);
+      const hydratedBase = await hydrateTelegramDeviceToken(state);
       const hydrated = {
         ...hydratedBase,
         settings: migrateExtensionSettings(hydratedBase.settings),
@@ -285,6 +288,7 @@ function AppContent() {
       setS(hydrated);
       if (
         state.settings?.cloud?.telegramToken ||
+        state.settings?.cloud?.telegramDeviceToken ||
         hydrated.settings !== hydratedBase.settings
       )
         persist(hydrated).catch(() => {});
@@ -305,12 +309,12 @@ function AppContent() {
         );
     });
   }, []);
-  const telegramToken = S?.settings?.cloud?.telegramToken;
+  const telegramDeviceToken = S?.settings?.cloud?.telegramDeviceToken;
   useEffect(() => {
-    if (!S || telegramToken === undefined) return undefined;
-    persistTelegramToken(telegramToken).catch(() => {});
+    if (!S || telegramDeviceToken === undefined) return undefined;
+    persistTelegramDeviceToken(telegramDeviceToken).catch(() => {});
     return undefined;
-  }, [telegramToken]);
+  }, [telegramDeviceToken]);
   useEffect(() => {
     let alive = true;
     Promise.all([readLockConfig(), getBiometricStatus()])
@@ -494,6 +498,7 @@ function AppContent() {
     });
   const acceptPin = async (pin) => {
     let next = await clearPinFailures(lockConfig);
+    await yieldToUi();
     next = await upgradeLockConfig(pin, next);
     if (next !== lockConfig) setLockConfig(next);
     return next;
@@ -513,6 +518,7 @@ function AppContent() {
     }
     setUnlockBusy(true);
     setUnlockError("");
+    await yieldToUi();
     try {
       if (await verifyLockPin(pin, lockConfig)) {
         await acceptPin(pin);
@@ -576,6 +582,7 @@ function AppContent() {
     }
     setPinBusy(true);
     setPinError("");
+    await yieldToUi();
     try {
       if (await verifyLockPin(pin, lockConfig)) {
         await acceptPin(pin);
@@ -680,9 +687,10 @@ function AppContent() {
     const run = async () => {
       const current = ref.current;
       const cloud = current?.settings?.cloud || {};
-      const token = String(cloud.telegramToken || "").trim();
+      const deviceToken = String(cloud.telegramDeviceToken || "").trim();
       const chatId = String(cloud.telegramChatId || "").trim();
-      if (!token || !chatId)
+      const workerUrl = telegramWorkerUrl(cloud.telegramWorkerUrl);
+      if (!deviceToken)
         throw new Error(t("اربط محادثة تيليجرام أولًا من الإعدادات."));
       if (!lockConfig)
         throw new Error(
@@ -695,14 +703,14 @@ function AppContent() {
         );
       const [dbResult, statsResult] = await Promise.all([
         uploadTelegramBackup(current, {
-          token,
-          chatId,
+          workerUrl,
+          deviceToken,
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
           proof,
         }),
         uploadTelegramStats(current, {
-          token,
-          chatId,
+          workerUrl,
+          deviceToken,
           appVersion: String(Constants.expoConfig?.version || ""),
           dialogTitle: t("إحصائيات دفتر الديون"),
         }),
@@ -726,9 +734,11 @@ function AppContent() {
       if (old.length)
         await Promise.all(
           old.map((messageId) =>
-            deleteTelegramMessage({ token, chatId, messageId }).catch(
-              () => null,
-            ),
+            deleteTelegramMessage({
+              workerUrl,
+              deviceToken,
+              messageId,
+            }).catch(() => null),
           ),
         );
       const history = mergeTelegramFileHistory(
@@ -844,7 +854,7 @@ function AppContent() {
       autoSyncStarted.current = false;
       return undefined;
     }
-    if (!cloud.telegramToken || !cloud.telegramChatId || !lockConfig) {
+    if (!cloud.telegramDeviceToken || !lockConfig) {
       autoSyncStarted.current = false;
       return undefined;
     }
@@ -860,8 +870,8 @@ function AppContent() {
   }, [
     dataSignature,
     S?.settings?.cloud?.telegramAutoSync,
-    S?.settings?.cloud?.telegramToken,
-    S?.settings?.cloud?.telegramChatId,
+    S?.settings?.cloud?.telegramDeviceToken,
+    S?.settings?.cloud?.telegramWorkerUrl,
     Boolean(lockConfig),
   ]);
   const openWhatsApp = async (phone) => {
@@ -3340,7 +3350,9 @@ function AppContent() {
           onPress: async () => {
             const unlocked = await requestLockPin(
               t("تأكيد رمز قفل التطبيق"),
-              t("أدخل رمز PIN لتأكيد استعادة النسخة الاحتياطية."),
+              t(
+                "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد استعادة النسخة الاحتياطية.",
+              ),
             );
             if (!unlocked) return;
             const previous = ref.current;
@@ -3372,13 +3384,23 @@ function AppContent() {
         },
       ],
     );
-  const confirmRestoreState = async (incoming, title, message, cloudPatch = null) => {
+  const confirmRestoreState = async (
+    incoming,
+    title,
+    message,
+    cloudPatch = null,
+    { skipPin = false } = {},
+  ) => {
     assertStateIntegrity(incoming);
-    const unlocked = await requestLockPin(
-      t("تأكيد رمز قفل التطبيق"),
-      t("أدخل رمز PIN لتأكيد استعادة النسخة الاحتياطية."),
-    );
-    if (!unlocked) return false;
+    if (!skipPin) {
+      const unlocked = await requestLockPin(
+        t("تأكيد رمز قفل التطبيق"),
+        t(
+          "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد استعادة النسخة الاحتياطية.",
+        ),
+      );
+      if (!unlocked) return false;
+    }
     const confirmed = await new Promise((resolve) => {
       showAlert(
         title,
@@ -3423,6 +3445,7 @@ function AppContent() {
     state: incoming,
     name,
     source,
+    verified = false,
   } = {}) => {
     if (!incoming) throw new Error("النسخة الاحتياطية غير صالحة.");
     const normalized = normalizeState(incoming);
@@ -3438,6 +3461,8 @@ function AppContent() {
           p: normalized.pays.length,
         },
       ),
+      null,
+      { skipPin: verified },
     );
   };
   const restoreDropboxBackup = ({ state: incoming, name } = {}) =>
@@ -3630,7 +3655,7 @@ function AppContent() {
     }
     if (id === "security") return lockConfig ? t("مفعّل") : t("غير مفعّل");
     if (id === "backup") {
-      if (!cloud.telegramChatId) return t("تيليجرام غير متصل");
+      if (!cloud.telegramDeviceToken) return t("تيليجرام غير متصل");
       const name = cloud.telegramChatTitle || t("تيليجرام متصل");
       return lockConfig ? name : `${name} · ${t("القفل مطلوب")}`;
     }
@@ -4081,14 +4106,11 @@ function AppContent() {
                 ? renderAboutSettings()
                 : null;
   const cloud = S?.settings?.cloud || {};
-  const cloudProfile = cloud.telegramChatId
+  const cloudProfile = cloud.telegramDeviceToken
     ? {
         name: cloud.telegramChatTitle || cloud.telegram || t("حساب تيليجرام"),
         subtitle: t("تيليجرام · متصل"),
-        avatarUri:
-          cloud.telegramChatPhotoPath && cloud.telegramToken
-            ? telegramFileUrl(cloud.telegramToken, cloud.telegramChatPhotoPath)
-            : "",
+        avatarUri: "",
       }
     : null;
   const Settings = settingsSectionInfo ? (

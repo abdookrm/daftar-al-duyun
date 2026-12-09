@@ -20,6 +20,7 @@ const WEB_DIR = path.join(__dirname, "web");
 const LOCK_KEY = "daftar-al-duyun.app-lock";
 const SYNC_PAIRING_KEY = "daftar-al-duyun.sync-pairing";
 const TELEGRAM_TOKEN_KEY = "daftar-al-duyun.telegram-token";
+const TELEGRAM_DEVICE_TOKEN_KEY = "daftar-al-duyun.telegram-device-token";
 const DROPBOX_SESSION_KEY = "daftar-al-duyun.dropbox-session";
 const DROPBOX_PKCE_KEY = "daftar-al-duyun.dropbox-pkce";
 const DROPBOX_APP_KEY = "daftar-al-duyun.dropbox-app-key";
@@ -27,6 +28,7 @@ const SECURE_FILES = {
   [LOCK_KEY]: "app-lock.bin",
   [SYNC_PAIRING_KEY]: "sync-pairing.bin",
   [TELEGRAM_TOKEN_KEY]: "telegram-token.bin",
+  [TELEGRAM_DEVICE_TOKEN_KEY]: "telegram-device-token.bin",
   [DROPBOX_SESSION_KEY]: "dropbox-session.bin",
   [DROPBOX_PKCE_KEY]: "dropbox-pkce.bin",
   [DROPBOX_APP_KEY]: "dropbox-app-key.bin",

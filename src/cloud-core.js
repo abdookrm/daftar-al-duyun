@@ -52,16 +52,19 @@ export const backupFileName = (prefix, date = new Date()) => {
   )}.json`;
 };
 
-export function parseTelegramChat(payload, username) {
+export function parseTelegramChat(payload, username, startCode = "") {
   if (!payload?.ok || !Array.isArray(payload.result))
     throw new Error("استجابة تيليجرام غير صالحة");
   const wanted = normalizeTelegramUsername(username);
+  const code = String(startCode || "").trim();
   const updates = payload.result.slice().reverse();
   for (const update of updates) {
     const message = update?.message || update?.channel_post;
     const chat = message?.chat;
     if (!chat) continue;
-    if (!wanted && chat.type && chat.type !== "private") continue;
+    if (chat.type !== "private") continue;
+    const text = String(message?.text || message?.caption || "");
+    if (code && !text.includes(code)) continue;
     const from = message?.from || {};
     const candidates = [from.username, chat.username].map(
       normalizeTelegramUsername,
@@ -80,9 +83,11 @@ export function parseTelegramChat(payload, username) {
     };
   }
   throw new Error(
-    wanted
-      ? "لم يتم العثور على محادثة بهذا المعرف. أرسل رسالة إلى البوت أولًا ثم أعد المحاولة."
-      : "لم يتم العثور على محادثة. أرسل /start إلى البوت أولًا ثم أعد المحاولة.",
+    code
+      ? "لم يتم العثور على محادثة بهذا الكود. أرسل /start والكود إلى البوت من حسابك الخاص ثم أعد المحاولة."
+      : wanted
+        ? "لم يتم العثور على محادثة خاصة بهذا المعرف. أرسل رسالة إلى البوت أولًا ثم أعد المحاولة."
+        : "لم يتم العثور على محادثة خاصة. أرسل /start إلى البوت أولًا ثم أعد المحاولة.",
   );
 }
 
@@ -118,6 +123,7 @@ export const redactBackupState = (state, proof) => ({
     cloud: {
       ...(state?.settings?.cloud || {}),
       telegramToken: "",
+      telegramDeviceToken: "",
       ...(proof ? { telegramBackupProof: proof } : null),
     },
   },

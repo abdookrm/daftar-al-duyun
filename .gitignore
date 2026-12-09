@@ -15,6 +15,9 @@ ios/
 .DS_Store
 npm-debug.log*
 
+# Cloudflare Worker build output
+.wrangler/
+
 # Electron desktop build output
 desktop/electron/node_modules/
 desktop/electron/web/

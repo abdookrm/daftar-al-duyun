@@ -4,7 +4,7 @@ export const PAIRING_VERSION = 1;
 const TELEGRAM_KEYS = [
   "whatsapp",
   "telegram",
-  "telegramToken",
+  "telegramWorkerUrl",
   "telegramChatId",
   "telegramChatTitle",
   "telegramLastFileId",
@@ -29,7 +29,7 @@ const clone = (value) => {
 
 export function buildPairingSettingsPackage(
   settings,
-  { includeToken = true, generatedAt = new Date().toISOString(), deviceName = "" } = {},
+  { generatedAt = new Date().toISOString(), deviceName = "" } = {},
 ) {
   const cloud = settings?.cloud || {};
   const telegram = {};
@@ -37,7 +37,6 @@ export function buildPairingSettingsPackage(
     if (cloud[key] === undefined || cloud[key] === null) continue;
     telegram[key] = clone(cloud[key]);
   }
-  if (!includeToken) delete telegram.telegramToken;
   return {
     format: PAIRING_FORMAT,
     version: PAIRING_VERSION,
@@ -47,11 +46,7 @@ export function buildPairingSettingsPackage(
   };
 }
 
-export function applyPairingSettingsPackage(
-  settings,
-  payload,
-  { allowToken = true } = {},
-) {
+export function applyPairingSettingsPackage(settings, payload) {
   if (
     !payload ||
     typeof payload !== "object" ||
@@ -64,7 +59,6 @@ export function applyPairingSettingsPackage(
   const current = settings?.cloud || {};
   const nextCloud = { ...current };
   for (const key of TELEGRAM_KEYS) {
-    if (key === "telegramToken" && !allowToken) continue;
     const value = payload.telegram[key];
     if (value === undefined || value === null || value === "") continue;
     nextCloud[key] = clone(value);

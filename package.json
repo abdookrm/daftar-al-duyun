@@ -40,7 +40,8 @@
     "test:analytics-cache": "node scripts/test-analytics-cache.mjs",
     "test:daily-stats": "node scripts/test-daily-stats.mjs",
     "test:pin-crypto": "node scripts/test-pin-crypto.mjs",
-    "test:secret-sanitize": "node scripts/test-secret-sanitize.mjs"
+    "test:secret-sanitize": "node scripts/test-secret-sanitize.mjs",
+    "test:telegram-worker": "node scripts/test-telegram-worker.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",

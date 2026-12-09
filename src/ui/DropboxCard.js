@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Btn, Card, In, M, Row } from "./components";
+import { Btn, Card, M, Row } from "./components";
 import { C, G, Text } from "./theme";
 import { showAlert } from "./dialogs";
 import { translateError } from "../i18n";
@@ -13,7 +13,6 @@ import {
   getDropboxAppKey,
   listDropboxBackups,
   readDropboxSession,
-  setDropboxAppKey,
   subscribeDropboxSession,
   uploadDropboxBackup,
 } from "../dropbox";
@@ -25,7 +24,6 @@ const formatDate = (value) => {
 
 export const DropboxCard = ({ state, onRestore, t, lang }) => {
   const [appKey, setAppKey] = useState(dropboxEnvAppKey);
-  const [keyDraft, setKeyDraft] = useState("");
   const [session, setSession] = useState(null);
   const [backups, setBackups] = useState([]);
   const [busy, setBusy] = useState("");
@@ -66,25 +64,6 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
       .then(setBackups)
       .catch(() => {});
   }, [session]);
-
-  const saveKey = async () => {
-    const key = String(keyDraft || "").trim();
-    if (!key) {
-      setStatus(t("أدخل App Key أولًا."));
-      return;
-    }
-    setBusy("key");
-    try {
-      await setDropboxAppKey(key);
-      setAppKey(key);
-      setKeyDraft("");
-      setStatus(t("تم حفظ مفتاح Dropbox على هذا الجهاز."));
-    } catch (error) {
-      showAlert(t("تعذّر حفظ مفتاح Dropbox"), translateError(lang, error));
-    } finally {
-      setBusy("");
-    }
-  };
 
   const connect = async () => {
     setBusy("connect");
@@ -154,35 +133,12 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
         s={{ marginVertical: 6 }}
       />
       {!appKey ? (
-        <>
-          <M
-            t={t("أضف مفتاح التطبيق في ملف .env ثم أعد بناء التطبيق:")}
-            s={{ marginTop: 4 }}
-          />
-          <Text selectable style={{ color: C.tx, marginTop: 4 }}>
-            EXPO_PUBLIC_DROPBOX_APP_KEY
-          </Text>
-          <M
-            t={t("أو الصق App Key هنا لحفظه على هذا الجهاز فقط:")}
-            s={{ marginTop: 8 }}
-          />
-          <In
-            value={keyDraft}
-            onChangeText={setKeyDraft}
-            placeholder="Dropbox App Key"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <Btn
-            t={t("حفظ المفتاح")}
-            on={saveKey}
-            disabled={busy === "key"}
-          />
-          <M
-            t={t("المفتاح عام وليس سرًا. لا تضع App Secret داخل التطبيق.")}
-            s={{ marginTop: 6 }}
-          />
-        </>
+        <M
+          t={t(
+            "خدمة Dropbox غير مهيأة في هذا الإصدار. حدّث التطبيق ثم حاول مرة أخرى.",
+          )}
+          s={{ marginTop: 4 }}
+        />
       ) : (
         <>
           <M

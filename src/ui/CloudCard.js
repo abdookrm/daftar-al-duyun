@@ -9,16 +9,20 @@ import {
   shareBackupFile,
   uploadTelegramBackup,
   uploadTelegramStats,
-  discoverTelegramChat,
-  validateTelegramToken,
   downloadTelegramBackup,
   downloadTelegramStats,
   cleanupTelegramFiles,
   deleteTelegramMessage,
   listTelegramBackups,
-  resolveTelegramChatPhoto,
-  telegramFileUrl,
+  pollTelegramLink,
+  startTelegramLink,
+  unlinkTelegramWorker,
+  validateTelegramWorker,
 } from "../cloud";
+import {
+  DEFAULT_TELEGRAM_WORKER_URL,
+  telegramWorkerUrl,
+} from "../telegram-worker";
 import { translateError } from "../i18n";
 import { formatAmount } from "../format";
 import { backupTimestamp, mergeTelegramFileHistory } from "../cloud-core";
@@ -57,8 +61,14 @@ export const CloudCard = ({
   const cloud = settings?.cloud || {};
   const [whatsapp, setWhatsapp] = useState(String(cloud.whatsapp || ""));
   const [telegram, setTelegram] = useState(String(cloud.telegram || ""));
-  const [token, setToken] = useState(String(cloud.telegramToken || ""));
+  const [deviceToken, setDeviceToken] = useState(
+    String(cloud.telegramDeviceToken || ""),
+  );
+  const [workerUrlInput, setWorkerUrlInput] = useState(
+    String(cloud.telegramWorkerUrl || ""),
+  );
   const [chatId, setChatId] = useState(String(cloud.telegramChatId || ""));
+  const [linkCode, setLinkCode] = useState("");
   const [chatTitle, setChatTitle] = useState(
     String(cloud.telegramChatTitle || ""),
   );
@@ -112,7 +122,7 @@ export const CloudCard = ({
   );
   const [stats, setStats] = useState(cloud.telegramStats || null);
   const [botName, setBotName] = useState("");
-  const cloudTokenRef = useRef(cloud.telegramToken);
+  const cloudDeviceTokenRef = useRef(cloud.telegramDeviceToken);
   const cloudContactRef = useRef(
     `${cloud.whatsapp || ""}\u0000${cloud.telegram || ""}`,
   );
@@ -127,10 +137,13 @@ export const CloudCard = ({
     setTelegram(String(cloud.telegram || ""));
   }, [cloud.whatsapp, cloud.telegram]);
   useEffect(() => {
-    if (cloudTokenRef.current === cloud.telegramToken) return;
-    cloudTokenRef.current = cloud.telegramToken;
-    setToken(String(cloud.telegramToken || ""));
-  }, [cloud.telegramToken]);
+    if (cloudDeviceTokenRef.current === cloud.telegramDeviceToken) return;
+    cloudDeviceTokenRef.current = cloud.telegramDeviceToken;
+    setDeviceToken(String(cloud.telegramDeviceToken || ""));
+  }, [cloud.telegramDeviceToken]);
+  useEffect(() => {
+    setWorkerUrlInput(String(cloud.telegramWorkerUrl || ""));
+  }, [cloud.telegramWorkerUrl]);
   useEffect(() => {
     const next = `${cloud.telegramChatId || ""}\u0000${cloud.telegramChatTitle || ""}`;
     if (cloudChatRef.current === next) return;
@@ -213,14 +226,15 @@ export const CloudCard = ({
     databaseBackups.find(
       (entry) => String(entry.messageId) === String(selectedBackupId),
     ) || databaseBackups[databaseBackups.length - 1];
+  const workerUrl = telegramWorkerUrl(workerUrlInput);
   const profileName =
     chatTitle || (telegram ? `@${telegram}` : "") || t("حساب تيليجرام");
-  const profileAvatar =
-    chatPhotoPath && token ? telegramFileUrl(token, chatPhotoPath) : "";
+  const profileAvatar = "";
   const values = () => ({
     whatsapp: whatsapp.trim(),
     telegram: telegram.trim().replace(/^@+/, ""),
-    telegramToken: token.trim(),
+    telegramWorkerUrl: workerUrl,
+    telegramDeviceToken: deviceToken.trim(),
     telegramChatId: chatId.trim(),
     telegramChatTitle: chatTitleRef.current.trim(),
     telegramChatPhotoPath: chatPhotoPath,
@@ -246,24 +260,22 @@ export const CloudCard = ({
     onSave(values());
     setStatus(t("تم حفظ بيانات النسخ السحابي."));
   };
-  const openBotFather = async () => {
-    try {
-      await Linking.openURL("https://t.me/BotFather");
-    } catch (error) {
-      showAlert(t("تعذّر فتح تيليجرام"), translateError(lang, error));
-    }
-  };
   const ensureChat = async () => {
-    if (chatId.trim()) return chatId.trim();
-    const chat = await discoverTelegramChat(token, telegram);
-    setChatId(chat.chatId);
-    updateChatTitle(chat.title);
-    onSave({
-      ...values(),
-      telegramChatId: chat.chatId,
-      telegramChatTitle: chat.title,
-    });
-    return chat.chatId;
+    if (!deviceToken.trim())
+      throw new Error(t("اربط محادثة تيليجرام أولًا."));
+    return chatId.trim();
+  };
+  const beginLink = async () => {
+    const started = await startTelegramLink(workerUrl);
+    setLinkCode(started.code);
+    setBotName("");
+    await Linking.openURL(started.url).catch(() => {});
+    setStatus(
+      t(
+        "افتح البوت من حسابك الخاص وأرسل: /start {code} ثم اضغط «تأكيد الربط».",
+        { code: started.code },
+      ),
+    );
   };
   const run = async (kind) => {
     if (busyRef.current || cleanupRef.current) return;
@@ -285,25 +297,39 @@ export const CloudCard = ({
           ),
         );
       } else if (kind === "test") {
-        const bot = await validateTelegramToken(token);
-        setBotName(bot.username ? `@${bot.username}` : bot.name);
+        const chat = await validateTelegramWorker(workerUrl, deviceToken);
+        setBotName(chat.username ? `@${chat.username}` : chat.title);
         setStatus(
-          t("تم التحقق من البوت: {name}", {
-            name: bot.username ? `@${bot.username}` : bot.name,
+          t("تم التحقق من الاتصال: {name}", {
+            name: chat.username ? `@${chat.username}` : chat.title,
           }),
         );
+      } else if (kind === "new-link") {
+        setLinkCode("");
+        await beginLink();
       } else if (kind === "link") {
-        const bot = await validateTelegramToken(token);
-        setBotName(bot.username ? `@${bot.username}` : bot.name);
-        const chat = await discoverTelegramChat(token, telegram);
-        const photoPath = await resolveTelegramChatPhoto({
-          token,
-          chatId: chat.chatId,
-          photoFileId: chat.photoFileId,
-        }).catch(() => "");
+        if (!linkCode) {
+          await beginLink();
+          return;
+        }
+        const linked = await pollTelegramLink(workerUrl, linkCode);
+        if (!linked.linked) {
+          setStatus(
+            t(
+              "لم يتم العثور على الربط بعد. أرسل: /start {code} إلى البوت من حسابك الخاص ثم أعد المحاولة.",
+              { code: linkCode },
+            ),
+          );
+          return;
+        }
+        const chat = linked.chat;
+        const nextToken = linked.deviceToken;
+        setDeviceToken(nextToken);
         setChatId(chat.chatId);
         updateChatTitle(chat.title);
-        setChatPhotoPath(photoPath);
+        setChatPhotoPath("");
+        if (chat.username) setTelegram(chat.username);
+        setBotName(chat.username ? `@${chat.username}` : chat.title);
         setDbFileId("");
         setDbFileName("");
         setDbUploadedAt("");
@@ -318,11 +344,14 @@ export const CloudCard = ({
         setSyncPassword("");
         setStats(null);
         setLastAutoSyncAt("");
+        setLinkCode("");
         onSave({
           ...values(),
+          telegram: chat.username || telegram.trim(),
+          telegramDeviceToken: nextToken,
           telegramChatId: chat.chatId,
           telegramChatTitle: chat.title,
-          telegramChatPhotoPath: photoPath,
+          telegramChatPhotoPath: "",
           telegramLastFileId: "",
           telegramLastFileName: "",
           telegramLastUploadedAt: "",
@@ -339,8 +368,8 @@ export const CloudCard = ({
           telegramStats: null,
         });
         const found = await listTelegramBackups({
-          token,
-          chatId: chat.chatId,
+          workerUrl,
+          deviceToken: nextToken,
           kind: "database",
         }).catch(() => []);
         setRemoteBackups(found);
@@ -348,10 +377,10 @@ export const CloudCard = ({
           setSelectedBackupId(String(found[found.length - 1].messageId));
         setStatus(t("تم ربط محادثة تيليجرام: {title}", { title: chat.title }));
       } else if (kind === "discover") {
-        const id = await ensureChat();
+        await ensureChat();
         const found = await listTelegramBackups({
-          token,
-          chatId: id,
+          workerUrl,
+          deviceToken,
           kind: "database",
         });
         setRemoteBackups(found);
@@ -374,8 +403,8 @@ export const CloudCard = ({
           );
         const id = await ensureChat();
         const result = await uploadTelegramBackup(state, {
-          token,
-          chatId: id,
+          workerUrl,
+          deviceToken,
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
           proof,
         });
@@ -434,8 +463,8 @@ export const CloudCard = ({
         });
         if (deleteOld && previous && previous !== messageId)
           deleteTelegramMessage({
-            token,
-            chatId: id,
+            workerUrl,
+            deviceToken,
             messageId: previous,
           }).catch(() => {});
         setStatus(t("تم رفع قاعدة البيانات إلى محادثة تيليجرام."));
@@ -446,8 +475,8 @@ export const CloudCard = ({
           );
         const id = await ensureChat();
         const result = await uploadTelegramStats(state, {
-          token,
-          chatId: id,
+          workerUrl,
+          deviceToken,
           appVersion: appVersion(),
           dialogTitle: t("إحصائيات دفتر الديون"),
         });
@@ -490,8 +519,8 @@ export const CloudCard = ({
         });
         if (deleteOld && previous && previous !== messageId)
           deleteTelegramMessage({
-            token,
-            chatId: id,
+            workerUrl,
+            deviceToken,
             messageId: previous,
           }).catch(() => {});
         setStatus(t("تم رفع الإحصائيات إلى محادثة تيليجرام."));
@@ -523,10 +552,11 @@ export const CloudCard = ({
           setSyncPassword("");
           throw new Error(t("كلمة السر غير صحيحة. لم تتم المزامنة."));
         }
-        const id = await ensureChat();
+        await ensureChat();
         const result = await downloadTelegramBackup({
-          token,
-          chatId: id,
+          workerUrl,
+          deviceToken,
+          messageId: selectedBackup.messageId,
           fileId: selectedBackup.fileId,
           fileName: selectedBackup.fileName,
         });
@@ -543,7 +573,7 @@ export const CloudCard = ({
             t("النسخة المحددة لا تحتوي قفلًا مطابقًا. اختر نسخة أخرى."),
           );
         }
-        const restored = await onRestore(result);
+        const restored = await onRestore({ ...result, verified: true });
         if (restored) {
           setSyncPassword("");
           setStatus(t("تم استعادة قاعدة البيانات من تيليجرام."));
@@ -555,8 +585,9 @@ export const CloudCard = ({
           );
         const id = await ensureChat();
         const result = await downloadTelegramStats({
-          token,
-          chatId: id,
+          workerUrl,
+          deviceToken,
+          messageId: statsMessageId,
           fileId: statsFileId,
           fileName: statsFileName,
         });
@@ -605,7 +636,7 @@ export const CloudCard = ({
           throw new Error(
             t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة."),
           );
-        if (!chatId.trim()) throw new Error("اربط محادثة تيليجرام أولًا");
+        if (!deviceToken.trim()) throw new Error("اربط محادثة تيليجرام أولًا");
         showAlert(
           t("حذف الملفات القديمة"),
           t(
@@ -622,8 +653,8 @@ export const CloudCard = ({
                 setBusy("cleanup");
                 try {
                   const result = await cleanupTelegramFiles({
-                    token,
-                    chatId: chatId.trim(),
+                    workerUrl,
+                    deviceToken,
                     history: fileHistory,
                   });
                   const keptDb = result.kept?.database;
@@ -697,6 +728,13 @@ export const CloudCard = ({
           throw new Error(
             t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة."),
           );
+        await unlinkTelegramWorker({ workerUrl, deviceToken }).catch(
+          () => null,
+        );
+        setDeviceToken("");
+        setTelegram("");
+        setBotName("");
+        setLinkCode("");
         setChatId("");
         updateChatTitle("");
         setChatPhotoPath("");
@@ -716,6 +754,8 @@ export const CloudCard = ({
         setLastAutoSyncAt("");
         onSave({
           ...values(),
+          telegram: "",
+          telegramDeviceToken: "",
           telegramChatId: "",
           telegramChatTitle: "",
           telegramChatPhotoPath: "",
@@ -746,20 +786,6 @@ export const CloudCard = ({
       }
     }
   };
-  useEffect(() => {
-    if (chatPhotoPath || !token.trim() || !chatId.trim()) return undefined;
-    let alive = true;
-    resolveTelegramChatPhoto({ token, chatId })
-      .then((path) => {
-        if (!alive || !path) return;
-        setChatPhotoPath(path);
-        onSave({ ...values(), telegramChatPhotoPath: path });
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [chatId, token, chatPhotoPath]);
   return (
     <>
       <Card>
@@ -773,7 +799,7 @@ export const CloudCard = ({
         s={{ marginVertical: 6 }}
       />
 
-      {!!chatId && (
+      {!!deviceToken && (
         <View
           style={{
             marginVertical: 8,
@@ -809,70 +835,80 @@ export const CloudCard = ({
         editable={!busy}
       />
       <M
-        t={t("تيليجرام: 1) أنشئ بوتًا من BotFather ثم انسخ التوكن.")}
+        t={t(
+          "تيليجرام: اربط محادثتك الخاصة بالبوت الرسمي. لا تستخدم مجموعة أو قناة.",
+        )}
         s={{ marginTop: 4, fontWeight: "700", color: C.tx }}
       />
-      <Btn
-        t={t("فتح BotFather")}
-        c={C.mut}
-        on={openBotFather}
-        s={{ marginVertical: 6 }}
+      <M
+        t={t(
+          "اضغط «ربط المحادثة» ليُفتح البوت من حسابك الخاص، ثم أرسل إليه كود الربط. لا تحتاج إلى إنشاء بوت أو نسخ أي توكن.",
+        )}
+        s={{ marginTop: 2, color: C.mut, fontSize: 11 }}
       />
-      <M t={t("توكن بوت تيليجرام")} s={{ marginTop: 6 }} />
+      <M
+        t={t("عنوان خادم النسخ السحابي (Worker)")}
+        s={{ marginTop: 8, fontSize: 11, fontWeight: "700", color: C.tx }}
+      />
       <In
-        placeholder={t("التوكن من BotFather")}
-        value={token}
-        onChangeText={setToken}
-        secureTextEntry
+        value={workerUrlInput}
+        onChangeText={setWorkerUrlInput}
+        placeholder={DEFAULT_TELEGRAM_WORKER_URL}
+        editable={!busy}
         autoCapitalize="none"
         autoCorrect={false}
-        editable={!busy}
+        keyboardType="url"
       />
       <Row s={{ gap: 8, marginTop: 8 }}>
         <Btn
-          t={busy === "test" ? t("جارٍ…") : t("اختبار التوكن")}
-          c={C.pri}
-          on={() => run("test")}
-          disabled={!!busy}
-          s={{ flex: 1 }}
-        />
-        <Btn
-          t={busy === "link" ? t("جارٍ…") : t("ربط المحادثة")}
+          t={
+            busy === "link"
+              ? t("جارٍ…")
+              : linkCode
+                ? t("تأكيد الربط")
+                : deviceToken.trim()
+                  ? t("إعادة الربط")
+                  : t("ربط المحادثة")
+          }
           c={G}
           on={() => run("link")}
           disabled={!!busy}
           s={{ flex: 1 }}
         />
+        <Btn
+          t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
+          c={C.pri}
+          on={() => run("test")}
+          disabled={!!busy || !deviceToken.trim()}
+          s={{ flex: 1 }}
+        />
       </Row>
+      {!!linkCode && (
+        <>
+          <M
+            t={t("كود الربط: {code}", { code: linkCode })}
+            s={{ marginTop: 6, color: G, fontWeight: "700", fontSize: 12 }}
+          />
+          <M
+            t={t(
+              "افتح البوت من حسابك الخاص وأرسل: /start {code} ثم اضغط «تأكيد الربط».",
+              { code: linkCode },
+            )}
+            s={{ marginTop: 4, color: C.mut, fontSize: 11 }}
+          />
+          <Btn
+            t={busy === "new-link" ? t("جارٍ…") : t("كود جديد")}
+            c={C.mut}
+            on={() => run("new-link")}
+            disabled={!!busy}
+            s={{ marginTop: 6 }}
+          />
+        </>
+      )}
       {!!botName && (
         <M t={t("البوت: {name}", { name: botName })} s={{ marginTop: 6 }} />
       )}
-
-      <M
-        t={t(
-          "2) أرسل /start إلى البوت من حسابك، ثم اضغط ربط المحادثة. يمكنك ترك معرف تيليجرام فارغًا لاختيار أحدث محادثة خاصة.",
-        )}
-        s={{ marginTop: 10, color: C.mut, fontSize: 11 }}
-      />
-      <M t={t("معرف تيليجرام بدون @ (اختياري)")} s={{ marginTop: 6 }} />
-      <In
-        placeholder={t("مثال: username")}
-        value={telegram}
-        onChangeText={setTelegram}
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={!busy}
-      />
-      <M t={t("معرف محادثة تيليجرام")} s={{ marginTop: 6 }} />
-      <In
-        placeholder={t("يُكتشف تلقائيًا بعد ربط المحادثة")}
-        value={chatId}
-        onChangeText={setChatId}
-        autoCapitalize="none"
-        autoCorrect={false}
-        editable={!busy}
-      />
-      {!!chatId && (
+      {!!deviceToken && (
         <M
           t={t("محادثة مرتبطة: {title}", {
             title: chatTitle || chatId,
@@ -948,7 +984,7 @@ export const CloudCard = ({
             t={busy === "discover" ? t("جارٍ…") : t("اكتشاف النسخ")}
             c={C.mut}
             on={() => run("discover")}
-            disabled={!!busy || !token.trim() || !chatId.trim()}
+            disabled={!!busy || !deviceToken.trim()}
             s={{ minWidth: 0, paddingHorizontal: 10 }}
           />
         </Row>
@@ -1128,7 +1164,7 @@ export const CloudCard = ({
         )}
       </View>
       <M
-        t={t("يبقى توكن البوت على جهازك ويُستبعد من ملف النسخة المشترك.")}
+        t={t("يبقى رمز ربط الجهاز على جهازك ويُستبعد من ملف النسخة المشترك.")}
         s={{ fontSize: 10, marginTop: 4, marginBottom: 8, color: C.mut }}
       />
       <Row s={{ gap: 8 }}>
@@ -1177,7 +1213,7 @@ export const CloudCard = ({
           s={{ flex: 1 }}
         />
       </Row>
-      {!!chatId && (
+      {!!deviceToken && (
         <Btn
           t={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
           c={C.mut}

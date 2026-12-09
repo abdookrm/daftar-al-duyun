@@ -5,6 +5,8 @@ import { sanitizeStateForStorage } from "./secret-sanitize.js";
 export { sanitizeStateForStorage };
 
 export const TELEGRAM_TOKEN_KEY = "daftar-al-duyun.telegram-token";
+export const TELEGRAM_DEVICE_TOKEN_KEY =
+  "daftar-al-duyun.telegram-device-token";
 const WEB_PREFIX = "daftar-al-duyun:secret:";
 
 const webStorage = () => {
@@ -98,4 +100,29 @@ export async function persistTelegramToken(token) {
   if (String(token || "").trim())
     await writeSecret(TELEGRAM_TOKEN_KEY, String(token));
   else await deleteSecret(TELEGRAM_TOKEN_KEY);
+}
+
+export async function hydrateTelegramDeviceToken(state) {
+  if (!state) return state;
+  const cloud = { ...(state.settings?.cloud || {}) };
+  delete cloud.telegramToken;
+  const existing = String(cloud.telegramDeviceToken || "");
+  const stored = await readSecret(TELEGRAM_DEVICE_TOKEN_KEY);
+  if (existing && !stored)
+    await writeSecret(TELEGRAM_DEVICE_TOKEN_KEY, existing);
+  await deleteSecret(TELEGRAM_TOKEN_KEY);
+  const token = existing || stored;
+  return {
+    ...state,
+    settings: {
+      ...state.settings,
+      cloud: token ? { ...cloud, telegramDeviceToken: token } : cloud,
+    },
+  };
+}
+
+export async function persistTelegramDeviceToken(token) {
+  if (String(token || "").trim())
+    await writeSecret(TELEGRAM_DEVICE_TOKEN_KEY, String(token));
+  else await deleteSecret(TELEGRAM_DEVICE_TOKEN_KEY);
 }

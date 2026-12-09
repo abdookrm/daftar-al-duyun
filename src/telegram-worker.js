@@ -1,0 +1,351 @@
+import { hasBackupData } from "./backup-import.js";
+import { parseStatsSnapshot } from "./stats-core.js";
+import { assertStateIntegrity } from "./state.js";
+import {
+  mergeTelegramFileHistory,
+  parseBackupProofFromCaption,
+} from "./cloud-core.js";
+
+export const DEFAULT_TELEGRAM_WORKER_URL =
+  "https://daftar-telegram-worker.abdookrm.workers.dev";
+
+export const telegramWorkerUrl = (value) => {
+  const raw = String(value || "").trim();
+  if (!raw) return DEFAULT_TELEGRAM_WORKER_URL;
+  const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return url.replace(/\/+$/, "");
+};
+
+const errorText = (status, payload) => {
+  const text = String(payload?.error || payload?.description || "").trim();
+  if (text) return text;
+  if (status === 401 || status === 403)
+    return "جلسة ربط تيليجرام غير صالحة. أعد ربط المحادثة.";
+  return "تعذّر الاتصال بخادم النسخ السحابي.";
+};
+
+const request = async (
+  workerUrl,
+  path,
+  { deviceToken = "", method = "GET", body, headers = {} } = {},
+) => {
+  const response = await fetch(`${telegramWorkerUrl(workerUrl)}${path}`, {
+    method,
+    headers: {
+      ...(deviceToken ? { Authorization: `Bearer ${deviceToken}` } : null),
+      ...headers,
+    },
+    body,
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.ok)
+    throw new Error(errorText(response.status, payload));
+  return payload;
+};
+
+const normalizeEntry = (entry) => {
+  const caption = String(entry?.caption || "");
+  const proof = parseBackupProofFromCaption(caption);
+  return {
+    messageId: String(entry?.messageId || ""),
+    kind: entry?.kind === "stats" ? "stats" : "database",
+    chatId: String(entry?.chatId || ""),
+    fileId: String(entry?.fileId || ""),
+    fileName: String(entry?.fileName || ""),
+    date: String(entry?.date || ""),
+    ...(proof ? { proof } : null),
+  };
+};
+
+export async function startTelegramLink(workerUrl) {
+  const payload = await request(workerUrl, "/api/link/start", {
+    method: "POST",
+  });
+  return {
+    code: String(payload.code || ""),
+    url: String(payload.url || ""),
+    expiresIn: Number(payload.expiresIn) || 600,
+  };
+}
+
+export async function pollTelegramLink(workerUrl, code) {
+  const value = String(code || "")
+    .trim()
+    .toUpperCase();
+  if (!value) throw new Error("أدخل كود الربط أولًا.");
+  const payload = await request(
+    workerUrl,
+    `/api/link/status?code=${encodeURIComponent(value)}`,
+  );
+  if (!payload.linked) return { linked: false };
+  return {
+    linked: true,
+    deviceToken: String(payload.deviceToken || ""),
+    chat: {
+      chatId: String(payload.chat?.chatId || ""),
+      title: String(payload.chat?.title || ""),
+      username: String(payload.chat?.username || ""),
+    },
+  };
+}
+
+export async function validateTelegramWorker(workerUrl, deviceToken) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  const payload = await request(workerUrl, "/api/me", { deviceToken });
+  return {
+    chatId: String(payload.chat?.chatId || ""),
+    title: String(payload.chat?.title || ""),
+    username: String(payload.chat?.username || ""),
+  };
+}
+
+export async function uploadWorkerFile({
+  workerUrl,
+  deviceToken,
+  file,
+  fileName,
+  kind = "database",
+  caption = "",
+} = {}) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  if (!file) throw new Error("ملف النسخة غير صالح.");
+  const name = String(fileName || file.name || "backup.json");
+  const form = new FormData();
+  form.append("file", file, name);
+  form.append("fileName", name);
+  form.append("kind", kind === "stats" ? "stats" : "database");
+  if (caption) form.append("caption", caption);
+  const payload = await request(workerUrl, "/api/backup", {
+    deviceToken,
+    method: "POST",
+    body: form,
+  });
+  const backup = payload.backup || {};
+  return {
+    message_id: Number(backup.messageId || payload.messageId || 0),
+    date: Number(backup.date || 0),
+    caption: String(backup.caption || caption),
+    document: {
+      file_id: String(backup.fileId || payload.fileId || ""),
+      file_name: String(backup.fileName || name),
+    },
+    backup: normalizeEntry(backup),
+  };
+}
+
+export async function listTelegramBackups({
+  workerUrl,
+  deviceToken,
+  kind = "database",
+} = {}) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  const query = kind ? `?kind=${encodeURIComponent(kind)}` : "";
+  const payload = await request(workerUrl, `/api/backups${query}`, {
+    deviceToken,
+  });
+  return (Array.isArray(payload.backups) ? payload.backups : [])
+    .map(normalizeEntry)
+    .filter((entry) => entry.messageId && (!kind || entry.kind === kind))
+    .sort((left, right) => Number(left.date) - Number(right.date));
+}
+
+export async function findTelegramBackup({
+  workerUrl,
+  deviceToken,
+  kind = "database",
+} = {}) {
+  const entries = await listTelegramBackups({ workerUrl, deviceToken, kind });
+  const found = entries[entries.length - 1];
+  if (found) return found;
+  throw new Error(
+    kind === "stats"
+      ? "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام المرتبطة."
+      : "لم يتم العثور على نسخة قاعدة بيانات في محادثة تيليجرام المرتبطة.",
+  );
+}
+
+const downloadWorkerFile = async ({
+  workerUrl,
+  deviceToken,
+  messageId,
+  fileId,
+  fileName,
+  kind,
+} = {}) => {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  let target = {
+    messageId: String(messageId || ""),
+    fileId: String(fileId || ""),
+    fileName: String(fileName || ""),
+  };
+  if (!target.messageId) {
+    const entries = await listTelegramBackups({ workerUrl, deviceToken, kind });
+    const found = target.fileId
+      ? entries.find((entry) => entry.fileId === target.fileId)
+      : entries[entries.length - 1];
+    if (!found)
+      throw new Error(
+        kind === "stats"
+          ? "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام."
+          : "لم يتم العثور على نسخة قاعدة بيانات في محادثة تيليجرام.",
+      );
+    target = found;
+  }
+  const response = await fetch(
+    `${telegramWorkerUrl(workerUrl)}/api/backup/${encodeURIComponent(
+      target.messageId,
+    )}`,
+    { headers: { Authorization: `Bearer ${deviceToken}` } },
+  );
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(errorText(response.status, payload));
+  }
+  return {
+    text: await response.text(),
+    name: target.fileName || "backup.json",
+    fileId: target.fileId,
+    messageId: target.messageId,
+  };
+};
+
+export async function downloadTelegramBackup({
+  workerUrl,
+  deviceToken,
+  messageId,
+  fileId,
+  fileName,
+} = {}) {
+  const file = await downloadWorkerFile({
+    workerUrl,
+    deviceToken,
+    messageId,
+    fileId,
+    fileName,
+    kind: "database",
+  });
+  let state;
+  try {
+    state = JSON.parse(file.text);
+  } catch (error) {
+    throw new Error("الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.");
+  }
+  if (!hasBackupData(state))
+    throw new Error("الملف المرفوع في تيليجرام لا يحتوي بيانات دفتر الديون.");
+  assertStateIntegrity(state);
+  return { state, name: file.name, fileId: file.fileId, messageId: file.messageId };
+}
+
+export async function downloadTelegramStats({
+  workerUrl,
+  deviceToken,
+  messageId,
+  fileId,
+  fileName,
+} = {}) {
+  const file = await downloadWorkerFile({
+    workerUrl,
+    deviceToken,
+    messageId,
+    fileId,
+    fileName,
+    kind: "stats",
+  });
+  try {
+    return {
+      stats: parseStatsSnapshot(file.text),
+      name: file.name,
+      fileId: file.fileId,
+      messageId: file.messageId,
+    };
+  } catch (error) {
+    throw new Error("الملف المرفوع في تيليجرام لا يحتوي إحصائيات صالحة.");
+  }
+}
+
+export async function deleteTelegramMessage({
+  workerUrl,
+  deviceToken,
+  messageId,
+} = {}) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  if (!messageId) throw new Error("بيانات الرسالة غير مكتملة.");
+  await request(workerUrl, `/api/backup/${encodeURIComponent(messageId)}`, {
+    deviceToken,
+    method: "DELETE",
+  });
+  return true;
+}
+
+export async function cleanupTelegramFiles({
+  workerUrl,
+  deviceToken,
+  history = [],
+} = {}) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  const entries = await listTelegramBackups({ workerUrl, deviceToken, kind: "" });
+  const merged = mergeTelegramFileHistory(history, entries);
+  const latest = {};
+  for (const entry of entries) {
+    const current = latest[entry.kind];
+    if (!current || Number(entry.messageId) > Number(current.messageId))
+      latest[entry.kind] = entry;
+  }
+  const liveKinds = new Set(entries.map((entry) => entry.kind));
+  for (const entry of merged) {
+    if (liveKinds.has(entry.kind)) continue;
+    const current = latest[entry.kind];
+    if (!current || Number(entry.messageId) > Number(current.messageId))
+      latest[entry.kind] = entry;
+  }
+  const keep = new Set(
+    Object.values(latest)
+      .filter(Boolean)
+      .map((entry) => String(entry.messageId)),
+  );
+  let deleted = 0;
+  let failed = 0;
+  const remaining = [];
+  for (const entry of merged) {
+    if (keep.has(String(entry.messageId))) {
+      remaining.push(entry);
+      continue;
+    }
+    try {
+      await deleteTelegramMessage({
+        workerUrl,
+        deviceToken,
+        messageId: entry.messageId,
+      });
+      deleted += 1;
+    } catch (error) {
+      failed += 1;
+      remaining.push(entry);
+    }
+  }
+  return {
+    deleted,
+    failed,
+    kept: latest,
+    history: mergeTelegramFileHistory(remaining),
+  };
+}
+
+export async function unlinkTelegramWorker({ workerUrl, deviceToken } = {}) {
+  if (!String(deviceToken || "").trim()) return false;
+  await request(workerUrl, "/api/unlink", {
+    deviceToken,
+    method: "POST",
+  });
+  return true;
+}
+
+export async function resolveTelegramChatPhoto() {
+  return "";
+}

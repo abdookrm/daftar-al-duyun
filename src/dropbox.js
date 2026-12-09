@@ -1,6 +1,7 @@
 import { Platform, Linking } from "react-native";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
+import * as FileSystem from "expo-file-system/legacy";
 import { assertStateIntegrity } from "./state.js";
 import { redactBackupState } from "./cloud-core.js";
 import { readSecret, writeSecret, deleteSecret } from "./secret-store.js";
@@ -171,7 +172,7 @@ export async function beginDropboxAuth() {
   const appKey = await getDropboxAppKey();
   if (!appKey)
     throw new Error(
-      "أضف مفتاح Dropbox أولًا في ملف .env باسم EXPO_PUBLIC_DROPBOX_APP_KEY أو من إعدادات Dropbox.",
+      "خدمة Dropbox غير مهيأة في هذا الإصدار. حدّث التطبيق ثم حاول مرة أخرى.",
     );
   const verifier = await randomVerifier();
   const challenge = await challengeFor(verifier);
@@ -288,51 +289,20 @@ const accessToken = async () => {
 };
 
 const api = async (path, body, attempt = 0) => {
-  const token = await accessToken();
-  const response = await fetch(`${API_URL}/${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body ?? null),
-  });
-  if (response.status === 401 && attempt === 0) {
-    await refreshAccessToken();
-    return api(path, body, 1);
-  }
-  const text = await response.text();
-  let payload = null;
   try {
-    payload = text ? JSON.parse(text) : null;
-  } catch (error) {
-    payload = null;
-  }
-  if (!response.ok)
-    throw new Error(
-      payload?.error_summary ||
-        payload?.error_description ||
-        `Dropbox HTTP ${response.status}`,
-    );
-  return payload;
-};
-
-const content = async (path, arg, body, attempt = 0) => {
-  const token = await accessToken();
-  const response = await fetch(`${CONTENT_URL}/${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Dropbox-API-Arg": JSON.stringify(arg),
-      ...(body == null ? null : { "Content-Type": "application/json" }),
-    },
-    body,
-  });
-  if (response.status === 401 && attempt === 0) {
-    await refreshAccessToken();
-    return content(path, arg, body, 1);
-  }
-  if (!response.ok) {
+    const token = await accessToken();
+    const response = await fetch(`${API_URL}/${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body ?? null),
+    });
+    if (response.status === 401 && attempt === 0) {
+      await refreshAccessToken();
+      return await api(path, body, 1);
+    }
     const text = await response.text();
     let payload = null;
     try {
@@ -340,13 +310,66 @@ const content = async (path, arg, body, attempt = 0) => {
     } catch (error) {
       payload = null;
     }
-    throw new Error(
-      payload?.error_summary ||
-        payload?.error_description ||
-        `Dropbox HTTP ${response.status}`,
-    );
+    if (!response.ok)
+      throw new Error(
+        payload?.error_summary ||
+          payload?.error_description ||
+          `Dropbox HTTP ${response.status}`,
+      );
+    return payload;
+  } catch (error) {
+    if (attempt < 2 && retryable(error)) {
+      await sleep(1000 * (attempt + 1));
+      return await api(path, body, attempt + 1);
+    }
+    throw error;
   }
-  return response;
+};
+
+const content = async (
+  path,
+  arg,
+  body,
+  attempt = 0,
+  contentType = "application/json",
+) => {
+  try {
+    const token = await accessToken();
+    const response = await fetch(`${CONTENT_URL}/${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Dropbox-API-Arg": JSON.stringify(arg),
+        ...(body == null ? null : { "Content-Type": contentType }),
+      },
+      body,
+    });
+    if (response.status === 401 && attempt === 0) {
+      await refreshAccessToken();
+      return await content(path, arg, body, 1, contentType);
+    }
+    if (!response.ok) {
+      const text = await response.text();
+      let payload = null;
+      try {
+        payload = text ? JSON.parse(text) : null;
+      } catch (error) {
+        payload = null;
+      }
+      throw new Error(
+        payload?.error_summary ||
+          payload?.error_description ||
+          `Dropbox HTTP ${response.status}`,
+      );
+    }
+    return response;
+  } catch (error) {
+    if (attempt < 2 && retryable(error)) {
+      await sleep(1000 * (attempt + 1));
+      return await content(path, arg, body, attempt + 1, contentType);
+    }
+    throw error;
+  }
 };
 
 export async function getCurrentAccount(token) {
@@ -380,22 +403,115 @@ const ensureFolder = async () => {
   }
 };
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const retryable = (error) => {
+  const message = String(error?.message || error || "");
+  return (
+    /fetch failed|stream was reset|NO_ER|network|ECONN|ETIMEDOUT|timed out/i.test(
+      message,
+    ) || /Dropbox HTTP (429|5\d\d)/.test(message)
+  );
+};
+
+const dropboxError = (status, text) => {
+  let payload = null;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch (error) {
+    payload = null;
+  }
+  return new Error(
+    payload?.error_summary ||
+      payload?.error_description ||
+      `Dropbox HTTP ${status}`,
+  );
+};
+
+const uploadNative = async (arg, json, attempt = 0) => {
+  const token = await accessToken();
+  const dir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+  if (!dir) throw new Error("تعذّر تجهيز ملف النسخة الاحتياطية.");
+  const uri = `${dir}dropbox-upload-${Date.now()}-${Math.random()
+    .toString(16)
+    .slice(2)}.json`;
+  await FileSystem.writeAsStringAsync(uri, json);
+  try {
+    const result = await FileSystem.uploadAsync(
+      `${CONTENT_URL}/files/upload`,
+      uri,
+      {
+        httpMethod: "POST",
+        uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Dropbox-API-Arg": JSON.stringify(arg),
+          "Content-Type": "application/octet-stream",
+        },
+      },
+    );
+    if (result.status === 401 && attempt === 0) {
+      await refreshAccessToken();
+      return uploadNative(arg, json, 1);
+    }
+    if (result.status < 200 || result.status >= 300)
+      throw dropboxError(result.status, result.body);
+    return JSON.parse(result.body || "{}");
+  } catch (error) {
+    if (attempt < 2 && retryable(error)) {
+      await sleep(1000 * (attempt + 1));
+      return uploadNative(arg, json, attempt + 1);
+    }
+    throw error;
+  } finally {
+    await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+  }
+};
+
+const uploadFetch = async (arg, json) => {
+  const response = await content(
+    "files/upload",
+    arg,
+    json,
+    0,
+    "application/octet-stream",
+  );
+  return response.json();
+};
+
 export async function uploadDropboxBackup(state) {
   assertStateIntegrity(state);
-  await ensureFolder();
   const name = backupName();
-  const payload = await content(
-    "files/upload",
-    {
-      path: `${FOLDER}/${name}`,
-      mode: "add",
-      autorename: true,
-      mute: false,
-      strict_conflict: false,
-    },
-    JSON.stringify(redactBackupState(state)),
-  );
-  return payload.json();
+  const arg = {
+    path: `${FOLDER}/${name}`,
+    mode: "add",
+    autorename: true,
+    mute: false,
+    strict_conflict: false,
+  };
+  const json = JSON.stringify(redactBackupState(state));
+  try {
+    await ensureFolder();
+    if (Platform.OS === "web" || !FileSystem.uploadAsync)
+      return await uploadFetch(arg, json);
+    try {
+      return await uploadNative(arg, json);
+    } catch (error) {
+      if (
+        !/unavailable|not available|not supported|unsupported|upload failed/i.test(
+          String(error?.message || ""),
+        )
+      )
+        throw error;
+      return await uploadFetch(arg, json);
+    }
+  } catch (error) {
+    if (retryable(error))
+      throw new Error(
+        "تعذّر رفع النسخة إلى Dropbox. تحقق من اتصال الإنترنت ثم أعد المحاولة.",
+      );
+    throw error;
+  }
 }
 
 export async function listDropboxBackups() {

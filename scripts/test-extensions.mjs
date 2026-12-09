@@ -501,6 +501,43 @@ assert.throws(
     ),
   /لم يتم العثور/,
 );
+const codedChat = parseTelegramChat(
+  {
+    ok: true,
+    result: [
+      {
+        message: {
+          chat: { id: 55, type: "private" },
+          from: { username: "owner", first_name: "Owner" },
+          text: "/start ABC123",
+        },
+      },
+    ],
+  },
+  "",
+  "ABC123",
+);
+assert.equal(codedChat.chatId, "55");
+assert.throws(
+  () =>
+    parseTelegramChat(
+      {
+        ok: true,
+        result: [
+          {
+            message: {
+              chat: { id: 56, type: "group", username: "public_group" },
+              from: { username: "owner" },
+              text: "/start ABC123",
+            },
+          },
+        ],
+      },
+      "owner",
+      "ABC123",
+    ),
+  /لم يتم العثور/,
+);
 const bot = parseTelegramMe({
   ok: true,
   result: { id: 123, is_bot: true, first_name: "Ledger", username: "ledger_bot" },

@@ -2,21 +2,35 @@ import { pbkdf2Async } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 
-export const PBKDF2_ITERATIONS = 120000;
+// A 4-8 digit PIN is low-entropy; progressive lockout is the primary defense.
+// 30k keeps unlock responsive on Hermes while still slowing offline guessing.
+export const PBKDF2_ITERATIONS = 30000;
 export const MAX_PBKDF2_ITERATIONS = 1000000;
 export const PBKDF2_KEY_BYTES = 32;
 export const MAX_FAILED_ATTEMPTS = 5;
+const ASYNC_TICK_MS = 16;
 const LOCKOUT_BASE_MS = 30000;
 const LOCKOUT_MAX_MS = 15 * 60 * 1000;
 
-export const hashPin = (pin, salt, iterations) =>
-  pbkdf2Async(sha256, utf8ToBytes(String(pin)), utf8ToBytes(String(salt)), {
-    c: Math.min(
-      MAX_PBKDF2_ITERATIONS,
-      Math.max(10000, Number(iterations) || PBKDF2_ITERATIONS),
-    ),
-    dkLen: PBKDF2_KEY_BYTES,
-  }).then(bytesToHex);
+const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+export const hashPin = async (pin, salt, iterations) => {
+  await yieldToUi();
+  const hash = await pbkdf2Async(
+    sha256,
+    utf8ToBytes(String(pin)),
+    utf8ToBytes(String(salt)),
+    {
+      c: Math.min(
+        MAX_PBKDF2_ITERATIONS,
+        Math.max(10000, Number(iterations) || PBKDF2_ITERATIONS),
+      ),
+      dkLen: PBKDF2_KEY_BYTES,
+      asyncTick: ASYNC_TICK_MS,
+    },
+  );
+  return bytesToHex(hash);
+};
 
 export const equalHashes = (left, right) => {
   const a = String(left || "");

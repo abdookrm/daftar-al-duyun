@@ -359,6 +359,10 @@ const EN = {
   "Dropbox": "Dropbox",
   "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. لا يُحفظ كلمة مرور Dropbox داخل التطبيق.":
     "Link your Dropbox account to upload and restore a database backup from any device. Your Dropbox password is never stored in the app.",
+  "خدمة Dropbox غير مهيأة في هذا الإصدار. حدّث التطبيق ثم حاول مرة أخرى.":
+    "Dropbox is not configured in this build. Update the app and try again.",
+  "تعذّر رفع النسخة إلى Dropbox. تحقق من اتصال الإنترنت ثم أعد المحاولة.":
+    "Could not upload the backup to Dropbox. Check your internet connection and try again.",
   "أضف مفتاح التطبيق في ملف .env ثم أعد بناء التطبيق:":
     "Add the app key to the .env file, then rebuild the app:",
   "المفتاح عام وليس سرًا. لا تضع App Secret داخل التطبيق.":
@@ -470,6 +474,8 @@ const EN = {
     "The pairing code contains the encryption key; share it only with your device.",
   "إعدادات تيليجرام: مشمولة": "Telegram settings: included",
   "إعدادات تيليجرام: مستبعدة": "Telegram settings: excluded",
+  "لا يُنقل رمز ربط الجهاز داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.":
+    "The device link token is not transferred in the pairing package; link the chat on each device separately.",
   "التوكن: مشمول": "Token: included",
   "التوكن: مستبعد": "Token: excluded",
   "التوكن مستبعد افتراضيًا. عند تضمينه سينتقل إلى الجهاز الآخر داخل اللقطة المشفرة.":
@@ -544,6 +550,8 @@ const EN = {
   "النسخة الاحتياطية غير صالحة.": "The backup is invalid.",
   "أدخل رمز PIN لتأكيد استعادة النسخة الاحتياطية.":
     "Enter your PIN to confirm restoring the backup.",
+  "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد استعادة النسخة الاحتياطية.":
+    "Enter this device's PIN to confirm restoring the backup.",
   "سيتم استبدال البيانات الحالية بنسخة {name}: {c} زبون و{d} دين و{p} معاملة. هل تريد المتابعة؟":
     "The current data will be replaced with {name}: {c} customers, {d} debts, and {p} transactions. Continue?",
   "استعادة نسخة احتياطية JSON": "Restore a JSON backup",
@@ -626,12 +634,66 @@ const EN = {
     "The catalog is loaded from GitHub. TradingView stock, commodity, and index quotes are unofficial and may stop or be blocked on the web, with Yahoo as a fallback.",
   "تيليجرام: 1) أنشئ بوتًا من BotFather ثم انسخ التوكن.":
     "Telegram: 1) Create a bot with BotFather, then copy the token.",
+  "يُسمح فقط بالمحادثة الخاصة بينك وبين البوت. لا تستخدم مجموعة أو قناة.":
+    "Only a private chat between you and the bot is allowed. Do not use a group or channel.",
   "فتح BotFather": "Open BotFather",
   "اختبار التوكن": "Test token",
   "ربط المحادثة": "Link chat",
   "البوت: {name}": "Bot: {name}",
   "2) أرسل /start إلى البوت من حسابك، ثم اضغط ربط المحادثة. يمكنك ترك معرف تيليجرام فارغًا لاختيار أحدث محادثة خاصة.":
     "2) Send /start to the bot from your account, then tap Link chat. You can leave the Telegram username empty to use the latest private chat.",
+  "2) اضغط «ربط المحادثة»؛ سيُفتح البوت من حسابك الخاص. أرسل: /start {code} ثم اضغط «ربط المحادثة» مرة أخرى.":
+    "2) Tap Link chat; the bot opens from your own account. Send /start {code}, then tap Link chat again.",
+  "كود الربط: {code}": "Link code: {code}",
+  "افتح البوت من حسابك الخاص وأرسل: /start {code} ثم اضغط «ربط المحادثة» مرة أخرى.":
+    "Open the bot from your own account, send /start {code}, then tap Link chat again.",
+  "تيليجرام: اربط محادثتك الخاصة بالبوت الرسمي. لا تستخدم مجموعة أو قناة.":
+    "Telegram: link your private chat to the official bot. Do not use a group or channel.",
+  "اضغط «ربط المحادثة» ليُفتح البوت من حسابك الخاص، ثم أرسل إليه كود الربط. لا تحتاج إلى إنشاء بوت أو نسخ أي توكن.":
+    "Tap Link chat to open the bot from your own account, then send it the link code. You do not need to create a bot or copy any token.",
+  "تأكيد الربط": "Confirm link",
+  "عنوان خادم النسخ السحابي (Worker)": "Cloud backup server (Worker) URL",
+  "إعادة الربط": "Re-link",
+  "كود جديد": "New code",
+  "افتح البوت من حسابك الخاص وأرسل: /start {code} ثم اضغط «تأكيد الربط».":
+    "Open the bot from your own account, send /start {code}, then tap Confirm link.",
+  "لم يتم العثور على الربط بعد. أرسل: /start {code} إلى البوت من حسابك الخاص ثم أعد المحاولة.":
+    "The link was not found yet. Send /start {code} to the bot from your own account, then try again.",
+  "تم التحقق من الاتصال: {name}": "Connection verified: {name}",
+  "اربط محادثة تيليجرام أولًا.": "Link a Telegram chat first.",
+  "يبقى رمز ربط الجهاز على جهازك ويُستبعد من ملف النسخة المشترك.":
+    "The device link token stays on your device and is excluded from shared backup files.",
+  "جلسة ربط تيليجرام غير صالحة. أعد ربط المحادثة.":
+    "The Telegram link session is invalid. Link the chat again.",
+  "تعذّر الاتصال بخادم النسخ السحابي.":
+    "Could not reach the cloud backup server.",
+  "أدخل كود الربط أولًا.": "Enter the link code first.",
+  "ملف النسخة غير صالح.": "The backup file is invalid.",
+  "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام المرتبطة.":
+    "No statistics file was found in the linked Telegram chat.",
+  "لم يتم العثور على نسخة قاعدة بيانات في محادثة تيليجرام المرتبطة.":
+    "No database backup was found in the linked Telegram chat.",
+  "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام.":
+    "No statistics file was found in the Telegram chat.",
+  "لم يتم العثور على نسخة قاعدة بيانات في محادثة تيليجرام.":
+    "No database backup was found in the Telegram chat.",
+  "بيانات الرسالة غير مكتملة.": "Message data is incomplete.",
+  "مطلوب ربط الحساب أولًا.": "Link your account first.",
+  "جلسة الربط غير صالحة. أعد الربط.":
+    "The link session is invalid. Link again.",
+  "BOT_USERNAME غير مضبوط.": "BOT_USERNAME is not configured.",
+  "أدخل كود الربط.": "Enter the link code.",
+  "أرفق ملف النسخة الاحتياطية.": "Attach the backup file.",
+  "النسخة غير موجودة.": "The backup was not found.",
+  "المسار غير موجود.": "The route was not found.",
+  "خطأ غير متوقع.": "Unexpected error.",
+  "forbidden": "Forbidden",
+  "لم يتم العثور على محادثة بهذا الكود. أرسل /start والكود إلى البوت من حسابك الخاص ثم أعد المحاولة.":
+    "No chat was found for this code. Send /start and the code to the bot from your own account, then try again.",
+  "لم يتم العثور على محادثة خاصة بهذا المعرف. أرسل رسالة إلى البوت أولًا ثم أعد المحاولة.":
+    "No private chat was found for this username. Send a message to the bot first, then try again.",
+  "لم يتم العثور على محادثة خاصة. أرسل /start إلى البوت أولًا ثم أعد المحاولة.":
+    "No private chat was found. Send /start to the bot first, then try again.",
   "محادثة مرتبطة: {title}": "Linked chat: {title}",
   "إلغاء الربط": "Unlink",
   "تم إلغاء ربط المحادثة. يمكنك ربط محادثة أخرى.":
@@ -797,6 +859,8 @@ const EN = {
     "You can now send your copy or receive the other device copy at any time.",
   "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.":
     "The other device sends its copy with “Send my copy”, then you receive it here. It can also pull your copy at any time.",
+  "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، ولا يُنقل رمز ربط الجهاز.":
+    "Lock and extension settings are not transferred. Telegram settings are optional, and the device link token is not transferred.",
   "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، والتوكن لا يُنقل إلا باختيار صريح.":
     "Lock and extension settings are not transferred. Telegram settings are optional, and the token is transferred only by explicit choice.",
   "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا.":

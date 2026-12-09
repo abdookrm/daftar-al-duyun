@@ -44,7 +44,6 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState("");
   const [includeTelegram, setIncludeTelegram] = useState(true);
-  const [includeToken, setIncludeToken] = useState(false);
   const keyRef = useRef(null);
   const serverRef = useRef(null);
 
@@ -55,7 +54,6 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   const buildEnvelope = (key) => {
     const telegram = includeTelegram
       ? buildPairingSettingsPackage(state?.settings, {
-          includeToken,
           deviceName: "دفتر الديون — سطح المكتب",
         })
       : null;
@@ -171,7 +169,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [state, server, desktop, lang, includeTelegram, includeToken]);
+  }, [state, server, desktop, lang, includeTelegram]);
 
   const stop = async () => {
     if (busy) return;
@@ -434,17 +432,10 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
               disabled={!!busy}
               s={{ flex: 1 }}
             />
-            <Btn
-              t={includeToken ? t("التوكن: مشمول") : t("التوكن: مستبعد")}
-              c={includeToken && includeTelegram ? C.pri : C.mut}
-              on={() => includeTelegram && setIncludeToken((value) => !value)}
-              disabled={!!busy}
-              s={{ flex: 1, opacity: includeTelegram ? 1 : 0.5 }}
-            />
           </Row>
           <M
             t={t(
-              "التوكن مستبعد افتراضيًا. عند تضمينه سينتقل إلى الجهاز الآخر داخل اللقطة المشفرة.",
+              "لا يُنقل رمز ربط الجهاز داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.",
             )}
             s={{ fontSize: 10, color: C.mut, marginBottom: 4 }}
           />
@@ -602,7 +593,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       )}
       <M
         t={t(
-          "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، والتوكن لا يُنقل إلا باختيار صريح.",
+          "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، ولا يُنقل رمز ربط الجهاز.",
         )}
         s={{ fontSize: 10, marginTop: 4, color: C.mut }}
       />
