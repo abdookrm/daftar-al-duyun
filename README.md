@@ -189,9 +189,9 @@ Dropbox يحتاج **App Key** عامًا وقت البناء. لا تضع **App
 
 1. أنشئ تطبيق Dropbox من نوع Scoped access، واختر App folder.
 2. فعّل الصلاحيات: `account_info.read` و`files.metadata.read` و`files.content.read` و`files.content.write`.
-3. أضف Redirect URI المطابق لما يظهر في بطاقة Dropbox بالإعدادات:
+3. أضف Redirect URI في لوحة تطبيق Dropbox (لا يظهر للمستخدم داخل التطبيق):
    - الويب: `https://<your-host>/`
-   - Android: `daftaralduyun://dropbox`
+   - Android وسطح المكتب: `daftaralduyun://dropbox`
 4. ضع المفتاح في `.env` وقت البناء:
    ```bash
    EXPO_PUBLIC_DROPBOX_APP_KEY=your_public_app_key

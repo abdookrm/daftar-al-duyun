@@ -56,6 +56,18 @@ const tg = async (env, method, payload) => {
   return data.result;
 };
 
+const reply = async (env, chatId, text) => {
+  try {
+    await tg(env, "sendMessage", {
+      chat_id: String(chatId),
+      text,
+      disable_web_page_preview: true,
+    });
+  } catch {
+    // Linking must not fail just because Telegram could not deliver a notice.
+  }
+};
+
 const sendDocument = async (env, chatId, file, fileName, caption) => {
   const form = new FormData();
   form.append("chat_id", String(chatId));
@@ -128,23 +140,44 @@ const handleWebhook = async (request, env) => {
   if (!message?.chat || message.chat.type !== "private")
     return new Response("ok");
   const text = String(message.text || "");
-  const match = text.match(/^\/start(?:@[A-Za-z0-9_]+)?\s+([A-Z0-9]{4,16})\b/i);
-  if (match) {
-    const code = match[1].toUpperCase();
-    const raw = await env.KV.get(`link:${code}`);
-    if (raw) {
-      const link = JSON.parse(raw);
-      await env.KV.put(
-        `link:${code}`,
-        JSON.stringify({
-          ...link,
-          chatId: String(message.chat.id),
-          title: chatTitle(message),
-          username: message.from?.username || "",
-          at: Date.now(),
-        }),
-        { expirationTtl: 600 },
+  const start = text.match(
+    /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z0-9]+))?\s*$/i,
+  );
+  if (start) {
+    const code = String(start[1] || "").toUpperCase();
+    if (!code) {
+      await reply(
+        env,
+        message.chat.id,
+        "أرسل كود الربط الظاهر في تطبيق دفتر الديون بهذه الصيغة:\n/start ABC12345",
       );
+    } else {
+      const raw = await env.KV.get(`link:${code}`);
+      if (!raw) {
+        await reply(
+          env,
+          message.chat.id,
+          "❌ كود الربط غير صالح أو منتهي. أنشئ كودًا جديدًا من التطبيق ثم أرسله.",
+        );
+      } else {
+        const link = JSON.parse(raw);
+        await env.KV.put(
+          `link:${code}`,
+          JSON.stringify({
+            ...link,
+            chatId: String(message.chat.id),
+            title: chatTitle(message),
+            username: message.from?.username || "",
+            at: Date.now(),
+          }),
+          { expirationTtl: 600 },
+        );
+        await reply(
+          env,
+          message.chat.id,
+          "✅ تم استلام كود الربط. ارجع إلى تطبيق دفتر الديون واضغط «تأكيد الربط» لإكمال الاتصال.",
+        );
+      }
     }
   }
   const kind = messageKind(message);
@@ -210,6 +243,11 @@ const linkStatus = async (url, env) => {
   };
   await env.KV.put(`device:${deviceToken}`, JSON.stringify(device));
   await env.KV.delete(`link:${code}`);
+  await reply(
+    env,
+    device.chatId,
+    "✅ تم ربط دفتر الديون بهذه المحادثة بنجاح. يمكنك الآن رفع النسخ الاحتياطية واستعادتها من التطبيق.",
+  );
   return ok({ linked: true, deviceToken, chat: device }, env);
 };
 

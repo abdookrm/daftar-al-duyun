@@ -9,7 +9,6 @@ import {
   disconnectDropbox,
   downloadDropboxBackup,
   dropboxEnvAppKey,
-  dropboxRedirectUri,
   getDropboxAppKey,
   listDropboxBackups,
   readDropboxSession,
@@ -121,8 +120,6 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
     }
   };
 
-  const redirectUri = appKey ? dropboxRedirectUri() : "";
-
   return (
     <Card>
       <Text style={{ fontWeight: "700" }}>{t("Dropbox")}</Text>
@@ -141,13 +138,6 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
         />
       ) : (
         <>
-          <M
-            t={t("Redirect URI الذي يجب تسجيله في Dropbox:")}
-            s={{ marginTop: 4 }}
-          />
-          <Text selectable style={{ color: C.tx, marginTop: 4 }}>
-            {redirectUri}
-          </Text>
           {session ? (
             <>
               <M

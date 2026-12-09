@@ -150,6 +150,7 @@ import {
 import { TxModal, ContactModal, DebtModal } from "./src/ui/Modals";
 
 const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
+const BACKGROUND_LOCK_GRACE_MS = 5 * 60 * 1000;
 
 function AppContent() {
   const insets = useSafeAreaInsets();
@@ -202,6 +203,7 @@ function AppContent() {
     [auditNameDraft, setAuditNameDraft] = useState(""),
     [dataRevision, setDataRevision] = useState(0);
   const autoBackupTimer = useRef(null);
+  const backgroundAtRef = useRef(0);
   const { width: windowWidth } = useWindowDimensions();
   const systemScheme = useColorScheme();
   const wideSettings = windowWidth >= 900;
@@ -332,11 +334,26 @@ function AppContent() {
     };
   }, []);
   useEffect(() => {
-    if (!lockConfig) return undefined;
+    if (!lockConfig) {
+      backgroundAtRef.current = 0;
+      return undefined;
+    }
     const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "background" || next === "inactive") setLocked(true);
+      if (next === "background" || next === "inactive") {
+        if (!backgroundAtRef.current) backgroundAtRef.current = Date.now();
+        return;
+      }
+      if (next !== "active") return;
+      const awayMs = backgroundAtRef.current
+        ? Date.now() - backgroundAtRef.current
+        : 0;
+      backgroundAtRef.current = 0;
+      if (awayMs >= BACKGROUND_LOCK_GRACE_MS) setLocked(true);
     });
-    return () => subscription.remove();
+    return () => {
+      subscription.remove();
+      backgroundAtRef.current = 0;
+    };
   }, [lockConfig]);
   useEffect(() => {
     const openUri = (url) => {

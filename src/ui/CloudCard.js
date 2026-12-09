@@ -19,10 +19,7 @@ import {
   unlinkTelegramWorker,
   validateTelegramWorker,
 } from "../cloud";
-import {
-  DEFAULT_TELEGRAM_WORKER_URL,
-  telegramWorkerUrl,
-} from "../telegram-worker";
+import { telegramWorkerUrl } from "../telegram-worker";
 import { translateError } from "../i18n";
 import { formatAmount } from "../format";
 import { backupTimestamp, mergeTelegramFileHistory } from "../cloud-core";
@@ -64,11 +61,9 @@ export const CloudCard = ({
   const [deviceToken, setDeviceToken] = useState(
     String(cloud.telegramDeviceToken || ""),
   );
-  const [workerUrlInput, setWorkerUrlInput] = useState(
-    String(cloud.telegramWorkerUrl || ""),
-  );
   const [chatId, setChatId] = useState(String(cloud.telegramChatId || ""));
   const [linkCode, setLinkCode] = useState("");
+  const [botLink, setBotLink] = useState("");
   const [chatTitle, setChatTitle] = useState(
     String(cloud.telegramChatTitle || ""),
   );
@@ -141,9 +136,6 @@ export const CloudCard = ({
     cloudDeviceTokenRef.current = cloud.telegramDeviceToken;
     setDeviceToken(String(cloud.telegramDeviceToken || ""));
   }, [cloud.telegramDeviceToken]);
-  useEffect(() => {
-    setWorkerUrlInput(String(cloud.telegramWorkerUrl || ""));
-  }, [cloud.telegramWorkerUrl]);
   useEffect(() => {
     const next = `${cloud.telegramChatId || ""}\u0000${cloud.telegramChatTitle || ""}`;
     if (cloudChatRef.current === next) return;
@@ -226,7 +218,7 @@ export const CloudCard = ({
     databaseBackups.find(
       (entry) => String(entry.messageId) === String(selectedBackupId),
     ) || databaseBackups[databaseBackups.length - 1];
-  const workerUrl = telegramWorkerUrl(workerUrlInput);
+  const workerUrl = telegramWorkerUrl(cloud.telegramWorkerUrl);
   const profileName =
     chatTitle || (telegram ? `@${telegram}` : "") || t("حساب تيليجرام");
   const profileAvatar = "";
@@ -268,6 +260,7 @@ export const CloudCard = ({
   const beginLink = async () => {
     const started = await startTelegramLink(workerUrl);
     setLinkCode(started.code);
+    setBotLink(started.url);
     setBotName("");
     await Linking.openURL(started.url).catch(() => {});
     setStatus(
@@ -345,6 +338,7 @@ export const CloudCard = ({
         setStats(null);
         setLastAutoSyncAt("");
         setLinkCode("");
+        setBotLink("");
         onSave({
           ...values(),
           telegram: chat.username || telegram.trim(),
@@ -735,6 +729,7 @@ export const CloudCard = ({
         setTelegram("");
         setBotName("");
         setLinkCode("");
+        setBotLink("");
         setChatId("");
         updateChatTitle("");
         setChatPhotoPath("");
@@ -846,19 +841,6 @@ export const CloudCard = ({
         )}
         s={{ marginTop: 2, color: C.mut, fontSize: 11 }}
       />
-      <M
-        t={t("عنوان خادم النسخ السحابي (Worker)")}
-        s={{ marginTop: 8, fontSize: 11, fontWeight: "700", color: C.tx }}
-      />
-      <In
-        value={workerUrlInput}
-        onChangeText={setWorkerUrlInput}
-        placeholder={DEFAULT_TELEGRAM_WORKER_URL}
-        editable={!busy}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-      />
       <Row s={{ gap: 8, marginTop: 8 }}>
         <Btn
           t={
@@ -896,6 +878,15 @@ export const CloudCard = ({
             )}
             s={{ marginTop: 4, color: C.mut, fontSize: 11 }}
           />
+          {!!botLink && (
+            <Btn
+              t={t("فتح البوت")}
+              c={C.pri}
+              on={() => Linking.openURL(botLink).catch(() => {})}
+              disabled={!!busy}
+              s={{ marginTop: 6 }}
+            />
+          )}
           <Btn
             t={busy === "new-link" ? t("جارٍ…") : t("كود جديد")}
             c={C.mut}

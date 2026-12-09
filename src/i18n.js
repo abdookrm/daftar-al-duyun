@@ -655,6 +655,7 @@ const EN = {
   "عنوان خادم النسخ السحابي (Worker)": "Cloud backup server (Worker) URL",
   "إعادة الربط": "Re-link",
   "كود جديد": "New code",
+  "فتح البوت": "Open bot",
   "افتح البوت من حسابك الخاص وأرسل: /start {code} ثم اضغط «تأكيد الربط».":
     "Open the bot from your own account, send /start {code}, then tap Confirm link.",
   "لم يتم العثور على الربط بعد. أرسل: /start {code} إلى البوت من حسابك الخاص ثم أعد المحاولة.":

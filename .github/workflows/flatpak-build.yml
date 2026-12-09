@@ -64,10 +64,13 @@ jobs:
           set -euo pipefail
           VERSION="${{ steps.release.outputs.version }}"
           TAG="${{ steps.release.outputs.tag }}"
-          URL="https://github.com/${{ github.repository }}/archive/refs/tags/${TAG}.tar.gz"
+          SOURCE_REV="${{ github.event.workflow_run.head_sha || github.sha }}"
+          URL="https://github.com/${{ github.repository }}/archive/${SOURCE_REV}.tar.gz"
           curl -L --fail --retry 3 --retry-delay 5 -o /tmp/source.tar.gz "$URL"
           SHA=$(sha256sum /tmp/source.tar.gz | cut -d' ' -f1)
-          sed -e "s/@VERSION@/${VERSION}/g" -e "s/@SOURCE_SHA256@/${SHA}/g" \
+          sed -e "s/@VERSION@/${VERSION}/g" \
+            -e "s/@SOURCE_REV@/${SOURCE_REV}/g" \
+            -e "s/@SOURCE_SHA256@/${SHA}/g" \
             flatpak/manifest.template.yml > flatpak/io.github.abdookrm.daftar_al_duyun.yml
           sed -e "s/@VERSION@/${VERSION}/g" -e "s/@DATE@/$(date -u +%F)/g" \
             flatpak/metainfo.template.xml > flatpak/io.github.abdookrm.daftar_al_duyun.metainfo.xml

@@ -4,7 +4,7 @@
 
 ## الملفات
 
-- `manifest.template.yml`: قالب manifest، تُستبدل فيه `@VERSION@` و`@SOURCE_SHA256@`.
+- `manifest.template.yml`: قالب manifest، تُستبدل فيه `@VERSION@` و`@SOURCE_REV@` و`@SOURCE_SHA256@`.
 - `metainfo.template.xml`: قالب AppStream، تُستبدل فيه `@VERSION@` و`@DATE@`.
 - `io.github.abdookrm.daftar_al_duyun.yml`: manifest المولّد للإصدار الحالي.
 - `io.github.abdookrm.daftar_al_duyun.metainfo.xml`: AppStream المولّد.
@@ -17,6 +17,7 @@
 ```bash
 node scripts/update-flatpak.mjs \
   --version 1.2.0 \
+  --source-rev <commit-sha-or-tag> \
   --sha256 <sha256-of-source-tarball> \
   --date 2026-12-08
 ```

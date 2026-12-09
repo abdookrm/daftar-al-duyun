@@ -44,7 +44,7 @@ modules:
       - install -Dm644 LICENSE "${FLATPAK_DEST}/share/licenses/io.github.abdookrm.daftar_al_duyun/LICENSE"
     sources:
       - type: archive
-        url: https://github.com/abdookrm/daftar-al-duyun/archive/refs/tags/@VERSION@.tar.gz
+        url: https://github.com/abdookrm/daftar-al-duyun/archive/@SOURCE_REV@.tar.gz
         sha256: @SOURCE_SHA256@
         strip-components: 1
       - type: archive
