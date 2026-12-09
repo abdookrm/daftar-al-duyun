@@ -5,6 +5,9 @@ import { showAlert } from "./dialogs";
 import { Btn, Card, In, M, Row } from "./components";
 import { C, G, Text } from "./theme";
 import { CloudProfile } from "./CloudProfile";
+import { PhoneCard } from "./PhoneCard";
+import { CopyCode } from "./CopyCode";
+import { canAutoSync, autoSyncRemainingMs } from "../cloud-config";
 import {
   shareBackupFile,
   uploadTelegramBackup,
@@ -251,6 +254,13 @@ export const CloudCard = ({
     if (busyRef.current || cleanupRef.current) return;
     onSave(values());
     setStatus(t("تم حفظ بيانات النسخ السحابي."));
+  };
+  const savePhone = (nextPhone) => {
+    if (busyRef.current || cleanupRef.current) return;
+    const next = String(nextPhone || "").trim();
+    setWhatsapp(next);
+    onSave({ ...values(), whatsapp: next });
+    setStatus(t("تم حفظ رقم الهاتف."));
   };
   const ensureChat = async () => {
     if (!deviceToken.trim())
@@ -783,13 +793,23 @@ export const CloudCard = ({
   };
   return (
     <>
+      <PhoneCard
+        phone={whatsapp}
+        onChange={setWhatsapp}
+        onSave={savePhone}
+        onLinkTelegram={() => run("new-link")}
+        linkedTitle={deviceToken ? chatTitle || chatId : ""}
+        busy={busy}
+        t={t}
+        lang={lang}
+      />
       <Card>
       <Text style={{ fontWeight: "700", color: C.tx }}>
-        {t("الاتصال والمحادثة")}
+        {t("تيليجرام والنسخ السحابي")}
       </Text>
       <M
         t={t(
-          "احفظ رقم واتساب ومعرف تيليجرام لاستخدام محادثتك الخاصة كنسخة احتياطية. واتساب لا يسمح بالرفع التلقائي من تطبيق شخصي، لذلك يفتح زر المشاركة محادثتك لاختيارها.",
+          "كل إعدادات تيليجرام في مكان واحد: الربط، النسخ الاحتياطي، الاستعادة، والمزامنة اليومية. لا تستخدم مجموعة أو قناة.",
         )}
         s={{ marginVertical: 6 }}
       />
@@ -821,14 +841,6 @@ export const CloudCard = ({
         />
       )}
 
-      <M t={t("رقم واتساب الخاص (اختياري)")} s={{ marginTop: 6 }} />
-      <In
-        placeholder={t("مثال: +249912345678")}
-        value={whatsapp}
-        onChangeText={setWhatsapp}
-        keyboardType="phone-pad"
-        editable={!busy}
-      />
       <M
         t={t(
           "تيليجرام: اربط محادثتك الخاصة بالبوت الرسمي. لا تستخدم مجموعة أو قناة.",
@@ -867,17 +879,24 @@ export const CloudCard = ({
       </Row>
       {!!linkCode && (
         <>
-          <M
-            t={t("كود الربط: {code}", { code: linkCode })}
-            s={{ marginTop: 6, color: G, fontWeight: "700", fontSize: 12 }}
-          />
-          <M
-            t={t(
-              "افتح البوت من حسابك الخاص وأرسل: /start {code} ثم اضغط «تأكيد الربط».",
-              { code: linkCode },
+          <CopyCode
+            value={`/start ${linkCode}`}
+            t={t}
+            label={t("أمر الربط (اضغط للنسخ):")}
+            hint={t(
+              "افتح البوت من حسابك الخاص وأرسل الأمر ثم اضغط «تأكيد الربط».",
             )}
-            s={{ marginTop: 4, color: C.mut, fontSize: 11 }}
+            style={{ marginTop: 8 }}
           />
+          {!!botLink && (
+            <CopyCode
+              value={botLink}
+              t={t}
+              label={t("رابط البوت (اضغط للنسخ):")}
+              style={{ marginTop: 8 }}
+              compact
+            />
+          )}
           {!!botLink && (
             <Btn
               t={t("فتح البوت")}
@@ -946,8 +965,14 @@ export const CloudCard = ({
           <M t={statsSummary(stats, t)} s={{ marginTop: 4, fontSize: 11 }} />
         </View>
       )}
-      </Card>
-      <Card>
+      <View
+        style={{
+          marginTop: 14,
+          paddingTop: 12,
+          borderTopWidth: 1,
+          borderTopColor: C.bd,
+        }}
+      >
       <Text style={{ fontWeight: "700", color: C.tx }}>
         {t("النسخ والاستعادة")}
       </Text>
@@ -1082,7 +1107,7 @@ export const CloudCard = ({
         </Text>
         <M
           t={t(
-            "عند تفعيلها تُرفع قاعدة البيانات والإحصائيات بعد كل تغيير مع تأخير بسيط.",
+            "عند تفعيلها تُرفع قاعدة البيانات والإحصائيات مرة واحدة يوميًا كحد أقصى. المزامنة اليدوية متاحة في أي وقت.",
           )}
           s={{ marginVertical: 6, fontSize: 11 }}
         />
@@ -1153,6 +1178,19 @@ export const CloudCard = ({
             s={{ marginTop: 6, fontSize: 10, color: C.mut }}
           />
         )}
+        {!!autoSync &&
+          !!lastAutoSyncAt &&
+          !canAutoSync(lastAutoSyncAt) && (
+            <M
+              t={t("تمت مزامنة اليوم. التالية بعد نحو {hours} ساعة.", {
+                hours: Math.max(
+                  1,
+                  Math.ceil(autoSyncRemainingMs(lastAutoSyncAt) / 3600000),
+                ),
+              })}
+              s={{ marginTop: 4, fontSize: 10, color: C.mut }}
+            />
+          )}
       </View>
       <M
         t={t("يبقى رمز ربط الجهاز على جهازك ويُستبعد من ملف النسخة المشترك.")}
@@ -1216,6 +1254,7 @@ export const CloudCard = ({
       {!!status && (
         <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />
       )}
+      </View>
       </Card>
     </>
   );

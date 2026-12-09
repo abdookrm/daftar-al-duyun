@@ -1179,6 +1179,44 @@ const EN = {
   "هذه النسخة لا تحتوي معرف ملف. أعد اكتشاف النسخ ثم حاول.":
     "This backup has no file ID. Detect the backups again and retry.",
   "مزامنة واستعادة النسخة المختارة": "Sync and restore selected backup",
+  "تيليجرام والنسخ السحابي": "Telegram & cloud backup",
+  "كل إعدادات تيليجرام في مكان واحد: الربط، النسخ الاحتياطي، الاستعادة، والمزامنة اليومية. لا تستخدم مجموعة أو قناة.":
+    "All Telegram settings in one place: linking, backup, restore, and daily sync. Do not use a group or channel.",
+  "تم حفظ رقم الهاتف.": "Phone number saved.",
+  "أمر الربط (اضغط للنسخ):": "Link command (tap to copy):",
+  "رابط البوت (اضغط للنسخ):": "Bot link (tap to copy):",
+  "افتح البوت من حسابك الخاص وأرسل الأمر ثم اضغط «تأكيد الربط».":
+    "Open the bot from your own account, send the command, then tap Confirm link.",
+  "عند تفعيلها تُرفع قاعدة البيانات والإحصائيات مرة واحدة يوميًا كحد أقصى. المزامنة اليدوية متاحة في أي وقت.":
+    "When enabled, the database and stats are uploaded at most once per day. Manual sync is available anytime.",
+  "تمت مزامنة اليوم. التالية بعد نحو {hours} ساعة.":
+    "Already synced today. Next sync in about {hours} hours.",
+  "رقم الهاتف": "Phone number",
+  "رقمك الخاص يفتح محادثتك مع نفسك في واتساب أو تيليجرام، ويمكن ربط التطبيق بمحادثة تيليجرام الخاصة بك.":
+    "Your own number opens your chat with yourself in WhatsApp or Telegram, and links the app to your private Telegram chat.",
+  "حفظ الرقم": "Save number",
+  "فتح واتساب": "Open WhatsApp",
+  "فتح تيليجرام": "Open Telegram",
+  "ربط محادثتي الخاصة": "Link my private chat",
+  "قد يطلب تيليجرام السماح بالعثور عليك برقم الهاتف. لا يُرسل رقمك إلى أي خادم من التطبيق.":
+    "Telegram may ask to allow finding you by phone number. Your number is not sent to any app server.",
+  "تعذّر فتح واتساب": "Could not open WhatsApp",
+  "تعذّر فتح تيليجرام": "Could not open Telegram",
+  "هذا الجهاز مضيف": "This device is the host",
+  "ولّد كود اقتران وانسخه إلى الجهاز الآخر. يبقى هذا الجهاز متاحًا لاستقبال نسخته أو إرسال نسختك إليه.":
+    "Generate a pairing code and copy it to the other device. This device stays available to receive its snapshot or send yours.",
+  "بدء الاستقبال متاح على Android وتطبيق سطح المكتب. في المتصفح يمكنك استخدام هذا الجهاز كضيف فقط.":
+    "Hosting is available on Android and the desktop app. In a browser, this device can only be a guest.",
+  "توليد كود لربط جهاز آخر": "Generate a code to link another device",
+  "كود اقتران الجهاز الآخر (اضغط للنسخ):":
+    "Other device pairing code (tap to copy):",
+  "هذا الجهاز ضيف": "This device is the guest",
+  "الصق كود الاقتران من الجهاز الآخر، ثم اختبر الاتصال وأرسل نسختك أو استقبل نسخته.":
+    "Paste the pairing code from the other device, then test the connection and send your snapshot or receive theirs.",
+  "الصق كود الاقتران هنا": "Paste the pairing code here",
+  "نسخ النص": "Copy text",
+  "تم النسخ": "Copied",
+  "نسخ": "Copy",
 };
 
 export const normalizeLang = (lang) => (lang === "en" ? "en" : "ar");

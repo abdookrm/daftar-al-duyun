@@ -41,19 +41,23 @@
     "test:daily-stats": "node scripts/test-daily-stats.mjs",
     "test:pin-crypto": "node scripts/test-pin-crypto.mjs",
     "test:secret-sanitize": "node scripts/test-secret-sanitize.mjs",
-    "test:telegram-worker": "node scripts/test-telegram-worker.mjs"
+    "test:telegram-worker": "node scripts/test-telegram-worker.mjs",
+    "test:cloud-config": "node scripts/test-cloud-config.mjs",
+    "test:telegram-bot": "node scripts/test-telegram-bot.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.5.0",
     "expo": "^58.1.1",
     "expo-blur": "~58.0.6",
+    "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
     "expo-contacts": "~58.0.12",
     "expo-crypto": "~58.0.9",
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.16",
     "expo-local-authentication": "~58.0.3",
+    "expo-network": "~58.0.6",
     "expo-notifications": "~58.1.11",
     "expo-print": "~58.0.9",
     "expo-secure-store": "~58.0.3",
@@ -64,6 +68,7 @@
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-svg": "15.16.0",
+    "react-native-tcp-socket": "^6.4.3",
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {

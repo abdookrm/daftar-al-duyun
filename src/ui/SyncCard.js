@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Platform, Share, View } from "react-native";
+import { View } from "react-native";
 import * as Crypto from "expo-crypto";
 import { showAlert } from "./dialogs";
 import { Btn, Card, In, M, Row } from "./components";
+import { CopyCode } from "./CopyCode";
 import { C, G, Text } from "./theme";
 import { translateError } from "../i18n";
 import { buildPairingSettingsPackage } from "../pairing-core";
@@ -18,8 +19,8 @@ import {
   readSyncPairing,
   saveSyncPairing,
 } from "../sync-pairing";
-
-const DEFAULT_SYNC_PORT = 47821;
+import { canHostSync, startSyncHost } from "../sync-host";
+import { SYNC_DEFAULT_PORT } from "../cloud-config";
 
 const randomCode = () => {
   const bytes = Crypto.getRandomBytes(4);
@@ -35,8 +36,7 @@ const randomCode = () => {
 const localServerUrl = (server) => `http://127.0.0.1:${server.port}`;
 
 export const SyncCard = ({ state, onRestore, t, lang }) => {
-  const desktop = globalThis.daftarDesktop;
-  const canHost = Boolean(desktop?.syncStart);
+  const canHost = canHostSync();
   const [server, setServer] = useState(null);
   const [pairing, setPairing] = useState("");
   const [pairingInput, setPairingInput] = useState("");
@@ -54,7 +54,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   const buildEnvelope = (key) => {
     const telegram = includeTelegram
       ? buildPairingSettingsPackage(state?.settings, {
-          deviceName: "دفتر الديون — سطح المكتب",
+          deviceName: "دفتر الديون",
         })
       : null;
     return sealSyncSnapshot(
@@ -81,7 +81,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       host: info.host,
       port: info.port,
       code: info.code,
-      deviceName: "دفتر الديون — سطح المكتب",
+      deviceName: "دفتر الديون",
       pairedAt: previous?.pairedAt || Date.now(),
     });
     setSavedPairing(saved);
@@ -90,18 +90,18 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   };
 
   const startHost = async (previous = null) => {
-    if (!desktop?.syncStart || busy) return;
+    if (!canHost || busy) return;
     setBusy("start");
     setStatus("");
     let key = null;
     let code = randomCode();
-    let port = DEFAULT_SYNC_PORT;
+    let port = SYNC_DEFAULT_PORT;
     if (previous?.role === "host" && previous.pairing) {
       try {
         const info = parsePairingString(previous.pairing);
         key = info.key;
         code = info.code;
-        port = previous.port || info.port || DEFAULT_SYNC_PORT;
+        port = previous.port || info.port || SYNC_DEFAULT_PORT;
       } catch (error) {
         key = null;
       }
@@ -109,25 +109,15 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     if (!key) {
       key = Crypto.getRandomBytes(32);
       code = randomCode();
-      port = DEFAULT_SYNC_PORT;
+      port = SYNC_DEFAULT_PORT;
     }
     try {
-      let info;
-      try {
-        info = await desktop.syncStart({
-          code,
-          envelope: buildEnvelope(key),
-          deviceName: "دفتر الديون — سطح المكتب",
-          port,
-        });
-      } catch {
-        info = await desktop.syncStart({
-          code,
-          envelope: buildEnvelope(key),
-          deviceName: "دفتر الديون — سطح المكتب",
-          port: 0,
-        });
-      }
+      const info = await startSyncHost({
+        code,
+        envelope: buildEnvelope(key),
+        deviceName: "دفتر الديون",
+        port,
+      });
       await rememberHost(info, key, previous);
     } catch (error) {
       showAlert(t("تعذّر بدء المزامنة"), translateError(lang, error));
@@ -152,30 +142,29 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       .catch(() => {});
     return () => {
       alive = false;
-      if (serverRef.current && globalThis.daftarDesktop?.syncStop)
-        globalThis.daftarDesktop.syncStop().catch(() => {});
+      Promise.resolve(serverRef.current?.stop?.()).catch(() => {});
     };
   }, []);
 
   useEffect(() => {
-    if (!server || !keyRef.current || !desktop?.syncUpdate) return;
+    if (!server || !keyRef.current) return;
     const timer = setTimeout(() => {
       try {
-        desktop
-          .syncUpdate({ envelope: buildEnvelope(keyRef.current) })
-          .catch(() => {});
+        Promise.resolve(
+          server.update?.({ envelope: buildEnvelope(keyRef.current) }),
+        ).catch(() => {});
       } catch (error) {
         setStatus(translateError(lang, error));
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [state, server, desktop, lang, includeTelegram]);
+  }, [state, server, lang, includeTelegram]);
 
   const stop = async () => {
     if (busy) return;
     setBusy("stop");
     try {
-      await desktop.syncStop();
+      await server?.stop?.();
     } catch (error) {
       showAlert(t("تعذّر إيقاف المزامنة"), translateError(lang, error));
     } finally {
@@ -191,7 +180,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     if (busy) return;
     setBusy("unpair");
     try {
-      if (server && desktop?.syncStop) await desktop.syncStop();
+      if (server?.stop) await server.stop();
       await clearSyncPairing();
     } catch (error) {
       showAlert(t("تعذّر فك الربط"), translateError(lang, error));
@@ -203,22 +192,6 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       setSavedPairing(null);
       setStatus(t("تم فك الربط وحذف بيانات الاتصال المحفوظة."));
       setBusy("");
-    }
-  };
-
-  const copyPairing = async () => {
-    try {
-      if (globalThis.navigator?.clipboard?.writeText) {
-        await globalThis.navigator.clipboard.writeText(pairing);
-        setStatus(t("تم نسخ رمز الاقتران."));
-        return;
-      }
-    } catch (error) {}
-    try {
-      await Share.share({ message: pairing });
-      setStatus(t("تم فتح مشاركة رمز الاقتران."));
-    } catch (error) {
-      showAlert(t("تعذّر نسخ رمز الاقتران"), translateError(lang, error));
     }
   };
 
@@ -418,168 +391,176 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
         </View>
       )}
 
-      {canHost ? (
-        <View>
-          <Row s={{ gap: 8, marginTop: 6 }}>
-            <Btn
-              t={
-                includeTelegram
-                  ? t("إعدادات تيليجرام: مشمولة")
-                  : t("إعدادات تيليجرام: مستبعدة")
-              }
-              c={includeTelegram ? C.pri : C.mut}
-              on={() => setIncludeTelegram((value) => !value)}
-              disabled={!!busy}
-              s={{ flex: 1 }}
-            />
-          </Row>
-          <M
-            t={t(
-              "لا يُنقل رمز ربط الجهاز داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.",
-            )}
-            s={{ fontSize: 10, color: C.mut, marginBottom: 4 }}
-          />
-          {!server ? (
-            <Btn
-              t={
-                busy === "start"
-                  ? t("جارٍ…")
-                  : hostSaved
-                    ? t("إعادة تشغيل الاستقبال")
-                    : t("بدء استقبال جهاز آخر")
-              }
-              c={G}
-              on={() => startHost(hostSaved ? savedPairing : null)}
-              disabled={!!busy}
-              s={{ marginTop: 4 }}
-            />
-          ) : (
-            <View>
-              <M
-                t={t("العنوان: {host}:{port} · الرمز: {code}", {
-                  host: server.host,
-                  port: server.port,
-                  code: server.code,
-                })}
-                s={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
-              />
-              <M
-                t={t("رمز الاقتران (انسخه إلى الجهاز الآخر):")}
-                s={{ marginTop: 8, fontSize: 11 }}
-              />
-              <M
-                t={t("رمز الاقتران يحتوي مفتاح التشفير؛ لا تشاركه إلا مع جهازك.")}
-                s={{ fontSize: 10, color: C.mut }}
-              />
-              <Text
-                selectable
-                style={{
-                  fontSize: 10,
-                  color: C.tx,
-                  backgroundColor: C.bg,
-                  borderWidth: 1,
-                  borderColor: C.bd,
-                  borderRadius: 8,
-                  padding: 8,
-                  marginTop: 4,
-                }}
-              >
-                {pairing}
-              </Text>
-              <Row s={{ gap: 8, marginTop: 8 }}>
-                <Btn
-                  t={t("نسخ رمز الاقتران")}
-                  c={C.pri}
-                  on={copyPairing}
-                  s={{ flex: 1 }}
-                />
-                <Btn
-                  t={busy === "stop" ? t("جارٍ…") : t("إيقاف مؤقت")}
-                  c={C.mut}
-                  on={stop}
-                  disabled={!!busy}
-                  s={{ flex: 1 }}
-                />
-              </Row>
-              <Btn
-                t={
-                  busy === "receive"
-                    ? t("جارٍ…")
-                    : t("استقبال نسخة الجهاز")
-                }
-                c={G}
-                on={receiveIncoming}
-                disabled={!!busy}
-                s={{ marginTop: 8 }}
-              />
-              <M
-                t={t(
-                  "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.",
-                )}
-                s={{ fontSize: 10, marginTop: 4, color: C.mut }}
-              />
-            </View>
-          )}
-        </View>
-      ) : null}
-
-      {!canHost ? (
-        <View>
-          <M
-            t={t("الصق رمز الاقتران من الجهاز الذي يملك البيانات:")}
-            s={{ marginTop: 4, fontSize: 11 }}
-          />
-          <In
-            placeholder={t("رمز الاقتران")}
-            value={pairingInput}
-            onChangeText={(value) => {
-              setPairingInput(value);
-              setStatus("");
-            }}
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!busy}
-          />
-          <Row s={{ gap: 8, flexWrap: "wrap" }}>
-            <Btn
-              t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
-              c={C.mut}
-              on={testConnection}
-              disabled={!!busy}
-              s={{ flex: 1, minWidth: 130 }}
-            />
-            <Btn
-              t={busy === "pull" ? t("جارٍ…") : t("استقبال نسخة الجهاز")}
-              c={C.pri}
-              on={pull}
-              disabled={!!busy}
-              s={{ flex: 1, minWidth: 150 }}
-            />
-          </Row>
-          <Btn
-            t={busy === "send" ? t("جارٍ…") : t("إرسال نسختي")}
-            c={G}
-            on={send}
-            disabled={!!busy}
-            s={{ marginTop: 8 }}
-          />
-          {guestSaved && (
-            <M
-              t={t("يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.")}
-              s={{ fontSize: 10, marginTop: 6, color: C.mut }}
-            />
-          )}
-        </View>
-      ) : null}
-
-      {Platform.OS === "web" && !canHost && (
+      <View
+        style={{
+          marginTop: 10,
+          paddingTop: 10,
+          borderTopWidth: 1,
+          borderTopColor: C.bd,
+        }}
+      >
+        <Text style={{ fontWeight: "700", color: C.tx }}>
+          {t("هذا الجهاز مضيف")}
+        </Text>
         <M
           t={t(
-            "إذا كان التطبيق مفتوحًا عبر HTTPS فقد يمنع المتصفح الاتصال بعنوان HTTP محلي. استخدم نسخة سطح المكتب أو Android.",
+            "ولّد كود اقتران وانسخه إلى الجهاز الآخر. يبقى هذا الجهاز متاحًا لاستقبال نسخته أو إرسال نسختك إليه.",
           )}
-          s={{ fontSize: 10, marginTop: 8, color: C.mut }}
+          s={{ marginVertical: 6, fontSize: 11 }}
         />
-      )}
+        {!canHost ? (
+          <M
+            t={t(
+              "بدء الاستقبال متاح على Android وتطبيق سطح المكتب. في المتصفح يمكنك استخدام هذا الجهاز كضيف فقط.",
+            )}
+            s={{ fontSize: 10, color: C.mut }}
+          />
+        ) : (
+          <View>
+            <Row s={{ gap: 8 }}>
+              <Btn
+                t={
+                  includeTelegram
+                    ? t("إعدادات تيليجرام: مشمولة")
+                    : t("إعدادات تيليجرام: مستبعدة")
+                }
+                c={includeTelegram ? C.pri : C.mut}
+                on={() => setIncludeTelegram((value) => !value)}
+                disabled={!!busy}
+                s={{ flex: 1 }}
+              />
+            </Row>
+            <M
+              t={t(
+                "لا يُنقل رمز ربط الجهاز داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.",
+              )}
+              s={{ fontSize: 10, color: C.mut, marginBottom: 4 }}
+            />
+            {!server ? (
+              <Btn
+                t={
+                  busy === "start"
+                    ? t("جارٍ…")
+                    : hostSaved
+                      ? t("إعادة تشغيل الاستقبال")
+                      : t("توليد كود لربط جهاز آخر")
+                }
+                c={G}
+                on={() => startHost(hostSaved ? savedPairing : null)}
+                disabled={!!busy}
+                s={{ marginTop: 4 }}
+              />
+            ) : (
+              <View>
+                <M
+                  t={t("العنوان: {host}:{port} · الرمز: {code}", {
+                    host: server.host,
+                    port: server.port,
+                    code: server.code,
+                  })}
+                  s={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+                />
+                <CopyCode
+                  value={pairing}
+                  t={t}
+                  label={t("كود اقتران الجهاز الآخر (اضغط للنسخ):")}
+                  hint={t(
+                    "رمز الاقتران يحتوي مفتاح التشفير؛ لا تشاركه إلا مع جهازك.",
+                  )}
+                  style={{ marginTop: 8 }}
+                  compact
+                />
+                <Row s={{ gap: 8, marginTop: 8 }}>
+                  <Btn
+                    t={busy === "stop" ? t("جارٍ…") : t("إيقاف مؤقت")}
+                    c={C.mut}
+                    on={stop}
+                    disabled={!!busy}
+                    s={{ flex: 1 }}
+                  />
+                  <Btn
+                    t={
+                      busy === "receive"
+                        ? t("جارٍ…")
+                        : t("استقبال نسخة الجهاز")
+                    }
+                    c={G}
+                    on={receiveIncoming}
+                    disabled={!!busy}
+                    s={{ flex: 1 }}
+                  />
+                </Row>
+                <M
+                  t={t(
+                    "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.",
+                  )}
+                  s={{ fontSize: 10, marginTop: 4, color: C.mut }}
+                />
+              </View>
+            )}
+          </View>
+        )}
+      </View>
+
+      <View
+        style={{
+          marginTop: 12,
+          paddingTop: 10,
+          borderTopWidth: 1,
+          borderTopColor: C.bd,
+        }}
+      >
+        <Text style={{ fontWeight: "700", color: C.tx }}>
+          {t("هذا الجهاز ضيف")}
+        </Text>
+        <M
+          t={t(
+            "الصق كود الاقتران من الجهاز الآخر، ثم اختبر الاتصال وأرسل نسختك أو استقبل نسخته.",
+          )}
+          s={{ marginVertical: 6, fontSize: 11 }}
+        />
+        <In
+          placeholder={t("الصق كود الاقتران هنا")}
+          value={pairingInput}
+          onChangeText={(value) => {
+            setPairingInput(value);
+            setStatus("");
+          }}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!busy}
+        />
+        <Row s={{ gap: 8, flexWrap: "wrap" }}>
+          <Btn
+            t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
+            c={C.mut}
+            on={testConnection}
+            disabled={!!busy}
+            s={{ flex: 1, minWidth: 130 }}
+          />
+          <Btn
+            t={busy === "pull" ? t("جارٍ…") : t("استقبال نسخة الجهاز")}
+            c={C.pri}
+            on={pull}
+            disabled={!!busy}
+            s={{ flex: 1, minWidth: 150 }}
+          />
+        </Row>
+        <Btn
+          t={busy === "send" ? t("جارٍ…") : t("إرسال نسختي")}
+          c={G}
+          on={send}
+          disabled={!!busy}
+          s={{ marginTop: 8 }}
+        />
+        {guestSaved && (
+          <M
+            t={t("يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.")}
+            s={{ fontSize: 10, marginTop: 6, color: C.mut }}
+          />
+        )}
+      </View>
+
       {!!status && (
         <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />
       )}

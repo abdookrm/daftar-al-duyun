@@ -120,6 +120,11 @@ import {
 import { CloudCard } from "./src/ui/CloudCard";
 import { DropboxCard } from "./src/ui/DropboxCard";
 import { SyncCard } from "./src/ui/SyncCard";
+import {
+  AUTO_SYNC_DELAY_MS,
+  BACKGROUND_LOCK_GRACE_MS,
+  canAutoSync,
+} from "./src/cloud-config";
 import { applyPairingSettingsPackage } from "./src/pairing-core";
 import { ExtensionsCard } from "./src/ui/ExtensionsCard";
 import { AdditionsCenter } from "./src/ui/AdditionsCenter";
@@ -150,7 +155,6 @@ import {
 import { TxModal, ContactModal, DebtModal } from "./src/ui/Modals";
 
 const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
-const BACKGROUND_LOCK_GRACE_MS = 5 * 60 * 1000;
 
 function AppContent() {
   const insets = useSafeAreaInsets();
@@ -864,6 +868,7 @@ function AppContent() {
     });
   }, [Boolean(S)]);
   const autoSyncStarted = useRef(null);
+  const autoSyncAttemptAt = useRef(0);
   useEffect(() => {
     if (!S) return undefined;
     const cloud = S.settings?.cloud;
@@ -879,16 +884,25 @@ function AppContent() {
       autoSyncStarted.current = true;
       return undefined;
     }
+    if (
+      !canAutoSync(cloud.telegramLastAutoSyncAt) ||
+      !canAutoSync(autoSyncAttemptAt.current)
+    ) {
+      autoSyncStarted.current = true;
+      return undefined;
+    }
     autoSyncStarted.current = true;
     const timer = setTimeout(() => {
+      autoSyncAttemptAt.current = Date.now();
       syncTelegramRef.current?.().catch(() => {});
-    }, 4000);
+    }, AUTO_SYNC_DELAY_MS);
     return () => clearTimeout(timer);
   }, [
     dataSignature,
     S?.settings?.cloud?.telegramAutoSync,
     S?.settings?.cloud?.telegramDeviceToken,
     S?.settings?.cloud?.telegramWorkerUrl,
+    S?.settings?.cloud?.telegramLastAutoSyncAt,
     Boolean(lockConfig),
   ]);
   const openWhatsApp = async (phone) => {

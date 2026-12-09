@@ -1,3 +1,5 @@
+import { COMMANDS, STATS_MESSAGE_LIMIT } from "./config.js";
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -105,6 +107,107 @@ const messageKind = (message) => {
   return "";
 };
 
+const statsText = (stats) => {
+  const totals = stats?.totals || {};
+  const counts = stats?.counts || {};
+  const currency = String(stats?.currency || "");
+  const amount = (value) =>
+    `${Number(value || 0).toLocaleString("en-US", {
+      maximumFractionDigits: 2,
+    })}${currency ? ` ${currency}` : ""}`;
+  return [
+    "📊 إحصائيات دفتر الديون",
+    "",
+    `الرصيد الصافي: ${amount(totals.net)}`,
+    `المتبقي لي: ${amount(totals.owedToMe)}`,
+    `المتبقي عليّ: ${amount(totals.owedByMe)}`,
+    "",
+    `الزبائن: ${Number(counts.contacts || 0)}`,
+    `الديون: ${Number(counts.debts || 0)} · الدفعات: ${Number(counts.payments || 0)}`,
+    `ديون مفتوحة: ${Number(counts.openDebts || 0)} · متأخرة: ${Number(counts.overdueDebts || 0)}`,
+    stats?.generatedAt
+      ? `آخر تحديث: ${new Date(stats.generatedAt).toLocaleString("ar-EG")}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+};
+
+const linkedChat = async (env, chatId) => {
+  const id = String(chatId);
+  const prefix = `chat:${id}:`;
+  const page = await env.KV.list({ prefix, limit: 1 });
+  if (page.keys.length > 0) return true;
+  const devices = await env.KV.list({ prefix: "device:", limit: 1000 });
+  for (const key of devices.keys) {
+    const raw = await env.KV.get(key.name);
+    if (!raw) continue;
+    let device;
+    try {
+      device = JSON.parse(raw);
+    } catch (error) {
+      continue;
+    }
+    if (String(device.chatId) !== id) continue;
+    await env.KV.put(`chat:${id}:${key.name.slice("device:".length)}`, "1");
+    return true;
+  }
+  return false;
+};
+
+const sendStats = async (env, chatId) => {
+  const prefix = `msg:${String(chatId)}:`;
+  const page = await env.KV.list({
+    prefix,
+    limit: STATS_MESSAGE_LIMIT,
+    reverse: true,
+  });
+  const entries = [];
+  for (const key of page.keys) {
+    const raw = await env.KV.get(key.name);
+    if (raw) entries.push(JSON.parse(raw));
+  }
+  const latest = entries
+    .filter((entry) => entry.kind === "stats" && entry.fileId)
+    .sort((left, right) => Number(right.date) - Number(left.date))[0];
+  if (!latest) {
+    await reply(
+      env,
+      chatId,
+      "لا توجد إحصائيات مرفوعة بعد. من التطبيق اضغط «نسخ الإحصائيات» ثم أرسل /stats مرة أخرى.",
+    );
+    return;
+  }
+  const file = await tg(env, "getFile", { file_id: latest.fileId });
+  const response = await fetch(
+    `https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,
+  );
+  if (!response.ok) throw new HttpError("تعذّر تنزيل ملف الإحصائيات.", 502);
+  const stats = await response.json();
+  await reply(env, chatId, statsText(stats));
+};
+
+const handleStatsCommand = async (env, message) => {
+  const chatId = String(message.chat.id);
+  if (!(await linkedChat(env, chatId))) {
+    await reply(
+      env,
+      chatId,
+      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
+    );
+    return;
+  }
+  try {
+    await sendStats(env, chatId);
+  } catch (error) {
+    await reply(
+      env,
+      chatId,
+      "تعذّر عرض الإحصائيات الآن. تأكد من رفع الإحصائيات من التطبيق ثم أعد المحاولة.",
+    );
+  }
+};
+
 const storeMessage = async (env, chatId, message, kind, caption) => {
   const document = message.document || {};
   const messageId = String(message.message_id || "");
@@ -180,6 +283,16 @@ const handleWebhook = async (request, env) => {
       }
     }
   }
+  const command = text.match(
+    /^\/(stats|help)(?:@[A-Za-z0-9_]+)?\s*$/i,
+  )?.[1]?.toLowerCase();
+  if (command === "stats") await handleStatsCommand(env, message);
+  if (command === "help")
+    await reply(
+      env,
+      message.chat.id,
+      "الأوامر المتاحة:\n/start CODE — ربط المحادثة\n/stats — عرض إحصائيات دفتر الديون\n/help — هذه القائمة",
+    );
   const kind = messageKind(message);
   if (kind)
     await storeMessage(
@@ -222,6 +335,12 @@ const setupWebhook = async (request, env, url) => {
     allowed_updates: ["message"],
     drop_pending_updates: true,
   });
+  await tg(env, "setMyCommands", {
+    commands: Object.entries(COMMANDS).map(([command, description]) => ({
+      command,
+      description,
+    })),
+  }).catch(() => null);
   return ok({ webhook: webhookUrl, result }, env);
 };
 
@@ -242,6 +361,7 @@ const linkStatus = async (url, env) => {
     linkedAt: Date.now(),
   };
   await env.KV.put(`device:${deviceToken}`, JSON.stringify(device));
+  await env.KV.put(`chat:${device.chatId}:${deviceToken}`, "1");
   await env.KV.delete(`link:${code}`);
   await reply(
     env,
@@ -362,6 +482,7 @@ const deleteBackup = async (request, env, messageId) => {
 const unlink = async (request, env) => {
   const device = await deviceFromRequest(request, env);
   await env.KV.delete(`device:${device.token}`);
+  await env.KV.delete(`chat:${device.chatId}:${device.token}`);
   return ok({ unlinked: true }, env);
 };
 

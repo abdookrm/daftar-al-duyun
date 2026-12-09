@@ -14,7 +14,10 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#15803d"
       },
-      "permissions": [],
+      "permissions": [
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE"
+      ],
       "blockedPermissions": [
         "android.permission.WRITE_CONTACTS"
       ]

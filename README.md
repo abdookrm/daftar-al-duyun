@@ -9,20 +9,26 @@
 لقطات من داخل التطبيق ببيانات تجريبية لأغراض العرض فقط. اضغط على أي صورة لعرضها بالحجم الكامل.
 
 <details open>
-<summary><strong>Windows</strong> — الملخص، الديون، الإعدادات</summary>
+<summary><strong>Windows</strong> — الملخص، الديون، الإحصائيات، الإعدادات، السحابة، المزامنة</summary>
 <p align="center">
   <img src="docs/screenshots/windows/windows-summary.png" width="280" alt="Windows — الملخص">
   <img src="docs/screenshots/windows/windows-debts.png" width="280" alt="Windows — الديون">
+  <img src="docs/screenshots/windows/windows-stats.png" width="280" alt="Windows — الإحصائيات">
   <img src="docs/screenshots/windows/windows-settings.png" width="280" alt="Windows — الإعدادات">
+  <img src="docs/screenshots/windows/windows-cloud.png" width="280" alt="Windows — النسخ السحابي وتيليجرام">
+  <img src="docs/screenshots/windows/windows-sync.png" width="280" alt="Windows — مزامنة الأجهزة">
 </p>
 </details>
 
 <details open>
-<summary><strong>Linux</strong> — الملخص، الديون، الإعدادات</summary>
+<summary><strong>Linux</strong> — الملخص، الديون، الإحصائيات، الإعدادات، السحابة، المزامنة</summary>
 <p align="center">
   <img src="docs/screenshots/linux/linux-summary.png" width="280" alt="Linux — الملخص">
   <img src="docs/screenshots/linux/linux-debts.png" width="280" alt="Linux — الديون">
+  <img src="docs/screenshots/linux/linux-stats.png" width="280" alt="Linux — الإحصائيات">
   <img src="docs/screenshots/linux/linux-settings.png" width="280" alt="Linux — الإعدادات">
+  <img src="docs/screenshots/linux/linux-cloud.png" width="280" alt="Linux — النسخ السحابي وتيليجرام">
+  <img src="docs/screenshots/linux/linux-sync.png" width="280" alt="Linux — مزامنة الأجهزة">
 </p>
 </details>
 

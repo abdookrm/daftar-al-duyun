@@ -172,6 +172,14 @@ curl -X DELETE "https://daftar-telegram-worker.<account>.workers.dev/api/backup/
   -H "Authorization: Bearer ${DEVICE_TOKEN}"
 ```
 
+## أوامر البوت
+
+- `/start CODE`: يربط المحادثة الخاصة بالتطبيق. لا يعمل في المجموعات أو القنوات.
+- `/stats`: يعرض إحصائيات دفتر الديون من آخر ملف إحصائيات رفعه التطبيق. يعمل فقط في المحادثة المرتبطة؛ أي محادثة أخرى يحصل لها على رسالة رفض.
+- `/help`: يعرض قائمة الأوامر.
+
+عند تفعيل المزامنة التلقائية في التطبيق، يرفع التطبيق قاعدة البيانات والإحصائيات **مرة واحدة كل 24 ساعة كحد أقصى**. المزامنة اليدوية متاحة في أي وقت.
+
 ## واجهات الـ Worker
 
 | Method | Path | Auth | الوظيفة |
@@ -186,7 +194,7 @@ curl -X DELETE "https://daftar-telegram-worker.<account>.workers.dev/api/backup/
 | GET | `/api/backup/:messageId` | Bearer | تنزيل نسخة |
 | DELETE | `/api/backup/:messageId` | Bearer | حذف نسخة |
 | POST | `/api/unlink` | Bearer | إلغاء جلسة الجهاز |
-| POST | `/telegram/webhook` | Telegram secret | استقبال تحديثات البوت |
+| POST | `/telegram/webhook` | Telegram secret | استقبال تحديثات البوت وأوامر `/start` و`/stats` و`/help` |
 
 ## ربط التطبيق
 
