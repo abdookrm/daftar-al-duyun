@@ -3,6 +3,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 
 export const PBKDF2_ITERATIONS = 120000;
+export const MAX_PBKDF2_ITERATIONS = 1000000;
 export const PBKDF2_KEY_BYTES = 32;
 export const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_BASE_MS = 30000;
@@ -10,7 +11,10 @@ const LOCKOUT_MAX_MS = 15 * 60 * 1000;
 
 export const hashPin = (pin, salt, iterations) =>
   pbkdf2Async(sha256, utf8ToBytes(String(pin)), utf8ToBytes(String(salt)), {
-    c: Math.max(10000, Number(iterations) || PBKDF2_ITERATIONS),
+    c: Math.min(
+      MAX_PBKDF2_ITERATIONS,
+      Math.max(10000, Number(iterations) || PBKDF2_ITERATIONS),
+    ),
     dkLen: PBKDF2_KEY_BYTES,
   }).then(bytesToHex);
 

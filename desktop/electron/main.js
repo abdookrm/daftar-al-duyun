@@ -20,10 +20,16 @@ const WEB_DIR = path.join(__dirname, "web");
 const LOCK_KEY = "daftar-al-duyun.app-lock";
 const SYNC_PAIRING_KEY = "daftar-al-duyun.sync-pairing";
 const TELEGRAM_TOKEN_KEY = "daftar-al-duyun.telegram-token";
+const DROPBOX_SESSION_KEY = "daftar-al-duyun.dropbox-session";
+const DROPBOX_PKCE_KEY = "daftar-al-duyun.dropbox-pkce";
+const DROPBOX_APP_KEY = "daftar-al-duyun.dropbox-app-key";
 const SECURE_FILES = {
   [LOCK_KEY]: "app-lock.bin",
   [SYNC_PAIRING_KEY]: "sync-pairing.bin",
   [TELEGRAM_TOKEN_KEY]: "telegram-token.bin",
+  [DROPBOX_SESSION_KEY]: "dropbox-session.bin",
+  [DROPBOX_PKCE_KEY]: "dropbox-pkce.bin",
+  [DROPBOX_APP_KEY]: "dropbox-app-key.bin",
 };
 const SECURE_KEYS = new Set(Object.keys(SECURE_FILES));
 const secureFile = (key) =>
@@ -49,6 +55,32 @@ if (process.platform === "linux") {
 
 let mainWindow = null;
 let syncController = null;
+let pendingDropboxUrl = null;
+let dropboxReady = false;
+
+const DROPBOX_PROTOCOL = "daftaralduyun";
+const dropboxUrlFrom = (args) =>
+  (Array.isArray(args) ? args : []).find((arg) =>
+    /^daftaralduyun:\/\//i.test(String(arg || "")),
+  ) || null;
+
+const deliverDropboxUrl = (url) => {
+  if (!url) return;
+  if (!mainWindow || mainWindow.isDestroyed() || !dropboxReady) {
+    pendingDropboxUrl = url;
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  mainWindow.webContents.send("dropbox-auth-url", url);
+};
+
+pendingDropboxUrl = dropboxUrlFrom(process.argv);
+
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  deliverDropboxUrl(url);
+});
 
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
@@ -336,6 +368,17 @@ const registerIpc = () => {
     await fs.rm(secureFile(key), { force: true });
     return true;
   });
+
+  ipcMain.handle("desktop:dropbox-ready", (event) => {
+    assertTrusted(event);
+    dropboxReady = true;
+    if (pendingDropboxUrl) {
+      const url = pendingDropboxUrl;
+      pendingDropboxUrl = null;
+      event.sender.send("dropbox-auth-url", url);
+    }
+    return true;
+  });
 };
 
 const createMenu = () => {
@@ -401,6 +444,7 @@ const createWindow = () => {
   mainWindow.webContents.on("did-start-loading", () => {
     syncController?.stop().catch(() => {});
     syncController = null;
+    dropboxReady = false;
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -416,6 +460,7 @@ const createWindow = () => {
     event.preventDefault();
   });
 
+  dropboxReady = false;
   mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
 };
 
@@ -428,7 +473,8 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv) => {
+    deliverDropboxUrl(dropboxUrlFrom(argv));
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
@@ -436,6 +482,7 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     app.setAppUserModelId("com.abdookrm.debtsledger");
+    app.setAsDefaultProtocolClient(DROPBOX_PROTOCOL);
     nativeTheme.themeSource = "light";
     app.setAboutPanelOptions({
       applicationName: "دفتر الديون",

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { parseBackupJson } from "../src/backup-import.js";
+import { hasBackupData, parseBackupJson } from "../src/backup-import.js";
 
 const store = {
   getItem(key) {
@@ -66,7 +66,42 @@ assert.equal(legacyImported.contacts[0].n, "سارة");
 assert.equal(legacyImported.adapter, "legacy-json");
 assert.throws(() => parseBackupJson("not json"), /نسخة احتياطية JSON/);
 assert.throws(() => parseBackupJson("{}"), /لا يحتوي بيانات/);
+assert.equal(hasBackupData({ tx: [{ a: 10, c: 1 }] }), false);
+assert.equal(hasBackupData({ debts: [], pays: [] }), false);
+assert.equal(hasBackupData({ customers: [{ id: 1, n: "أحمد" }] }), true);
+assert.equal(
+  hasBackupData({ customers: [], tx: [{ a: 10, c: 1 }] }),
+  false,
+);
+assert.throws(
+  () => parseBackupJson(JSON.stringify({ tx: [{ a: 10, c: 1 }] })),
+  /لا يحتوي بيانات/,
+);
+assert.throws(
+  () =>
+    parseBackupJson(
+      JSON.stringify({
+        contacts: [{ id: 1, n: "أحمد" }, { id: 1, n: "سارة" }],
+        debts: [],
+        pays: [],
+      }),
+    ),
+  /معرفات مكررة/,
+);
+assert.throws(
+  () =>
+    parseBackupJson(
+      JSON.stringify({
+        contacts: [{ id: 1, n: "أحمد" }],
+        debts: [{ id: 2, c: 99, ao: 10 }],
+        pays: [{ id: 3, d: 2, a: -1 }],
+      }),
+    ),
+  /مراجع مفقودة/,
+);
 
 await assert.rejects(() => restoreAutoBackup("../data.json"));
-console.log("ok - daily backups are created, listed, restored, and pruned to seven");
-console.log("7/7 passed");
+console.log(
+  "ok - daily backups are created, listed, restored, pruned, and validated",
+);
+console.log("24/24 passed");

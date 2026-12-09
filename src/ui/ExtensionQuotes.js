@@ -12,7 +12,12 @@ const valueText = (item) => {
   })} ${item.unit || ""}`.trim();
 };
 
-export const ExtensionQuoteRows = ({ result, t, lang }) => {
+export const ExtensionQuoteRows = ({
+  result,
+  t,
+  lang,
+  showTime = true,
+}) => {
   if (!result) {
     return (
       <M
@@ -68,15 +73,17 @@ export const ExtensionQuoteRows = ({ result, t, lang }) => {
           </Row>
         );
       })}
-      <M
-        t={t("آخر تحديث: {time}", {
-          time: new Date(result.fetchedAt).toLocaleTimeString(
-            lang === "ar" ? "ar" : "en",
-            { hour: "2-digit", minute: "2-digit" },
-          ),
-        })}
-        s={{ fontSize: 10, marginTop: 4 }}
-      />
+      {showTime && (
+        <M
+          t={t("آخر تحديث: {time}", {
+            time: new Date(result.fetchedAt).toLocaleTimeString(
+              lang === "ar" ? "ar" : "en",
+              { hour: "2-digit", minute: "2-digit" },
+            ),
+          })}
+          s={{ fontSize: 10, marginTop: 4 }}
+        />
+      )}
     </View>
   );
 };
@@ -123,7 +130,10 @@ export const ExtensionQuotes = ({
             <Text style={{ flex: 1, fontWeight: "700", color: C.tx }}>
               {lang === "ar" ? extension.nameAr : extension.name}
             </Text>
-            <M t={extension.provider} s={{ fontSize: 10 }} />
+            <M
+              t={data?.[extension.id]?.source || extension.provider}
+              s={{ fontSize: 10 }}
+            />
           </Row>
           <ExtensionQuoteRows
             result={data?.[extension.id]}

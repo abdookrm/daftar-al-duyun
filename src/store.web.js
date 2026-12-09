@@ -52,9 +52,13 @@ export const persist = S => {
   try {
     const store = globalThis.localStorage;
     if (!store) return Promise.resolve();
+    const prev = store.getItem(KEY);
     if (primaryOk) {
-      const prev = store.getItem(KEY);
       if (prev) store.setItem(BAK, prev);
+    } else if (prev) {
+      try {
+        store.setItem(`${KEY}:corrupt`, prev);
+      } catch (error) {}
     }
     store.setItem(KEY, data);
     primaryOk = true;

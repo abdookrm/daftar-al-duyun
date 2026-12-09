@@ -3,6 +3,7 @@ import * as FS from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { backup } from "./store";
 import {
+  backupCaption,
   backupFileName,
   parseTelegramChat,
   parseTelegramMe,
@@ -11,11 +12,13 @@ import {
   telegramUrl,
 } from "./cloud-core.js";
 import { buildStatsSnapshot } from "./stats-core.js";
+import { assertStateIntegrity } from "./state.js";
 
 export async function shareBackupFile(
   state,
   { dialogTitle = "نسخة احتياطية", tag = "cloud" } = {},
 ) {
+  assertStateIntegrity(state);
   const uri = await backup(redactBackupState(state), tag);
   if (!(await Sharing.isAvailableAsync()))
     throw new Error("مشاركة الملفات غير متاحة على هذا الجهاز");
@@ -50,13 +53,19 @@ export async function discoverTelegramChat(token, username) {
 
 export async function uploadTelegramBackup(
   state,
-  { token, chatId, dialogTitle = "نسخة احتياطية دفتر الديون" } = {},
+  {
+    token,
+    chatId,
+    dialogTitle = "نسخة احتياطية دفتر الديون",
+    proof = null,
+  } = {},
 ) {
   if (!token || !chatId) throw new Error("أدخل توكن البوت ومعرف المحادثة");
-  const uri = await backup(redactBackupState(state), "cloud-telegram");
+  assertStateIntegrity(state);
+  const uri = await backup(redactBackupState(state, proof), "cloud-telegram");
   const form = new FormData();
   form.append("chat_id", String(chatId));
-  form.append("caption", dialogTitle);
+  form.append("caption", backupCaption(dialogTitle, proof));
   form.append("document", new File(uri), backupFileName("daftar-al-duyun-db"));
   const response = await fetch(telegramUrl(token, "sendDocument"), {
     method: "POST",
@@ -96,4 +105,7 @@ export {
   deleteTelegramMessage,
   downloadTelegramBackup,
   downloadTelegramStats,
+  listTelegramBackups,
+  resolveTelegramChatPhoto,
+  telegramFileUrl,
 } from "./cloud-core.js";

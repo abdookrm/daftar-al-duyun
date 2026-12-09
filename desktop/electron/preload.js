@@ -25,4 +25,10 @@ contextBridge.exposeInMainWorld("daftarDesktop", {
     set: (key, value) => invoke("secure-store:set", key, value),
     delete: (key) => invoke("secure-store:delete", key),
   },
+  onDropboxAuthUrl: (callback) => {
+    const listener = (_event, url) => callback(url);
+    ipcRenderer.on("dropbox-auth-url", listener);
+    return () => ipcRenderer.removeListener("dropbox-auth-url", listener);
+  },
+  dropboxReady: () => invoke("desktop:dropbox-ready"),
 });

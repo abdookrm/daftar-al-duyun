@@ -6,6 +6,8 @@ import {
   parseCryptoPrices,
   parseCurrencyRates,
   parseStockQuote,
+  parseTradingViewQuotes,
+  tradingViewSymbol,
 } from "./extensions-core.js";
 
 export const CATALOG_URL =
@@ -62,6 +64,58 @@ const fetchStockJson = (url) => {
   stockQueue = request
     .catch(() => {})
     .then(() => sleep(150));
+  return request;
+};
+
+const postJson = async (url, body, timeout = 15000, attempt = 0) => {
+  const controller =
+    typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), timeout)
+    : null;
+  try {
+    // TradingView's CORS preflight only allows Accept/Referer, so keep the
+    // body as a simple text/plain request and let the server parse JSON.
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: JSON.stringify(body),
+      signal: controller?.signal,
+    });
+    if (response.status === 429 && attempt < 2) {
+      await sleep(1500 * (attempt + 1));
+      return postJson(url, body, timeout, attempt + 1);
+    }
+    if (!response.ok) {
+      if (response.status >= 500 && attempt < 2) {
+        await sleep(1000 * (attempt + 1));
+        return postJson(url, body, timeout, attempt + 1);
+      }
+      const error = new Error(`HTTP ${response.status}`);
+      error.retryable = false;
+      throw error;
+    }
+    return await response.json();
+  } catch (error) {
+    if (error?.retryable === false || attempt >= 2) throw error;
+    await sleep(1000 * (attempt + 1));
+    return postJson(url, body, timeout, attempt + 1);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
+let tradingViewQueue = Promise.resolve();
+const fetchTradingViewJson = (tickers) => {
+  const request = tradingViewQueue.then(() =>
+    postJson("https://scanner.tradingview.com/global/scan", {
+      symbols: { tickers, query: { types: [] } },
+      columns: ["name", "close", "change", "currency", "description"],
+    }),
+  );
+  tradingViewQueue = request
+    .catch(() => {})
+    .then(() => sleep(250));
   return request;
 };
 
@@ -156,34 +210,85 @@ const fetchBinanceP2P = async (config = {}) => {
   return { data: [] };
 };
 
-const fetchP2PArmy = async (config = {}) => {
-  const fiat = String(config.fiat || "SDG").toUpperCase();
-  const response = await fetchWithTimeout(
-    `https://p2p.army/en/p2p/fiats/${encodeURIComponent(fiat)}`,
-    { headers: { Accept: "text/html" } },
-  );
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const text = await response.text();
-  const plain = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+export const parseP2PArmyPage = (html) => {
+  const plain = String(html || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ");
   const match = /Binance P2P\s+([\d,]+(?:\.\d+)?)\s*\/\s*([\d,]+(?:\.\d+)?)/i.exec(
     plain,
   );
-  if (!match) throw new Error("P2P Army data unavailable");
-  const buy = Number(match[1].replace(/,/g, ""));
-  const sell = Number(match[2].replace(/,/g, ""));
+  if (!match) return null;
   return {
-    data: [{ adv: { price: String(buy) } }, { adv: { price: String(sell) } }],
+    buy: Number(match[1].replace(/,/g, "")),
+    sell: Number(match[2].replace(/,/g, "")),
   };
 };
 
+const fetchP2PArmyHtml = async (url) => {
+  const response = await fetchWithTimeout(
+    url,
+    { headers: { Accept: "text/html" } },
+    20000,
+  );
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+};
+
+const fetchP2PArmy = async (config = {}) => {
+  const fiat = String(config.fiat || "SDG").toUpperCase();
+  const page = `https://p2p.army/en/p2p/fiats/${encodeURIComponent(fiat)}`;
+  // P2P Army does not send CORS headers, so the web build needs a GET proxy.
+  const urls = [
+    page,
+    `https://proxy.cors.dev/${page}`,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(page)}`,
+  ];
+  let lastError = null;
+  for (const url of urls) {
+    try {
+      const parsed = parseP2PArmyPage(await fetchP2PArmyHtml(url));
+      if (parsed) {
+        return {
+          data: [
+            { adv: { price: String(parsed.buy) } },
+            { adv: { price: String(parsed.sell) } },
+          ],
+        };
+      }
+      lastError = new Error("P2P Army data unavailable");
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("P2P Army data unavailable");
+};
+
+const withStockSource = (item) =>
+  item?.type === "stocks"
+    ? {
+        ...item,
+        provider: "TradingView",
+        license: "Public endpoint / unofficial",
+        homepage: "https://www.tradingview.com",
+        description:
+          "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+        descriptionAr:
+          "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+        config: { ...(item.config || {}), source: "tradingview" },
+      }
+    : item;
+
 export async function fetchExtensionCatalog() {
+  const fallback = DEFAULT_CATALOG.map(withStockSource);
   try {
-    const remote = normalizeCatalog(await fetchJson(CATALOG_URL));
-    if (!remote.length) return DEFAULT_CATALOG;
+    const remote = normalizeCatalog(await fetchJson(CATALOG_URL)).map(
+      withStockSource,
+    );
+    if (!remote.length) return fallback;
     const ids = new Set(remote.map((item) => item.id));
-    return [...remote, ...DEFAULT_CATALOG.filter((item) => !ids.has(item.id))];
+    return [...remote, ...fallback.filter((item) => !ids.has(item.id))];
   } catch (error) {
-    return DEFAULT_CATALOG;
+    return fallback;
   }
 }
 
@@ -242,6 +347,17 @@ export async function fetchExtensionData(extension) {
     const symbols = Array.isArray(extension.config?.symbols)
       ? extension.config.symbols.map(String)
       : [];
+    try {
+      const tickers = symbols.map(tradingViewSymbol).filter(Boolean);
+      const payload = await fetchTradingViewJson(tickers);
+      const items = parseTradingViewQuotes(payload, extension);
+      if (items.length)
+        return {
+          fetchedAt,
+          source: "TradingView",
+          items,
+        };
+    } catch (error) {}
     const items = await Promise.all(
       symbols.map(async (symbol) => {
         try {
@@ -260,7 +376,7 @@ export async function fetchExtensionData(extension) {
     if (!available.length) throw new Error("تعذّر تحميل أسعار هذه الإضافة");
     return {
       fetchedAt,
-      source: extension.provider,
+      source: "Yahoo Finance",
       items: available,
     };
   }

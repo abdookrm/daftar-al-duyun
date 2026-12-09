@@ -27,7 +27,7 @@ import {
   listAutoBackups,
   restoreAutoBackup,
 } from "./src/store";
-import { normalizeState, inspectState } from "./src/state";
+import { assertStateIntegrity, normalizeState, inspectState } from "./src/state";
 import {
   hydrateTelegramToken,
   persistTelegramToken,
@@ -40,7 +40,12 @@ import {
   uploadTelegramBackup,
   uploadTelegramStats,
 } from "./src/cloud";
-import { mergeTelegramFileHistory } from "./src/cloud-core";
+import { mergeTelegramFileHistory, telegramFileUrl } from "./src/cloud-core";
+import { backupProofFromLock } from "./src/backup-auth.js";
+import {
+  completeDropboxAuth,
+  completeDropboxAuthFromCurrentUrl,
+} from "./src/dropbox";
 import { countText, translate, translateError } from "./src/i18n";
 import { currencyOf, dateLabel, formatAmount } from "./src/format";
 import { shareContactStatement } from "./src/statement";
@@ -71,6 +76,7 @@ import {
 } from "./src/ui/theme";
 import { themeFamilyLabel } from "./src/ui/themes.js";
 import { ThemePicker } from "./src/ui/ThemePicker";
+import { BlurBackdrop } from "./src/ui/BlurBackdrop";
 import { showAlert } from "./src/ui/dialogs";
 import {
   Btn,
@@ -111,10 +117,20 @@ import {
   restoreTrashEntry,
 } from "./src/trash-core";
 import { CloudCard } from "./src/ui/CloudCard";
+import { DropboxCard } from "./src/ui/DropboxCard";
 import { SyncCard } from "./src/ui/SyncCard";
 import { applyPairingSettingsPackage } from "./src/pairing-core";
 import { ExtensionsCard } from "./src/ui/ExtensionsCard";
-import { ExtensionQuotes } from "./src/ui/ExtensionQuotes";
+import { AdditionsCenter } from "./src/ui/AdditionsCenter";
+import { SideDrawer } from "./src/ui/SideDrawer";
+import {
+  buildEffectiveExtensions,
+  extensionConfigSignature,
+  migrateExtensionSettings,
+  migrateInstalledIds,
+  setExtensionConfig,
+  unifiedCatalog,
+} from "./src/extensions-unified.js";
 import { SettingsOverview } from "./src/ui/SettingsOverview";
 import { labelOf, sectionById } from "./src/settings-registry";
 import { LockScreen } from "./src/ui/LockScreen";
@@ -135,7 +151,9 @@ import { TxModal, ContactModal, DebtModal } from "./src/ui/Modals";
 function AppContent() {
   const insets = useSafeAreaInsets();
   const [S, setS] = useState(null),
-    [tab, setTab] = useState("home"),
+    [tab, setTab] = useState("additions"),
+    [summaryOpen, setSummaryOpen] = useState(false),
+    [summaryView, setSummaryView] = useState("summary"),
     [dt, setDt] = useState("to"),
     [sub, setSub] = useState(null),
     [m, setM] = useState(null),
@@ -150,6 +168,7 @@ function AppContent() {
     [extData, setExtData] = useState({}),
     [extBusy, setExtBusy] = useState(""),
     [extError, setExtError] = useState(""),
+    extRequestRef = useRef({}),
     [lockConfig, setLockConfig] = useState(null),
     [lockReady, setLockReady] = useState(false),
     [locked, setLocked] = useState(false),
@@ -255,13 +274,20 @@ function AppContent() {
     });
   useEffect(() => {
     load().then(async ({ state, error, recovered }) => {
-      const hydrated = await hydrateTelegramToken(state);
+      const hydratedBase = await hydrateTelegramToken(state);
+      const hydrated = {
+        ...hydratedBase,
+        settings: migrateExtensionSettings(hydratedBase.settings),
+      };
       const loadedLang = hydrated.settings?.lang === "en" ? "en" : "ar";
       const tt = (text) => translate(loadedLang, text);
       ref.current = hydrated;
       setS(hydrated);
-      if (hydrated.settings?.hideSummaryTab) setTab("debts");
-      if (state.settings?.cloud?.telegramToken) persist(hydrated).catch(() => {});
+      if (
+        state.settings?.cloud?.telegramToken ||
+        hydrated.settings !== hydratedBase.settings
+      )
+        persist(hydrated).catch(() => {});
       if (!error || recovered) autoBackup(hydrated).catch(() => {});
       if (recovered)
         showAlert(
@@ -311,6 +337,12 @@ function AppContent() {
   useEffect(() => {
     const openUri = (url) => {
       const value = String(url || "");
+      if (/^daftaralduyun:\/\//i.test(value) && /[?&](code|error)=/.test(value)) {
+        completeDropboxAuth(value).catch((error) =>
+          showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error)),
+        );
+        return;
+      }
       if (!/^(content|file):/i.test(value)) return;
       if (appReadyRef.current && importDbRef.current) {
         importDbRef.current(value);
@@ -326,6 +358,22 @@ function AppContent() {
     }
     const subscription = Linking.addEventListener("url", ({ url }) => openUri(url));
     return () => subscription?.remove?.();
+  }, []);
+  useEffect(() => {
+    completeDropboxAuthFromCurrentUrl().catch((error) =>
+      showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error)),
+    );
+  }, []);
+  useEffect(() => {
+    const bridge = globalThis.daftarDesktop;
+    if (!bridge?.onDropboxAuthUrl) return undefined;
+    const off = bridge.onDropboxAuthUrl((url) =>
+      completeDropboxAuth(url).catch((error) =>
+        showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error)),
+      ),
+    );
+    Promise.resolve(bridge.dropboxReady?.()).catch(() => {});
+    return () => off?.();
   }, []);
   useEffect(() => {
     if (!lockReady || locked || !S || !pendingDbUri.current) return;
@@ -402,6 +450,11 @@ function AppContent() {
   }, [S ? lang : null]);
   useEffect(() => {
     const h = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (summaryOpen) {
+        if (summaryView === "stats") setSummaryView("summary");
+        else setSummaryOpen(false);
+        return true;
+      }
       if (settingsOpen) {
         if (settingsSection) setSettingsSection(null);
         else setSettingsOpen(false);
@@ -414,17 +467,13 @@ function AppContent() {
       return false;
     });
     return () => h.remove();
-  }, [sub, settingsOpen, settingsSection]);
+  }, [sub, settingsOpen, settingsSection, summaryOpen, summaryView]);
   useEffect(() => {
     if (!settingsOpen) {
       setSettingsSection(null);
       setSettingsQuery("");
     }
   }, [settingsOpen]);
-  useEffect(() => {
-    if (tab === "home" && S?.settings?.hideSummaryTab) setTab("debts");
-    if (tab === "stats" && S?.settings?.hideStatsTab) setTab("debts");
-  }, [tab, S?.settings?.hideSummaryTab, S?.settings?.hideStatsTab]);
   useEffect(() => {
     if (!locked) return undefined;
     const h = BackHandler.addEventListener("hardwareBackPress", () => true);
@@ -635,11 +684,21 @@ function AppContent() {
       const chatId = String(cloud.telegramChatId || "").trim();
       if (!token || !chatId)
         throw new Error(t("اربط محادثة تيليجرام أولًا من الإعدادات."));
+      if (!lockConfig)
+        throw new Error(
+          t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل المزامنة السحابية."),
+        );
+      const proof = backupProofFromLock(lockConfig);
+      if (!proof)
+        throw new Error(
+          t("حدّث رمز PIN بفتح التطبيق مرة أخرى ثم أعد المحاولة."),
+        );
       const [dbResult, statsResult] = await Promise.all([
         uploadTelegramBackup(current, {
           token,
           chatId,
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
+          proof,
         }),
         uploadTelegramStats(current, {
           token,
@@ -682,6 +741,7 @@ function AppContent() {
             fileId: String(dbDocument.file_id || ""),
             fileName: String(dbDocument.file_name || ""),
             date: uploadedAt,
+            proof,
           },
           {
             messageId: statsMessageId,
@@ -714,6 +774,7 @@ function AppContent() {
             telegramLastStatsMessageId: statsMessageId,
             telegramLastAutoSyncAt: uploadedAt,
             telegramFileHistory: history,
+            telegramBackupProof: proof,
             telegramStats: statsResult?.stats || undefined,
           },
         },
@@ -768,13 +829,13 @@ function AppContent() {
   const dataSignatureRef = useRef(dataSignature);
   dataSignatureRef.current = dataSignature;
   useEffect(() => {
-    if (!S || S.settings?.hideStatsTab) return undefined;
+    if (!S) return undefined;
     return startDailyStats({
       getState: () => ref.current,
       getSignature: () => dataSignatureRef.current,
       getLang: () => (ref.current?.settings?.lang === "en" ? "en" : "ar"),
     });
-  }, [Boolean(S), S?.settings?.hideStatsTab]);
+  }, [Boolean(S)]);
   const autoSyncStarted = useRef(null);
   useEffect(() => {
     if (!S) return undefined;
@@ -783,7 +844,7 @@ function AppContent() {
       autoSyncStarted.current = false;
       return undefined;
     }
-    if (!cloud.telegramToken || !cloud.telegramChatId) {
+    if (!cloud.telegramToken || !cloud.telegramChatId || !lockConfig) {
       autoSyncStarted.current = false;
       return undefined;
     }
@@ -801,6 +862,7 @@ function AppContent() {
     S?.settings?.cloud?.telegramAutoSync,
     S?.settings?.cloud?.telegramToken,
     S?.settings?.cloud?.telegramChatId,
+    Boolean(lockConfig),
   ]);
   const openWhatsApp = async (phone) => {
     const digits = phoneDigits(phone);
@@ -914,14 +976,62 @@ function AppContent() {
     sg = (d) => (d.debtor ? 1 : -1) * bal(d),
     cn = (d) => String(CM[d.c]?.n || "");
   const allDebts = S ? S.debts : [];
-  const selectedExtensionIds = installedIds(S?.settings);
+  const debtOverview = useMemo(() => {
+    let to = 0;
+    let by = 0;
+    let openCount = 0;
+    let settledCount = 0;
+    let overdueCount = 0;
+    for (const debt of allDebts) {
+      const amount = bal(debt);
+      if (debt.debtor) to += amount;
+      else by += amount;
+      const settled = debt.settled || Math.abs(amount) < 0.005;
+      if (settled) {
+        settledCount += 1;
+        continue;
+      }
+      openCount += 1;
+      const days = debt.due ? daysUntil(debt.due) : null;
+      if (days !== null && days < 0) overdueCount += 1;
+    }
+    const positiveTo = Math.max(0, to);
+    const positiveBy = Math.max(0, by);
+    return {
+      to: positiveTo,
+      by: positiveBy,
+      net: positiveTo - positiveBy,
+      total: positiveTo + positiveBy,
+      openCount,
+      settledCount,
+      overdueCount,
+      contactCount: S?.contacts?.length || 0,
+      currency,
+    };
+  }, [S, PB, currency]);
+  const selectedExtensionIds = migrateInstalledIds(installedIds(S?.settings));
   const extensionKey = selectedExtensionIds.join(",");
-  const selectedExtensions = useMemo(() => {
-    const ids = new Set(selectedExtensionIds);
-    return (extCatalog || DEFAULT_CATALOG).filter((item) => ids.has(item.id));
-  }, [extensionKey, extCatalog]);
+  const extensionConfigKey = extensionConfigSignature(S?.settings);
+  const additionsActive = tab === "additions";
+  const catalogForUi = useMemo(
+    () => unifiedCatalog(extCatalog || DEFAULT_CATALOG),
+    [extCatalog],
+  );
+  const selectedExtensions = useMemo(
+    () => buildEffectiveExtensions(extCatalog || DEFAULT_CATALOG, S?.settings),
+    [extensionKey, extensionConfigKey, extCatalog],
+  );
+  const fetchExtensionInto = async (extension, isAlive = () => true) => {
+    const id = extension.id;
+    const requestId = (extRequestRef.current[id] || 0) + 1;
+    extRequestRef.current[id] = requestId;
+    const result = await fetchExtensionData(extension);
+    if (extRequestRef.current[id] === requestId && isAlive())
+      setExtData((current) => ({ ...current, [id]: result }));
+    return result;
+  };
   useEffect(() => {
-    if (!S || !selectedExtensions.length) return undefined;
+    if (!S || !additionsActive || !selectedExtensions.length) return undefined;
     let alive = true;
     let attempt = 0;
     let retryTimer = null;
@@ -929,9 +1039,7 @@ function AppContent() {
       setExtError("");
       const results = await Promise.allSettled(
         selectedExtensions.map(async (extension) => {
-          const result = await fetchExtensionData(extension);
-          if (alive)
-            setExtData((current) => ({ ...current, [extension.id]: result }));
+          await fetchExtensionInto(extension, () => alive);
           return extension.id;
         }),
       );
@@ -949,7 +1057,7 @@ function AppContent() {
       alive = false;
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [extensionKey, extCatalog, lang]);
+  }, [extensionKey, extensionConfigKey, extCatalog, lang, additionsActive]);
   const accountCounts = useMemo(() => {
     const relevant = allDebts.filter(
       (debt) => dt === "ind" || debt.debtor === (dt === "to" ? 1 : 0),
@@ -1048,6 +1156,7 @@ function AppContent() {
     return r.sort((a, b) => (asc ? cmp(a, b) : cmp(b, a)));
   }, [S, PB, dt, filter, q, sort, asc, lang, view]);
   const totals = useMemo(() => {
+    if (!summaryOpen) return { to: 0, by: 0, tot: 0, pg: 0, mx: 1 };
     let to = 0;
     let by = 0;
     for (const debt of allDebts) {
@@ -1063,8 +1172,23 @@ function AppContent() {
       pg: tot > 0 ? Math.round((to / tot) * 100) : 0,
       mx: Math.max(to, by, 1),
     };
-  }, [S, PB]);
+  }, [S, PB, summaryOpen]);
   const ledgerTotals = useMemo(() => {
+    if (!summaryOpen)
+      return {
+        newTo: 0,
+        newBy: 0,
+        payIn: 0,
+        payOut: 0,
+        cashIn: 0,
+        cashOut: 0,
+        net: 0,
+        volume: 0,
+        debtCount: 0,
+        payCount: 0,
+        settledCount: 0,
+        txCount: 0,
+      };
     let newTo = 0;
     let newBy = 0;
     let payIn = 0;
@@ -1097,12 +1221,13 @@ function AppContent() {
       ).length,
       txCount: allDebts.length + (S?.pays?.length || 0),
     };
-  }, [S, PB]);
+  }, [S, PB, summaryOpen]);
   const chartWidth = Math.max(
     240,
     Math.min(windowWidth || Dimensions.get("window").width, 1240) - 64,
   );
-  const homeActive = tab === "home" && !sub && !S?.settings?.hideSummaryTab;
+  const homeActive =
+    summaryOpen && summaryView === "summary" && !sub;
   const chartPeriodSets = useMemo(() => {
     if (!S || !homeActive) return { week: [], month: [], year: [] };
     const now = new Date();
@@ -1200,6 +1325,7 @@ function AppContent() {
     ].filter(Boolean);
   }, [S, lang, chartWidth, chartPeriodSets, chartIndex, homeActive]);
   const dueAlerts = useMemo(() => {
+    if (!summaryOpen) return [];
     const alerts = [];
     for (const debt of allDebts) {
       if (!debt.due || debt.settled || Math.abs(bal(debt)) < 0.005) continue;
@@ -1208,7 +1334,7 @@ function AppContent() {
         alerts.push({ d: debt, days, last: lastActivity[debt.id]?.label || "" });
     }
     return alerts.sort((a, b) => a.days - b.days).slice(0, 5);
-  }, [S, PB, lastActivity]);
+  }, [S, PB, lastActivity, summaryOpen]);
   const dbt = useMemo(
     () =>
       sub?.k === "debt" && S
@@ -1301,6 +1427,8 @@ function AppContent() {
     setView("active");
     setSub(null);
     setTab("debts");
+    setSummaryOpen(false);
+    setSummaryView("summary");
   };
   const newDebt = (c) =>
     setM({
@@ -1789,7 +1917,11 @@ function AppContent() {
             {dueAlerts.map(({ d, days, last }) => (
               <T
                 key={d.id}
-                onPress={() => setSub({ k: "debt", id: d.id })}
+                onPress={() => {
+                  setSummaryOpen(false);
+                  setSummaryView("summary");
+                  setSub({ k: "debt", id: d.id });
+                }}
                 style={{
                   paddingVertical: 9,
                   borderTopWidth: 1,
@@ -1831,16 +1963,6 @@ function AppContent() {
             ))}
           </Panel>
         )}
-
-        <ExtensionQuotes
-          extensions={selectedExtensions}
-          data={extData}
-          busyId={extBusy === "all" ? "all" : ""}
-          error={extError}
-          onRefresh={refreshSelectedExtensions}
-          t={t}
-          lang={lang}
-        />
 
         <Panel s={{ marginTop: 12, padding: 10 }}>
           <Text style={{ fontWeight: "700", color: C.tx }}>
@@ -3061,23 +3183,6 @@ function AppContent() {
       },
       { action: "settings", details: t("حجم الخط") },
     );
-  const setTabVisibility = (key, hidden) =>
-    commit(
-      (x) => {
-        x.settings = { ...(x.settings || {}), [key]: Boolean(hidden) };
-      },
-      {
-        action: "settings",
-        details:
-          key === "hideSummaryTab"
-            ? hidden
-              ? t("إخفاء تبويب الملخص")
-              : t("إظهار تبويب الملخص")
-            : hidden
-              ? t("إخفاء تبويب الإحصائيات")
-              : t("إظهار تبويب الإحصائيات"),
-      },
-    );
   const saveCloud = (cloud) =>
     commit((x) => {
       x.settings = { ...(x.settings || {}), cloud };
@@ -3171,10 +3276,18 @@ function AppContent() {
       minute: "2-digit",
     });
   };
-  const toggleExtension = (id, installed) =>
+  const toggleExtension = (id, installed) => {
+    extRequestRef.current[id] = (extRequestRef.current[id] || 0) + 1;
     commit((x) => {
       x.settings = setInstalled(x.settings, id, installed);
     });
+  };
+  const updateExtensionConfig = (id, patch) => {
+    extRequestRef.current[id] = (extRequestRef.current[id] || 0) + 1;
+    commit((x) => {
+      x.settings = setExtensionConfig(x.settings, id, patch);
+    });
+  };
   async function refreshSelectedExtensions() {
     if (extBusy || !selectedExtensions.length) return;
     setExtBusy("all");
@@ -3182,8 +3295,7 @@ function AppContent() {
     await Promise.allSettled(
       selectedExtensions.map(async (extension) => {
         try {
-          const result = await fetchExtensionData(extension);
-          setExtData((current) => ({ ...current, [extension.id]: result }));
+          await fetchExtensionInto(extension);
         } catch (error) {
           setExtError(translateError(lang, error));
         }
@@ -3196,8 +3308,10 @@ function AppContent() {
     setExtBusy(extension.id);
     setExtError("");
     try {
-      const result = await fetchExtensionData(extension);
-      setExtData((current) => ({ ...current, [extension.id]: result }));
+      const current =
+        selectedExtensions.find((item) => item.id === extension.id) ||
+        extension;
+      await fetchExtensionInto(current);
     } catch (error) {
       setExtError(translateError(lang, error));
     } finally {
@@ -3233,7 +3347,11 @@ function AppContent() {
             try {
               await backup(previous, "before-restore");
               const restored = await restoreAutoBackup(item.id);
-              const next = normalizeState(withLocalMetadata(restored, previous));
+              assertStateIntegrity(restored);
+              const next = normalizeState({
+                ...withLocalMetadata(restored, previous),
+                settings: previous.settings,
+              });
               await persist(next);
               ref.current = next;
               setS(next);
@@ -3255,6 +3373,7 @@ function AppContent() {
       ],
     );
   const confirmRestoreState = async (incoming, title, message, cloudPatch = null) => {
+    assertStateIntegrity(incoming);
     const unlocked = await requestLockPin(
       t("تأكيد رمز قفل التطبيق"),
       t("أدخل رمز PIN لتأكيد استعادة النسخة الاحتياطية."),
@@ -3300,12 +3419,16 @@ function AppContent() {
       return false;
     }
   };
-  const restoreTelegramBackup = async ({ state: incoming, name } = {}) => {
+  const restoreTelegramBackup = async ({
+    state: incoming,
+    name,
+    source,
+  } = {}) => {
     if (!incoming) throw new Error("النسخة الاحتياطية غير صالحة.");
     const normalized = normalizeState(incoming);
     return confirmRestoreState(
       incoming,
-      t("استعادة من تيليجرام"),
+      t("استعادة من {source}", { source: source || t("تيليجرام") }),
       t(
         "سيتم استبدال البيانات الحالية بنسخة {name}: {c} زبون و{d} دين و{p} معاملة. هل تريد المتابعة؟",
         {
@@ -3317,6 +3440,8 @@ function AppContent() {
       ),
     );
   };
+  const restoreDropboxBackup = ({ state: incoming, name } = {}) =>
+    restoreTelegramBackup({ state: incoming, name, source: "Dropbox" });
   const restoreLanSync = async ({ state: incoming, telegram, name } = {}) => {
     if (!incoming) throw new Error("لقطة المزامنة غير صالحة.");
     const normalized = normalizeState(incoming);
@@ -3373,6 +3498,7 @@ function AppContent() {
     try {
       const d = await importDb(source);
       if (!d) return;
+      assertStateIntegrity(d);
       const unlocked = await requestLockPin(
         t("تأكيد رمز قفل التطبيق"),
         t("أدخل رمز PIN لتأكيد استيراد قاعدة البيانات."),
@@ -3503,8 +3629,11 @@ function AppContent() {
       )} · ${modeLabel} · ${Math.round(fontScale * 100)}%`;
     }
     if (id === "security") return lockConfig ? t("مفعّل") : t("غير مفعّل");
-    if (id === "backup")
-      return cloud.telegramChatId ? t("تيليجرام متصل") : t("تيليجرام غير متصل");
+    if (id === "backup") {
+      if (!cloud.telegramChatId) return t("تيليجرام غير متصل");
+      const name = cloud.telegramChatTitle || t("تيليجرام متصل");
+      return lockConfig ? name : `${name} · ${t("القفل مطلوب")}`;
+    }
     if (id === "data")
       return t("{audit} حدث · {trash} عنصر", {
         audit: (S?.audit || []).length,
@@ -3618,44 +3747,12 @@ function AppContent() {
         />
       </Card>
       <Card>
-        <Text style={{ fontWeight: "700" }}>{t("تبويبات الشاشة")}</Text>
+        <Text style={{ fontWeight: "700" }}>{t("الملخص والإحصائيات")}</Text>
         <M
           t={t(
-            "أخفِ الملخص أو الإحصائيات إذا كانت قاعدة البيانات كبيرة. يبقى تبويب الديون متاحًا دائمًا.",
+            "يفتح زر الملخص نافذة جانبية تبدأ بالملخص، ويمكن الانتقال منها إلى الإحصائيات. لا يُحسب أي منهما أثناء التنقل في التطبيق.",
           )}
           s={{ marginVertical: 6 }}
-        />
-        <Row s={{ gap: 8, flexWrap: "wrap" }}>
-          <Btn
-            t={
-              S.settings?.hideSummaryTab
-                ? t("إظهار تبويب الملخص")
-                : t("إخفاء تبويب الملخص")
-            }
-            c={S.settings?.hideSummaryTab ? C.mut : C.pri}
-            on={() =>
-              setTabVisibility("hideSummaryTab", !S.settings?.hideSummaryTab)
-            }
-            s={{ flex: 1, minWidth: 150 }}
-          />
-          <Btn
-            t={
-              S.settings?.hideStatsTab
-                ? t("إظهار تبويب الإحصائيات")
-                : t("إخفاء تبويب الإحصائيات")
-            }
-            c={S.settings?.hideStatsTab ? C.mut : C.pri}
-            on={() =>
-              setTabVisibility("hideStatsTab", !S.settings?.hideStatsTab)
-            }
-            s={{ flex: 1, minWidth: 150 }}
-          />
-        </Row>
-        <M
-          t={t(
-            "يُحسب الملخص والإحصائيات عند فتح تبويبهما فقط، وتُحفظ نتائج الإحصائيات في ذاكرة مؤقتة.",
-          )}
-          s={{ fontSize: 10, marginTop: 8 }}
         />
       </Card>
     </>
@@ -3666,9 +3763,16 @@ function AppContent() {
   const renderBackupSettings = () => (
     <>
       <SettingsSubheading>{t("النسخ السحابي")}</SettingsSubheading>
+      <DropboxCard
+        state={S}
+        onRestore={restoreDropboxBackup}
+        t={t}
+        lang={lang}
+      />
       <CloudCard
         state={S}
         settings={S.settings}
+        lockConfig={lockConfig}
         onSave={saveCloud}
         onRestore={restoreTelegramBackup}
         onSyncNow={syncTelegramNow}
@@ -3934,13 +4038,16 @@ function AppContent() {
   );
   const renderExtensionsSettings = () => (
     <ExtensionsCard
-      catalog={extCatalog}
-      installed={installedIds(S.settings)}
+      catalog={catalogForUi}
+      installed={selectedExtensionIds}
       data={extData}
       busyId={extBusy}
       error={extError}
       onToggle={toggleExtension}
       onRefresh={refreshExtension}
+      onRefreshAll={refreshSelectedExtensions}
+      onConfigChange={updateExtensionConfig}
+      settings={S.settings}
       t={t}
       lang={lang}
     />
@@ -3973,6 +4080,17 @@ function AppContent() {
               : settingsSectionInfo.id === "about"
                 ? renderAboutSettings()
                 : null;
+  const cloud = S?.settings?.cloud || {};
+  const cloudProfile = cloud.telegramChatId
+    ? {
+        name: cloud.telegramChatTitle || cloud.telegram || t("حساب تيليجرام"),
+        subtitle: t("تيليجرام · متصل"),
+        avatarUri:
+          cloud.telegramChatPhotoPath && cloud.telegramToken
+            ? telegramFileUrl(cloud.telegramToken, cloud.telegramChatPhotoPath)
+            : "",
+      }
+    : null;
   const Settings = settingsSectionInfo ? (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
       <SettingsDetailHeader section={settingsSectionInfo} />
@@ -3986,26 +4104,30 @@ function AppContent() {
       onQueryChange={setSettingsQuery}
       onOpen={(id) => setSettingsSection(id)}
       summaryFor={settingsSummaryFor}
+      profile={cloudProfile}
       hideTitle
     />
   );
 
-  const body =
-    Debt ||
-    Contact ||
-    {
-      home: Home,
-      debts: Debts,
-      stats: (
-        <StatsCenter
-          state={S}
-          t={t}
-          lang={lang}
-          money={money}
-          dataSignature={dataSignature}
-        />
-      ),
-    }[tab];
+  const Additions = (
+    <AdditionsCenter
+      summary={debtOverview}
+      catalog={catalogForUi}
+      installed={selectedExtensionIds}
+      data={extData}
+      busyId={extBusy}
+      error={extError}
+      onToggle={toggleExtension}
+      onRefresh={refreshExtension}
+      onRefreshAll={refreshSelectedExtensions}
+      onConfigChange={updateExtensionConfig}
+      settings={S?.settings}
+      t={t}
+      lang={lang}
+    />
+  );
+
+  const body = Debt || Contact || { additions: Additions, debts: Debts }[tab];
   const p = m?.k === "tx" && m.p;
   return (
     <FontScaleContext.Provider value={fontScale}>
@@ -4034,6 +4156,40 @@ function AppContent() {
         >
           {body}
         </View>
+        <SideDrawer
+          open={summaryOpen}
+          onClose={() => {
+            setSummaryOpen(false);
+            setSummaryView("summary");
+          }}
+          title={t(summaryView === "stats" ? "الإحصائيات" : "الملخص")}
+          dir={dir}
+          t={t}
+          headerRight={
+            <Segmented
+              items={[
+                { key: "summary", label: t("الملخص") },
+                { key: "stats", label: t("الإحصائيات") },
+              ]}
+              value={summaryView}
+              onChange={setSummaryView}
+              compact
+              style={{ width: 190 }}
+            />
+          }
+        >
+          {summaryView === "stats" ? (
+            <StatsCenter
+              state={S}
+              t={t}
+              lang={lang}
+              money={money}
+              dataSignature={dataSignature}
+            />
+          ) : (
+            Home
+          )}
+        </SideDrawer>
         {settingsOpen && (
           <View
             style={{
@@ -4092,6 +4248,7 @@ function AppContent() {
                   : null,
               ]}
             >
+              <BlurBackdrop />
               <Row
                 s={{
                   paddingHorizontal: 14,
@@ -4178,23 +4335,51 @@ function AppContent() {
         >
           <Segmented
             items={[
-              ...(S?.settings?.hideSummaryTab
-                ? []
-                : [{ key: "home", label: t("الملخص") }]),
+              { key: "additions", label: t("الإضافات") },
               { key: "debts", label: t("الديون") },
-              ...(S?.settings?.hideStatsTab
-                ? []
-                : [{ key: "stats", label: t("الإحصائيات") }]),
             ]}
             value={sub ? null : tab}
             onChange={(key) => {
               setTab(key);
               setSub(null);
+              setSummaryOpen(false);
+              setSummaryView("summary");
             }}
             style={{ flex: 1, minWidth: 0 }}
           />
           <T
-            onPress={() => setSettingsOpen(true)}
+            onPress={() => {
+              setSettingsOpen(false);
+              setSummaryOpen(true);
+              setSummaryView("summary");
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t("الملخص والإحصائيات")}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: C.card,
+              borderWidth: 1,
+              borderColor: C.glassBorder || C.bd,
+              shadowColor: C.shadow,
+              shadowOpacity: C.glass ? 0.4 : 0.16,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 5 },
+              elevation: 8,
+            }}
+          >
+            <Text style={{ color: C.pri, fontSize: 20, lineHeight: 24 }}>
+              ▤
+            </Text>
+          </T>
+          <T
+            onPress={() => {
+              setSummaryOpen(false);
+              setSettingsOpen(true);
+            }}
             accessibilityRole="button"
             accessibilityLabel={t("الإعدادات")}
             style={{

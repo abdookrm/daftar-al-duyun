@@ -1,4 +1,6 @@
+import { hasBackupData } from "./backup-import.js";
 import { parseStatsSnapshot } from "./stats-core.js";
+import { assertStateIntegrity } from "./state.js";
 
 export const normalizeTelegramUsername = (value) =>
   String(value || "")
@@ -8,6 +10,40 @@ export const normalizeTelegramUsername = (value) =>
 
 export const telegramUrl = (token, method) =>
   `https://api.telegram.org/bot${String(token || "").trim()}/${method}`;
+
+export const telegramFileUrl = (token, filePath) =>
+  `https://api.telegram.org/file/bot${String(token || "").trim()}/${String(
+    filePath || "",
+  ).replace(/^\/+/, "")}`;
+
+export const BACKUP_PROOF_MARKER = "DAD-BACKUP:";
+
+export const backupCaption = (title, proof) =>
+  proof
+    ? `${String(title || "").trim()}\n${BACKUP_PROOF_MARKER}${JSON.stringify(proof)}`
+    : String(title || "").trim();
+
+export const parseBackupProofFromCaption = (caption) => {
+  const text = String(caption || "");
+  const index = text.indexOf(BACKUP_PROOF_MARKER);
+  if (index < 0) return null;
+  const match = text.slice(index + BACKUP_PROOF_MARKER.length).match(/\{.*\}/);
+  if (!match) return null;
+  try {
+    const proof = JSON.parse(match[0]);
+    return proof && typeof proof === "object" ? proof : null;
+  } catch (error) {
+    return null;
+  }
+};
+
+export const backupTimestamp = (value) => {
+  const numeric = Number(value);
+  if (Number.isFinite(numeric) && numeric > 0)
+    return numeric < 1e12 ? numeric * 1000 : numeric;
+  const parsed = new Date(String(value || "")).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+};
 
 export const backupFileName = (prefix, date = new Date()) => {
   const pad = (value) => String(value).padStart(2, "0");
@@ -39,6 +75,8 @@ export function parseTelegramChat(payload, username) {
         chat.username ||
         String(chat.id),
       username: from.username || chat.username || "",
+      photoFileId:
+        chat.photo?.big_file_id || chat.photo?.small_file_id || "",
     };
   }
   throw new Error(
@@ -73,13 +111,14 @@ export function telegramErrorText(status, payload) {
 }
 
 
-export const redactBackupState = (state) => ({
+export const redactBackupState = (state, proof) => ({
   ...state,
   settings: {
     ...(state?.settings || {}),
     cloud: {
       ...(state?.settings?.cloud || {}),
       telegramToken: "",
+      ...(proof ? { telegramBackupProof: proof } : null),
     },
   },
 });
@@ -115,6 +154,8 @@ export const mergeTelegramFileHistory = (
   ]) {
     const messageId = String(entry?.messageId ?? entry?.message_id ?? "");
     if (!messageId || removed.has(messageId)) continue;
+    const proof =
+      entry.proof && typeof entry.proof === "object" ? entry.proof : null;
     merged.set(messageId, {
       messageId,
       kind: entry.kind === "stats" ? "stats" : "database",
@@ -122,6 +163,7 @@ export const mergeTelegramFileHistory = (
       fileId: String(entry.fileId ?? entry.file_id ?? ""),
       fileName: String(entry.fileName ?? entry.file_name ?? ""),
       date: String(entry.date ?? entry.at ?? ""),
+      ...(proof ? { proof } : null),
     });
   }
   return [...merged.values()].slice(-TELEGRAM_HISTORY_LIMIT);
@@ -138,6 +180,7 @@ export function parseTelegramDocuments(payload, chatId) {
     if (!document?.file_id) continue;
     if (wanted && String(message.chat?.id) !== wanted) continue;
     const fileName = String(document.file_name || "backup.json");
+    const proof = parseBackupProofFromCaption(message.caption);
     documents.push({
       fileId: String(document.file_id),
       fileName,
@@ -145,6 +188,8 @@ export function parseTelegramDocuments(payload, chatId) {
       messageId: message.message_id,
       date: message.date,
       kind: isStatsDocument({ fileName }) ? "stats" : "database",
+      fromBot: Boolean(message.from?.is_bot),
+      ...(proof ? { proof } : null),
     });
   }
   return documents;
@@ -179,6 +224,55 @@ export async function findTelegramBackup({ token, chatId, kind = "database" } = 
   if (!response.ok || !payload.ok)
     throw new Error(telegramErrorText(response.status, payload));
   return parseTelegramBackup(payload, chatId, { kind });
+}
+
+export async function listTelegramBackups({
+  token,
+  chatId,
+  kind = "database",
+} = {}) {
+  if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
+  const response = await fetch(
+    `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
+      JSON.stringify(["message", "channel_post"]),
+    )}`,
+  );
+  const payload = await response.json();
+  if (!response.ok || !payload.ok)
+    throw new Error(telegramErrorText(response.status, payload));
+  return parseTelegramDocuments(payload, chatId)
+    .filter(isJsonDocument)
+    .filter((item) =>
+      kind === "stats" ? isStatsDocument(item) : isDatabaseDocument(item),
+    )
+    .sort((left, right) => Number(left.date || 0) - Number(right.date || 0));
+}
+
+export async function resolveTelegramChatPhoto({
+  token,
+  chatId,
+  photoFileId,
+} = {}) {
+  if (!String(token || "").trim() || !chatId) return "";
+  let fileId = String(photoFileId || "");
+  if (!fileId) {
+    const chatResponse = await fetch(
+      `${telegramUrl(token, "getChat")}?chat_id=${encodeURIComponent(chatId)}`,
+    );
+    const chatPayload = await chatResponse.json();
+    if (!chatResponse.ok || !chatPayload.ok) return "";
+    fileId =
+      chatPayload.result?.photo?.big_file_id ||
+      chatPayload.result?.photo?.small_file_id ||
+      "";
+  }
+  if (!fileId) return "";
+  const fileResponse = await fetch(
+    `${telegramUrl(token, "getFile")}?file_id=${encodeURIComponent(fileId)}`,
+  );
+  const filePayload = await fileResponse.json();
+  if (!fileResponse.ok || !filePayload.ok) return "";
+  return String(filePayload.result?.file_path || "");
 }
 
 export async function deleteTelegramMessage({
@@ -219,7 +313,8 @@ export async function cleanupTelegramFiles({
     throw new Error(telegramErrorText(response.status, payload));
   const documents = parseTelegramDocuments(payload, chatId)
     .filter(isJsonDocument)
-    .filter(isBackupDocument);
+    .filter(isBackupDocument)
+    .filter((item) => item.fromBot);
   const scopedHistory = (Array.isArray(history) ? history : []).filter(
     (entry) => String(entry?.chatId ?? entry?.chat_id ?? "") === String(chatId),
   );
@@ -311,13 +406,7 @@ const downloadTelegramDocument = async ({
     const file = await readTelegramFile(token, target);
     return { ...parse(file), name: file.name, fileId: file.fileId };
   };
-  if (fileId) {
-    try {
-      return await attempt({ fileId, fileName });
-    } catch (error) {
-      if (!chatId) throw error;
-    }
-  }
+  if (fileId) return attempt({ fileId, fileName });
   const found = await findTelegramBackup({ token, chatId, kind });
   return attempt(found);
 };
@@ -343,14 +432,9 @@ export async function downloadTelegramBackup({
           "الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.",
         );
       }
-      if (
-        !state ||
-        typeof state !== "object" ||
-        !["contacts", "debts", "pays", "customers", "tx"].some((key) =>
-          Array.isArray(state[key]),
-        )
-      )
+      if (!hasBackupData(state))
         throw new Error("الملف المرفوع في تيليجرام لا يحتوي بيانات دفتر الديون.");
+      assertStateIntegrity(state);
       return { state };
     },
   });

@@ -3,6 +3,7 @@ import * as Crypto from "expo-crypto";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import {
+  MAX_PBKDF2_ITERATIONS,
   PBKDF2_ITERATIONS,
   equalHashes,
   hashPin,
@@ -34,7 +35,10 @@ const parseStored = (raw) => {
       hash: String(config.hash),
       iterations:
         version >= 2
-          ? Math.max(10000, Number(config.iterations) || PBKDF2_ITERATIONS)
+          ? Math.min(
+              MAX_PBKDF2_ITERATIONS,
+              Math.max(10000, Number(config.iterations) || PBKDF2_ITERATIONS),
+            )
           : 0,
       biometric: Boolean(config.biometric),
       failedAttempts: Math.max(0, Number(config.failedAttempts) || 0),

@@ -10,6 +10,7 @@ Exec=daftar-al-duyun %U
 Icon=io.github.abdookrm.daftar_al_duyun
 Terminal=false
 Categories=Office;Finance;
+MimeType=x-scheme-handler/daftaralduyun;
 Keywords=debt;ledger;finance;invoice;customer;
 Keywords[ar]=ديون;حسابات;عملاء;فواتير;دفتر;
 StartupWMClass=daftar-al-duyun

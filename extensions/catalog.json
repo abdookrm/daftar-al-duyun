@@ -312,11 +312,11 @@
       "version": "1.0.0",
       "name": "US technology stocks",
       "nameAr": "أسهم التكنولوجيا الأمريكية",
-      "description": "Daily quotes for major US technology companies from Yahoo Finance. Unofficial and may be rate-limited.",
-      "descriptionAr": "أسعار يومية لأكبر شركات التكنولوجيا الأمريكية من Yahoo Finance. غير رسمية وقد تتأثر بحدود الطلبات.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "AAPL",
@@ -326,7 +326,8 @@
           "AMZN",
           "META",
           "TSLA"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -336,11 +337,11 @@
       "version": "1.0.0",
       "name": "US banks",
       "nameAr": "البنوك الأمريكية",
-      "description": "Daily quotes for major US banks. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأكبر البنوك الأمريكية عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "JPM",
@@ -349,7 +350,8 @@
           "MS",
           "WFC",
           "C"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -359,11 +361,11 @@
       "version": "1.0.0",
       "name": "US index ETFs",
       "nameAr": "صناديق المؤشرات الأمريكية",
-      "description": "Daily quotes for widely followed US index ETFs. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لصناديق المؤشرات الأمريكية الأكثر متابعة عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "SPY",
@@ -371,7 +373,8 @@
           "VOO",
           "IWM",
           "DIA"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -381,11 +384,11 @@
       "version": "1.0.0",
       "name": "Saudi stocks",
       "nameAr": "الأسهم السعودية",
-      "description": "Daily quotes for leading Saudi Tadawul companies. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأبرز شركات السوق السعودية تداول عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "2222.SR",
@@ -394,7 +397,8 @@
           "7010.SR",
           "1150.SR",
           "1180.SR"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -404,11 +408,11 @@
       "version": "1.0.0",
       "name": "Egyptian stocks",
       "nameAr": "الأسهم المصرية",
-      "description": "Daily quotes for leading Egyptian Exchange companies. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأبرز شركات البورصة المصرية عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "COMI.CA",
@@ -416,7 +420,8 @@
           "TMGH.CA",
           "ETEL.CA",
           "SWDY.CA"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -426,18 +431,19 @@
       "version": "1.0.0",
       "name": "Qatari stocks",
       "nameAr": "الأسهم القطرية",
-      "description": "Daily quotes for leading Qatar Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأبرز شركات بورصة قطر عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "QNBK.QA",
           "IQCD.QA",
           "ORDS.QA",
           "CBQK.QA"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -447,11 +453,11 @@
       "version": "1.0.0",
       "name": "Indian stocks",
       "nameAr": "الأسهم الهندية",
-      "description": "Daily quotes for leading Indian companies. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأبرز الشركات الهندية عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "RELIANCE.NS",
@@ -459,7 +465,8 @@
           "HDFCBANK.NS",
           "ICICIBANK.NS",
           "ASIANPAINT.NS"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -469,11 +476,11 @@
       "version": "1.0.0",
       "name": "Precious and industrial metals",
       "nameAr": "المعادن النفيسة والصناعية",
-      "description": "Futures quotes for gold, silver, copper, platinum, and palladium. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار العقود الآجلة للذهب والفضة والنحاس والبلاتين والبلاديوم عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "GC=F",
@@ -481,7 +488,8 @@
           "HG=F",
           "PL=F",
           "PA=F"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -491,11 +499,11 @@
       "version": "1.0.0",
       "name": "Energy commodities",
       "nameAr": "سلع الطاقة",
-      "description": "Futures quotes for crude oil, Brent, natural gas, gasoline, and heating oil. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار العقود الآجلة للنفط الخام وبرنت والغاز الطبيعي والبنزين وزيت التدفئة عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "CL=F",
@@ -503,7 +511,8 @@
           "NG=F",
           "RB=F",
           "HO=F"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -513,11 +522,11 @@
       "version": "1.0.0",
       "name": "Global market indices",
       "nameAr": "مؤشرات الأسواق العالمية",
-      "description": "Daily levels for major global indices. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "مستويات يومية لأهم المؤشرات العالمية عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "^GSPC",
@@ -527,7 +536,8 @@
           "^GDAXI",
           "^N225",
           "^HSI"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -537,16 +547,17 @@
       "version": "1.0.0",
       "name": "Arab market indices",
       "nameAr": "مؤشرات الأسواق العربية",
-      "description": "Daily levels for leading Arab market indices. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "مستويات يومية لأهم مؤشرات الأسواق العربية عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "^TASI.SR",
           "^EGX30.CA"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -556,11 +567,11 @@
       "version": "1.0.0",
       "name": "Agricultural commodities",
       "nameAr": "السلع الزراعية",
-      "description": "Futures quotes for corn, wheat, soybeans, coffee, sugar, and cotton. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار العقود الآجلة للذرة والقمح وفول الصويا والقهوة والسكر والقطن عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "ZC=F",
@@ -569,7 +580,8 @@
           "KC=F",
           "SB=F",
           "CT=F"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -579,11 +591,11 @@
       "version": "1.0.0",
       "name": "Chinese stocks",
       "nameAr": "الأسهم الصينية",
-      "description": "Daily quotes for major Chinese companies listed in the US. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأبرز الشركات الصينية المدرجة في الولايات المتحدة عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "BABA",
@@ -591,7 +603,8 @@
           "JD",
           "NIO",
           "TSM"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -601,11 +614,11 @@
       "version": "1.0.0",
       "name": "Turkish stocks",
       "nameAr": "الأسهم التركية",
-      "description": "Daily quotes for leading Borsa Istanbul companies. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأبرز شركات بورصة إسطنبول عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "THYAO.IS",
@@ -613,7 +626,8 @@
           "KCHOL.IS",
           "BIMAS.IS",
           "EREGL.IS"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -623,11 +637,11 @@
       "version": "1.0.0",
       "name": "UK stocks",
       "nameAr": "الأسهم البريطانية",
-      "description": "Daily quotes for leading London Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأبرز شركات بورصة لندن عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "HSBA.L",
@@ -635,7 +649,8 @@
           "SHEL.L",
           "AZN.L",
           "ULVR.L"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -645,11 +660,11 @@
       "version": "1.0.0",
       "name": "Japanese stocks",
       "nameAr": "الأسهم اليابانية",
-      "description": "Daily quotes for leading Tokyo Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأبرز شركات بورصة طوكيو عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "7203.T",
@@ -657,7 +672,8 @@
           "9984.T",
           "8306.T",
           "6861.T"
-        ]
+        ],
+        "source": "tradingview"
       }
     },
     {
@@ -667,11 +683,11 @@
       "version": "1.0.0",
       "name": "German stocks",
       "nameAr": "الأسهم الألمانية",
-      "description": "Daily quotes for leading Frankfurt Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
-      "descriptionAr": "أسعار يومية لأبرز شركات بورصة فرانكفورت عبر واجهة Yahoo Finance غير الرسمية.",
-      "provider": "Yahoo Finance",
+      "description": "Daily quotes from TradingView, with Yahoo Finance as a fallback. Unofficial and may be rate-limited.",
+      "descriptionAr": "أسعار يومية من TradingView مع Yahoo Finance كبديل احتياطي. غير رسمية وقد تتأثر بحدود الطلبات.",
+      "provider": "TradingView",
       "license": "Public endpoint / unofficial",
-      "homepage": "https://finance.yahoo.com",
+      "homepage": "https://www.tradingview.com",
       "config": {
         "symbols": [
           "SAP.DE",
@@ -679,7 +695,8 @@
           "ALV.DE",
           "DTE.DE",
           "BAS.DE"
-        ]
+        ],
+        "source": "tradingview"
       }
     }
   ]

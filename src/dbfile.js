@@ -132,11 +132,11 @@ export async function exportDb(input, dialogTitle = 'تصدير قاعدة بي�
         if (debt.debtor) pivot.to += balance; else pivot.by += balance;
         await db.runAsync(
           "INSERT INTO debts(uuid,contact_uuid,description,currency,amount_owed,date_incurred,date_due,date_closed,debtor,settled) VALUES(?,?,?,?,?,?,?,?,?,?)",
-          [uuid, contactUuids[debt.c], debt.desc || null, currency, String(debt.ao || 0), ms(debt.di) || String(Date.now()), ms(debt.due), ms(debt.closed), debt.debtor ? '1' : '0', debt.settled ? '1' : '0']
+          [uuid, contactUuids[debt.c], debt.desc || null, currency, String(debt.ao || 0), ms(debt.di), ms(debt.due), ms(debt.closed), debt.debtor ? '1' : '0', debt.settled ? '1' : '0']
         );
       }
       for (const payment of state.pays) {
-        if (debtUuids[payment.d]) await db.runAsync('INSERT INTO payments VALUES(?,?,?,?,?,?)', [id(), debtUuids[payment.d], ms(payment.at || payment.dt) || String(Date.now()), String(payment.a), payment.n || payment.r || '', String(payment.ty ?? (payment.a > 0 ? 3 : 0))]);
+        if (debtUuids[payment.d]) await db.runAsync('INSERT INTO payments VALUES(?,?,?,?,?,?)', [id(), debtUuids[payment.d], ms(payment.at || payment.dt), String(payment.a), payment.n || payment.r || '', String(payment.ty ?? (payment.a > 0 ? 3 : 0))]);
       }
       for (const contact of state.contacts) {
         const pivot = pivots[contact.id];

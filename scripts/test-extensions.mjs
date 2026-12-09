@@ -7,10 +7,19 @@ import {
   parseCryptoPrices,
   parseCurrencyRates,
   parseStockQuote,
+  parseTradingViewQuotes,
+  tradingViewSymbol,
   setInstalled,
   installedIds,
 } from "../src/extensions-core.js";
 import {
+  buildEffectiveExtensions,
+  effectiveConfig,
+  setExtensionConfig,
+} from "../src/extensions-unified.js";
+import { parseP2PArmyPage } from "../src/extensions.js";
+import {
+  backupTimestamp,
   parseTelegramChat,
   parseTelegramMe,
   parseTelegramBackup,
@@ -21,6 +30,14 @@ import {
   redactBackupState,
   telegramErrorText,
 } from "../src/cloud-core.js";
+
+assert.equal(backupTimestamp(1765000000), 1765000000000);
+assert.equal(backupTimestamp(1765000000000), 1765000000000);
+assert.equal(
+  backupTimestamp("2026-12-07T12:00:00.000Z"),
+  Date.parse("2026-12-07T12:00:00.000Z"),
+);
+assert.equal(backupTimestamp(""), 0);
 
 const currency = parseCurrencyRates(
   { rates: { SDG: 600.5, EUR: 0.92 } },
@@ -87,6 +104,14 @@ const p2pAgent = parseBinanceP2P(
 assert.equal(p2pAgent.length, 3);
 assert.equal(p2pAgent[0].value, 11950);
 assert.equal(p2pAgent[2].value, 12333.5);
+
+assert.deepEqual(
+  parseP2PArmyPage(
+    "<table><tr><td>Binance P2P</td><td>12,478.68 / 12,268.27</td></tr></table>",
+  ),
+  { buy: 12478.68, sell: 12268.27 },
+);
+assert.equal(parseP2PArmyPage("<p>No quotes</p>"), null);
 
 const history = mergeTelegramFileHistory(
   [
@@ -183,9 +208,11 @@ globalThis.fetch = async (url, options = {}) => {
       json: async () => ({
         ok: true,
         result: {
-          file_path: String(url).includes("stats-file")
-            ? "documents/stats.json"
-            : "documents/backup.json",
+          file_path: String(url).includes("tx-only-file")
+            ? "documents/tx-only.json"
+            : String(url).includes("stats-file")
+              ? "documents/stats.json"
+              : "documents/backup.json",
         },
       }),
     };
@@ -193,7 +220,13 @@ globalThis.fetch = async (url, options = {}) => {
     return {
       ok: true,
       text: async () =>
-        JSON.stringify(String(url).includes("stats") ? statsState : backupState),
+        JSON.stringify(
+          String(url).includes("tx-only")
+            ? { tx: [{ a: 10, c: 1 }] }
+            : String(url).includes("stats")
+              ? statsState
+              : backupState,
+        ),
     };
   if (String(url).includes("/getUpdates"))
     return {
@@ -205,6 +238,7 @@ globalThis.fetch = async (url, options = {}) => {
             message: {
               message_id: 17,
               chat: { id: 77 },
+              from: { is_bot: true },
               document: {
                 file_id: "old-stats",
                 file_name: "daftar-al-duyun-stats-2026-12-04.json",
@@ -215,6 +249,7 @@ globalThis.fetch = async (url, options = {}) => {
             message: {
               message_id: 18,
               chat: { id: 77 },
+              from: { is_bot: true },
               document: {
                 file_id: "old-db",
                 file_name: "daftar-al-duyun-db-2026-12-05.json",
@@ -225,6 +260,7 @@ globalThis.fetch = async (url, options = {}) => {
             message: {
               message_id: 19,
               chat: { id: 77 },
+              from: { is_bot: true },
               document: {
                 file_id: "new-db",
                 file_name: "daftar-al-duyun-db-2026-12-06.json",
@@ -235,6 +271,7 @@ globalThis.fetch = async (url, options = {}) => {
             message: {
               message_id: 21,
               chat: { id: 77 },
+              from: { is_bot: true },
               document: {
                 file_id: "stats-file",
                 file_name: "daftar-al-duyun-stats-2026-12-07.json",
@@ -256,6 +293,16 @@ try {
   assert.equal(stored.name, "backup.json");
   assert.deepEqual(stored.state, backupState);
   assert.ok(requested.some((url) => url.includes("file_id=stored-file")));
+
+  await assert.rejects(
+    () =>
+      downloadTelegramBackup({
+        token: "123:token",
+        chatId: "77",
+        fileId: "tx-only-file",
+      }),
+    /لا يحتوي بيانات/,
+  );
 
   const discovered = await downloadTelegramBackup({
     token: "123:token",
@@ -319,6 +366,45 @@ const stock = parseStockQuote(
 assert.equal(stock.name, "Apple Inc.");
 assert.equal(stock.value, 200);
 
+assert.equal(tradingViewSymbol("AAPL"), "NASDAQ:AAPL");
+assert.equal(tradingViewSymbol("2222.SR"), "TADAWUL:2222");
+assert.equal(tradingViewSymbol("^GSPC"), "SP:SPX");
+assert.equal(tradingViewSymbol("NASDAQ:AAPL"), "NASDAQ:AAPL");
+for (const extension of DEFAULT_CATALOG.filter(
+  (item) => item.type === "stocks",
+)) {
+  for (const symbol of extension.config.symbols)
+    assert.match(tradingViewSymbol(symbol), /^[A-Z0-9]+:/, symbol);
+}
+
+const tradingView = parseTradingViewQuotes(
+  {
+    data: [
+      {
+        s: "NASDAQ:AAPL",
+        d: ["AAPL", 354.05, 1.31, "USD", "Apple Inc."],
+      },
+      {
+        s: "TADAWUL:2222",
+        d: ["2222", 26.72, -0.22, "SAR", "Saudi Arabian Oil Co."],
+      },
+      {
+        s: "SP:SPX",
+        d: ["SPX", 7257.08, 0.47, null, "S&P 500"],
+      },
+    ],
+  },
+  { config: { symbols: ["AAPL", "2222.SR", "^GSPC", "MSFT"] } },
+);
+assert.equal(tradingView.length, 3);
+assert.equal(tradingView[0].label, "AAPL");
+assert.equal(tradingView[0].name, "Apple Inc.");
+assert.equal(tradingView[0].value, 354.05);
+assert.equal(tradingView[1].label, "2222.SR");
+assert.equal(tradingView[1].unit, "SAR");
+assert.equal(tradingView[2].label, "S&P 500");
+assert.equal(tradingView[2].unit, "");
+
 const catalog = normalizeCatalog({
   extensions: [
     ...DEFAULT_CATALOG,
@@ -338,6 +424,23 @@ assert.deepEqual(installedIds(settings), ["currency-rates"]);
 assert.deepEqual(
   installedIds(setInstalled(settings, "currency-rates", false)),
   [],
+);
+const configured = setExtensionConfig(settings, "currency-rates", {
+  base: "EUR",
+});
+const configuredRates = buildEffectiveExtensions(
+  DEFAULT_CATALOG,
+  configured,
+).find((item) => item.id === "currency-rates");
+assert.equal(configuredRates.config.base, "EUR");
+assert.ok(configuredRates.config.symbols.includes("USD"));
+assert.ok(!configuredRates.config.symbols.includes("EUR"));
+assert.equal(
+  effectiveConfig(
+    { id: "currency-rates", config: { base: "USD" } },
+    configured,
+  ).base,
+  "EUR",
 );
 
 const chat = parseTelegramChat(

@@ -1,4 +1,5 @@
 import {
+  backupCaption,
   backupFileName,
   parseTelegramChat,
   parseTelegramMe,
@@ -8,6 +9,7 @@ import {
 } from "./cloud-core.js";
 import { buildStatsSnapshot } from "./stats-core.js";
 import { sanitizeStateForStorage } from "./secret-sanitize.js";
+import { assertStateIntegrity } from "./state.js";
 
 const jsonBlob = (state) =>
   new Blob([JSON.stringify(state)], { type: "application/json" });
@@ -16,6 +18,7 @@ export async function shareBackupFile(
   state,
   { dialogTitle = "نسخة احتياطية", tag = "cloud" } = {},
 ) {
+  assertStateIntegrity(state);
   const name = backupFileName("daftar-al-duyun-db");
   const blob = jsonBlob(sanitizeStateForStorage(redactBackupState(state)));
   const file =
@@ -58,15 +61,21 @@ export async function discoverTelegramChat(token, username) {
 
 export async function uploadTelegramBackup(
   state,
-  { token, chatId, dialogTitle = "نسخة احتياطية دفتر الديون" } = {},
+  {
+    token,
+    chatId,
+    dialogTitle = "نسخة احتياطية دفتر الديون",
+    proof = null,
+  } = {},
 ) {
   if (!token || !chatId) throw new Error("أدخل توكن البوت ومعرف المحادثة");
+  assertStateIntegrity(state);
   const form = new FormData();
   form.append("chat_id", String(chatId));
-  form.append("caption", dialogTitle);
+  form.append("caption", backupCaption(dialogTitle, proof));
   form.append(
     "document",
-    jsonBlob(sanitizeStateForStorage(redactBackupState(state))),
+    jsonBlob(sanitizeStateForStorage(redactBackupState(state, proof))),
     backupFileName("daftar-al-duyun-db"),
   );
   const response = await fetch(telegramUrl(token, "sendDocument"), {
@@ -105,11 +114,11 @@ export async function uploadTelegramStats(
 }
 
 export {
-  downloadTelegramBackup,
-  downloadTelegramStats,
-} from "./cloud-core.js";
-
-export {
   cleanupTelegramFiles,
   deleteTelegramMessage,
+  downloadTelegramBackup,
+  downloadTelegramStats,
+  listTelegramBackups,
+  resolveTelegramChatPhoto,
+  telegramFileUrl,
 } from "./cloud-core.js";

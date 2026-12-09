@@ -2,6 +2,7 @@ import React, { useContext, useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { Btn, Card, H, In, M, Row } from "./components";
 import { C, DirContext, Text } from "./theme";
+import { CloudProfile } from "./CloudProfile";
 import {
   SETTINGS_GROUPS,
   itemLabel,
@@ -19,6 +20,7 @@ export const SettingsOverview = ({
   onQueryChange,
   onOpen,
   summaryFor,
+  profile,
   hideTitle = false,
 }) => {
   const dir = useContext(DirContext);
@@ -38,6 +40,16 @@ export const SettingsOverview = ({
         )}
         s={{ marginBottom: 12 }}
       />
+      {!!profile?.name && (
+        <Card s={{ marginBottom: 12 }}>
+          <CloudProfile
+            name={profile.name}
+            subtitle={profile.subtitle}
+            avatarUri={profile.avatarUri}
+            size={48}
+          />
+        </Card>
+      )}
       <In
         value={query}
         onChangeText={onQueryChange}

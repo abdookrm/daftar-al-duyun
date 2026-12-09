@@ -581,3 +581,24 @@ export const inspectState = (input) => {
 
   return issues;
 };
+
+const FATAL_INTEGRITY_TYPES = new Set([
+  "duplicateIds",
+  "orphanPayments",
+  "missingContacts",
+]);
+
+export const fatalIntegrityIssues = (input) =>
+  inspectState(input).filter((issue) => FATAL_INTEGRITY_TYPES.has(issue.type));
+
+export const assertStateIntegrity = (input) => {
+  const issues = fatalIntegrityIssues(input);
+  if (!issues.length) return input;
+  if (issues.some((issue) => issue.type === "duplicateIds"))
+    throw new Error(
+      "النسخة تحتوي معرفات مكررة، ولم يتم استخدامها لحماية البيانات.",
+    );
+  throw new Error(
+    "النسخة تحتوي مراجع مفقودة بين الزبائن والديون والدفعات، ولم يتم استخدامها لحماية البيانات.",
+  );
+};

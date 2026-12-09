@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Linking, View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Linking, TouchableOpacity as T, View } from "react-native";
 import Constants from "expo-constants";
 import { showAlert } from "./dialogs";
 import { Btn, Card, In, M, Row } from "./components";
 import { C, G, Text } from "./theme";
+import { CloudProfile } from "./CloudProfile";
 import {
   shareBackupFile,
   uploadTelegramBackup,
@@ -14,10 +15,14 @@ import {
   downloadTelegramStats,
   cleanupTelegramFiles,
   deleteTelegramMessage,
+  listTelegramBackups,
+  resolveTelegramChatPhoto,
+  telegramFileUrl,
 } from "../cloud";
 import { translateError } from "../i18n";
 import { formatAmount } from "../format";
-import { mergeTelegramFileHistory } from "../cloud-core";
+import { backupTimestamp, mergeTelegramFileHistory } from "../cloud-core";
+import { backupProofFromLock, verifyBackupPassword } from "../backup-auth.js";
 
 const appVersion = () => String(Constants.expoConfig?.version || "");
 
@@ -42,6 +47,7 @@ const statsSummary = (stats, t) =>
 export const CloudCard = ({
   state,
   settings,
+  lockConfig,
   onSave,
   onRestore,
   onSyncNow,
@@ -62,6 +68,12 @@ export const CloudCard = ({
     chatTitleRef.current = next;
     setChatTitle(next);
   };
+  const [chatPhotoPath, setChatPhotoPath] = useState(
+    String(cloud.telegramChatPhotoPath || ""),
+  );
+  const [remoteBackups, setRemoteBackups] = useState([]);
+  const [selectedBackupId, setSelectedBackupId] = useState("");
+  const [syncPassword, setSyncPassword] = useState("");
   const [dbFileId, setDbFileId] = useState(
     String(cloud.telegramLastDbFileId || cloud.telegramLastFileId || ""),
   );
@@ -127,6 +139,9 @@ export const CloudCard = ({
     updateChatTitle(String(cloud.telegramChatTitle || ""));
   }, [cloud.telegramChatId, cloud.telegramChatTitle]);
   useEffect(() => {
+    setChatPhotoPath(String(cloud.telegramChatPhotoPath || ""));
+  }, [cloud.telegramChatPhotoPath]);
+  useEffect(() => {
     setDbFileId(
       String(cloud.telegramLastDbFileId || cloud.telegramLastFileId || ""),
     );
@@ -174,12 +189,41 @@ export const CloudCard = ({
   const busyRef = useRef(false);
   const cleanupRef = useRef(false);
   const [status, setStatus] = useState("");
+  const databaseBackups = useMemo(() => {
+    const byId = new Map();
+    for (const entry of [
+      ...(Array.isArray(fileHistory) ? fileHistory : []),
+      ...(Array.isArray(remoteBackups) ? remoteBackups : []),
+    ]) {
+      if (!entry || entry.kind !== "database") continue;
+      const messageId = String(entry.messageId || "");
+      if (!messageId) continue;
+      const previous = byId.get(messageId) || {};
+      byId.set(messageId, {
+        ...previous,
+        ...entry,
+        proof: entry.proof || previous.proof || null,
+      });
+    }
+    return [...byId.values()].sort(
+      (left, right) => backupTimestamp(left.date) - backupTimestamp(right.date),
+    );
+  }, [fileHistory, remoteBackups]);
+  const selectedBackup =
+    databaseBackups.find(
+      (entry) => String(entry.messageId) === String(selectedBackupId),
+    ) || databaseBackups[databaseBackups.length - 1];
+  const profileName =
+    chatTitle || (telegram ? `@${telegram}` : "") || t("حساب تيليجرام");
+  const profileAvatar =
+    chatPhotoPath && token ? telegramFileUrl(token, chatPhotoPath) : "";
   const values = () => ({
     whatsapp: whatsapp.trim(),
     telegram: telegram.trim().replace(/^@+/, ""),
     telegramToken: token.trim(),
     telegramChatId: chatId.trim(),
     telegramChatTitle: chatTitleRef.current.trim(),
+    telegramChatPhotoPath: chatPhotoPath,
     telegramLastFileId: dbFileId,
     telegramLastFileName: dbFileName,
     telegramLastUploadedAt: dbUploadedAt,
@@ -252,8 +296,14 @@ export const CloudCard = ({
         const bot = await validateTelegramToken(token);
         setBotName(bot.username ? `@${bot.username}` : bot.name);
         const chat = await discoverTelegramChat(token, telegram);
+        const photoPath = await resolveTelegramChatPhoto({
+          token,
+          chatId: chat.chatId,
+          photoFileId: chat.photoFileId,
+        }).catch(() => "");
         setChatId(chat.chatId);
         updateChatTitle(chat.title);
+        setChatPhotoPath(photoPath);
         setDbFileId("");
         setDbFileName("");
         setDbUploadedAt("");
@@ -263,12 +313,16 @@ export const CloudCard = ({
         setDbMessageId("");
         setStatsMessageId("");
         setFileHistory([]);
+        setRemoteBackups([]);
+        setSelectedBackupId("");
+        setSyncPassword("");
         setStats(null);
         setLastAutoSyncAt("");
         onSave({
           ...values(),
           telegramChatId: chat.chatId,
           telegramChatTitle: chat.title,
+          telegramChatPhotoPath: photoPath,
           telegramLastFileId: "",
           telegramLastFileName: "",
           telegramLastUploadedAt: "",
@@ -284,13 +338,46 @@ export const CloudCard = ({
           telegramFileHistory: [],
           telegramStats: null,
         });
+        const found = await listTelegramBackups({
+          token,
+          chatId: chat.chatId,
+          kind: "database",
+        }).catch(() => []);
+        setRemoteBackups(found);
+        if (found.length)
+          setSelectedBackupId(String(found[found.length - 1].messageId));
         setStatus(t("تم ربط محادثة تيليجرام: {title}", { title: chat.title }));
+      } else if (kind === "discover") {
+        const id = await ensureChat();
+        const found = await listTelegramBackups({
+          token,
+          chatId: id,
+          kind: "database",
+        });
+        setRemoteBackups(found);
+        if (found.length)
+          setSelectedBackupId(String(found[found.length - 1].messageId));
+        setStatus(
+          found.length
+            ? t("تم اكتشاف {n} نسخة احتياطية.", { n: found.length })
+            : t("لم يتم العثور على نسخ احتياطية في المحادثة."),
+        );
       } else if (kind === "upload-db") {
+        if (!lockConfig)
+          throw new Error(
+            t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل إنشاء نسخة سحابية."),
+          );
+        const proof = backupProofFromLock(lockConfig);
+        if (!proof)
+          throw new Error(
+            t("حدّث رمز PIN بفتح التطبيق مرة أخرى ثم أعد المحاولة."),
+          );
         const id = await ensureChat();
         const result = await uploadTelegramBackup(state, {
           token,
           chatId: id,
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
+          proof,
         });
         const document = result?.document || {};
         const uploadedAt = new Date().toISOString();
@@ -308,10 +395,25 @@ export const CloudCard = ({
               fileId,
               fileName,
               date: uploadedAt,
+              proof,
             },
           ],
           deleteOld && previous && previous !== messageId ? [previous] : [],
         );
+        setRemoteBackups((current) =>
+          mergeTelegramFileHistory(current, [
+            {
+              messageId,
+              kind: "database",
+              chatId: id,
+              fileId,
+              fileName,
+              date: uploadedAt,
+              proof,
+            },
+          ]),
+        );
+        setSelectedBackupId(messageId);
         setDbFileId(fileId);
         setDbFileName(fileName);
         setDbUploadedAt(uploadedAt);
@@ -328,6 +430,7 @@ export const CloudCard = ({
           telegramLastDbUploadedAt: uploadedAt,
           telegramLastDbMessageId: messageId,
           telegramFileHistory: nextHistory,
+          telegramBackupProof: proof,
         });
         if (deleteOld && previous && previous !== messageId)
           deleteTelegramMessage({
@@ -337,6 +440,10 @@ export const CloudCard = ({
           }).catch(() => {});
         setStatus(t("تم رفع قاعدة البيانات إلى محادثة تيليجرام."));
       } else if (kind === "upload-stats") {
+        if (!lockConfig)
+          throw new Error(
+            t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل إنشاء نسخة سحابية."),
+          );
         const id = await ensureChat();
         const result = await uploadTelegramStats(state, {
           token,
@@ -390,17 +497,62 @@ export const CloudCard = ({
         setStatus(t("تم رفع الإحصائيات إلى محادثة تيليجرام."));
       } else if (kind === "restore-db") {
         if (!onRestore) throw new Error("استعادة النسخ غير متاحة الآن.");
+        if (!lockConfig)
+          throw new Error(
+            t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة."),
+          );
+        if (!selectedBackup)
+          throw new Error(t("اختر نسخة احتياطية من القائمة أولًا."));
+        if (!selectedBackup.fileId)
+          throw new Error(
+            t("هذه النسخة لا تحتوي معرف ملف. أعد اكتشاف النسخ ثم حاول."),
+          );
+        const backupProof =
+          selectedBackup.proof || backupProofFromLock(lockConfig);
+        if (!backupProof)
+          throw new Error(
+            t("حدّث رمز PIN بفتح التطبيق مرة أخرى ثم أعد المحاولة."),
+          );
+        if (!/^\d{4,8}$/.test(syncPassword))
+          throw new Error(t("أدخل كلمة سر قفل التطبيق للنسخة السحابية."));
+        const passwordOk = await verifyBackupPassword(
+          syncPassword,
+          backupProof,
+        );
+        if (!passwordOk) {
+          setSyncPassword("");
+          throw new Error(t("كلمة السر غير صحيحة. لم تتم المزامنة."));
+        }
         const id = await ensureChat();
         const result = await downloadTelegramBackup({
           token,
           chatId: id,
-          fileId: dbFileId,
-          fileName: dbFileName,
+          fileId: selectedBackup.fileId,
+          fileName: selectedBackup.fileName,
         });
+        const storedProof =
+          result?.state?.settings?.cloud?.telegramBackupProof || null;
+        if (
+          selectedBackup.proof &&
+          (!storedProof ||
+            String(storedProof.hash || "") !==
+              String(selectedBackup.proof.hash))
+        ) {
+          setSyncPassword("");
+          throw new Error(
+            t("النسخة المحددة لا تحتوي قفلًا مطابقًا. اختر نسخة أخرى."),
+          );
+        }
         const restored = await onRestore(result);
-        if (restored)
+        if (restored) {
+          setSyncPassword("");
           setStatus(t("تم استعادة قاعدة البيانات من تيليجرام."));
+        }
       } else if (kind === "restore-stats") {
+        if (!lockConfig)
+          throw new Error(
+            t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة."),
+          );
         const id = await ensureChat();
         const result = await downloadTelegramStats({
           token,
@@ -421,6 +573,10 @@ export const CloudCard = ({
         setStatus(t("تم استعادة الإحصائيات من تيليجرام."));
       } else if (kind === "sync-now") {
         if (!onSyncNow) throw new Error("المزامنة التلقائية غير متاحة الآن.");
+        if (!lockConfig)
+          throw new Error(
+            t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل المزامنة السحابية."),
+          );
         const result = await onSyncNow();
         if (result?.db) {
           setDbFileId(String(result.db.fileId || ""));
@@ -445,6 +601,10 @@ export const CloudCard = ({
           }),
         );
       } else if (kind === "cleanup") {
+        if (!lockConfig)
+          throw new Error(
+            t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة."),
+          );
         if (!chatId.trim()) throw new Error("اربط محادثة تيليجرام أولًا");
         showAlert(
           t("حذف الملفات القديمة"),
@@ -533,8 +693,16 @@ export const CloudCard = ({
           ],
         );
       } else if (kind === "unlink") {
+        if (!lockConfig)
+          throw new Error(
+            t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة."),
+          );
         setChatId("");
         updateChatTitle("");
+        setChatPhotoPath("");
+        setRemoteBackups([]);
+        setSelectedBackupId("");
+        setSyncPassword("");
         setDbFileId("");
         setDbFileName("");
         setDbUploadedAt("");
@@ -550,6 +718,8 @@ export const CloudCard = ({
           ...values(),
           telegramChatId: "",
           telegramChatTitle: "",
+          telegramChatPhotoPath: "",
+          telegramBackupProof: null,
           telegramLastFileId: "",
           telegramLastFileName: "",
           telegramLastUploadedAt: "",
@@ -576,6 +746,20 @@ export const CloudCard = ({
       }
     }
   };
+  useEffect(() => {
+    if (chatPhotoPath || !token.trim() || !chatId.trim()) return undefined;
+    let alive = true;
+    resolveTelegramChatPhoto({ token, chatId })
+      .then((path) => {
+        if (!alive || !path) return;
+        setChatPhotoPath(path);
+        onSave({ ...values(), telegramChatPhotoPath: path });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [chatId, token, chatPhotoPath]);
   return (
     <>
       <Card>
@@ -588,6 +772,33 @@ export const CloudCard = ({
         )}
         s={{ marginVertical: 6 }}
       />
+
+      {!!chatId && (
+        <View
+          style={{
+            marginVertical: 8,
+            padding: 10,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: C.bd,
+            backgroundColor: C.bg,
+          }}
+        >
+          <CloudProfile
+            name={profileName}
+            subtitle={t("تيليجرام · متصل")}
+            avatarUri={profileAvatar}
+          />
+        </View>
+      )}
+      {!lockConfig && (
+        <M
+          t={t(
+            "قفل التطبيق مطلوب للنسخ والمزامنة السحابية. فعّله من الأمان والقفل أولًا.",
+          )}
+          s={{ color: C.danger, fontWeight: "700", fontSize: 11 }}
+        />
+      )}
 
       <M t={t("رقم واتساب الخاص (اختياري)")} s={{ marginTop: 6 }} />
       <In
@@ -729,6 +940,116 @@ export const CloudCard = ({
           backgroundColor: C.bg,
         }}
       >
+        <Row s={{ gap: 8, alignItems: "center" }}>
+          <Text style={{ flex: 1, fontWeight: "700", color: C.tx }}>
+            {t("النسخ السحابية المكتشفة")}
+          </Text>
+          <Btn
+            t={busy === "discover" ? t("جارٍ…") : t("اكتشاف النسخ")}
+            c={C.mut}
+            on={() => run("discover")}
+            disabled={!!busy || !token.trim() || !chatId.trim()}
+            s={{ minWidth: 0, paddingHorizontal: 10 }}
+          />
+        </Row>
+        <M
+          t={t(
+            "اختر النسخة التي تريد مزامنتها. ستظهر كلمة السر المطلوبة قبل الاستعادة.",
+          )}
+          s={{ marginVertical: 6, fontSize: 11 }}
+        />
+        {databaseBackups.length ? (
+          databaseBackups.map((entry) => {
+            const active =
+              String(selectedBackup?.messageId || "") ===
+              String(entry.messageId);
+            return (
+              <T
+                key={entry.messageId}
+                onPress={() => setSelectedBackupId(String(entry.messageId))}
+                disabled={!!busy}
+                style={{
+                  marginTop: 6,
+                  padding: 8,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: active ? C.pri : C.bd,
+                  backgroundColor: active ? C.soft : C.card,
+                }}
+              >
+                <Row s={{ gap: 8, alignItems: "center" }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+                    >
+                      {entry.fileName || t("نسخة احتياطية")}
+                    </Text>
+                    <M
+                      t={
+                        backupTimestamp(entry.date)
+                          ? new Date(backupTimestamp(entry.date)).toLocaleString(
+                              lang === "en" ? "en" : "ar",
+                            )
+                          : t("بدون تاريخ")
+                      }
+                      s={{ fontSize: 10, marginTop: 2 }}
+                    />
+                  </View>
+                  <Text style={{ color: active ? C.pri : C.mut }}>
+                    {active ? "✓" : "○"}
+                  </Text>
+                </Row>
+              </T>
+            );
+          })
+        ) : (
+          <M
+            t={t("لم يتم اكتشاف نسخ بعد. اضغط «اكتشاف النسخ».")}
+            s={{ fontSize: 11, color: C.mut }}
+          />
+        )}
+        {!!selectedBackup && (
+          <>
+            <M
+              t={t("كلمة سر قفل التطبيق لهذه النسخة")}
+              s={{ marginTop: 8, fontSize: 11, fontWeight: "700" }}
+            />
+            <In
+              value={syncPassword}
+              onChangeText={(value) =>
+                setSyncPassword(
+                  String(value || "")
+                    .replace(/\D/g, "")
+                    .slice(0, 8),
+                )
+              }
+              placeholder={t("كلمة سر قفل التطبيق")}
+              secureTextEntry
+              keyboardType="number-pad"
+              editable={!busy}
+            />
+            {!selectedBackup.proof && (
+              <M
+                t={t(
+                  "هذه النسخة قديمة ولا تحتوي قفلًا مضمّنًا. ستُتحقق كلمة السر مقابل قفل التطبيق الحالي.",
+                )}
+                s={{ marginTop: 4, fontSize: 10, color: C.danger }}
+              />
+            )}
+          </>
+        )}
+      </View>
+      <View
+        style={{
+          marginTop: 10,
+          padding: 10,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: C.bd,
+          backgroundColor: C.bg,
+        }}
+      >
         <Text style={{ fontWeight: "700", color: C.tx }}>
           {t("المزامنة التلقائية")}
         </Text>
@@ -748,6 +1069,15 @@ export const CloudCard = ({
             c={autoSync ? G : C.mut}
             on={() => {
               const next = !autoSync;
+              if (next && !lockConfig) {
+                showAlert(
+                  t("قفل التطبيق مطلوب"),
+                  t(
+                    "فعّل قفل التطبيق أولًا من الأمان والقفل قبل المزامنة السحابية.",
+                  ),
+                );
+                return;
+              }
               setAutoSync(next);
               onSave({ ...values(), telegramAutoSync: next });
             }}
@@ -775,14 +1105,14 @@ export const CloudCard = ({
             t={busy === "sync-now" ? t("جارٍ…") : t("مزامنة تيليجرام الآن")}
             c={C.pri}
             on={() => run("sync-now")}
-            disabled={!!busy}
+            disabled={!!busy || !lockConfig}
             s={{ flex: 1 }}
           />
           <Btn
             t={busy === "cleanup" ? t("جارٍ…") : t("حذف الملفات القديمة")}
             c={C.mut}
             on={() => run("cleanup")}
-            disabled={!!busy}
+            disabled={!!busy || !lockConfig}
             s={{ flex: 1 }}
           />
         </Row>
@@ -816,30 +1146,34 @@ export const CloudCard = ({
           t={busy === "upload-db" ? t("جارٍ…") : t("نسخ قاعدة البيانات")}
           c={G}
           on={() => run("upload-db")}
-          disabled={!!busy}
+          disabled={!!busy || !lockConfig}
           s={{ flex: 1 }}
         />
         <Btn
           t={busy === "upload-stats" ? t("جارٍ…") : t("نسخ الإحصائيات")}
           c={G}
           on={() => run("upload-stats")}
-          disabled={!!busy}
+          disabled={!!busy || !lockConfig}
           s={{ flex: 1 }}
         />
       </Row>
       <Row s={{ gap: 8, marginTop: 8 }}>
         <Btn
-          t={busy === "restore-db" ? t("جارٍ…") : t("استعادة قاعدة البيانات")}
+          t={
+            busy === "restore-db"
+              ? t("جارٍ…")
+              : t("مزامنة واستعادة النسخة المختارة")
+          }
           c={C.pri}
           on={() => run("restore-db")}
-          disabled={!!busy}
+          disabled={!!busy || !lockConfig || !selectedBackup}
           s={{ flex: 1 }}
         />
         <Btn
           t={busy === "restore-stats" ? t("جارٍ…") : t("استعادة الإحصائيات")}
           c={C.pri}
           on={() => run("restore-stats")}
-          disabled={!!busy}
+          disabled={!!busy || !lockConfig}
           s={{ flex: 1 }}
         />
       </Row>
@@ -848,7 +1182,7 @@ export const CloudCard = ({
           t={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
           c={C.mut}
           on={() => run("unlink")}
-          disabled={!!busy}
+          disabled={!!busy || !lockConfig}
           s={{ marginTop: 8 }}
         />
       )}

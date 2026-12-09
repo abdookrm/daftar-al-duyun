@@ -1,6 +1,7 @@
 import * as DP from "expo-document-picker";
 import { parseBackupJson } from "./backup-import.js";
 import { sanitizeStateForStorage } from "./secret-sanitize.js";
+import { assertStateIntegrity, normalizeState } from "./state.js";
 
 const readText = async (source) => {
   if (source && typeof source.text === "function") return source.text();
@@ -39,10 +40,15 @@ export async function importDb(source) {
 }
 
 export async function exportDb(state) {
+  const normalized = normalizeState(state);
+  assertStateIntegrity(normalized);
   const name = `daftar-al-duyun-${new Date().toISOString().slice(0, 10)}.json`;
-  const blob = new Blob([JSON.stringify(sanitizeStateForStorage(state), null, 2)], {
-    type: "application/json",
-  });
+  const blob = new Blob(
+    [JSON.stringify(sanitizeStateForStorage(normalized), null, 2)],
+    {
+      type: "application/json",
+    },
+  );
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

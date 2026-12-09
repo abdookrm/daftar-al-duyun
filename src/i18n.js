@@ -355,6 +355,37 @@ const EN = {
   // Cloud backup
   "النسخ الاحتياطي السحابي": "Cloud backup",
   "نسخة احتياطية دفتر الديون": "Debt ledger backup",
+  "استعادة من {source}": "Restore from {source}",
+  "Dropbox": "Dropbox",
+  "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. لا يُحفظ كلمة مرور Dropbox داخل التطبيق.":
+    "Link your Dropbox account to upload and restore a database backup from any device. Your Dropbox password is never stored in the app.",
+  "أضف مفتاح التطبيق في ملف .env ثم أعد بناء التطبيق:":
+    "Add the app key to the .env file, then rebuild the app:",
+  "المفتاح عام وليس سرًا. لا تضع App Secret داخل التطبيق.":
+    "The key is public, not a secret. Never put the App Secret in the app.",
+  "أو الصق App Key هنا لحفظه على هذا الجهاز فقط:":
+    "Or paste the App Key here to save it on this device only:",
+  "حفظ المفتاح": "Save key",
+  "أدخل App Key أولًا.": "Enter the App Key first.",
+  "تم حفظ مفتاح Dropbox على هذا الجهاز.":
+    "Dropbox app key saved on this device.",
+  "تعذّر حفظ مفتاح Dropbox": "Could not save the Dropbox app key",
+  "Redirect URI الذي يجب تسجيله في Dropbox:":
+    "Redirect URI to register in Dropbox:",
+  "متصل: {name}": "Connected: {name}",
+  "رفع نسخة إلى Dropbox": "Upload a backup to Dropbox",
+  "تحديث القائمة": "Refresh list",
+  "لا توجد نسخ في Dropbox بعد.": "No Dropbox backups yet.",
+  "فصل Dropbox": "Disconnect Dropbox",
+  "ربط Dropbox": "Link Dropbox",
+  "تم تحديث قائمة نسخ Dropbox.": "Dropbox backup list refreshed.",
+  "تم ربط Dropbox.": "Dropbox linked.",
+  "تعذّر ربط Dropbox": "Could not link Dropbox",
+  "تم رفع النسخة إلى Dropbox.": "Backup uploaded to Dropbox.",
+  "تعذّر النسخ إلى Dropbox": "Could not back up to Dropbox",
+  "تعذّر الاستعادة من Dropbox": "Could not restore from Dropbox",
+  "تم فصل Dropbox.": "Dropbox disconnected.",
+  "تعذّر فصل Dropbox": "Could not disconnect Dropbox",
   "احفظ رقم واتساب ومعرف تيليجرام لاستخدام محادثتك الخاصة كنسخة احتياطية. واتساب لا يسمح بالرفع التلقائي من تطبيق شخصي، لذلك يفتح زر المشاركة محادثتك لاختيارها.":
     "Save your WhatsApp number and Telegram username to use your private chat as a backup. WhatsApp does not allow automatic upload from a personal app, so the share button opens your chat for you to choose it.",
   "رقم واتساب الخاص": "Your WhatsApp number",
@@ -526,6 +557,10 @@ const EN = {
   "الملف ليس نسخة احتياطية JSON صالحة.": "The file is not a valid JSON backup.",
   "الملف لا يحتوي بيانات دفتر الديون.":
     "The file does not contain debt ledger data.",
+  "النسخة تحتوي معرفات مكررة، ولم يتم استخدامها لحماية البيانات.":
+    "The backup contains duplicate IDs and was not used to protect the data.",
+  "النسخة تحتوي مراجع مفقودة بين الزبائن والديون والدفعات، ولم يتم استخدامها لحماية البيانات.":
+    "The backup has missing links between customers, debts, and payments and was not used to protect the data.",
   "تعذّر قراءة الملف.": "Could not read the file.",
   "استيراد SQLite غير متاح على سطح المكتب أو الويب. استخدم ملف JSON، أو استورد قاعدة البيانات على Android.":
     "SQLite import is not available on desktop or web. Use a JSON file, or import the database on Android.",
@@ -539,9 +574,35 @@ const EN = {
   "إزالة": "Remove",
   "تثبيت": "Install",
   "تحديث": "Refresh",
+  "تحديث الكل": "Refresh all",
+  "المثبتة: {n} من {total}": "Installed: {n} of {total}",
+  "الإضافات المفعّلة": "Active extensions",
+  "المفعّلة: {n}": "Active: {n}",
+  "فعّل الإضافات من الإعدادات لتظهر هنا.":
+    "Enable extensions in Settings to show them here.",
+  "ديون مفتوحة: {n}": "Open debts: {n}",
+  "مسددة: {n}": "Settled: {n}",
+  "متأخرة: {n}": "Overdue: {n}",
+  "الزبائن: {n}": "Customers: {n}",
+  "تثبيت الإضافة": "Install extension",
+  "إزالة الإضافة": "Remove extension",
+  "العملة الأساسية": "Base currency",
+  "العملة المقارنة": "Quote currency",
+  "العملة": "Currency",
+  "المصدر": "Source",
+  "أسعار العملات": "Currency rates",
+  "مقارنة أسعار العملات": "Currency comparison",
+  "سعر USDT في السوق الموازي": "USDT parallel-market price",
+  "مصادر أسعار موحدة: عملات، مقارنة عملات، وUSDT في السوق الموازي، مع خيارات لتغيير العملة والمصدر.":
+    "Unified price sources: currencies, currency comparison, and USDT parallel-market prices, with currency and source selectors.",
+  "اختر الإضافات التي تريد عرضها، ويمكنك تغيير عملتها أو مصدرها في أي وقت. الإضافات بيانات فقط ولا تنفذ كودًا داخل التطبيق.":
+    "Choose the extensions you want to show, and change their currency or source at any time. Extensions provide data only and do not execute code inside the app.",
+  "الملخص والإحصائيات": "Summary and statistics",
+  "يفتح زر الملخص نافذة جانبية تبدأ بالملخص، ويمكن الانتقال منها إلى الإحصائيات. لا يُحسب أي منهما أثناء التنقل في التطبيق.":
+    "The summary button opens a side panel that starts with the summary and can switch to statistics. Neither is computed while you navigate the app.",
   "آخر تحديث: {time}": "Last update: {time}",
-  "يُحمّل الكتالوج من GitHub. أسعار الأسهم عبر Yahoo غير رسمية وقد تتوقف أو تُحجب على الويب.":
-    "The catalog is loaded from GitHub. Yahoo stock quotes are unofficial and may stop or be blocked on the web.",
+  "يُحمّل الكتالوج من GitHub. أسعار الأسهم عبر TradingView غير رسمية وقد تتوقف أو تُحجب على الويب، مع Yahoo كبديل احتياطي.":
+    "The catalog is loaded from GitHub. TradingView stock quotes are unofficial and may stop or be blocked on the web, with Yahoo as a fallback.",
 
   // Extension selection and Telegram setup
   "مؤشرات الإضافات": "Extension indicators",
@@ -561,8 +622,8 @@ const EN = {
   "عرض في الملخص": "Show in summary",
   "إخفاء من الملخص": "Hide from summary",
   "لا توجد إضافات في هذا التصنيف.": "No extensions in this category.",
-  "يُحمّل الكتالوج من GitHub. أسعار الأسهم والسلع والمؤشرات عبر Yahoo غير رسمية وقد تتوقف أو تُحجب على الويب.":
-    "The catalog is loaded from GitHub. Yahoo stock, commodity, and index quotes are unofficial and may stop or be blocked on the web.",
+  "يُحمّل الكتالوج من GitHub. أسعار الأسهم والسلع والمؤشرات عبر TradingView غير رسمية وقد تتوقف أو تُحجب على الويب، مع Yahoo كبديل احتياطي.":
+    "The catalog is loaded from GitHub. TradingView stock, commodity, and index quotes are unofficial and may stop or be blocked on the web, with Yahoo as a fallback.",
   "تيليجرام: 1) أنشئ بوتًا من BotFather ثم انسخ التوكن.":
     "Telegram: 1) Create a bot with BotFather, then copy the token.",
   "فتح BotFather": "Open BotFather",
@@ -1010,6 +1071,49 @@ const EN = {
     "Statistics are refreshed automatically at the end of each day.",
   "تم إيقاف المحاولات مؤقتًا. حاول بعد {n} ثانية.":
     "Too many attempts. Try again in {n} seconds.",
+
+  // Cloud account and locked backups
+  "حساب تيليجرام": "Telegram account",
+  "تيليجرام · متصل": "Telegram · Connected",
+  "القفل مطلوب": "Lock required",
+  "قفل التطبيق مطلوب": "App lock required",
+  "قفل التطبيق مطلوب للنسخ والمزامنة السحابية. فعّله من الأمان والقفل أولًا.":
+    "An app lock is required for cloud backup and sync. Enable it from Security & Lock first.",
+  "فعّل قفل التطبيق أولًا من الأمان والقفل قبل المزامنة السحابية.":
+    "Enable the app lock from Security & Lock before cloud sync.",
+  "فعّل قفل التطبيق أولًا من الأمان والقفل قبل إنشاء نسخة سحابية.":
+    "Enable the app lock from Security & Lock before creating a cloud backup.",
+  "فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة.":
+    "Enable the app lock from Security & Lock before syncing the backup.",
+  "حدّث رمز PIN بفتح التطبيق مرة أخرى ثم أعد المحاولة.":
+    "Refresh the PIN by unlocking the app again, then retry.",
+  "النسخ السحابية المكتشفة": "Detected cloud backups",
+  "اكتشاف النسخ": "Detect backups",
+  "تم اكتشاف {n} نسخة احتياطية.": "Detected {n} backups.",
+  "لم يتم العثور على نسخ احتياطية في المحادثة.":
+    "No backups were found in the chat.",
+  "اختر النسخة التي تريد مزامنتها. ستظهر كلمة السر المطلوبة قبل الاستعادة.":
+    "Choose the backup to sync. The required password appears before restore.",
+  "لم يتم اكتشاف نسخ بعد. اضغط «اكتشاف النسخ».":
+    "No backups detected yet. Tap “Detect backups”.",
+  "نسخة احتياطية": "Backup",
+  "بدون تاريخ": "No date",
+  "كلمة سر قفل التطبيق لهذه النسخة":
+    "App-lock password for this backup",
+  "كلمة سر قفل التطبيق": "App-lock password",
+  "هذه النسخة قديمة ولا تحتوي قفلًا مضمّنًا. ستُتحقق كلمة السر مقابل قفل التطبيق الحالي.":
+    "This backup is old and has no embedded lock. The password will be checked against the current app lock.",
+  "أدخل كلمة سر قفل التطبيق للنسخة السحابية.":
+    "Enter the app-lock password for the cloud backup.",
+  "كلمة السر غير صحيحة. لم تتم المزامنة.":
+    "Incorrect password. Sync was not performed.",
+  "النسخة المحددة لا تحتوي قفلًا مطابقًا. اختر نسخة أخرى.":
+    "The selected backup does not contain a matching lock. Choose another backup.",
+  "اختر نسخة احتياطية من القائمة أولًا.":
+    "Choose a backup from the list first.",
+  "هذه النسخة لا تحتوي معرف ملف. أعد اكتشاف النسخ ثم حاول.":
+    "This backup has no file ID. Detect the backups again and retry.",
+  "مزامنة واستعادة النسخة المختارة": "Sync and restore selected backup",
 };
 
 export const normalizeLang = (lang) => (lang === "en" ? "en" : "ar");

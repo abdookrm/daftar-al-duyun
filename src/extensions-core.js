@@ -276,11 +276,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "US technology stocks",
     "nameAr": "أسهم التكنولوجيا الأمريكية",
-    "description": "Daily quotes for major US technology companies from Yahoo Finance. Unofficial and may be rate-limited.",
-    "descriptionAr": "أسعار يومية لأكبر شركات التكنولوجيا الأمريكية من Yahoo Finance. غير رسمية وقد تتأثر بحدود الطلبات.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for major US technology companies from TradingView. Unofficial and may be rate-limited.",
+    "descriptionAr": "أسعار يومية لأكبر شركات التكنولوجيا الأمريكية من TradingView. غير رسمية وقد تتأثر بحدود الطلبات.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "AAPL",
@@ -300,11 +300,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "US banks",
     "nameAr": "البنوك الأمريكية",
-    "description": "Daily quotes for major US banks. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأكبر البنوك الأمريكية عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for major US banks. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأكبر البنوك الأمريكية عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "JPM",
@@ -323,11 +323,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "US index ETFs",
     "nameAr": "صناديق المؤشرات الأمريكية",
-    "description": "Daily quotes for widely followed US index ETFs. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لصناديق المؤشرات الأمريكية الأكثر متابعة عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for widely followed US index ETFs. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لصناديق المؤشرات الأمريكية الأكثر متابعة عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "SPY",
@@ -345,11 +345,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Saudi stocks",
     "nameAr": "الأسهم السعودية",
-    "description": "Daily quotes for leading Saudi Tadawul companies. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأبرز شركات السوق السعودية تداول عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for leading Saudi Tadawul companies. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأبرز شركات السوق السعودية تداول عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "2222.SR",
@@ -368,11 +368,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Egyptian stocks",
     "nameAr": "الأسهم المصرية",
-    "description": "Daily quotes for leading Egyptian Exchange companies. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأبرز شركات البورصة المصرية عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for leading Egyptian Exchange companies. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأبرز شركات البورصة المصرية عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "COMI.CA",
@@ -390,11 +390,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Qatari stocks",
     "nameAr": "الأسهم القطرية",
-    "description": "Daily quotes for leading Qatar Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأبرز شركات بورصة قطر عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for leading Qatar Stock Exchange companies. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأبرز شركات بورصة قطر عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "QNBK.QA",
@@ -411,11 +411,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Indian stocks",
     "nameAr": "الأسهم الهندية",
-    "description": "Daily quotes for leading Indian companies. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأبرز الشركات الهندية عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for leading Indian companies. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأبرز الشركات الهندية عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "RELIANCE.NS",
@@ -433,11 +433,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Precious and industrial metals",
     "nameAr": "المعادن النفيسة والصناعية",
-    "description": "Futures quotes for gold, silver, copper, platinum, and palladium. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار العقود الآجلة للذهب والفضة والنحاس والبلاتين والبلاديوم عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Futures quotes for gold, silver, copper, platinum, and palladium. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار العقود الآجلة للذهب والفضة والنحاس والبلاتين والبلاديوم عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "GC=F",
@@ -455,11 +455,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Energy commodities",
     "nameAr": "سلع الطاقة",
-    "description": "Futures quotes for crude oil, Brent, natural gas, gasoline, and heating oil. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار العقود الآجلة للنفط الخام وبرنت والغاز الطبيعي والبنزين وزيت التدفئة عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Futures quotes for crude oil, Brent, natural gas, gasoline, and heating oil. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار العقود الآجلة للنفط الخام وبرنت والغاز الطبيعي والبنزين وزيت التدفئة عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "CL=F",
@@ -477,11 +477,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Global market indices",
     "nameAr": "مؤشرات الأسواق العالمية",
-    "description": "Daily levels for major global indices. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "مستويات يومية لأهم المؤشرات العالمية عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily levels for major global indices. Unofficial TradingView endpoint.",
+    "descriptionAr": "مستويات يومية لأهم المؤشرات العالمية عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "^GSPC",
@@ -501,11 +501,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Arab market indices",
     "nameAr": "مؤشرات الأسواق العربية",
-    "description": "Daily levels for leading Arab market indices. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "مستويات يومية لأهم مؤشرات الأسواق العربية عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily levels for leading Arab market indices. Unofficial TradingView endpoint.",
+    "descriptionAr": "مستويات يومية لأهم مؤشرات الأسواق العربية عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "^TASI.SR",
@@ -520,11 +520,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Agricultural commodities",
     "nameAr": "السلع الزراعية",
-    "description": "Futures quotes for corn, wheat, soybeans, coffee, sugar, and cotton. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار العقود الآجلة للذرة والقمح وفول الصويا والقهوة والسكر والقطن عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Futures quotes for corn, wheat, soybeans, coffee, sugar, and cotton. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار العقود الآجلة للذرة والقمح وفول الصويا والقهوة والسكر والقطن عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "ZC=F",
@@ -543,11 +543,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Chinese stocks",
     "nameAr": "الأسهم الصينية",
-    "description": "Daily quotes for major Chinese companies listed in the US. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأبرز الشركات الصينية المدرجة في الولايات المتحدة عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for major Chinese companies listed in the US. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأبرز الشركات الصينية المدرجة في الولايات المتحدة عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "BABA",
@@ -565,11 +565,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Turkish stocks",
     "nameAr": "الأسهم التركية",
-    "description": "Daily quotes for leading Borsa Istanbul companies. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأبرز شركات بورصة إسطنبول عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for leading Borsa Istanbul companies. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأبرز شركات بورصة إسطنبول عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "THYAO.IS",
@@ -587,11 +587,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "UK stocks",
     "nameAr": "الأسهم البريطانية",
-    "description": "Daily quotes for leading London Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأبرز شركات بورصة لندن عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for leading London Stock Exchange companies. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأبرز شركات بورصة لندن عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "HSBA.L",
@@ -609,11 +609,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "Japanese stocks",
     "nameAr": "الأسهم اليابانية",
-    "description": "Daily quotes for leading Tokyo Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأبرز شركات بورصة طوكيو عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for leading Tokyo Stock Exchange companies. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأبرز شركات بورصة طوكيو عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "7203.T",
@@ -631,11 +631,11 @@ export const DEFAULT_CATALOG = [
     "version": "1.0.0",
     "name": "German stocks",
     "nameAr": "الأسهم الألمانية",
-    "description": "Daily quotes for leading Frankfurt Stock Exchange companies. Unofficial Yahoo Finance endpoint.",
-    "descriptionAr": "أسعار يومية لأبرز شركات بورصة فرانكفورت عبر واجهة Yahoo Finance غير الرسمية.",
-    "provider": "Yahoo Finance",
+    "description": "Daily quotes for leading Frankfurt Stock Exchange companies. Unofficial TradingView endpoint.",
+    "descriptionAr": "أسعار يومية لأبرز شركات بورصة فرانكفورت عبر واجهة TradingView غير الرسمية.",
+    "provider": "TradingView",
     "license": "Public endpoint / unofficial",
-    "homepage": "https://finance.yahoo.com",
+    "homepage": "https://www.tradingview.com",
     "config": {
       "symbols": [
         "SAP.DE",
@@ -831,4 +831,162 @@ export function parseStockQuote(payload, symbol) {
     unit: String(meta.currency || "").toUpperCase(),
     change: number(meta.regularMarketChangePercent),
   };
+}
+
+// TradingView uses exchange-prefixed tickers; the catalog keeps Yahoo-style
+// symbols so existing installs and remote catalogs stay compatible.
+const TV_SYMBOL_MAP = {
+  AAPL: "NASDAQ:AAPL",
+  MSFT: "NASDAQ:MSFT",
+  NVDA: "NASDAQ:NVDA",
+  GOOGL: "NASDAQ:GOOGL",
+  AMZN: "NASDAQ:AMZN",
+  META: "NASDAQ:META",
+  TSLA: "NASDAQ:TSLA",
+  JPM: "NYSE:JPM",
+  BAC: "NYSE:BAC",
+  GS: "NYSE:GS",
+  MS: "NYSE:MS",
+  WFC: "NYSE:WFC",
+  C: "NYSE:C",
+  SPY: "AMEX:SPY",
+  QQQ: "NASDAQ:QQQ",
+  VOO: "AMEX:VOO",
+  IWM: "AMEX:IWM",
+  DIA: "AMEX:DIA",
+  "2222.SR": "TADAWUL:2222",
+  "1120.SR": "TADAWUL:1120",
+  "2010.SR": "TADAWUL:2010",
+  "7010.SR": "TADAWUL:7010",
+  "1150.SR": "TADAWUL:1150",
+  "1180.SR": "TADAWUL:1180",
+  "COMI.CA": "EGX:COMI",
+  "HRHO.CA": "EGX:HRHO",
+  "TMGH.CA": "EGX:TMGH",
+  "ETEL.CA": "EGX:ETEL",
+  "SWDY.CA": "EGX:SWDY",
+  "QNBK.QA": "QSE:QNBK",
+  "IQCD.QA": "QSE:IQCD",
+  "ORDS.QA": "QSE:ORDS",
+  "CBQK.QA": "QSE:CBQK",
+  "RELIANCE.NS": "NSE:RELIANCE",
+  "TCS.NS": "NSE:TCS",
+  "HDFCBANK.NS": "NSE:HDFCBANK",
+  "ICICIBANK.NS": "NSE:ICICIBANK",
+  "ASIANPAINT.NS": "NSE:ASIANPAINT",
+  "GC=F": "COMEX:GC1!",
+  "SI=F": "COMEX:SI1!",
+  "HG=F": "COMEX:HG1!",
+  "PL=F": "NYMEX:PL1!",
+  "PA=F": "NYMEX:PA1!",
+  "CL=F": "NYMEX:CL1!",
+  "BZ=F": "NYMEX:BZ1!",
+  "NG=F": "NYMEX:NG1!",
+  "RB=F": "NYMEX:RB1!",
+  "HO=F": "NYMEX:HO1!",
+  "^GSPC": "SP:SPX",
+  "^DJI": "DJ:DJI",
+  "^IXIC": "TVC:IXIC",
+  "^FTSE": "TVC:UKX",
+  "^GDAXI": "XETR:DAX",
+  "^N225": "TVC:NI225",
+  "^HSI": "TVC:HSI",
+  "^TASI.SR": "TADAWUL:TASI",
+  "^EGX30.CA": "EGX:EGX30",
+  "ZC=F": "CBOT:ZC1!",
+  "ZW=F": "CBOT:ZW1!",
+  "ZS=F": "CBOT:ZS1!",
+  "KC=F": "ICEUS:KC1!",
+  "SB=F": "ICEUS:SB1!",
+  "CT=F": "ICEUS:CT1!",
+  BABA: "NYSE:BABA",
+  PDD: "NASDAQ:PDD",
+  JD: "NASDAQ:JD",
+  NIO: "NYSE:NIO",
+  TSM: "NYSE:TSM",
+  "THYAO.IS": "BIST:THYAO",
+  "ASELS.IS": "BIST:ASELS",
+  "KCHOL.IS": "BIST:KCHOL",
+  "BIMAS.IS": "BIST:BIMAS",
+  "EREGL.IS": "BIST:EREGL",
+  "HSBA.L": "LSE:HSBA",
+  "BP.L": "LSE:BP.",
+  "SHEL.L": "LSE:SHEL",
+  "AZN.L": "LSE:AZN",
+  "ULVR.L": "LSE:ULVR",
+  "7203.T": "TSE:7203",
+  "6758.T": "TSE:6758",
+  "9984.T": "TSE:9984",
+  "8306.T": "TSE:8306",
+  "6861.T": "TSE:6861",
+  "SAP.DE": "XETR:SAP",
+  "SIE.DE": "XETR:SIE",
+  "ALV.DE": "XETR:ALV",
+  "DTE.DE": "XETR:DTE",
+  "BAS.DE": "XETR:BAS",
+};
+
+const TV_LABELS = {
+  "^GSPC": "S&P 500",
+  "^DJI": "Dow 30",
+  "^IXIC": "Nasdaq",
+  "^FTSE": "FTSE 100",
+  "^GDAXI": "DAX",
+  "^N225": "Nikkei 225",
+  "^HSI": "Hang Seng",
+  "^TASI.SR": "TASI",
+  "^EGX30.CA": "EGX 30",
+  "GC=F": "Gold",
+  "SI=F": "Silver",
+  "HG=F": "Copper",
+  "PL=F": "Platinum",
+  "PA=F": "Palladium",
+  "CL=F": "Crude Oil",
+  "BZ=F": "Brent",
+  "NG=F": "Natural Gas",
+  "RB=F": "Gasoline",
+  "HO=F": "Heating Oil",
+  "ZC=F": "Corn",
+  "ZW=F": "Wheat",
+  "ZS=F": "Soybeans",
+  "KC=F": "Coffee",
+  "SB=F": "Sugar",
+  "CT=F": "Cotton",
+};
+
+export function tradingViewSymbol(symbol) {
+  const raw = String(symbol || "").trim();
+  if (!raw) return "";
+  if (raw.includes(":")) return raw;
+  return TV_SYMBOL_MAP[raw] || TV_SYMBOL_MAP[raw.toUpperCase()] || raw;
+}
+
+export function parseTradingViewQuotes(payload, extension) {
+  const symbols = Array.isArray(extension?.config?.symbols)
+    ? extension.config.symbols.map(String)
+    : [];
+  const labels = extension?.config?.labels || {};
+  const rows = Array.isArray(payload?.data) ? payload.data : [];
+  const byTicker = new Map(
+    rows
+      .filter((row) => row && row.s)
+      .map((row) => [String(row.s).toUpperCase(), row]),
+  );
+  return symbols
+    .map((symbol) => {
+      const row = byTicker.get(tradingViewSymbol(symbol).toUpperCase());
+      if (!row || !Array.isArray(row.d)) return null;
+      const [name, close, change, currency, description] = row.d;
+      return {
+        symbol,
+        label: String(
+          labels[symbol] || TV_LABELS[symbol] || symbol,
+        ).toUpperCase(),
+        name: String(description || name || symbol),
+        value: number(close),
+        unit: currency ? String(currency).toUpperCase() : "",
+        change: number(change),
+      };
+    })
+    .filter((item) => item && item.value !== null);
 }

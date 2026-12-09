@@ -45,6 +45,8 @@ jobs:
         run: npm ci
 
       - name: Export web bundle
+        env:
+          EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
         run: npm run desktop:web
 
       - name: Install desktop dependencies
@@ -94,6 +96,8 @@ jobs:
         run: npm ci
 
       - name: Export web bundle
+        env:
+          EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
         run: npm run desktop:web
 
       - name: Install desktop dependencies
