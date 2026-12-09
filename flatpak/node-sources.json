@@ -6669,6 +6669,19 @@
     "dest": "flatpak-node/npm-cache/_cacache/index-v5/b7/26"
   },
   {
+    "type": "file",
+    "url": "https://registry.npmjs.org/expo-blur/-/expo-blur-58.0.6.tgz",
+    "sha512": "823730fa9062ff5e50cbd2f4bc3ea7f8a6c46eeb73ea8c2fae36d8afeef891268d823d0311fdaa27b704537109f3f7fc29c66cb34ffbb145963bd16d04483e5a",
+    "dest-filename": "30fa9062ff5e50cbd2f4bc3ea7f8a6c46eeb73ea8c2fae36d8afeef891268d823d0311fdaa27b704537109f3f7fc29c66cb34ffbb145963bd16d04483e5a",
+    "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/82/37"
+  },
+  {
+    "type": "inline",
+    "contents": "3a3da7b484ebc7e3e191e3a6f95cb9d97c38be3e\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/expo-blur/-/expo-blur-58.0.6.tgz\", \"integrity\": \"sha512-gjcw+pBi/15Qy9L0vD6n+KbEbutz6owvrjbYr+74kSaNgj0DEf2qJ7cEU3EJ8/f8KcZss0/7sUWWO9FtBEg+Wg==\", \"time\": 0, \"size\": 75810, \"metadata\": {\"url\": \"https://registry.npmjs.org/expo-blur/-/expo-blur-58.0.6.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+    "dest-filename": "85895c018c11cfae0759b2729538b955fce502cf2758d3cb0fb779cb1e229357",
+    "dest": "flatpak-node/npm-cache/_cacache/index-v5/85/89"
+  },
+  {
     "type": "script",
     "commands": [],
     "dest-filename": "patch.sh",
@@ -6700,16 +6713,5 @@
       "FLATPAK_BUILDER_BUILDDIR=$PWD flatpak-node/patch-all.sh",
       "bash flatpak-node/setup_sdk_node_headers.sh"
     ]
-  },
-  {
-    "type": "file",
-    "url": "https://registry.npmjs.org/expo-blur/-/expo-blur-58.0.6.tgz",
-    "sha512": "823730fa9062ff5e50cbd2f4bc3ea7f8a6c46eeb73ea8c2fae36d8afeef891268d823d0311fdaa27b704537109f3f7fc29c66cb34ffbb145963bd16d04483e5a",
-    "dest-filename": "30fa9062ff5e50cbd2f4bc3ea7f8a6c46eeb73ea8c2fae36d8afeef891268d823d0311fdaa27b704537109f3f7fc29c66cb34ffbb145963bd16d04483e5a",
-    "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/82/37"
-  },
-  {
-    "type": "inline",
-    "contents": "3a3da7b484ebc7e3e191e3a6f95cb9d97c38be3e\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/expo-blur/-/expo-blur-58.0.6.tgz\", \"integrity\": \"sha512-gjcw+pBi/15Qy9L0vD6n+KbEbutz6owvrjbYr+74kSaNgj0DEf2qJ7cEU3EJ8/f8KcZss0/7sUWWO9FtBEg+Wg==\", \"time\": 0, \"size\": 75810, \"metadata\": {\"url\": \"https://registry.npmjs.org/expo-blur/-/expo-blur-58.0.6.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}"
   }
 ]
