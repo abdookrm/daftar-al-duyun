@@ -206,7 +206,7 @@ Dropbox يحتاج **App Key** عامًا وقت البناء. لا تضع **App
 
 يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.1.0` و`1.2.2`.
 
-بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android.
+بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android. أما Flatpak فيُبنى يدويًا من نفس الالتزام عبر `.github/workflows/flatpak-build.yml` ثم يُرفع إلى الإصدار نفسه.
 
 عند إنشاء إصدار جديد:
 
@@ -295,7 +295,7 @@ base64 -w0 release.keystore
 
 ## Flatpak
 
-يتوفر ملف Flatpak في `flatpak/` مع AppStream metadata وأيقونة 512×512. البناء من الكود المصدري باستخدام Node SDK extension ومصادر npm الكاملة في `flatpak/node-sources.json`، ثم Electron 45.6.1 الرسمي. البناء الآلي يتم عبر `.github/workflows/flatpak-build.yml` بعد نجاح `Desktop Release Build`، أو يدويًا من Actions. تفاصيل إرسال Flathub في `flatpak/README.md`.
+يتوفر ملف Flatpak في `flatpak/` مع AppStream metadata وأيقونة 512×512. البناء من الكود المصدري باستخدام Node SDK extension ومصادر npm الكاملة في `flatpak/node-sources.json`، ثم Electron 45.6.1 الرسمي. البناء الآلي يتم يدويًا من Actions عبر `.github/workflows/flatpak-build.yml` من الالتزام المحدد. تفاصيل إرسال Flathub في `flatpak/README.md`.
 
 ```bash
 flatpak-builder --user --install --force-clean \
@@ -337,4 +337,4 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 - `.github/workflows/desktop-release.yml`: بناء حزم سطح المكتب بعد نجاح Android ورفعها لنفس الإصدار.
 - `release-notes/`: سجل مستقل لكل إصدار.
 - `flatpak/`: manifest وAppStream metadata وأيقونة حزمة Flatpak.
-- `.github/workflows/flatpak-build.yml`: بناء حزمة Flatpak آليًا وربطها بالإصدار.
+- `.github/workflows/flatpak-build.yml`: بناء حزمة Flatpak يدويًا من الالتزام المحدد وربطها بالإصدار.

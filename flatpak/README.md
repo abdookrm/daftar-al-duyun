@@ -51,7 +51,7 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 
 ## البناء الآلي
 
-`.github/workflows/flatpak-build.yml` يبني الحزمة بعد نجاح `Desktop Release Build`، أو يدويًا عبر `workflow_dispatch`. يرفع الملف إلى نفس GitHub Release.
+`.github/workflows/flatpak-build.yml` يُشغّل يدويًا عبر `workflow_dispatch` بعد دفع الالتزام المطلوب. يبني الحزمة من ذلك الالتزام ويرفع الملف إلى نفس GitHub Release إن كان موجودًا، وإلا يبقى كـArtifact.
 
 ## Flathub
 
