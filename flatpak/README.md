@@ -1,23 +1,33 @@
 # Flatpak
 
-هذه الحزمة تغلّف نسخة سطح المكتب من `daftar-al-duyun` في Flatpak.
+هذه الحزمة تبني نسخة سطح المكتب من `daftar-al-duyun` من الكود المصدري، لا من ملف AppImage جاهز.
 
 ## الملفات
 
-- `manifest.template.yml`: قالب manifest، تُستبدل فيه `@VERSION@` و`@SHA256@`.
+- `manifest.template.yml`: قالب manifest، تُستبدل فيه `@VERSION@` و`@SOURCE_SHA256@`.
 - `metainfo.template.xml`: قالب AppStream، تُستبدل فيه `@VERSION@` و`@DATE@`.
-- `io.github.abdookrm.DaftarAlDuyun.yml`: manifest المولّد للإصدار الحالي.
-- `io.github.abdookrm.DaftarAlDuyun.metainfo.xml`: AppStream المولّد.
-- `io.github.abdookrm.DaftarAlDuyun.desktop`: ملف التشغيل.
-- `io.github.abdookrm.DaftarAlDuyun.png`: أيقونة 512×512.
+- `io.github.abdookrm.daftar_al_duyun.yml`: manifest المولّد للإصدار الحالي.
+- `io.github.abdookrm.daftar_al_duyun.metainfo.xml`: AppStream المولّد.
+- `io.github.abdookrm.daftar_al_duyun.desktop`: ملف التشغيل.
+- `io.github.abdookrm.daftar_al_duyun.png`: أيقونة 512×512.
+- `node-sources.json`: مصادر حزم npm كاملة للبناء دون اتصال.
 
 ## توليد الملفات
 
 ```bash
 node scripts/update-flatpak.mjs \
   --version 1.2.0 \
-  --sha256 <sha256-of-AppImage> \
+  --sha256 <sha256-of-source-tarball> \
   --date 2026-12-08
+```
+
+مصادر npm مولّدة بـ `flatpak-node-generator` من نسخة نظيفة بلا `node_modules`:
+
+```bash
+rm -rf /tmp/daftar-src && mkdir -p /tmp/daftar-src
+git archive HEAD | tar -x -C /tmp/daftar-src
+cd /tmp/daftar-src
+flatpak-node-generator npm package-lock.json -o node-sources.json --no-devel
 ```
 
 ## بناء محلي
@@ -28,13 +38,14 @@ flatpak remote-add --if-not-exists flathub \
 
 flatpak install -y flathub \
   org.freedesktop.Sdk//25.08 \
+  org.freedesktop.Sdk.Extension.node22//25.08 \
   org.freedesktop.Platform//25.08 \
   org.electronjs.Electron2.BaseApp//25.08
 
 flatpak-builder --user --install --force-clean \
-  flatpak/build-dir io.github.abdookrm.DaftarAlDuyun.yml
+  flatpak/build-dir flatpak/io.github.abdookrm.daftar_al_duyun.yml
 
-flatpak run io.github.abdookrm.DaftarAlDuyun
+flatpak run io.github.abdookrm.daftar_al_duyun
 ```
 
 ## البناء الآلي
@@ -43,4 +54,12 @@ flatpak run io.github.abdookrm.DaftarAlDuyun
 
 ## Flathub
 
-لإرسال التطبيق إلى Flathub، انسخ `io.github.abdookrm.DaftarAlDuyun.yml` و`.metainfo.xml` و`.desktop` و`.png` إلى مستودع Flathub، ثم افتح Pull Request. ملفات القوالب تبقى في مستودع التطبيق فقط.
+انسخ هذه الملفات إلى جذر مستودع إرسال Flathub:
+
+- `io.github.abdookrm.daftar_al_duyun.yml`
+- `io.github.abdookrm.daftar_al_duyun.metainfo.xml`
+- `io.github.abdookrm.daftar_al_duyun.desktop`
+- `io.github.abdookrm.daftar_al_duyun.png`
+- `node-sources.json`
+
+ملف `LICENSE` يأتي من أرشيف المصدر. لا تنسخ ملفات القوالب. افتح Pull Request في `flathub/flathub` بعد إنشاء حساب Flathub عبر GitHub.

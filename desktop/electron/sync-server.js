@@ -120,7 +120,12 @@ const startSyncServer = ({
         failures.delete(client);
         return "ok";
       };
-      if (request.method === "GET" && url.pathname === "/sync/info")
+      if (request.method === "GET" && url.pathname === "/sync/info") {
+        const status = verifyCode();
+        if (status === "limited")
+          return send(429, { ok: false, error: "too many attempts" });
+        if (status === "rejected")
+          return send(403, { ok: false, error: "pairing code rejected" });
         return send(200, {
           ok: true,
           name: deviceName,
@@ -132,6 +137,7 @@ const startSyncServer = ({
           hasIncoming: Boolean(state.incoming),
           incomingSnapshotId: state.incoming?.snapshotId || "",
         });
+      }
       if (request.method === "GET" && url.pathname === "/sync/snapshot") {
         const status = verifyCode();
         if (status === "limited")

@@ -19,7 +19,9 @@ const server = await startSyncServer({
 });
 try {
   const base = `http://127.0.0.1:${server.port}`;
-  const info = await (await fetch(`${base}/sync/info`)).json();
+  const unauthenticatedInfo = await fetch(`${base}/sync/info`);
+  assert.equal(unauthenticatedInfo.status, 403);
+  const info = await (await fetch(`${base}/sync/info?code=123456`)).json();
   assert.equal(info.ok, true);
   assert.equal(info.name, "desktop");
   assert.equal(info.snapshotId, "abc123");

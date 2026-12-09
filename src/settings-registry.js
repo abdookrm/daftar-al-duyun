@@ -81,6 +81,30 @@ export const SETTINGS_SECTIONS = [
         description: text("تكبير النص لقراءة أوضح.", "Scale text for easier reading."),
         keywords: ["خط", "حجم", "font", "text", "size", "قراءة"],
       },
+      {
+        id: "hideSummaryTab",
+        order: 50,
+        control: "toggle",
+        scope: "device",
+        title: text("إخفاء تبويب الملخص", "Hide summary tab"),
+        description: text(
+          "إخفاء تبويب الملخص لتخفيف فتح التطبيق مع قواعد البيانات الكبيرة.",
+          "Hide the summary tab to reduce startup work for large databases.",
+        ),
+        keywords: ["ملخص", "إخفاء", "تبويب", "summary", "hide", "tab", "أداء"],
+      },
+      {
+        id: "hideStatsTab",
+        order: 60,
+        control: "toggle",
+        scope: "device",
+        title: text("إخفاء تبويب الإحصائيات", "Hide statistics tab"),
+        description: text(
+          "إخفاء تبويب الإحصائيات وعدم حسابها إلا عند فتحها.",
+          "Hide the statistics tab and avoid computing it until opened.",
+        ),
+        keywords: ["إحصائيات", "إخفاء", "تبويب", "stats", "hide", "tab", "أداء"],
+      },
     ],
   },
   {

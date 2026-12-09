@@ -6,8 +6,16 @@ const CURRENT_RELEASE_TAG =
   Constants.expoConfig?.extra?.releaseTag ||
   Constants.expoConfig?.version ||
   "1.0.1";
-const STATE_URI = `${FS.documentDirectory}update-state.json`;
+const STATE_URI = `${FS.documentDirectory || ""}update-state.json`;
+const STATE_KEY = "daftar-al-duyun:update-state:v1";
 const API_URI = `https://api.github.com/repos/${REPO}/releases/latest`;
+const webStorage = () => {
+  try {
+    return typeof globalThis !== "undefined" ? globalThis.localStorage : null;
+  } catch (error) {
+    return null;
+  }
+};
 
 const versionNumber = (tag) => {
   const match = String(tag || "").match(/(\d+(?:\.\d+)*)/);
@@ -31,6 +39,14 @@ const isNewer = (candidate, current) => {
 };
 
 async function readState() {
+  const store = webStorage();
+  if (store) {
+    try {
+      return JSON.parse(store.getItem(STATE_KEY) || "{}") || {};
+    } catch (e) {
+      return {};
+    }
+  }
   try {
     return JSON.parse(await FS.readAsStringAsync(STATE_URI));
   } catch (e) {
@@ -39,6 +55,13 @@ async function readState() {
 }
 
 async function writeState(state) {
+  const store = webStorage();
+  if (store) {
+    try {
+      store.setItem(STATE_KEY, JSON.stringify(state));
+    } catch (e) {}
+    return;
+  }
   try {
     await FS.writeAsStringAsync(STATE_URI, JSON.stringify(state));
   } catch (e) {

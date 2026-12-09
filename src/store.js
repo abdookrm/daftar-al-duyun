@@ -1,5 +1,6 @@
 import * as FS from 'expo-file-system/legacy';
 import { empty, normalizeState } from './state';
+import { sanitizeStateForStorage } from './secret-sanitize';
 
 export { empty };
 
@@ -63,7 +64,7 @@ async function writeAtomic(data) {
 export const persist = S => {
   let data;
   try {
-    data = JSON.stringify(S);
+    data = JSON.stringify(sanitizeStateForStorage(S));
   } catch (e) {
     return Promise.reject(e);
   }
@@ -74,14 +75,14 @@ export const persist = S => {
 
 export async function backup(state, tag = 'before-import') {
   const uri = `${DIR}data-${tag}.json`;
-  await FS.writeAsStringAsync(uri, JSON.stringify(state));
+  await FS.writeAsStringAsync(uri, JSON.stringify(sanitizeStateForStorage(state)));
   return uri;
 }
 
 export async function autoBackup(state) {
   if (!DIR) return null;
   const uri = `${DIR}${AUTO_PREFIX}${localDateKey()}.json`;
-  await FS.writeAsStringAsync(uri, JSON.stringify(state));
+  await FS.writeAsStringAsync(uri, JSON.stringify(sanitizeStateForStorage(state)));
   const files = await FS.readDirectoryAsync(DIR).catch(() => []);
   const autoFiles = files.filter((name) => AUTO_RE.test(name)).sort();
   for (const name of autoFiles.slice(0, Math.max(0, autoFiles.length - 7)))

@@ -2,13 +2,21 @@ import { Platform } from "react-native";
 import * as Crypto from "expo-crypto";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
+import {
+  PBKDF2_ITERATIONS,
+  equalHashes,
+  hashPin,
+  lockoutRemaining,
+  nextFailureState,
+  verifyPinHash,
+} from "./pin-crypto.js";
 
 const STORE_KEY = "daftar-al-duyun.app-lock";
 const PIN_RE = /^\d{4,8}$/;
 
 export const isValidPin = (pin) => PIN_RE.test(String(pin || ""));
 
-const hashPin = (pin, salt) =>
+const hashPinLegacy = (pin, salt) =>
   Crypto.digestStringAsync(
     Crypto.CryptoDigestAlgorithm.SHA256,
     `${salt}:${pin}`,
@@ -19,10 +27,18 @@ const parseStored = (raw) => {
   try {
     const config = JSON.parse(raw);
     if (!config?.salt || !config?.hash) return null;
+    const version = Number(config.v) || 1;
     return {
+      v: version,
       salt: String(config.salt),
       hash: String(config.hash),
+      iterations:
+        version >= 2
+          ? Math.max(10000, Number(config.iterations) || PBKDF2_ITERATIONS)
+          : 0,
       biometric: Boolean(config.biometric),
+      failedAttempts: Math.max(0, Number(config.failedAttempts) || 0),
+      lockedUntil: Math.max(0, Number(config.lockedUntil) || 0),
     };
   } catch (error) {
     return null;
@@ -99,9 +115,13 @@ export async function createLockConfig(pin, biometric = false) {
   if (!isValidPin(pin)) throw new Error("رمز PIN غير صالح. استخدم 4 إلى 8 أرقام.");
   const salt = Crypto.randomUUID();
   return {
+    v: 2,
     salt,
-    hash: await hashPin(pin, salt),
+    iterations: PBKDF2_ITERATIONS,
+    hash: await hashPin(pin, salt, PBKDF2_ITERATIONS),
     biometric: Boolean(biometric),
+    failedAttempts: 0,
+    lockedUntil: 0,
   };
 }
 
@@ -117,7 +137,34 @@ export async function clearLockConfig() {
 export async function verifyLockPin(pin, config) {
   if (!config?.salt || !config?.hash) return false;
   if (!isValidPin(pin)) return false;
-  return (await hashPin(String(pin), config.salt)) === config.hash;
+  if (Number(config.v) >= 2) return verifyPinHash(pin, config);
+  return equalHashes(await hashPinLegacy(String(pin), config.salt), config.hash);
+}
+
+export function pinLockoutRemaining(config) {
+  return lockoutRemaining(config);
+}
+
+export async function registerPinFailure(config) {
+  if (!config) return config;
+  const next = { ...config, ...nextFailureState(config) };
+  await saveLockConfig(next);
+  return next;
+}
+
+export async function clearPinFailures(config) {
+  if (!config) return config;
+  if (!config.failedAttempts && !config.lockedUntil) return config;
+  const next = { ...config, failedAttempts: 0, lockedUntil: 0 };
+  await saveLockConfig(next);
+  return next;
+}
+
+export async function upgradeLockConfig(pin, config) {
+  if (!config || Number(config.v) >= 2) return config;
+  const next = await createLockConfig(pin, config.biometric);
+  await saveLockConfig(next);
+  return next;
 }
 
 export async function setLockBiometric(config, enabled) {

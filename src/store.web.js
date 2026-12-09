@@ -1,4 +1,5 @@
 import { empty, normalizeState } from './state.js';
+import { sanitizeStateForStorage } from './secret-sanitize.js';
 
 export { empty };
 
@@ -44,7 +45,7 @@ export async function load() {
 export const persist = S => {
   let data;
   try {
-    data = JSON.stringify(S);
+    data = JSON.stringify(sanitizeStateForStorage(S));
   } catch (e) {
     return Promise.reject(e);
   }
@@ -66,7 +67,7 @@ export const persist = S => {
 export async function backup(state, tag = 'before-import') {
   const store = globalThis.localStorage;
   if (!store) return 'localStorage غير متاح';
-  store.setItem(`${KEY}:${tag}`, JSON.stringify(state));
+  store.setItem(`${KEY}:${tag}`, JSON.stringify(sanitizeStateForStorage(state)));
   return `متصفحك (localStorage: ${KEY}:${tag})`;
 }
 
@@ -74,7 +75,7 @@ export async function autoBackup(state) {
   const store = globalThis.localStorage;
   if (!store) return null;
   const key = `${AUTO_PREFIX}${localDateKey()}`;
-  store.setItem(key, JSON.stringify(state));
+  store.setItem(key, JSON.stringify(sanitizeStateForStorage(state)));
   const keys = Object.keys(store)
     .filter((name) => AUTO_RE.test(name))
     .sort();

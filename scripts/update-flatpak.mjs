@@ -18,7 +18,7 @@ if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
   throw new Error("--version must be a plain semantic version, for example 1.2.0");
 }
 if (!sha256 || !/^[a-f0-9]{64}$/i.test(sha256)) {
-  throw new Error("--sha256 must be a 64-character hex SHA-256 digest");
+  throw new Error("--sha256 must be the source tarball SHA-256 digest");
 }
 if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
   throw new Error("--date must use YYYY-MM-DD");
@@ -31,11 +31,11 @@ function render(templateName, outputName) {
   const source = fs.readFileSync(path.join(flatpakDir, templateName), "utf8");
   const rendered = source
     .replaceAll("@VERSION@", version)
-    .replaceAll("@SHA256@", sha256.toLowerCase())
+    .replaceAll("@SOURCE_SHA256@", sha256.toLowerCase())
     .replaceAll("@DATE@", date);
   fs.writeFileSync(path.join(flatpakDir, outputName), rendered);
   console.log(`updated flatpak/${outputName}`);
 }
 
-render("manifest.template.yml", "io.github.abdookrm.DaftarAlDuyun.yml");
-render("metainfo.template.xml", "io.github.abdookrm.DaftarAlDuyun.metainfo.xml");
+render("manifest.template.yml", "io.github.abdookrm.daftar_al_duyun.yml");
+render("metainfo.template.xml", "io.github.abdookrm.daftar_al_duyun.metainfo.xml");

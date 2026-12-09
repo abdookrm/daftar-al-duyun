@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import { Btn, H, M, Panel, Row, Sheet } from "./components";
 import { C, G, R, Text } from "./theme";
@@ -7,6 +7,11 @@ import {
   addMonthsKey,
   buildAnalytics,
 } from "../analytics-core.js";
+import {
+  analyticsSignature,
+  clearAnalyticsCache,
+  getCachedAnalytics,
+} from "../analytics-cache.js";
 import { dateLabel, localDateKey } from "../format.js";
 
 const round = (value) => Math.round((Number(value) || 0) * 10) / 10;
@@ -186,7 +191,7 @@ const BalanceCard = ({ stats, money, t, onDetails }) => {
   );
   const rows = [
     [t("رصيد بداية الفترة"), stats.balance.opening, C.mut, false],
-    [t("الإضافات"), stats.movement.additions, addColor, false],
+    [t("إجمالي الإضافات"), stats.movement.additions, addColor, false],
     [t("الخصومات والدفعات"), -stats.movement.reductions, G, true],
     [t("رصيد نهاية الفترة"), stats.balance.closing, stats.side === "to" ? G : R, false],
   ];
@@ -745,42 +750,90 @@ const DetailSheet = ({ kind, stats, money, t, onClose }) => {
   );
 };
 
-export const StatsCenter = ({ state, t, lang, money }) => {
+export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
   const today = localDateKey();
   const [side, setSide] = useState("to");
   const [period, setPeriod] = useState("month");
   const [anchor, setAnchor] = useState(today);
   const [topLimit, setTopLimit] = useState(7);
   const [detail, setDetail] = useState(null);
+  const [refreshToken, setRefreshToken] = useState(0);
+  const [lastRefresh, setLastRefresh] = useState(() => Date.now());
+  const signature = useMemo(
+    () => analyticsSignature(dataSignature || `${state?.ts || 0}:${state?.nid || 0}`),
+    [dataSignature, state?.ts, state?.nid],
+  );
 
   const report = useMemo(
     () =>
-      buildAnalytics(state, {
-        period,
-        anchor,
-        lang,
-        topLimit,
-        today,
-      }),
-    [state, period, anchor, lang, topLimit, today],
+      getCachedAnalytics(
+        signature,
+        { period, anchor, lang, topLimit, today },
+        () =>
+          buildAnalytics(state, {
+            period,
+            anchor,
+            lang,
+            topLimit,
+            today,
+          }),
+      ),
+    [
+      state,
+      signature,
+      period,
+      anchor,
+      lang,
+      topLimit,
+      today,
+      refreshToken,
+    ],
   );
   const matrix = useMemo(() => {
     const forPeriod = (value) =>
-      buildAnalytics(state, {
-        period: value,
-        anchor,
-        lang,
-        topLimit,
-        today,
-        includeWindows: false,
-      })[side];
+      getCachedAnalytics(
+        signature,
+        {
+          period: value,
+          anchor,
+          lang,
+          topLimit,
+          today,
+          includeWindows: false,
+        },
+        () =>
+          buildAnalytics(state, {
+            period: value,
+            anchor,
+            lang,
+            topLimit,
+            today,
+            includeWindows: false,
+          }),
+      )[side];
     return {
       day: forPeriod("day"),
       week: forPeriod("week"),
       month: forPeriod("month"),
       year: forPeriod("year"),
     };
-  }, [state, anchor, lang, topLimit, today, side]);
+  }, [state, signature, anchor, lang, topLimit, today, side, refreshToken]);
+
+  useEffect(() => {
+    const next = new Date();
+    next.setHours(24, 0, 0, 0);
+    const timer = setTimeout(() => {
+      setRefreshToken((value) => value + 1);
+      setLastRefresh(Date.now());
+    }, Math.max(1000, next.getTime() - Date.now()));
+    return () => clearTimeout(timer);
+  }, []);
+
+  const refreshStats = () => {
+    clearAnalyticsCache();
+    setRefreshToken((value) => value + 1);
+    setLastRefresh(Date.now());
+  };
   const stats = report[side];
   const shift = (delta) => {
     if (period === "day") setAnchor((value) => addDaysKey(value, delta));
@@ -798,6 +851,31 @@ export const StatsCenter = ({ state, t, lang, money }) => {
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <H t={t("مركز الإحصائيات")} />
+        <Row s={{ gap: 8, marginTop: -4, marginBottom: 8 }}>
+          <M
+            t={t("آخر تحديث: {time}", {
+              time: new Date(lastRefresh).toLocaleTimeString(
+                lang === "en" ? "en" : "ar",
+              ),
+            })}
+            s={{ flex: 1, fontSize: 10 }}
+          />
+          <Btn
+            t={t("تحديث الإحصائيات")}
+            c={C.mut}
+            on={refreshStats}
+            s={{
+              minWidth: 0,
+              maxWidth: 180,
+              paddingVertical: 7,
+              paddingHorizontal: 10,
+            }}
+          />
+        </Row>
+        <M
+          t={t("تُحدَّث الإحصائيات تلقائيًا في نهاية كل يوم.")}
+          s={{ fontSize: 10, marginTop: -4, marginBottom: 8 }}
+        />
         <M
           t={t(
             "الرصيد التراكمي منفصل عن حركة الفترة. «لي» و«عليّ» لا يُدجان إلا في صافي المركز الاختياري.",

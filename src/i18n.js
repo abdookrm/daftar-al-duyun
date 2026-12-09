@@ -882,7 +882,7 @@ const EN = {
     "Opening + additions − reductions = closing, without combining owed-to-me and I-owe.",
   "رصيد بداية الفترة": "Opening balance",
   "رصيد نهاية الفترة": "Closing balance",
-  "الإضافات": "Additions",
+  "إجمالي الإضافات": "Total additions",
   "الخصومات والدفعات": "Reductions and payments",
   "تفاصيل الفترة": "Period details",
   "مقارنة بالفترة السابقة": "Compared with previous period",
@@ -975,6 +975,22 @@ const EN = {
     "Period summary, top customers, and CSV or PDF export.",
   "تقرير {period}": "{period} report",
   "الفترة": "Period",
+
+  // Screen tabs and statistics cache
+  "تبويبات الشاشة": "Screen tabs",
+  "إخفاء تبويب الملخص": "Hide summary tab",
+  "إخفاء تبويب الإحصائيات": "Hide statistics tab",
+  "إظهار تبويب الملخص": "Show summary tab",
+  "إظهار تبويب الإحصائيات": "Show statistics tab",
+  "أخفِ الملخص أو الإحصائيات إذا كانت قاعدة البيانات كبيرة. يبقى تبويب الديون متاحًا دائمًا.":
+    "Hide Summary or Statistics when the database is large. Debts always remains available.",
+  "يُحسب الملخص والإحصائيات عند فتح تبويبهما فقط، وتُحفظ نتائج الإحصائيات في ذاكرة مؤقتة.":
+    "Summary and statistics are computed only when opened, and statistics results are cached.",
+  "تحديث الإحصائيات": "Refresh statistics",
+  "تُحدَّث الإحصائيات تلقائيًا في نهاية كل يوم.":
+    "Statistics are refreshed automatically at the end of each day.",
+  "تم إيقاف المحاولات مؤقتًا. حاول بعد {n} ثانية.":
+    "Too many attempts. Try again in {n} seconds.",
 };
 
 export const normalizeLang = (lang) => (lang === "en" ? "en" : "ar");

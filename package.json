@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -34,7 +34,11 @@
     "test:trash": "node scripts/test-trash.mjs",
     "test:settings": "node scripts/test-settings.mjs",
     "test:themes": "node scripts/test-themes.mjs",
-    "test:analytics": "node scripts/test-analytics.mjs"
+    "test:analytics": "node scripts/test-analytics.mjs",
+    "test:analytics-cache": "node scripts/test-analytics-cache.mjs",
+    "test:daily-stats": "node scripts/test-daily-stats.mjs",
+    "test:pin-crypto": "node scripts/test-pin-crypto.mjs",
+    "test:secret-sanitize": "node scripts/test-secret-sanitize.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",

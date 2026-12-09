@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.abdookrm.DaftarAlDuyun</id>
+  <id>io.github.abdookrm.daftar_al_duyun</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
 
@@ -14,7 +14,7 @@
     <p xml:lang="ar">دفتر الديون تطبيق محلي لإدارة العملاء والأرصدة والدفعات والتقارير والنسخ الاحتياطي، مع دعم العربية والإنجليزية.</p>
   </description>
 
-  <launchable type="desktop-id">io.github.abdookrm.DaftarAlDuyun.desktop</launchable>
+  <launchable type="desktop-id">io.github.abdookrm.daftar_al_duyun.desktop</launchable>
   <url type="homepage">https://github.com/abdookrm/daftar-al-duyun</url>
   <url type="bugtracker">https://github.com/abdookrm/daftar-al-duyun/issues</url>
   <developer id="io.github.abdookrm">
@@ -29,26 +29,26 @@
 
   <screenshots>
     <screenshot type="default">
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.2.0/docs/screenshots/linux/linux-summary.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.2.1/docs/screenshots/linux/linux-summary.png</image>
       <caption>Summary and balances</caption>
       <caption xml:lang="ar">الملخص والأرصدة</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.2.0/docs/screenshots/linux/linux-debts.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.2.1/docs/screenshots/linux/linux-debts.png</image>
       <caption>Debt cards</caption>
       <caption xml:lang="ar">بطاقات الديون</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.2.0/docs/screenshots/linux/linux-settings.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.2.1/docs/screenshots/linux/linux-settings.png</image>
       <caption>Settings and themes</caption>
       <caption xml:lang="ar">الإعدادات والثيمات</caption>
     </screenshot>
   </screenshots>
 
   <releases>
-    <release version="1.2.0" date="2026-12-08">
+    <release version="1.2.1" date="2026-12-09">
       <description>
-        <p>Statistics center, period reports, themes, and improved debt cards.</p>
+        <p>Secure Telegram token storage, stronger PIN protection, faster statistics, safer backups, protected sync, and Flatpak packaging fixes.</p>
       </description>
     </release>
   </releases>

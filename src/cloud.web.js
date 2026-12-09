@@ -7,6 +7,7 @@ import {
   telegramUrl,
 } from "./cloud-core.js";
 import { buildStatsSnapshot } from "./stats-core.js";
+import { sanitizeStateForStorage } from "./secret-sanitize.js";
 
 const jsonBlob = (state) =>
   new Blob([JSON.stringify(state)], { type: "application/json" });
@@ -16,7 +17,7 @@ export async function shareBackupFile(
   { dialogTitle = "نسخة احتياطية", tag = "cloud" } = {},
 ) {
   const name = backupFileName("daftar-al-duyun-db");
-  const blob = jsonBlob(redactBackupState(state));
+  const blob = jsonBlob(sanitizeStateForStorage(redactBackupState(state)));
   const file =
     typeof File === "function"
       ? new File([blob], name, { type: "application/json" })
@@ -65,7 +66,7 @@ export async function uploadTelegramBackup(
   form.append("caption", dialogTitle);
   form.append(
     "document",
-    jsonBlob(redactBackupState(state)),
+    jsonBlob(sanitizeStateForStorage(redactBackupState(state))),
     backupFileName("daftar-al-duyun-db"),
   );
   const response = await fetch(telegramUrl(token, "sendDocument"), {

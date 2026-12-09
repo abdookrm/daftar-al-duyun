@@ -251,7 +251,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     try {
       const info = guestInfo();
       const response = await fetch(
-        `http://${info.host}:${info.port}/sync/info`,
+        `http://${info.host}:${info.port}/sync/info?code=${encodeURIComponent(info.code)}`,
         { cache: "no-store" },
       );
       if (!response.ok) throw new Error("تعذّر الاتصال بالجهاز.");

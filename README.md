@@ -42,6 +42,7 @@
 - نسخ احتياطي سحابي: مشاركة ملف النسخة إلى واتساب أو أي تطبيق، وربط بوت تيليجرام الخاص بك من الإعدادات (BotFather، اختبار التوكن، اكتشاف المحادثة، إلغاء الربط)، ثم رفع تلقائي إلى المحادثة المرتبطة.
 - مزامنة محلية بين جهازين: سطح المكتب يشغّل سيرفر HTTP محليًا، ويعرض رمز اقتران. الجهاز الآخر يلصق الرمز ويسحب لقطة مشفرة عبر Wi-Fi، مع تحقق SHA-256 ونسخة أمان قبل الاستبدال. لا تحتاج إنترنت أو حسابًا سحابيًا.
 - نسختان منفصلتان على تيليجرام: زر لرفع قاعدة البيانات الكاملة، وزر لرفع ملف الإحصائيات المجمعة فقط، وزر مستقل لاستعادة كل منهما. استعادة قاعدة البيانات تمر بتأكيد PIN ونسخة أمان، واستعادة الإحصائيات تعرضها دون استبدال الدفتر.
+- تخزين توكن تيليجرام في التخزين الآمن للنظام (SecureStore على Android، وتشفير النظام على سطح المكتب) بدل ملف البيانات، مع تنقية كل النسخ والتصديرات من التوكن.
 - كتالوج 27 إضافة مجانية لأسعار العملات والعملات المشفرة والأسهم والصناديق والسلع والمؤشرات، مع تصفية حسب التصنيف (عملات، مشفرة، أسهم، سلع، مؤشرات)، واختيار ما يظهر في الملخص أو إخفائه، وتحديث فردي أو جماعي من الإعدادات. التفاصيل في `docs/EXTENSIONS.md`.
 - نقل أزرار «لي» و«عليّ» و«الأفراد» إلى شريط ثابت أسفل الملخص فوق شريط التنقل.
 - البحث الموسّع بالاسم أو الهاتف أو الوصف أو رقم العملية أو المبلغ، مع فلاتر: الكل، غير مسدد، متأخر، اليوم، هذا الأسبوع، ومسدد، وترتيب حسب الاسم أو التاريخ أو المبلغ أو الاستحقاق.
@@ -49,10 +50,13 @@
 - استعادة نسخة JSON على سطح المكتب والويب: زر اختيار ملف، أو سحب الملف وإفلاته داخل نافذة التطبيق، مع نفس فحص PIN والنسخة الاحتياطية. استيراد SQLite يبقى متاحًا على Android فقط.
 - اقتران الأجهزة: حزمة اقتران تنقل إعدادات تيليجرام (التوكن ومعرف المحادثة ومعرفات آخر ملفات النسخ) بين جهازين، مع خيار استبعاد التوكن. مزامنة LAN الأولية منفذة عبر سيرفر سطح المكتب ولقطة مشفرة، ويمكن تضمين إعدادات تيليجرام داخل اللقطة عند تفعيل الخيار؛ QR وmDNS ومزامنة الإنترنت وWireGuard ما زالت خطة في `TODO.md`.
 - إعدادات مركزية من ستة أقسام في ثلاث مجموعات (التفضيلات، البيانات والنسخ، المزيد)، مع بحث عربي/إنجليزي وعرض القيمة الحالية لكل قسم.
+- إخفاء تبويب الملخص أو الإحصائيات من الإعدادات لتخفيف فتح التطبيق مع قواعد البيانات الكبيرة، مع إبقاء تبويب الديون دائمًا.
+- ذاكرة مؤقتة لنتائج الإحصائيات تُحدَّث تلقائيًا بعد منتصف كل يوم، وزر تحديث يدوي، دون إعادة حساب عند كل فتح.
 - سلة محذوفات لاستعادة الدين أو الدفعة أو الزبون مع ديونه ودفعاته، وإفراغ السلة نهائيًا، مع إعادة تعيين المعرفات عند التعارض.
 - سجل تدقيق اختياري يسجل من عدّل أو حذف ومتى، مع اسم مستخدم، وتعطيل السجل أو مسحه، دون تسجيل التوكنات أو أسرار الاتصال.
 - تقارير شهرية للديون الجديدة والمدفوعات وصافي التغير والمتأخرات وأعلى الزبائن، مع تنقل بين الشهور وتصدير CSV أو PDF.
 - وضع داكن كامل وحجم خط من 90% إلى 130%، مع شريط حالة متوافق وتقارير مطبوعة فاتحة.
+- قفل التطبيق برمز PIN محمي بـPBKDF2 مع تقييد تدريجي للمحاولات، ودعم البصمة، وترقية تلقائية لتكوين القفل القديم.
 - فحص سلامة البيانات من الإعدادات: معرفات مكررة، دفعات يتيمة، ديون بلا زبون، ديون مسددة برصيد غير صفري، وتواريخ غير صالحة، دون تعديل تلقائي.
 - تبديل فوري بين العربية والإنجليزية من الإعدادات، مع تغيير اتجاه الواجهة والنصوص دون إعادة تشغيل.
 - حفظ رقم هاتف الزبون عند إضافة أو تعديل حساب الدين.
@@ -131,12 +135,12 @@ npm run test:settings
 لتشغيل كل الاختبارات معًا:
 
 ```bash
-npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics
+npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize
 ```
 
 ## البناء السحابي والإصدارات
 
-يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.1.0` و`1.2.0`.
+يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.1.0` و`1.2.1`.
 
 بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android.
 
@@ -227,12 +231,12 @@ base64 -w0 release.keystore
 
 ## Flatpak
 
-يتوفر ملف Flatpak في `flatpak/` مع AppStream metadata وأيقونة 512×512. البناء الآلي يتم عبر `.github/workflows/flatpak-build.yml` بعد نجاح `Desktop Release Build`، أو يدويًا من Actions.
+يتوفر ملف Flatpak في `flatpak/` مع AppStream metadata وأيقونة 512×512. البناء من الكود المصدري باستخدام Node SDK extension ومصادر npm الكاملة في `flatpak/node-sources.json`، ثم Electron 45.6.1 الرسمي. البناء الآلي يتم عبر `.github/workflows/flatpak-build.yml` بعد نجاح `Desktop Release Build`، أو يدويًا من Actions. تفاصيل إرسال Flathub في `flatpak/README.md`.
 
 ```bash
 flatpak-builder --user --install --force-clean \
-  flatpak/build-dir flatpak/io.github.abdookrm.DaftarAlDuyun.yml
-flatpak run io.github.abdookrm.DaftarAlDuyun
+  flatpak/build-dir flatpak/io.github.abdookrm.daftar_al_duyun.yml
+flatpak run io.github.abdookrm.daftar_al_duyun
 ```
 
 ## بنية المشروع

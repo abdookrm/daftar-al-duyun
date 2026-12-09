@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.abdookrm.DaftarAlDuyun</id>
+  <id>io.github.abdookrm.daftar_al_duyun</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
 
@@ -14,7 +14,7 @@
     <p xml:lang="ar">دفتر الديون تطبيق محلي لإدارة العملاء والأرصدة والدفعات والتقارير والنسخ الاحتياطي، مع دعم العربية والإنجليزية.</p>
   </description>
 
-  <launchable type="desktop-id">io.github.abdookrm.DaftarAlDuyun.desktop</launchable>
+  <launchable type="desktop-id">io.github.abdookrm.daftar_al_duyun.desktop</launchable>
   <url type="homepage">https://github.com/abdookrm/daftar-al-duyun</url>
   <url type="bugtracker">https://github.com/abdookrm/daftar-al-duyun/issues</url>
   <developer id="io.github.abdookrm">
@@ -48,7 +48,7 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>Statistics center, period reports, themes, and improved debt cards.</p>
+        <p>Secure Telegram token storage, stronger PIN protection, faster statistics, safer backups, protected sync, and Flatpak packaging fixes.</p>
       </description>
     </release>
   </releases>

@@ -27,6 +27,11 @@ import {
   restoreAutoBackup,
 } from "./src/store";
 import { normalizeState, inspectState } from "./src/state";
+import {
+  hydrateTelegramToken,
+  persistTelegramToken,
+} from "./src/secret-store";
+import { startDailyStats } from "./src/daily-stats";
 import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate, listReleases, currentReleaseTag } from "./src/update";
 import {
@@ -114,8 +119,12 @@ import { PinPrompt } from "./src/ui/PinPrompt";
 import { SecurityCard } from "./src/ui/SecurityCard";
 import {
   authenticateBiometric,
+  clearPinFailures,
   getBiometricStatus,
+  pinLockoutRemaining,
   readLockConfig,
+  registerPinFailure,
+  upgradeLockConfig,
   verifyLockPin,
 } from "./src/lock";
 import { TxModal, ContactModal, DebtModal } from "./src/ui/Modals";
@@ -164,7 +173,9 @@ function AppContent() {
     }),
     [showDisplay, setShowDisplay] = useState(false),
     [undo, setUndo] = useState(null),
-    [auditNameDraft, setAuditNameDraft] = useState("");
+    [auditNameDraft, setAuditNameDraft] = useState(""),
+    [dataRevision, setDataRevision] = useState(0);
+  const autoBackupTimer = useRef(null);
   const { width: windowWidth } = useWindowDimensions();
   const systemScheme = useColorScheme();
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
@@ -210,12 +221,15 @@ function AppContent() {
       );
     });
   useEffect(() => {
-    load().then(({ state, error, recovered }) => {
-      const loadedLang = state.settings?.lang === "en" ? "en" : "ar";
+    load().then(async ({ state, error, recovered }) => {
+      const hydrated = await hydrateTelegramToken(state);
+      const loadedLang = hydrated.settings?.lang === "en" ? "en" : "ar";
       const tt = (text) => translate(loadedLang, text);
-      ref.current = state;
-      setS(state);
-      if (!error || recovered) autoBackup(state).catch(() => {});
+      ref.current = hydrated;
+      setS(hydrated);
+      if (hydrated.settings?.hideSummaryTab) setTab("debts");
+      if (state.settings?.cloud?.telegramToken) persist(hydrated).catch(() => {});
+      if (!error || recovered) autoBackup(hydrated).catch(() => {});
       if (recovered)
         showAlert(
           tt("تم استرجاع نسخة احتياطية"),
@@ -232,6 +246,12 @@ function AppContent() {
         );
     });
   }, []);
+  const telegramToken = S?.settings?.cloud?.telegramToken;
+  useEffect(() => {
+    if (!S || telegramToken === undefined) return undefined;
+    persistTelegramToken(telegramToken).catch(() => {});
+    return undefined;
+  }, [telegramToken]);
   useEffect(() => {
     let alive = true;
     Promise.all([readLockConfig(), getBiometricStatus()])
@@ -322,19 +342,27 @@ function AppContent() {
     };
   }, []);
   useEffect(() => {
-    if (Platform.OS !== "android" || !S) return undefined;
+    if (!S) return undefined;
+    const desktop = globalThis.daftarDesktop;
+    if (Platform.OS !== "android" && !desktop?.isDesktop) return undefined;
     checkForUpdate().then((update) => {
       if (!update) return;
       const notes = update.notes
         .replace(/^#+\s*/gm, "")
         .trim()
         .slice(0, 1200);
+      const title = t("يتوفر إصدار جديد {tag}", { tag: update.tag });
+      desktop?.notify?.(title, notes.slice(0, 400));
       showAlert(
-        t("يتوفر إصدار جديد {tag}", { tag: update.tag }),
+        title,
         `${notes}\n\n${t("هل تريد فتح صفحة التحميل؟")}`,
         [
           { text: t("لاحقًا"), style: "cancel" },
-          { text: t("فتح"), onPress: () => Linking.openURL(update.url) },
+          {
+            text: t("فتح"),
+            onPress: () =>
+              desktop?.openExternal?.(update.url) || Linking.openURL(update.url),
+          },
         ],
       );
     });
@@ -360,17 +388,53 @@ function AppContent() {
     }
   }, [tab]);
   useEffect(() => {
+    if (tab === "home" && S?.settings?.hideSummaryTab) setTab("debts");
+    if (tab === "stats" && S?.settings?.hideStatsTab) setTab("debts");
+  }, [tab, S?.settings?.hideSummaryTab, S?.settings?.hideStatsTab]);
+  useEffect(() => {
     if (!locked) return undefined;
     const h = BackHandler.addEventListener("hardwareBackPress", () => true);
     return () => h.remove();
   }, [locked]);
+  useEffect(() => {
+    const remaining = pinLockoutRemaining(lockConfig);
+    if (!remaining) return undefined;
+    const timer = setTimeout(() => {
+      setUnlockError("");
+      setPinError("");
+    }, remaining + 250);
+    return () => clearTimeout(timer);
+  }, [lockConfig?.lockedUntil]);
+  const lockoutMessage = (remaining) =>
+    t("تم إيقاف المحاولات مؤقتًا. حاول بعد {n} ثانية.", {
+      n: Math.ceil(remaining / 1000),
+    });
+  const acceptPin = async (pin) => {
+    let next = await clearPinFailures(lockConfig);
+    next = await upgradeLockConfig(pin, next);
+    if (next !== lockConfig) setLockConfig(next);
+    return next;
+  };
+  const rejectPin = async () => {
+    const next = await registerPinFailure(lockConfig);
+    setLockConfig(next);
+    const remaining = pinLockoutRemaining(next);
+    return remaining ? lockoutMessage(remaining) : t("رمز PIN غير صحيح");
+  };
   const unlockWithPin = async (pin) => {
     if (unlockBusy) return;
+    const remaining = pinLockoutRemaining(lockConfig);
+    if (remaining > 0) {
+      setUnlockError(lockoutMessage(remaining));
+      return;
+    }
     setUnlockBusy(true);
     setUnlockError("");
     try {
-      if (await verifyLockPin(pin, lockConfig)) setLocked(false);
-      else setUnlockError(t("رمز PIN غير صحيح"));
+      if (await verifyLockPin(pin, lockConfig)) {
+        await acceptPin(pin);
+        setLocked(false);
+      } else setUnlockError(await rejectPin());
     } catch (error) {
       setUnlockError(t("تعذّر التحقق."));
     } finally {
@@ -379,6 +443,11 @@ function AppContent() {
   };
   const unlockWithBiometric = async () => {
     if (unlockBusy || !lockConfig?.biometric) return;
+    const remaining = pinLockoutRemaining(lockConfig);
+    if (remaining > 0) {
+      setUnlockError(lockoutMessage(remaining));
+      return;
+    }
     setUnlockBusy(true);
     setUnlockError("");
     try {
@@ -417,21 +486,39 @@ function AppContent() {
   };
   const submitLockPin = async (pin) => {
     if (!pinPrompt || pinBusy) return;
+    const remaining = pinLockoutRemaining(lockConfig);
+    if (remaining > 0) {
+      setPinError(lockoutMessage(remaining));
+      return;
+    }
     setPinBusy(true);
     setPinError("");
     try {
       if (await verifyLockPin(pin, lockConfig)) {
+        await acceptPin(pin);
         const pending = pinPrompt;
         setPinPrompt(null);
         pending?.resolve(true);
       } else {
-        setPinError(t("رمز PIN غير صحيح"));
+        setPinError(await rejectPin());
       }
     } catch (error) {
       setPinError(t("تعذّر التحقق."));
     } finally {
       setPinBusy(false);
     }
+  };
+  const scheduleAutoBackup = (state) => {
+    if (autoBackupTimer.current) clearTimeout(autoBackupTimer.current);
+    autoBackupTimer.current = setTimeout(() => {
+      autoBackupTimer.current = null;
+      autoBackup(state).catch(() => {});
+    }, 1800);
+  };
+  const autoBackupNow = (state) => {
+    if (autoBackupTimer.current) clearTimeout(autoBackupTimer.current);
+    autoBackupTimer.current = null;
+    autoBackup(state).catch(() => {});
   };
   const commit = (fn, meta = {}) => {
     if (undoRef.current) {
@@ -461,7 +548,7 @@ function AppContent() {
     ref.current = s;
     setS(s);
     persistSafe(s);
-    autoBackup(s).catch(() => {});
+    scheduleAutoBackup(s);
     return s;
   };
   const cloneState = (state) =>
@@ -484,7 +571,7 @@ function AppContent() {
     ref.current = s;
     setS(s);
     persistSafe(s);
-    autoBackup(s).catch(() => {});
+    scheduleAutoBackup(s);
   };
   useEffect(() => {
     if (!undo) return undefined;
@@ -494,6 +581,12 @@ function AppContent() {
     }, 7000);
     return () => clearTimeout(timer);
   }, [undo]);
+  useEffect(
+    () => () => {
+      if (autoBackupTimer.current) clearTimeout(autoBackupTimer.current);
+    },
+    [],
+  );
   useEffect(() => {
     setAuditNameDraft(S?.settings?.auditName || "");
   }, [S?.settings?.auditName]);
@@ -593,6 +686,7 @@ function AppContent() {
       };
       ref.current = next;
       setS(next);
+      setDataRevision((v) => v + 1);
       persistSafe(next);
       return {
         uploadedAt,
@@ -619,14 +713,34 @@ function AppContent() {
   const dataSignature = useMemo(
     () =>
       S
-        ? JSON.stringify({
-            contacts: S.contacts,
-            debts: S.debts,
-            pays: S.pays,
-          })
+        ? [
+            S.ts || 0,
+            S.nid || 0,
+            S.contacts?.length || 0,
+            S.debts?.length || 0,
+            S.pays?.length || 0,
+            dataRevision,
+          ].join(":")
         : "",
-    [S?.contacts, S?.debts, S?.pays],
+    [
+      S?.ts,
+      S?.nid,
+      S?.contacts?.length,
+      S?.debts?.length,
+      S?.pays?.length,
+      dataRevision,
+    ],
   );
+  const dataSignatureRef = useRef(dataSignature);
+  dataSignatureRef.current = dataSignature;
+  useEffect(() => {
+    if (!S || S.settings?.hideStatsTab) return undefined;
+    return startDailyStats({
+      getState: () => ref.current,
+      getSignature: () => dataSignatureRef.current,
+      getLang: () => (ref.current?.settings?.lang === "en" ? "en" : "ar"),
+    });
+  }, [Boolean(S), S?.settings?.hideStatsTab]);
   const autoSyncStarted = useRef(null);
   useEffect(() => {
     if (!S) return undefined;
@@ -953,15 +1067,16 @@ function AppContent() {
     240,
     Math.min(windowWidth || Dimensions.get("window").width, 1240) - 64,
   );
+  const homeActive = tab === "home" && !sub && !S?.settings?.hideSummaryTab;
   const chartPeriodSets = useMemo(() => {
-    if (!S) return { week: [], month: [], year: [] };
+    if (!S || !homeActive) return { week: [], month: [], year: [] };
     const now = new Date();
     return {
       week: buildChartPeriods(S.debts, S.pays, "week", now),
       month: buildChartPeriods(S.debts, S.pays, "month", now),
       year: buildChartPeriods(S.debts, S.pays, "year", now),
     };
-  }, [S]);
+  }, [S, homeActive]);
   const moveChart = (kind, delta) => {
     const list = chartPeriodSets[kind] || [];
     if (!list.length) return;
@@ -977,7 +1092,7 @@ function AppContent() {
     });
   };
   const chartPages = useMemo(() => {
-    if (!S) return [];
+    if (!S || !homeActive) return [];
     const weekdays = lang === "ar" ? WEEKDAYS_AR : WEEKDAYS_EN;
     const months = lang === "ar" ? MONTHS_AR : MONTHS_EN;
     const shortMonths = lang === "ar" ? MONTHS_AR_SHORT : MONTHS_EN;
@@ -1048,7 +1163,7 @@ function AppContent() {
         },
       ),
     ].filter(Boolean);
-  }, [S, lang, chartWidth, chartPeriodSets, chartIndex]);
+  }, [S, lang, chartWidth, chartPeriodSets, chartIndex, homeActive]);
   const dueAlerts = useMemo(() => {
     const alerts = [];
     for (const debt of allDebts) {
@@ -1443,7 +1558,7 @@ function AppContent() {
       />
     </View>
   );
-  const Home = (
+  const Home = homeActive ? (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <H t={t("ملخص الديون")} />
@@ -1788,7 +1903,7 @@ function AppContent() {
         />
       </Row>
     </View>
-  );
+  ) : null;
 
   const Tabs = (
     <Row s={{ backgroundColor: C.pri }}>
@@ -2831,6 +2946,23 @@ function AppContent() {
       },
       { action: "settings", details: t("حجم الخط") },
     );
+  const setTabVisibility = (key, hidden) =>
+    commit(
+      (x) => {
+        x.settings = { ...(x.settings || {}), [key]: Boolean(hidden) };
+      },
+      {
+        action: "settings",
+        details:
+          key === "hideSummaryTab"
+            ? hidden
+              ? t("إخفاء تبويب الملخص")
+              : t("إظهار تبويب الملخص")
+            : hidden
+              ? t("إخفاء تبويب الإحصائيات")
+              : t("إظهار تبويب الإحصائيات"),
+      },
+    );
   const saveCloud = (cloud) =>
     commit((x) => {
       x.settings = { ...(x.settings || {}), cloud };
@@ -2990,7 +3122,8 @@ function AppContent() {
               await persist(next);
               ref.current = next;
               setS(next);
-              autoBackup(next).catch(() => {});
+              setDataRevision((v) => v + 1);
+              autoBackupNow(next);
               setBackups(await listAutoBackups().catch(() => []));
               showAlert(
                 t("تم الاسترجاع"),
@@ -3039,7 +3172,8 @@ function AppContent() {
       await persist(next);
       ref.current = next;
       setS(next);
-      autoBackup(next).catch(() => {});
+      setDataRevision((v) => v + 1);
+      autoBackupNow(next);
       setBackups(await listAutoBackups().catch(() => []));
       showAlert(
         t("تم الاسترجاع"),
@@ -3157,6 +3291,8 @@ function AppContent() {
                 await persist(next);
                 ref.current = next;
                 setS(next);
+                setDataRevision((v) => v + 1);
+                autoBackupNow(next);
                 showAlert(
                   t("تم الاستيراد"),
                   t(
@@ -3364,6 +3500,47 @@ function AppContent() {
             padding: 10,
             borderRadius: C.radiusSm,
           }}
+        />
+      </Card>
+      <Card>
+        <Text style={{ fontWeight: "700" }}>{t("تبويبات الشاشة")}</Text>
+        <M
+          t={t(
+            "أخفِ الملخص أو الإحصائيات إذا كانت قاعدة البيانات كبيرة. يبقى تبويب الديون متاحًا دائمًا.",
+          )}
+          s={{ marginVertical: 6 }}
+        />
+        <Row s={{ gap: 8, flexWrap: "wrap" }}>
+          <Btn
+            t={
+              S.settings?.hideSummaryTab
+                ? t("إظهار تبويب الملخص")
+                : t("إخفاء تبويب الملخص")
+            }
+            c={S.settings?.hideSummaryTab ? C.mut : C.pri}
+            on={() =>
+              setTabVisibility("hideSummaryTab", !S.settings?.hideSummaryTab)
+            }
+            s={{ flex: 1, minWidth: 150 }}
+          />
+          <Btn
+            t={
+              S.settings?.hideStatsTab
+                ? t("إظهار تبويب الإحصائيات")
+                : t("إخفاء تبويب الإحصائيات")
+            }
+            c={S.settings?.hideStatsTab ? C.mut : C.pri}
+            on={() =>
+              setTabVisibility("hideStatsTab", !S.settings?.hideStatsTab)
+            }
+            s={{ flex: 1, minWidth: 150 }}
+          />
+        </Row>
+        <M
+          t={t(
+            "يُحسب الملخص والإحصائيات عند فتح تبويبهما فقط، وتُحفظ نتائج الإحصائيات في ذاكرة مؤقتة.",
+          )}
+          s={{ fontSize: 10, marginTop: 8 }}
         />
       </Card>
     </>
@@ -3703,7 +3880,15 @@ function AppContent() {
     {
       home: Home,
       debts: Debts,
-      stats: <StatsCenter state={S} t={t} lang={lang} money={money} />,
+      stats: (
+        <StatsCenter
+          state={S}
+          t={t}
+          lang={lang}
+          money={money}
+          dataSignature={dataSignature}
+        />
+      ),
       set: Settings,
     }[tab];
   const p = m?.k === "tx" && m.p;
@@ -3772,9 +3957,13 @@ function AppContent() {
           }}
         >
           {[
-            ["home", t("الملخص")],
+            ...(S?.settings?.hideSummaryTab
+              ? []
+              : [["home", t("الملخص")]]),
             ["debts", t("الديون")],
-            ["stats", t("الإحصائيات")],
+            ...(S?.settings?.hideStatsTab
+              ? []
+              : [["stats", t("الإحصائيات")]]),
             ["set", t("الإعدادات")],
           ].map(([k, l]) => (
             <T

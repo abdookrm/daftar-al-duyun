@@ -19,12 +19,15 @@ const APP_ORIGIN = "app://bundle";
 const WEB_DIR = path.join(__dirname, "web");
 const LOCK_KEY = "daftar-al-duyun.app-lock";
 const SYNC_PAIRING_KEY = "daftar-al-duyun.sync-pairing";
-const SECURE_KEYS = new Set([LOCK_KEY, SYNC_PAIRING_KEY]);
+const TELEGRAM_TOKEN_KEY = "daftar-al-duyun.telegram-token";
+const SECURE_FILES = {
+  [LOCK_KEY]: "app-lock.bin",
+  [SYNC_PAIRING_KEY]: "sync-pairing.bin",
+  [TELEGRAM_TOKEN_KEY]: "telegram-token.bin",
+};
+const SECURE_KEYS = new Set(Object.keys(SECURE_FILES));
 const secureFile = (key) =>
-  path.join(
-    app.getPath("userData"),
-    key === LOCK_KEY ? "app-lock.bin" : "sync-pairing.bin",
-  );
+  path.join(app.getPath("userData"), SECURE_FILES[key]);
 const MAX_DATABASE_BYTES = 50 * 1024 * 1024;
 
 protocol.registerSchemesAsPrivileged([
