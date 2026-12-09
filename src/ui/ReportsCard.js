@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Btn, M, Panel, Row } from "./components";
 import { C, G, R, Text } from "./theme";
+import { Segmented } from "./Segmented";
 import { showAlert } from "./dialogs";
 import { translateError } from "../i18n";
 import { buildPeriodReport } from "../reports-core.js";
@@ -86,8 +87,11 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         await shareReportCsv(state, options);
         setStatus(t("تم تجهيز تقرير CSV."));
       } else {
-        await shareReportPdf(state, options);
-        setStatus(t("تم تجهيز تقرير PDF."));
+        const result = await shareReportPdf(state, options);
+        if (result?.saved === false) setStatus("");
+        else if (result?.saved)
+          setStatus(t("تم حفظ تقرير PDF في الجهاز."));
+        else setStatus(t("تم فتح نافذة الطباعة."));
       }
     } catch (error) {
       showAlert(t("تعذّر تصدير التقرير"), translateError(lang, error));
@@ -134,33 +138,28 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         </View>
       </Row>
 
-      <Row s={{ gap: 6, marginTop: 10, flexWrap: "wrap" }}>
-        {PERIODS.map((value) => {
-          const active = value === period;
-          return (
-            <Btn
-              key={value}
-              t={t(
-                value === "day"
-                  ? "يومي"
-                  : value === "week"
-                    ? "أسبوعي"
-                    : value === "month"
-                      ? "شهري"
-                      : "سنوي",
-              )}
-              c={active ? C.pri : C.mut}
-              on={() => {
-                setPeriod(value);
-                setAnchor(localDateKey());
-                setStatus("");
-              }}
-              disabled={!!busy}
-              s={{ flex: 1, paddingVertical: 6 }}
-            />
-          );
-        })}
-      </Row>
+      <Segmented
+        items={PERIODS.map((value) => ({
+          key: value,
+          label: t(
+            value === "day"
+              ? "يومي"
+              : value === "week"
+                ? "أسبوعي"
+                : value === "month"
+                  ? "شهري"
+                  : "سنوي",
+          ),
+        }))}
+        value={period}
+        onChange={(value) => {
+          setPeriod(value);
+          setAnchor(localDateKey());
+          setStatus("");
+        }}
+        disabled={!!busy}
+        style={{ marginTop: 10 }}
+      />
 
       <View
         style={{
@@ -260,7 +259,13 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           s={{ flex: 1 }}
         />
         <Btn
-          t={busy === "pdf" ? t("جارٍ…") : t("تصدير PDF")}
+          t={
+            busy === "pdf"
+              ? t("جارٍ…")
+              : typeof window !== "undefined" && window.daftarDesktop?.savePdf
+                ? t("حفظ PDF")
+                : t("تصدير PDF")
+          }
           c={C.pri}
           on={() => run("pdf")}
           disabled={!!busy}

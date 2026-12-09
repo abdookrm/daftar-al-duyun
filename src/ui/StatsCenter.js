@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import { Btn, H, M, Panel, Row, Sheet } from "./components";
 import { C, G, R, Text } from "./theme";
+import { Segmented } from "./Segmented";
 import {
   addDaysKey,
   addMonthsKey,
@@ -922,22 +923,17 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           />
         </Panel>
 
-        <Row s={{ flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-          {[
-            ["day", t("يومي")],
-            ["week", t("أسبوعي")],
-            ["month", t("شهري")],
-            ["year", t("سنوي")],
-          ].map(([key, label]) => (
-            <Chip
-              key={key}
-              label={label}
-              active={period === key}
-              on={() => setPeriod(key)}
-              style={{ flexGrow: 1, flexBasis: 70 }}
-            />
-          ))}
-        </Row>
+        <Segmented
+          items={[
+            { key: "day", label: t("يومي") },
+            { key: "week", label: t("أسبوعي") },
+            { key: "month", label: t("شهري") },
+            { key: "year", label: t("سنوي") },
+          ]}
+          value={period}
+          onChange={setPeriod}
+          style={{ marginBottom: 10 }}
+        />
 
         <Panel s={{ padding: 10, marginBottom: 10 }}>
           <Row>

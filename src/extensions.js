@@ -76,43 +76,104 @@ const fetchPaprika = async () => {
   return payload;
 };
 
+const BINANCE_HOSTS = ["https://p2p.binance.com", "https://www.binance.com"];
+
+const fetchWithTimeout = async (url, options = {}, timeout = 15000) => {
+  const controller =
+    typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+  try {
+    return await fetch(url, { ...options, signal: controller?.signal });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
+const fetchBinanceLegacy = async (host, config, tradeType) => {
+  const response = await fetchWithTimeout(
+    `${host}/bapi/c2c/v2/friendly/c2c/adv/search`,
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        page: 1,
+        rows: Math.max(1, Math.min(20, Number(config.rows) || 10)),
+        payTypes: [],
+        publisherType: null,
+        asset: String(config.asset || "USDT").toUpperCase(),
+        fiat: String(config.fiat || "SDG").toUpperCase(),
+        tradeType,
+      }),
+    },
+  );
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+};
+
+const fetchBinanceAgent = async (host, config, tradeType) => {
+  const params = new URLSearchParams({
+    fiat: String(config.fiat || "SDG").toUpperCase(),
+    asset: String(config.asset || "USDT").toUpperCase(),
+    tradeType,
+    limit: String(Math.max(1, Math.min(20, Number(config.rows) || 10))),
+  });
+  const response = await fetchWithTimeout(
+    `${host}/bapi/c2c/v1/public/c2c/agent/ad-list?${params.toString()}`,
+    { headers: { Accept: "application/json" } },
+  );
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const payload = await response.json();
+  const items = payload?.data?.items;
+  return Array.isArray(items) ? { ...payload, data: items } : payload;
+};
+
 const fetchBinanceP2P = async (config = {}) => {
-  const request = async (tradeType) => {
-    const controller =
-      typeof AbortController === "function" ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
-    try {
-      const response = await fetch(
-        "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search",
-        {
-          method: "POST",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            page: 1,
-            rows: Math.max(1, Math.min(20, Number(config.rows) || 10)),
-            payTypes: [],
-            publisherType: null,
-            asset: String(config.asset || "USDT").toUpperCase(),
-            fiat: String(config.fiat || "SDG").toUpperCase(),
-            tradeType,
-          }),
-          signal: controller?.signal,
-        },
-      );
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.json();
-    } finally {
-      if (timer) clearTimeout(timer);
+  const requested = String(config.tradeType || "BUY").toUpperCase();
+  const tradeTypes =
+    requested === "SELL" ? ["SELL", "BUY"] : ["BUY", "SELL"];
+  let lastError = null;
+  for (const host of BINANCE_HOSTS) {
+    for (const tradeType of tradeTypes) {
+      for (const request of [fetchBinanceLegacy, fetchBinanceAgent]) {
+        try {
+          const payload = await request(host, config, tradeType);
+          const rows = Array.isArray(payload?.data)
+            ? payload.data
+            : Array.isArray(payload?.data?.items)
+              ? payload.data.items
+              : [];
+          if (rows.length) return payload;
+        } catch (error) {
+          lastError = error;
+        }
+      }
     }
+  }
+  if (lastError) throw lastError;
+  return { data: [] };
+};
+
+const fetchP2PArmy = async (config = {}) => {
+  const fiat = String(config.fiat || "SDG").toUpperCase();
+  const response = await fetchWithTimeout(
+    `https://p2p.army/en/p2p/fiats/${encodeURIComponent(fiat)}`,
+    { headers: { Accept: "text/html" } },
+  );
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const text = await response.text();
+  const plain = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  const match = /Binance P2P\s+([\d,]+(?:\.\d+)?)\s*\/\s*([\d,]+(?:\.\d+)?)/i.exec(
+    plain,
+  );
+  if (!match) throw new Error("P2P Army data unavailable");
+  const buy = Number(match[1].replace(/,/g, ""));
+  const sell = Number(match[2].replace(/,/g, ""));
+  return {
+    data: [{ adv: { price: String(buy) } }, { adv: { price: String(sell) } }],
   };
-  const tradeType = String(config.tradeType || "BUY").toUpperCase();
-  let payload = await request(tradeType);
-  if (!Array.isArray(payload?.data) || !payload.data.length)
-    payload = await request(tradeType === "BUY" ? "SELL" : "BUY");
-  return payload;
 };
 
 export async function fetchExtensionCatalog() {
@@ -131,6 +192,14 @@ export async function fetchExtensionData(extension) {
   if (extension.type === "currency") {
     if (extension.config?.source === "binance-p2p") {
       const payload = await fetchBinanceP2P(extension.config);
+      return {
+        fetchedAt,
+        source: extension.provider,
+        items: parseBinanceP2P(payload, extension),
+      };
+    }
+    if (extension.config?.source === "p2p-army") {
+      const payload = await fetchP2PArmy(extension.config);
       return {
         fetchedAt,
         source: extension.provider,

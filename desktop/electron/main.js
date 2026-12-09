@@ -259,6 +259,57 @@ const registerIpc = () => {
     return { name: path.basename(resolved), base64: data.toString("base64") };
   });
 
+  ipcMain.handle("desktop:save-pdf", async (event, payload) => {
+    assertTrusted(event);
+    const html = String(payload?.html || "");
+    if (!html.trim()) throw new Error("تقرير PDF فارغ");
+    const suggested = path
+      .basename(String(payload?.name || "report.pdf"))
+      .replace(/[^\w.\-]+/g, "-");
+    const fileName = /\.pdf$/i.test(suggested)
+      ? suggested
+      : `${suggested}.pdf`;
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: "حفظ تقرير PDF",
+      defaultPath: path.join(app.getPath("downloads"), fileName),
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    if (result.canceled || !result.filePath) return null;
+    const target = /\.pdf$/i.test(result.filePath)
+      ? result.filePath
+      : `${result.filePath}.pdf`;
+    const pdfWindow = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        spellcheck: false,
+      },
+    });
+    try {
+      pdfWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      await pdfWindow.loadURL(
+        `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
+      );
+      const pdf = await pdfWindow.webContents.printToPDF({
+        printBackground: true,
+        pageSize: "A4",
+        margins: {
+          marginType: "custom",
+          top: 0.4,
+          bottom: 0.4,
+          left: 0.4,
+          right: 0.4,
+        },
+      });
+      await fs.writeFile(target, pdf);
+      return target;
+    } finally {
+      if (!pdfWindow.isDestroyed()) pdfWindow.destroy();
+    }
+  });
+
   ipcMain.handle("secure-store:get", async (event, key) => {
     assertTrusted(event);
     if (!SECURE_KEYS.has(key)) throw new Error("Unsupported secure-store key");
@@ -384,9 +435,14 @@ if (!gotLock) {
       applicationVersion: app.getVersion(),
       copyright: "دفتر الديون",
     });
-    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => {
-      callback(false);
-    });
+    session.defaultSession.setPermissionRequestHandler(
+      (_contents, permission, callback) => {
+        callback(permission === "printing");
+      },
+    );
+    session.defaultSession.setPermissionCheckHandler(
+      (_contents, permission) => permission === "printing",
+    );
     registerAppProtocol();
     registerIpc();
     createMenu();

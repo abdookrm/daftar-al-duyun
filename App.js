@@ -13,6 +13,7 @@ import {
   Dimensions,
   useWindowDimensions,
   useColorScheme,
+  PanResponder,
 } from "react-native";
 import {
   SafeAreaProvider,
@@ -98,6 +99,8 @@ import {
   localDateKey,
 } from "./src/ui/helpers";
 import { ChartPager } from "./src/ui/Charts";
+import { Segmented } from "./src/ui/Segmented";
+import { GlassBackdrop } from "./src/ui/GlassBackdrop";
 import { ReportsCard } from "./src/ui/ReportsCard";
 import { StatsCenter } from "./src/ui/StatsCenter";
 import {
@@ -165,6 +168,7 @@ function AppContent() {
     [contactAction, setContactAction] = useState(null),
     [settingsSection, setSettingsSection] = useState(null),
     [settingsQuery, setSettingsQuery] = useState(""),
+    [settingsOpen, setSettingsOpen] = useState(false),
     [dragActive, setDragActive] = useState(false),
     [chartIndex, setChartIndex] = useState({
       week: null,
@@ -178,6 +182,35 @@ function AppContent() {
   const autoBackupTimer = useRef(null);
   const { width: windowWidth } = useWindowDimensions();
   const systemScheme = useColorScheme();
+  const wideSettings = windowWidth >= 900;
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    setSettingsSection(null);
+    setSettingsQuery("");
+  };
+  const settingsPan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gesture) => {
+          const edge = 30;
+          const fromStart = gesture.x0 <= edge;
+          const fromEnd = gesture.x0 >= windowWidth - edge;
+          if (!fromStart && !fromEnd) return false;
+          if (Math.abs(gesture.dx) < 24) return false;
+          if (Math.abs(gesture.dx) < Math.abs(gesture.dy) * 1.4) return false;
+          if (settingsOpen)
+            return fromEnd ? gesture.dx > 0 : gesture.dx < 0;
+          return fromEnd ? gesture.dx < 0 : gesture.dx > 0;
+        },
+        onPanResponderRelease: (_event, gesture) => {
+          if (Math.abs(gesture.dx) < 48) return;
+          if (settingsOpen) closeSettings();
+          else setSettingsOpen(true);
+        },
+        onPanResponderTerminationRequest: () => true,
+      }),
+    [settingsOpen, windowWidth],
+  );
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
   const webImport = Platform.OS === "web";
   applyTheme(
@@ -369,24 +402,25 @@ function AppContent() {
   }, [S ? lang : null]);
   useEffect(() => {
     const h = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (sub) {
-        setSub(null);
+      if (settingsOpen) {
+        if (settingsSection) setSettingsSection(null);
+        else setSettingsOpen(false);
         return true;
       }
-      if (settingsSection) {
-        setSettingsSection(null);
+      if (sub) {
+        setSub(null);
         return true;
       }
       return false;
     });
     return () => h.remove();
-  }, [sub, settingsSection]);
+  }, [sub, settingsOpen, settingsSection]);
   useEffect(() => {
-    if (tab !== "set") {
+    if (!settingsOpen) {
       setSettingsSection(null);
       setSettingsQuery("");
     }
-  }, [tab]);
+  }, [settingsOpen]);
   useEffect(() => {
     if (tab === "home" && S?.settings?.hideSummaryTab) setTab("debts");
     if (tab === "stats" && S?.settings?.hideStatsTab) setTab("debts");
@@ -875,7 +909,8 @@ function AppContent() {
       alive = false;
     };
   }, [extCatalog]);
-  const bal = (d) => (Number(d.ao) || 0) + (PB[d.id] || 0),
+  const bal = (d) =>
+      d?.writeOff ? 0 : (Number(d.ao) || 0) + (PB[d.id] || 0),
     sg = (d) => (d.debtor ? 1 : -1) * bal(d),
     cn = (d) => String(CM[d.c]?.n || "");
   const allDebts = S ? S.debts : [];
@@ -1342,6 +1377,52 @@ function AppContent() {
       ],
     );
   };
+  const writeOffDebt = (d) => {
+    if (d.writeOff) return;
+    if (Math.abs(bal(d)) < 0.005) {
+      showAlert(t("الدين مسدد بالفعل"), t("لا يوجد رصيد متبقٍ لهذا الدين."));
+      return;
+    }
+    showAlert(
+      t("إعدام الدين"),
+      t("سيُغلق الحساب دون تسجيل دفعة نقدية. هل تريد المتابعة؟"),
+      [
+        { text: t("إلغاء"), style: "cancel" },
+        {
+          text: t("تعذر التحصيل"),
+          onPress: () =>
+            commit((x) => {
+              x.debts = x.debts.map((k) =>
+                k.id === d.id
+                  ? {
+                      ...k,
+                      settled: true,
+                      closed: today(),
+                      writeOff: { date: today(), reason: "تعذر التحصيل" },
+                    }
+                  : k,
+              );
+            }),
+        },
+        {
+          text: t("إعدام"),
+          onPress: () =>
+            commit((x) => {
+              x.debts = x.debts.map((k) =>
+                k.id === d.id
+                  ? {
+                      ...k,
+                      settled: true,
+                      closed: today(),
+                      writeOff: { date: today(), reason: "إعدام" },
+                    }
+                  : k,
+              );
+            }),
+        },
+      ],
+    );
+  };
   const settleContacts = (contactIds, after) => {
     const contactSet = new Set(contactIds);
     const debts = allDebts.filter(
@@ -1519,6 +1600,53 @@ function AppContent() {
   const removeSelectedContacts = () => {
     if (!selectedContacts.length) return;
     removeContacts(selectedContacts, clearContactSelection);
+  };
+  const mergeSelectedContacts = () => {
+    if (selectedContacts.length < 2) return;
+    const primary = S.contacts.find((c) => c.id === selectedContacts[0]);
+    if (!primary) return;
+    const others = S.contacts.filter(
+      (c) => c.id !== primary.id && selectedContacts.includes(c.id),
+    );
+    if (!others.length) return;
+    const otherIds = new Set(others.map((c) => c.id));
+    showAlert(
+      t("دمج الزبائن"),
+      t(
+        "سيتم نقل ديون {n} زبائن إلى «{name}» وحذف بطاقاتهم. هل تريد المتابعة؟",
+        { n: others.length, name: primary.n },
+      ),
+      [
+        { text: t("إلغاء"), style: "cancel" },
+        {
+          text: t("دمج"),
+          onPress: () => {
+            const before = ref.current;
+            commit(
+              (x) => {
+                x.contacts = x.contacts.filter((c) => !otherIds.has(c.id));
+                x.debts = x.debts.map((d) =>
+                  otherIds.has(d.cid) ? { ...d, cid: primary.id } : d,
+                );
+              },
+              {
+                action: "merge",
+                details: t("دمج {n} زبائن في {name}", {
+                  n: others.length,
+                  name: primary.n,
+                }),
+              },
+            );
+            clearContactSelection();
+            showUndo(
+              t("تم دمج {n} زبائن", { n: others.length }),
+              before,
+              ref.current.ts,
+            );
+          },
+        },
+      ],
+    );
   };
 
   const dueText = (days) =>
@@ -1873,62 +2001,40 @@ function AppContent() {
         <ReportsCard state={S} t={t} lang={lang} money={money} />
 
       </ScrollView>
-      <Row
-        s={{
-          paddingHorizontal: 10,
+      <View
+        style={{
+          paddingHorizontal: 12,
           paddingVertical: 10,
           borderTopWidth: 1,
           borderColor: C.bd,
           backgroundColor: C.card,
-          justifyContent: "center",
-          gap: 6,
         }}
       >
-        <Btn
-          t={t("لي")}
-          c={G}
-          on={() => go("to")}
-          s={{ flexGrow: 1, flexBasis: 140, maxWidth: 220, padding: 10 }}
+        <Segmented
+          items={[
+            { key: "to", label: t("لي") },
+            { key: "by", label: t("عليّ") },
+            { key: "ind", label: t("الأفراد") },
+          ]}
+          value={dt}
+          onChange={go}
+          style={{ width: "100%", maxWidth: 520, alignSelf: "center" }}
         />
-        <Btn
-          t={t("عليّ")}
-          c={R}
-          on={() => go("by")}
-          s={{ flexGrow: 1, flexBasis: 140, maxWidth: 220, padding: 10 }}
-        />
-        <Btn
-          t={t("الأفراد")}
-          on={() => go("ind")}
-          s={{ flexGrow: 1, flexBasis: 140, maxWidth: 220, padding: 10 }}
-        />
-      </Row>
+      </View>
     </View>
   ) : null;
 
   const Tabs = (
-    <Row s={{ backgroundColor: C.pri }}>
-      {[
-        ["to", t("لي")],
-        ["by", t("عليّ")],
-        ["ind", t("الأفراد")],
-      ].map(([k, l]) => (
-        <T
-          key={k}
-          onPress={() => setDt(k)}
-          style={{
-            flex: 1,
-            padding: 14,
-            alignItems: "center",
-            borderTopWidth: 3,
-            borderColor: dt === k ? "#fff" : "transparent",
-          }}
-        >
-          <Text style={{ color: "#fff", fontWeight: dt === k ? "700" : "400" }}>
-            {l}
-          </Text>
-        </T>
-      ))}
-    </Row>
+    <Segmented
+      items={[
+        { key: "to", label: t("لي") },
+        { key: "by", label: t("عليّ") },
+        { key: "ind", label: t("الأفراد") },
+      ]}
+      value={dt}
+      onChange={setDt}
+      style={{ marginHorizontal: 12, marginTop: 8 }}
+    />
   );
   const viewOptions = [
     ["active", t("النشطة"), accountCounts.active],
@@ -2221,36 +2327,21 @@ function AppContent() {
             </Row>
           </View>
         )}
-        <Row s={{ gap: 6, marginBottom: 6 }}>
-          {viewOptions.map(([key, label, count]) => (
-            <T
-              key={key}
-              onPress={() => {
-                setView(key);
-                setFilter("all");
-                setQ("");
-              }}
-              style={{
-                flex: 1,
-                paddingVertical: 8,
-                paddingHorizontal: 6,
-                borderRadius: 9,
-                alignItems: "center",
-                backgroundColor: view === key ? C.soft : "transparent",
-              }}
-            >
-              <Text
-                style={{
-                  color: view === key ? C.pri : C.mut,
-                  fontWeight: view === key ? "700" : "400",
-                  fontSize: 11,
-                }}
-              >
-                {label} · {count}
-              </Text>
-            </T>
-          ))}
-        </Row>
+        <Segmented
+          items={viewOptions.map(([key, label, count]) => ({
+            key,
+            label,
+            count,
+          }))}
+          value={view}
+          onChange={(key) => {
+            setView(key);
+            setFilter("all");
+            setQ("");
+          }}
+          compact
+          style={{ marginBottom: 6 }}
+        />
         {selectMode && (
           <View
             style={{
@@ -2284,6 +2375,16 @@ function AppContent() {
                 t={t("سداد المحدد")}
                 c={G}
                 on={selectedContacts.length ? settleSelectedContacts : undefined}
+                s={{ flex: 1, padding: 8 }}
+              />
+              <Btn
+                t={t("دمج")}
+                c={C.pri}
+                on={
+                  selectedContacts.length > 1
+                    ? mergeSelectedContacts
+                    : undefined
+                }
                 s={{ flex: 1, padding: 8 }}
               />
               <Btn
@@ -2641,7 +2742,11 @@ function AppContent() {
           >
             {money(sg(dbt))}
           </Text>
-          {dbt.settled && <M t={t("✔ مسدّد")} />}
+          {dbt.writeOff ? (
+            <M t={t("معدوم · {reason}", { reason: dbt.writeOff.reason || "" })} />
+          ) : (
+            dbt.settled && <M t={t("✔ مسدّد")} />
+          )}
         </Row>
         <M
           t={t("الدين: {di}  ·  الاستحقاق: {due}", {
@@ -2696,6 +2801,14 @@ function AppContent() {
             s={{ flex: 1, marginHorizontal: 3 }}
           />
         </Row>
+        {!dbt.settled && !dbt.writeOff && (
+          <Btn
+            t={t("إعدام الدين")}
+            c={C.mut}
+            on={() => writeOffDebt(dbt)}
+            s={{ marginTop: 8 }}
+          />
+        )}
         <Btn
           t={t("حذف الدين")}
           c={R}
@@ -2719,7 +2832,9 @@ function AppContent() {
           <M
             t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${dateLabel(d.di)} · ${dateLabel(d.due)}`}
           />
-          {d.settled ? (
+          {d.writeOff ? (
+            <M t={t("معدوم · {reason}", { reason: d.writeOff.reason || "" })} />
+          ) : d.settled ? (
             <M t={t("✔ مسدّد")} />
           ) : Math.abs(bal(d)) < 0.005 ? (
             <M t={t("مصفرة")} />
@@ -3871,6 +3986,7 @@ function AppContent() {
       onQueryChange={setSettingsQuery}
       onOpen={(id) => setSettingsSection(id)}
       summaryFor={settingsSummaryFor}
+      hideTitle
     />
   );
 
@@ -3889,7 +4005,6 @@ function AppContent() {
           dataSignature={dataSignature}
         />
       ),
-      set: Settings,
     }[tab];
   const p = m?.k === "tx" && m.p;
   return (
@@ -3898,13 +4013,16 @@ function AppContent() {
       <View
         style={{
           flex: 1,
-          backgroundColor: C.bg,
+          backgroundColor: C.glass ? "transparent" : C.bg,
           paddingTop: StatusBar.currentHeight || 44,
         }}
+        {...settingsPan.panHandlers}
       >
+        <GlassBackdrop />
         <StatusBar
           barStyle={C.isDark ? "light-content" : "dark-content"}
-          backgroundColor={C.bg}
+          backgroundColor={C.glass ? "transparent" : C.bg}
+          translucent={C.glass}
         />
         <View
           style={{
@@ -3916,6 +4034,105 @@ function AppContent() {
         >
           {body}
         </View>
+        {settingsOpen && (
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              zIndex: 80,
+            }}
+          >
+            {wideSettings && (
+              <T
+                onPress={closeSettings}
+                accessibilityLabel={t("إغلاق")}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  left: 0,
+                  backgroundColor: C.overlay,
+                }}
+              />
+            )}
+            <View
+              style={[
+                {
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  ...(wideSettings
+                    ? {
+                        width: Math.min(560, Math.round(windowWidth * 0.52)),
+                        ...(dir === "rtl" ? { left: 0 } : { right: 0 }),
+                      }
+                    : { left: 0, right: 0 }),
+                  backgroundColor: C.glass ? C.card : C.bg,
+                  borderWidth: C.glass ? 1 : 0,
+                  borderColor: C.glassBorder || C.bd,
+                  paddingTop: StatusBar.currentHeight || 44,
+                  overflow: "hidden",
+                },
+                C.glass && wideSettings
+                  ? {
+                      borderTopRightRadius: dir === "rtl" ? 0 : 28,
+                      borderBottomRightRadius: dir === "rtl" ? 0 : 28,
+                      borderTopLeftRadius: dir === "rtl" ? 28 : 0,
+                      borderBottomLeftRadius: dir === "rtl" ? 28 : 0,
+                      shadowColor: C.shadow,
+                      shadowOpacity: 0.35,
+                      shadowRadius: 30,
+                      shadowOffset: { width: 0, height: 0 },
+                      elevation: 18,
+                    }
+                  : null,
+              ]}
+            >
+              <Row
+                s={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderBottomWidth: 1,
+                  borderColor: C.bd,
+                  backgroundColor: C.glass ? C.cardAlt : C.card,
+                }}
+              >
+                <Text
+                  style={{
+                    flex: 1,
+                    color: C.tx,
+                    fontSize: 18,
+                    fontWeight: "800",
+                  }}
+                >
+                  {t("الإعدادات")}
+                </Text>
+                <T
+                  onPress={closeSettings}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("إغلاق")}
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 19,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: C.soft,
+                    borderWidth: 1,
+                    borderColor: C.bd,
+                  }}
+                >
+                  <Text style={{ color: C.tx, fontSize: 18 }}>✕</Text>
+                </T>
+              </Row>
+              <View style={{ flex: 1 }}>{Settings}</View>
+            </View>
+          </View>
+        )}
         {dragActive && (
           <View
             pointerEvents="none"
@@ -3950,42 +4167,56 @@ function AppContent() {
         )}
         <Row
           s={{
-            backgroundColor: C.card,
-            borderTopWidth: 1,
-            borderColor: C.bd,
-            paddingBottom: insets.bottom,
+            paddingHorizontal: 12,
+            paddingTop: 6,
+            paddingBottom: Math.max(insets.bottom, 8),
+            gap: 8,
+            maxWidth: 700,
+            width: "100%",
+            alignSelf: "center",
           }}
         >
-          {[
-            ...(S?.settings?.hideSummaryTab
-              ? []
-              : [["home", t("الملخص")]]),
-            ["debts", t("الديون")],
-            ...(S?.settings?.hideStatsTab
-              ? []
-              : [["stats", t("الإحصائيات")]]),
-            ["set", t("الإعدادات")],
-          ].map(([k, l]) => (
-            <T
-              key={k}
-              style={{ flex: 1, padding: 16, alignItems: "center" }}
-              onPress={() => {
-                setTab(k);
-                setSub(null);
-                setSettingsSection(null);
-                setSettingsQuery("");
-              }}
-            >
-              <Text
-                style={{
-                  color: !sub && tab === k ? C.pri : C.mut,
-                  fontWeight: !sub && tab === k ? "700" : "400",
-                }}
-              >
-                {l}
-              </Text>
-            </T>
-          ))}
+          <Segmented
+            items={[
+              ...(S?.settings?.hideSummaryTab
+                ? []
+                : [{ key: "home", label: t("الملخص") }]),
+              { key: "debts", label: t("الديون") },
+              ...(S?.settings?.hideStatsTab
+                ? []
+                : [{ key: "stats", label: t("الإحصائيات") }]),
+            ]}
+            value={sub ? null : tab}
+            onChange={(key) => {
+              setTab(key);
+              setSub(null);
+            }}
+            style={{ flex: 1, minWidth: 0 }}
+          />
+          <T
+            onPress={() => setSettingsOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t("الإعدادات")}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: C.card,
+              borderWidth: 1,
+              borderColor: C.glassBorder || C.bd,
+              shadowColor: C.shadow,
+              shadowOpacity: C.glass ? 0.4 : 0.16,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 5 },
+              elevation: 8,
+            }}
+          >
+            <Text style={{ color: C.pri, fontSize: 21, lineHeight: 24 }}>
+              ⚙
+            </Text>
+          </T>
         </Row>
       {undo && (
         <View

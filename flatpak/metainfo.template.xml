@@ -48,7 +48,7 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>Secure Telegram token storage, stronger PIN protection, faster statistics, safer backups, protected sync, and Flatpak packaging fixes.</p>
+        <p>Liquid glass UI, standalone settings drawer, PDF export fixes, Binance P2P fallback, debt write-off, and basic contact merge.</p>
       </description>
     </release>
   </releases>

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-10",
   "extensions": [
     {
       "id": "currency-usd",
@@ -102,6 +102,25 @@
         "fiat": "SDG",
         "tradeType": "BUY",
         "rows": 10
+      }
+    },
+    {
+      "id": "currency-usdt-sdg-p2p-army",
+      "type": "currency",
+      "category": "currency",
+      "version": "1.0.0",
+      "name": "USDT parallel-market price (P2P Army)",
+      "nameAr": "سعر USDT في السوق الموازي (P2P Army)",
+      "description": "A third-party view of Binance P2P USDT/SDG prices. Useful when Binance blocks the direct endpoint. Informational only.",
+      "descriptionAr": "قراءة طرف ثالث لأسعار USDT/SDG من Binance P2P. مفيدة عندما يحجب Binance الاتصال المباشر. للاطلاع فقط.",
+      "provider": "P2P Army",
+      "license": "Public page / unofficial",
+      "homepage": "https://p2p.army/en/p2p/fiats/SDG",
+      "config": {
+        "source": "p2p-army",
+        "asset": "USDT",
+        "fiat": "SDG",
+        "tradeType": "BUY"
       }
     },
     {

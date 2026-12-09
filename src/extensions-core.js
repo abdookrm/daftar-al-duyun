@@ -104,6 +104,25 @@ export const DEFAULT_CATALOG = [
     }
   },
   {
+    "id": "currency-usdt-sdg-p2p-army",
+    "type": "currency",
+    "category": "currency",
+    "version": "1.0.0",
+    "name": "USDT parallel-market price (P2P Army)",
+    "nameAr": "سعر USDT في السوق الموازي (P2P Army)",
+    "description": "A third-party view of Binance P2P USDT/SDG prices. Useful when Binance blocks the direct endpoint. Informational only.",
+    "descriptionAr": "قراءة طرف ثالث لأسعار USDT/SDG من Binance P2P. مفيدة عندما يحجب Binance الاتصال المباشر. للاطلاع فقط.",
+    "provider": "P2P Army",
+    "license": "Public page / unofficial",
+    "homepage": "https://p2p.army/en/p2p/fiats/SDG",
+    "config": {
+      "source": "p2p-army",
+      "asset": "USDT",
+      "fiat": "SDG",
+      "tradeType": "BUY"
+    }
+  },
+  {
     "id": "currency-usdt-egp-p2p",
     "type": "currency",
     "category": "currency",
@@ -719,33 +738,39 @@ export function parseCurrencyRates(payload, extension) {
 export function parseBinanceP2P(payload, extension) {
   const asset = String(extension?.config?.asset || "USDT").toUpperCase();
   const fiat = String(extension?.config?.fiat || "SDG").toUpperCase();
-  const prices = (Array.isArray(payload?.data) ? payload.data : [])
-    .map((item) => number(item?.adv?.price))
+  const rows = Array.isArray(payload?.data)
+    ? payload.data
+    : Array.isArray(payload?.data?.items)
+      ? payload.data.items
+      : [];
+  const prices = rows
+    .map((item) => number(item?.adv?.price ?? item?.price))
     .filter((value) => value !== null && value > 0)
     .sort((left, right) => left - right);
   if (!prices.length) return [];
   const count = prices.length;
+  const source = extension?.provider || "Binance P2P";
   const min = prices[0];
   const max = prices[count - 1];
   const average = prices.reduce((total, value) => total + value, 0) / count;
   return [
     {
       label: `${asset}/${fiat}`,
-      name: `Binance P2P · أفضل سعر (${count})`,
+      name: `${source} · أفضل سعر (${count})`,
       value: min,
       unit: fiat,
       change: null,
     },
     {
       label: `${asset}/${fiat}`,
-      name: "Binance P2P · متوسط السوق",
+      name: `${source} · متوسط السوق`,
       value: average,
       unit: fiat,
       change: null,
     },
     {
       label: `${asset}/${fiat}`,
-      name: "Binance P2P · أعلى سعر",
+      name: `${source} · أعلى سعر`,
       value: max,
       unit: fiat,
       change: null,

@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("daftarDesktop", {
   notify: (title, body) => invoke("desktop:notify", { title, body }),
   pickDatabase: () => invoke("desktop:pick-database"),
   readDatabase: (filePath) => invoke("desktop:read-database", filePath),
+  savePdf: (payload) => invoke("desktop:save-pdf", payload),
   syncStart: (payload) => invoke("desktop:sync-start", payload),
   syncUpdate: (payload) => invoke("desktop:sync-update", payload),
   syncStatus: () => invoke("desktop:sync-status"),

@@ -76,6 +76,18 @@ assert.equal(p2p[0].value, 11950);
 assert.equal(p2p[2].value, 12333.5);
 assert.ok(p2p[1].value > p2p[0].value && p2p[1].value < p2p[2].value);
 
+const p2pAgent = parseBinanceP2P(
+  {
+    data: {
+      items: [{ price: 12000 }, { price: 12333.5 }, { price: 11950 }],
+    },
+  },
+  { config: { asset: "USDT", fiat: "SDG" } },
+);
+assert.equal(p2pAgent.length, 3);
+assert.equal(p2pAgent[0].value, 11950);
+assert.equal(p2pAgent[2].value, 12333.5);
+
 const history = mergeTelegramFileHistory(
   [
     { messageId: 1, kind: "database", fileName: "one.json" },

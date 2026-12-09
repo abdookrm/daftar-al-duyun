@@ -9,6 +9,7 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import { M, Row } from "./components";
+import { Segmented } from "./Segmented";
 import { C, G, R, Text, nativeRTL } from "./theme";
 import { col, f, localDateKey } from "./helpers";
 
@@ -416,63 +417,15 @@ export const ChartPager = ({ pages, width, t, currency, money }) => {
           </View>
         ))}
       </ScrollView>
-      <Row
-        s={{
-          marginTop: 10,
-          padding: 4,
-          borderRadius: 12,
-          backgroundColor: C.soft,
+      <Segmented
+        items={pages.map((item) => ({ key: item.key, label: item.title }))}
+        value={pages[page]?.key}
+        onChange={(key) => {
+          const index = pages.findIndex((item) => item.key === key);
+          if (index >= 0) go(index);
         }}
-      >
-        {pages.map((item, index) => (
-          <T
-            key={item.key}
-            onPress={() => go(index)}
-            style={{
-              flex: 1,
-              paddingVertical: 8,
-              borderRadius: 9,
-              backgroundColor: page === index ? C.card : "transparent",
-              borderWidth: page === index ? 1 : 0,
-              borderColor: C.bd,
-              shadowColor: "#000",
-              shadowOpacity: page === index ? 0.08 : 0,
-              shadowRadius: 4,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: page === index ? 2 : 0,
-            }}
-          >
-            {page === index && (
-              <View
-                pointerEvents="none"
-                style={{
-                  position: "absolute",
-                  top: -7,
-                  alignSelf: "center",
-                  width: 0,
-                  height: 0,
-                  borderLeftWidth: 5,
-                  borderRightWidth: 5,
-                  borderBottomWidth: 6,
-                  borderLeftColor: "transparent",
-                  borderRightColor: "transparent",
-                  borderBottomColor: C.pri,
-                }}
-              />
-            )}
-            <Text
-              style={{
-                color: page === index ? C.pri : C.mut,
-                fontWeight: page === index ? "700" : "400",
-                fontSize: 12,
-                textAlign: "center",
-              }}
-            >
-              {item.title}
-            </Text>
-          </T>
-        ))}
-      </Row>
+        style={{ marginTop: 10 }}
+      />
     </View>
   );
 };

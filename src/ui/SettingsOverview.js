@@ -19,6 +19,7 @@ export const SettingsOverview = ({
   onQueryChange,
   onOpen,
   summaryFor,
+  hideTitle = false,
 }) => {
   const dir = useContext(DirContext);
   const results = useMemo(() => searchSettings(query, lang), [query, lang]);
@@ -30,7 +31,7 @@ export const SettingsOverview = ({
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
-      <H t={t("الإعدادات")} />
+      {!hideTitle && <H t={t("الإعدادات")} />}
       <M
         t={t(
           "اختر قسمًا لإدارة خياراته. كل إعداد جديد له مكان واضح داخل هذه الأقسام.",

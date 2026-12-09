@@ -17,22 +17,57 @@ import {
   C,
   DirContext,
   FontScaleContext,
+  G,
   R,
   Text,
   nativeRTL,
 } from "./theme";
 
 const glassStyle = () =>
-  C.glass && Platform.OS === "web"
-    ? { backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)" }
+  C.glass
+    ? {
+        ...(Platform.OS === "web"
+          ? { backdropFilter: "blur(22px)", WebkitBackdropFilter: "blur(22px)" }
+          : null),
+        borderColor: C.glassBorder,
+        shadowColor: C.shadow,
+        shadowOpacity: C.isDark ? 0.42 : 0.16,
+        shadowRadius: 22,
+        shadowOffset: { width: 0, height: 10 },
+        elevation: 6,
+      }
     : null;
+
+const GlassSheen = () =>
+  C.glass ? (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 18,
+        right: 18,
+        height: 1,
+        backgroundColor: C.isDark
+          ? "rgba(255,255,255,0.38)"
+          : "rgba(255,255,255,0.95)",
+      }}
+    />
+  ) : null;
 
 export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
   const { width } = useWindowDimensions();
   const wide = width >= 720;
   const muted = c === C.mut;
   const background = muted ? C.mutBtn : c;
-  const foreground = muted || c === C.pri ? C.onPri : "#fff";
+  const bright = c === C.pri || c === G || c === R || c === C.success;
+  const foreground = muted
+    ? C.onPri
+    : C.glass && bright
+      ? "#04121f"
+      : c === C.pri
+        ? C.onPri
+        : "#fff";
   return (
     <T
       onPress={disabled ? undefined : on}
@@ -47,6 +82,7 @@ export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
           borderRadius: C.radiusSm,
           alignItems: "center",
           justifyContent: "center",
+          overflow: "hidden",
         },
         glassStyle(),
         disabled ? { opacity: 0.55 } : null,
@@ -54,6 +90,7 @@ export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
         s,
       ]}
     >
+      <GlassSheen />
       <Text style={{ color: foreground, fontWeight: "700" }}>{t}</Text>
     </T>
   );
@@ -77,6 +114,7 @@ export const Card = ({ children, on, onLongPress, delayLongPress = 450, s }) => 
       s,
     ]}
   >
+    <GlassSheen />
     {children}
   </T>
 );
@@ -95,6 +133,7 @@ export const Panel = ({ children, s }) => (
       s,
     ]}
   >
+    <GlassSheen />
     {children}
   </View>
 );

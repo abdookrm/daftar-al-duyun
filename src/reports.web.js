@@ -30,22 +30,38 @@ const shareCsv = (report, { lang, dialogTitle }) => {
   return { name, uri: "", report, dialogTitle };
 };
 
-const sharePdf = (report, { lang, dialogTitle }) => {
+const printHtml = (html) => {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.position = "fixed";
+  frame.style.right = "0";
+  frame.style.bottom = "0";
+  frame.style.width = "1px";
+  frame.style.height = "1px";
+  frame.style.border = "0";
+  frame.style.opacity = "0";
+  frame.srcdoc = html;
+  frame.onload = () => {
+    setTimeout(() => {
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch (error) {}
+      setTimeout(() => frame.remove(), 1500);
+    }, 250);
+  };
+  document.body.appendChild(frame);
+};
+
+const sharePdf = async (report, { lang, dialogTitle }) => {
   const html = buildReportHtml(report, { lang });
   const name = fileName(report, "pdf");
-  const win = window.open("", "_blank");
-  if (!win) throw new Error("تعذّر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة.");
-  win.opener = null;
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-  win.focus();
-  setTimeout(() => {
-    try {
-      if (!win.closed) win.print();
-    } catch (error) {}
-  }, 350);
-  return { name, uri: "", report, dialogTitle };
+  if (typeof window !== "undefined" && window.daftarDesktop?.savePdf) {
+    const saved = await window.daftarDesktop.savePdf({ html, name });
+    return { name, uri: saved || "", report, dialogTitle, saved: Boolean(saved) };
+  }
+  printHtml(html);
+  return { name, uri: "", report, dialogTitle, printed: true };
 };
 
 export async function shareReportCsv(
