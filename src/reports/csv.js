@@ -5,8 +5,11 @@ const csvCell = (value) => {
   const text = value == null ? "" : String(value);
   // Prevent spreadsheet formula execution from imported names or descriptions.
   const leading = text.replace(/^[\s\uFEFF\u0000-\u001F]+/, "");
+  const numeric = /^-?\d+(?:\.\d+)?$/.test(leading);
   const safe =
-    /^[=+@]/.test(leading) || /^-\D/.test(leading) ? `'${text}` : text;
+    /^[=+@]/.test(leading) || (!numeric && leading.startsWith("-"))
+      ? `'${text}`
+      : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
@@ -21,6 +24,8 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
         period: "الفترة",
         asOf: "حتى تاريخ",
         currency: "العملة",
+        side: "التصفية",
+        all: "الكل",
         summary: "الملخص",
         newDebts: "ديون جديدة",
         toMe: "لي",
@@ -30,6 +35,8 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
         netEffect: "صافي أثر المدفوعات",
         netChange: "صافي التغير",
         overdue: "المتأخرات",
+        writtenOff: "ديون معدومة",
+        zeroDebts: "ديون بمبلغ صفر",
         count: "العدد",
         top: "أعلى الزبائن",
         customer: "الزبون",
@@ -48,6 +55,8 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
         period: "Period",
         asOf: "As of",
         currency: "Currency",
+        side: "Filter",
+        all: "All",
         summary: "Summary",
         newDebts: "New debts",
         toMe: "Owed to me",
@@ -57,6 +66,8 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
         netEffect: "Payment net effect",
         netChange: "Net change",
         overdue: "Overdue",
+        writtenOff: "Written-off debts",
+        zeroDebts: "Zero-amount debts",
         count: "Count",
         top: "Top customers",
         customer: "Customer",
@@ -81,6 +92,16 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
   lines.push(csvRow([labels.period, `${report.start} - ${report.end}`]));
   lines.push(csvRow([labels.asOf, report.asOf]));
   lines.push(csvRow([labels.currency, report.currency]));
+  lines.push(
+    csvRow([
+      labels.side,
+      report.side === "to"
+        ? labels.toMe
+        : report.side === "by"
+          ? labels.byMe
+          : labels.all,
+    ]),
+  );
   lines.push("");
   lines.push(csvRow([labels.summary]));
   lines.push(
@@ -105,6 +126,25 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
       report.payments.count,
     ]),
   );
+  if (report.newDebts.writtenOffCount) {
+    lines.push(
+      csvRow([
+        labels.writtenOff,
+        money(report.newDebts.writtenOffTotal),
+        labels.count,
+        report.newDebts.writtenOffCount,
+      ]),
+    );
+  }
+  if (report.newDebts.zeroDebtCount) {
+    lines.push(
+      csvRow([
+        labels.zeroDebts,
+        labels.count,
+        report.newDebts.zeroDebtCount,
+      ]),
+    );
+  }
   lines.push(csvRow([labels.netChange, money(report.netChange)]));
   lines.push(
     csvRow([

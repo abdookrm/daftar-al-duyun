@@ -217,7 +217,7 @@ homeActive ? (
           </Row>
           <M
             t={t(
-              "الداخل والخارج من كل الديون والدفعات، بما فيها المسددة والمصفرة.",
+              "الداخل والخارج من الديون والدفعات، بما فيها المسددة والمصفرة، دون الديون المعدومة.",
             )}
             s={{ marginTop: 4 }}
           />
@@ -331,6 +331,12 @@ homeActive ? (
             </Text>
           </Row>
           <M
+            t={t(
+              "فرق السيولة المتداولة خلال كامل السجل (لا يمثل صافي المركز الحالي)",
+            )}
+            s={{ fontSize: 10, marginTop: 2 }}
+          />
+          <M
             t={t("ديون: {d} · دفعات: {p} · مسددة: {s}", {
               d: ledgerTotals.debtCount,
               p: ledgerTotals.payCount,
@@ -338,6 +344,16 @@ homeActive ? (
             })}
             s={{ marginTop: 4, fontSize: 11 }}
           />
+          {!!ledgerTotals.writtenOffCount && (
+            <M
+              t={t("معدوم: {n} · لي {to} · عليّ {by}", {
+                n: ledgerTotals.writtenOffCount,
+                to: money(ledgerTotals.writtenOffTo),
+                by: money(ledgerTotals.writtenOffBy),
+              })}
+              s={{ marginTop: 2, fontSize: 10 }}
+            />
+          )}
         </Panel>
         )}
         {show("reports") && (

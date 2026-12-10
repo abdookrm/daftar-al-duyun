@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import { M, Row } from "../components";
 import { C, G, R, Text, dataColor } from "../theme";
@@ -56,23 +56,33 @@ export const SideCard = ({ side, stats, active, onPress, money, t }) => {
 };
 
 export const BalanceCard = ({ stats, money, t, onDetails }) => {
+  const balanceAdditions = Number(stats.movement.balanceAdditions);
+  const additions = Number.isFinite(balanceAdditions)
+    ? balanceAdditions
+    : stats.movement.additions;
+  const writeOffs = Math.max(
+    0,
+    Number(stats.movement.writtenOffDebts) || 0,
+  );
   const max = Math.max(
     1,
     stats.balance.opening,
-    stats.movement.additions,
+    additions,
     stats.movement.reductions,
+    writeOffs,
     stats.balance.closing,
   );
   const rows = [
     [t("رصيد بداية الفترة"), stats.balance.opening, C.mut, false],
-    [t("إجمالي الإضافات"), stats.movement.additions, C.flowAdd, false],
+    [t("إجمالي الإضافات"), additions, C.flowAdd, false],
     [t("الخصومات والدفعات"), -stats.movement.reductions, C.flowReduce, true],
+    ...(writeOffs ? [[t("ديون معدومة"), -writeOffs, C.mut, true]] : []),
     [t("رصيد نهاية الفترة"), stats.balance.closing, stats.side === "to" ? G : R, false],
   ];
   return (
     <Section
       title={t("حركة الرصيد")}
-      subtitle={t("بداية + إضافات − خصومات = نهاية، دون دمج «لي» مع «عليّ».")}
+      subtitle={t("بداية + إضافات (شاملة المعدومة) − خصومات − ديون معدومة = نهاية، دون دمج «لي» مع «عليّ».")}
       action={{ label: t("تفاصيل الفترة"), on: onDetails }}
       t={t}
     >
@@ -133,10 +143,15 @@ export const BalanceCard = ({ stats, money, t, onDetails }) => {
 
 export const SeriesChart = ({ stats, money, t, onDetails }) => {
   const data = stats.series || [];
-  const max = Math.max(
-    1,
-    ...data.map((point) => Math.max(point.additions, point.reductions)),
+  const [selected, setSelected] = useState(null);
+  const max = Math.sqrt(
+    Math.max(
+      1,
+      ...data.map((point) => Math.max(point.additions, point.reductions)),
+    ),
   );
+  const barHeight = (value) =>
+    Math.max(1, (Math.sqrt(Math.max(0, value)) / max) * 110);
   const step = data.length > 20 ? 5 : data.length > 12 ? 3 : 1;
   const barWidth = data.length > 24 ? 3 : data.length > 14 ? 4 : 5;
   const labelOf = (point) => {
@@ -152,6 +167,12 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
       action={{ label: t("عرض النافذة"), on: onDetails }}
       t={t}
     >
+      <M
+        t={t(
+          "مقياس جذري يقلل تأثير القيم الشاذة، واضغط على أي عمود لعرض القيمة الحقيقية.",
+        )}
+        s={{ fontSize: 10, marginTop: -4, marginBottom: 4 }}
+      />
       <View
         style={{
           height: 150,
@@ -161,13 +182,18 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
         }}
       >
         {data.map((point, index) => (
-          <View
+          <T
             key={`${point.key}-${index}`}
+            onPress={() => setSelected(selected === index ? null : index)}
+            accessibilityRole="button"
             style={{
               flex: 1,
               minWidth: 0,
               alignItems: "center",
               justifyContent: "flex-end",
+              backgroundColor: selected === index ? C.soft : "transparent",
+              borderRadius: 4,
+              paddingTop: 2,
             }}
           >
             <View
@@ -181,10 +207,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
               <View
                 style={{
                   width: barWidth,
-                  height: Math.max(
-                    1,
-                    (point.additions / max) * 110,
-                  ),
+                  height: barHeight(point.additions),
                   backgroundColor: C.flowAdd,
                   borderRadius: 2,
                 }}
@@ -192,10 +215,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
               <View
                 style={{
                   width: barWidth,
-                  height: Math.max(
-                    1,
-                    (point.reductions / max) * 110,
-                  ),
+                  height: barHeight(point.reductions),
                   backgroundColor: C.flowReduce,
                   borderRadius: 2,
                 }}
@@ -204,9 +224,31 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
             {index % step === 0 && (
               <M t={labelOf(point)} s={{ fontSize: 8, marginTop: 3 }} />
             )}
-          </View>
+          </T>
         ))}
       </View>
+      {selected !== null && data[selected] && (
+        <Row
+          s={{
+            marginTop: 6,
+            padding: 7,
+            borderRadius: 8,
+            backgroundColor: C.soft,
+          }}
+        >
+          <M
+            t={dateLabel(data[selected].start)}
+            s={{ fontSize: 10, color: C.tx, fontWeight: "700" }}
+          />
+          <M
+            t={t("إضافات {a} · خصومات {r}", {
+              a: money(data[selected].additions),
+              r: money(data[selected].reductions),
+            })}
+            s={{ fontSize: 10 }}
+          />
+        </Row>
+      )}
       <Row s={{ marginTop: 8 }}>
         <Row s={{ gap: 5 }}>
           <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: C.flowAdd }} />
@@ -303,13 +345,19 @@ export const Matrix = ({ matrix, t, money }) => {
   );
 };
 
-export const BucketRows = ({ rows, money, t, showFrequency = false }) => {
+export const BucketRows = ({
+  rows,
+  money,
+  t,
+  lang,
+  showFrequency = false,
+}) => {
   const max = Math.max(1, ...rows.map((row) => (showFrequency ? row.customers : row.total)));
   return rows.map((row, index) => (
     <View key={row.id} style={{ marginTop: index ? 9 : 0 }}>
       <Row>
         <M
-          t={t(row.label.ar)}
+          t={t(row.label?.[lang === "en" ? "en" : "ar"] || row.label?.ar || "")}
           s={{ fontSize: 11, color: C.tx, fontWeight: "700" }}
         />
         <Text
@@ -344,37 +392,53 @@ export const BucketRows = ({ rows, money, t, showFrequency = false }) => {
   ));
 };
 
-export const AgingRows = ({ aging, money, t }) => {
+export const AgingRows = ({ aging, money, t, onSelect }) => {
   const colors = [C.success, C.warning, C.chart?.[3] || C.info, C.danger];
   return (
     <>
-      {aging.rows.map((row, index) => (
-        <View key={row.id} style={{ marginTop: index ? 8 : 0 }}>
-          <Row>
-            <M
-              t={t(row.label.ar)}
-              s={{ fontSize: 11, color: C.tx, fontWeight: "700" }}
+      {aging.rows.map((row, index) => {
+        const content = (
+          <>
+            <Row>
+              <M
+                t={t(row.label.ar)}
+                s={{ fontSize: 11, color: C.tx, fontWeight: "700" }}
+              />
+              <Text style={{ color: C.tx, fontWeight: "700", fontSize: 11 }}>
+                {money(row.amount)}
+              </Text>
+            </Row>
+            <MiniBar
+              value={row.amount}
+              max={Math.max(1, aging.openAmount)}
+              color={colors[Math.min(index, colors.length - 1)]}
+              height={5}
             />
-            <Text style={{ color: C.tx, fontWeight: "700", fontSize: 11 }}>
-              {money(row.amount)}
-            </Text>
-          </Row>
-          <MiniBar
-            value={row.amount}
-            max={Math.max(1, aging.openAmount)}
-            color={colors[Math.min(index, colors.length - 1)]}
-            height={5}
-          />
-          <M
-            t={t("{n} دين · {c} زبون · {pct}", {
-              n: row.count,
-              c: row.customers,
-              pct: pctText(row.share),
-            })}
-            s={{ fontSize: 9, marginTop: 2 }}
-          />
-        </View>
-      ))}
+            <M
+              t={t("{n} دين · {c} زبون · {pct}", {
+                n: row.count,
+                c: row.customers,
+                pct: pctText(row.share),
+              })}
+              s={{ fontSize: 9, marginTop: 2 }}
+            />
+          </>
+        );
+        return onSelect ? (
+          <T
+            key={row.id}
+            onPress={() => onSelect(row)}
+            style={{ marginTop: index ? 8 : 0 }}
+            accessibilityRole="button"
+          >
+            {content}
+          </T>
+        ) : (
+          <View key={row.id} style={{ marginTop: index ? 8 : 0 }}>
+            {content}
+          </View>
+        );
+      })}
       <Row s={{ marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderColor: C.bd }}>
         <M t={t("المتأخرات")} s={{ color: R, fontWeight: "700" }} />
         <Text style={{ color: R, fontWeight: "800", fontSize: 12 }}>
@@ -435,7 +499,12 @@ export const CustomerRows = ({ customers, money, t, showRest = true }) => (
           marginTop: 4,
         }}
       >
-        <M t={t("بقية الزبائن ({n})", { n: customers.rest.count })} />
+        <Row s={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <M t={t("بقية الزبائن")} />
+          <Text style={{ color: C.mut, fontSize: 12 }}>
+            {`\u200F(${customers.rest.count})\u200F`}
+          </Text>
+        </Row>
         <Text style={{ color: C.tx, fontWeight: "700", fontSize: 11 }}>
           {money(customers.rest.activity)}
         </Text>
@@ -486,7 +555,12 @@ export const TransactionRows = ({ transactions, money, t, lang }) => (
           marginTop: 4,
         }}
       >
-        <M t={t("بقية العمليات ({n})", { n: transactions.rest.count })} />
+        <Row s={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <M t={t("بقية العمليات")} />
+          <Text style={{ color: C.mut, fontSize: 12 }}>
+            {`\u200F(${transactions.rest.count})\u200F`}
+          </Text>
+        </Row>
         <Text style={{ color: C.tx, fontWeight: "700", fontSize: 11 }}>
           {money(transactions.rest.amount)}
         </Text>

@@ -128,4 +128,10 @@ export default {
   "تفعيل سجل التدقيق": "Enable audit log",
   "تعطيل سجل التدقيق": "Disable audit log",
   "اسم المستخدم في سجل التدقيق": "Audit log user name",
+  "التصفية": "Filter",
+  "ديون معدومة": "Written-off debts",
+  "ديون بمبلغ صفر": "Zero-amount debts",
+  "ديون معدومة: {n} · {value}": "Written-off debts: {n} · {value}",
+  "ديون بمبلغ صفر: {n}": "Zero-amount debts: {n}",
+  "معدوم: {n}": "Written off: {n}",
 };

@@ -12,7 +12,7 @@ const sourceDir = path.join(root, "screenshots", "material-light");
 const docsDir = path.join(root, "docs", "screenshots");
 const viewport = { width: 700, height: 1000 };
 const storageKey = "daftar-al-duyun:data";
-const analyticsKey = "daftar-al-duyun:analytics-cache:v1";
+const analyticsKey = "daftar-al-duyun:analytics-cache:v2";
 
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",

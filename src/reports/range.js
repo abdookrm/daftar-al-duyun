@@ -15,6 +15,11 @@ const paymentDate = (payment) =>
 
 const debtDate = (debt) => datePart(debt?.di);
 
+const debtSide = (debt) => (debt?.debtor ? "to" : "by");
+
+const sideMatches = (side, debt) =>
+  side === "all" || debtSide(debt) === side;
+
 export const monthKeyOf = (date = new Date()) => {
   const value = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(value.getTime())) return localDateKey().slice(0, 7);
@@ -95,10 +100,18 @@ const paymentTitle = (payment, lang) =>
 export const buildRangeReport = (
   state,
   range,
-  { lang = "ar", topLimit = 7, period = "month", label = "", month = "" } = {},
+  {
+    lang = "ar",
+    topLimit = 7,
+    period = "month",
+    label = "",
+    month = "",
+    side = "all",
+  } = {},
 ) => {
   const { start, end } = range;
   const asOf = range.asOf || end;
+  const sideFilter = side === "to" || side === "by" ? side : "all";
   const before = dayBefore(start);
   const debts = Array.isArray(state?.debts) ? state.debts : [];
   const pays = Array.isArray(state?.pays) ? state.pays : [];
@@ -117,18 +130,43 @@ export const buildRangeReport = (
   for (const list of paymentsByDebt.values())
     list.sort((left, right) => left.date.localeCompare(right.date));
 
-  const signedBalanceAt = (debt, cutoff) => {
+  const rawBalanceAt = (debt, cutoff) => {
     const created = debtDate(debt);
     if (!created || created > cutoff) return 0;
+    const writeOff = datePart(debt?.writeOff?.date);
+    if (writeOff && writeOff <= cutoff) return 0;
     let balance = num(debt.ao);
     for (const payment of paymentsByDebt.get(String(debt.id)) || []) {
       if (payment.date <= cutoff) balance += payment.amount;
     }
+    return Math.max(0, balance);
+  };
+
+  const writeOffAmount = (debt) => {
+    const writeOff = datePart(debt?.writeOff?.date);
+    if (!writeOff) return 0;
+    let balance = num(debt.ao);
+    for (const payment of paymentsByDebt.get(String(debt.id)) || []) {
+      if (payment.date <= writeOff) balance += payment.amount;
+    }
+    return Math.max(0, balance);
+  };
+
+  const signedBalanceAt = (debt, cutoff) => {
+    const balance = rawBalanceAt(debt, cutoff);
     return debt.debtor ? balance : -balance;
   };
 
   const netAt = (cutoff) =>
-    debts.reduce((sum, debt) => sum + signedBalanceAt(debt, cutoff), 0);
+    debts.reduce((sum, debt) => {
+      if (!sideMatches(sideFilter, debt)) return sum;
+      return (
+        sum +
+        (sideFilter === "all"
+          ? signedBalanceAt(debt, cutoff)
+          : rawBalanceAt(debt, cutoff))
+      );
+    }, 0);
 
   const netChange = netAt(asOf) - netAt(before);
   const newDebtRows = [];
@@ -136,11 +174,30 @@ export const buildRangeReport = (
   let newDebtsToMe = 0;
   let newDebtsByMe = 0;
   let newDebtsNet = 0;
+  let writtenOffTotal = 0;
+  let writtenOffCount = 0;
+  let zeroDebtCount = 0;
   for (const debt of debts) {
+    if (!sideMatches(sideFilter, debt)) continue;
+    const writeOff = datePart(debt?.writeOff?.date);
+    if (!writeOff || writeOff < start || writeOff > asOf) continue;
+    writtenOffTotal += writeOffAmount(debt);
+    writtenOffCount += 1;
+  }
+
+  for (const debt of debts) {
+    if (!sideMatches(sideFilter, debt)) continue;
     const created = debtDate(debt);
     if (!created || created < start || created > asOf) continue;
     const amount = Math.abs(num(debt.ao));
-    const signed = debt.debtor ? amount : -amount;
+    const writeOff = datePart(debt?.writeOff?.date);
+    if (writeOff && writeOff <= asOf) continue;
+    if (amount < 0.005) {
+      zeroDebtCount += 1;
+      continue;
+    }
+    const signed =
+      sideFilter === "all" ? (debt.debtor ? amount : -amount) : amount;
     newDebtsTotal += amount;
     if (debt.debtor) newDebtsToMe += amount;
     else newDebtsByMe += amount;
@@ -166,9 +223,16 @@ export const buildRangeReport = (
     const date = paymentDate(payment);
     if (!date || date < start || date > asOf) continue;
     const debt = debtById.get(String(payment.d));
-    if (!debt) continue;
+    if (!debt || !sideMatches(sideFilter, debt)) continue;
     const amount = Math.abs(num(payment.a));
-    const effect = debt.debtor ? num(payment.a) : -num(payment.a);
+    const effect =
+      sideFilter === "all"
+        ? debt.debtor
+          ? num(payment.a)
+          : -num(payment.a)
+        : sideFilter === "to"
+          ? num(payment.a)
+          : -num(payment.a);
     paymentsTotal += amount;
     paymentsNetEffect += effect;
     if (effect >= 0) paymentsIn += effect;
@@ -189,6 +253,7 @@ export const buildRangeReport = (
   let overdueToMe = 0;
   let overdueByMe = 0;
   for (const debt of debts) {
+    if (!sideMatches(sideFilter, debt)) continue;
     const due = datePart(debt.due);
     if (!due || due >= asOf) continue;
     const balance = signedBalanceAt(debt, asOf);
@@ -224,26 +289,38 @@ export const buildRangeReport = (
     return customers.get(String(id));
   };
   for (const debt of debts) {
+    if (!sideMatches(sideFilter, debt)) continue;
+    const writeOff = datePart(debt?.writeOff?.date);
+    if (writeOff && writeOff <= asOf) continue;
     const created = debtDate(debt);
     if (!created || created < start || created > asOf) continue;
+    const amount = Math.abs(num(debt.ao));
+    if (amount < 0.005) continue;
     const contact = debtContact(state, debt);
     const row = customerRow(contact, `debt-${debt.id}`);
-    const amount = Math.abs(num(debt.ao));
     row.newDebts += amount;
     row.activity += amount;
-    row.net += debt.debtor ? amount : -amount;
+    row.net +=
+      sideFilter === "all" ? (debt.debtor ? amount : -amount) : amount;
   }
   for (const payment of pays) {
     const date = paymentDate(payment);
     if (!date || date < start || date > asOf) continue;
     const debt = debtById.get(String(payment.d));
-    if (!debt) continue;
+    if (!debt || !sideMatches(sideFilter, debt)) continue;
     const contact = debtContact(state, debt);
     const row = customerRow(contact, `debt-${debt.id}`);
     const amount = Math.abs(num(payment.a));
     row.payments += amount;
     row.activity += amount;
-    row.net += debt.debtor ? num(payment.a) : -num(payment.a);
+    row.net +=
+      sideFilter === "all"
+        ? debt.debtor
+          ? num(payment.a)
+          : -num(payment.a)
+        : sideFilter === "to"
+          ? num(payment.a)
+          : -num(payment.a);
   }
   const topCustomers = [...customers.values()]
     .filter((row) => row.activity > 0)
@@ -295,6 +372,7 @@ export const buildRangeReport = (
     end,
     asOf,
     currency,
+    side: sideFilter,
     topLimit,
     counts: {
       contacts: contacts.length,
@@ -308,6 +386,9 @@ export const buildRangeReport = (
       byMe: newDebtsByMe,
       net: newDebtsNet,
       count: newDebtRows.length,
+      writtenOffTotal,
+      writtenOffCount,
+      zeroDebtCount,
       rows: newDebtRows,
     },
     payments: {

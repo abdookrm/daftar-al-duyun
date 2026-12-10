@@ -52,6 +52,7 @@ const aggregate = (debts, pays, points, options = {}) => {
 
   for (const debt of debts || []) {
     const start = parseDate(debt.di);
+    const writeOff = parseDate(debt.writeOff?.date);
     const amount = Number(debt.ao) || 0;
     const debtPayments = paymentsByDebt.get(debt.id) || [];
     let paid = 0;
@@ -63,7 +64,11 @@ const aggregate = (debts, pays, points, options = {}) => {
         index += 1;
       }
       const value =
-        point.future || (start && start > point.end) ? 0 : amount + paid;
+        point.future ||
+        (start && start > point.end) ||
+        (writeOff && writeOff <= point.end)
+          ? 0
+          : amount + paid;
       if (debt.debtor) point.to += value;
       else point.by += value;
     }
@@ -72,9 +77,11 @@ const aggregate = (debts, pays, points, options = {}) => {
   for (const debt of debts || []) {
     const start = parseDate(debt.di);
     if (!start) continue;
+    const writeOff = parseDate(debt.writeOff?.date);
     const amount = Number(debt.ao) || 0;
     for (const point of result) {
       if (point.future || start < point.start || start > point.end) continue;
+      if (writeOff && writeOff <= point.end) continue;
       if (debt.debtor) point.newTo += amount;
       else point.newBy += amount;
       point.debtCount += 1;

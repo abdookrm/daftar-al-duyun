@@ -50,10 +50,10 @@ assert.notEqual(
   analyticsCacheKey(signature, { ...options, scope: "base" }),
 );
 
-const persisted = memory.get("daftar-al-duyun:analytics-cache:v1");
+const persisted = memory.get("daftar-al-duyun:analytics-cache:v2");
 assert.ok(persisted && persisted.includes(analyticsCacheKey(signature, options)));
 
 clearAnalyticsCache();
-assert.equal(memory.has("daftar-al-duyun:analytics-cache:v1"), false);
+assert.equal(memory.has("daftar-al-duyun:analytics-cache:v2"), false);
 
 console.log("ok - analytics cache keys, hits, persistence, and clearing");

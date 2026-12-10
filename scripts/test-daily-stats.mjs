@@ -35,6 +35,6 @@ const result = await runDailyStats(state, {
 });
 for (const period of ["day", "week", "month", "year"])
   assert.ok(result[period], `${period} snapshot must be cached`);
-assert.ok(memory.get("daftar-al-duyun:analytics-cache:v1"));
+assert.ok(memory.get("daftar-al-duyun:analytics-cache:v2"));
 
 console.log("ok - daily stats schedule and end-of-day precomputation");

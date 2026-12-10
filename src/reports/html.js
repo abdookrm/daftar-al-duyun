@@ -18,10 +18,14 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         period: "الفترة",
         asOf: "حتى تاريخ",
         currency: "العملة",
+        side: "التصفية",
+        all: "الكل",
         newDebts: "ديون جديدة",
         payments: "مدفوعات",
         netChange: "صافي التغير",
         overdue: "المتأخرات",
+        writtenOff: "ديون معدومة",
+        zeroDebts: "ديون بمبلغ صفر",
         top: "أعلى الزبائن",
         customer: "الزبون",
         activity: "النشاط",
@@ -56,10 +60,14 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         period: "Period",
         asOf: "As of",
         currency: "Currency",
+        side: "Filter",
+        all: "All",
         newDebts: "New debts",
         payments: "Payments",
         netChange: "Net change",
         overdue: "Overdue",
+        writtenOff: "Written-off debts",
+        zeroDebts: "Zero-amount debts",
         top: "Top customers",
         customer: "Customer",
         activity: "Activity",
@@ -107,67 +115,91 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
     }</tbody></table>`;
   const analytics = report.analytics;
   const labelOf = (label) => (label ? label[ar ? "ar" : "en"] : "");
-  const movementTable = analytics
-    ? `<h2>${escapeHtml(labels.movement)}</h2>${table(
-        [
-          labels.bucket,
-          labels.opening,
-          labels.additions,
-          labels.reductions,
-          labels.closing,
-          labels.netChange,
-        ],
-        [
+  const sideLabel = (side) => (side === "to" ? labels.toMe : labels.byMe);
+  const analyticsSides =
+    report.side === "to" || report.side === "by"
+      ? [report.side]
+      : ["to", "by"];
+  const movementTable =
+    analytics && analyticsSides.length
+      ? `<h2>${escapeHtml(labels.movement)}</h2>${table(
           [
-            labels.toMe,
-            money(analytics.to.balance.opening),
-            money(analytics.to.movement.additions),
-            money(analytics.to.movement.reductions),
-            money(analytics.to.balance.closing),
-            money(analytics.to.balance.change),
+            labels.bucket,
+            labels.opening,
+            labels.additions,
+            labels.reductions,
+            labels.writtenOff,
+            labels.closing,
+            labels.netChange,
           ],
-          [
-            labels.byMe,
-            money(analytics.by.balance.opening),
-            money(analytics.by.movement.additions),
-            money(analytics.by.movement.reductions),
-            money(analytics.by.balance.closing),
-            money(analytics.by.balance.change),
-          ],
-        ],
-      )}`
-    : "";
-  const agingTable = analytics
-    ? `<h2>${escapeHtml(labels.aging)}</h2>${table(
-        [labels.bucket, labels.count, labels.amount, labels.customers, labels.share],
-        analytics.to.aging.rows.map((row) => [
-          labelOf(row.label),
-          row.count,
-          money(row.amount),
-          row.customers,
-          `${row.share}%`,
-        ]),
-      )}`
-    : "";
-  const bucketTable = analytics
-    ? `<h2>${escapeHtml(labels.amountBands)}</h2>${table(
-        [labels.bucket, labels.count, labels.amount, labels.share],
-        analytics.to.buckets.map((row) => [
-          labelOf(row.label),
-          row.count,
-          money(row.total),
-          `${row.share}%`,
-        ]),
-      )}<h2>${escapeHtml(labels.frequency)}</h2>${table(
-        [labels.bucket, labels.customers, labels.operations, labels.amount],
-        analytics.to.frequency.map((row) => [
-          labelOf(row.label),
-          row.customers,
-          row.operations,
-          money(row.activity),
-        ]),
-      )}`
-    : "";
+          analyticsSides.map((side) => {
+            const stats = analytics[side];
+            return [
+              sideLabel(side),
+              money(stats.balance.opening),
+              money(stats.movement.balanceAdditions ?? stats.movement.additions),
+              money(stats.movement.reductions),
+              money(stats.movement.writtenOffDebts || 0),
+              money(stats.balance.closing),
+              money(stats.balance.change),
+            ];
+          }),
+        )}`
+      : "";
+  const agingTable =
+    analytics && analyticsSides.length
+      ? `<h2>${escapeHtml(labels.aging)}</h2>${analyticsSides
+          .map(
+            (side) =>
+              `<h3>${escapeHtml(sideLabel(side))}</h3>${table(
+                [
+                  labels.bucket,
+                  labels.count,
+                  labels.amount,
+                  labels.customers,
+                  labels.share,
+                ],
+                analytics[side].aging.rows.map((row) => [
+                  labelOf(row.label),
+                  row.count,
+                  money(row.amount),
+                  row.customers,
+                  `${row.share}%`,
+                ]),
+              )}`,
+          )
+          .join("")}`
+      : "";
+  const bucketTable =
+    analytics && analyticsSides.length
+      ? analyticsSides
+          .map(
+            (side) =>
+              `<h2>${escapeHtml(labels.amountBands)} — ${escapeHtml(sideLabel(side))}</h2>${table(
+                [labels.bucket, labels.count, labels.amount, labels.share],
+                analytics[side].buckets.map((row) => [
+                  labelOf(row.label),
+                  row.count,
+                  money(row.total),
+                  `${row.share}%`,
+                ]),
+              )}<h2>${escapeHtml(labels.frequency)} — ${escapeHtml(sideLabel(side))}</h2>${table(
+                [
+                  labels.bucket,
+                  labels.customers,
+                  labels.operations,
+                  labels.amount,
+                ],
+                analytics[side].frequency.map((row) => [
+                  labelOf(row.label),
+                  row.customers,
+                  row.operations,
+                  money(row.activity),
+                ]),
+              )}`,
+          )
+          .join("")
+      : "";
   const annual = report.period === "year";
   const monthlyTable = annual
     ? `<h2>${escapeHtml(labels.monthlySummary)}</h2>${table(
@@ -224,10 +256,25 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
 <div class="meta">
   ${escapeHtml(labels.period)}: ${escapeHtml(report.start)} - ${escapeHtml(report.end)}<br />
   ${escapeHtml(labels.asOf)}: ${escapeHtml(report.asOf)}<br />
-  ${escapeHtml(labels.currency)}: ${escapeHtml(report.currency)}
+  ${escapeHtml(labels.currency)}: ${escapeHtml(report.currency)}<br />
+  ${escapeHtml(labels.side)}: ${escapeHtml(
+    report.side === "to"
+      ? labels.toMe
+      : report.side === "by"
+        ? labels.byMe
+        : labels.all,
+  )}
 </div>
 <div class="grid">
-  <div class="box">${escapeHtml(labels.newDebts)}<strong>${escapeHtml(money(report.newDebts.total))}</strong><span class="muted">${escapeHtml(labels.count)}: ${report.newDebts.count}</span></div>
+  <div class="box">${escapeHtml(labels.newDebts)}<strong>${escapeHtml(money(report.newDebts.total))}</strong><span class="muted">${escapeHtml(labels.count)}: ${report.newDebts.count}</span>${
+    report.newDebts.writtenOffCount
+      ? `<span class="muted"> · ${escapeHtml(labels.writtenOff)}: ${report.newDebts.writtenOffCount} (${escapeHtml(money(report.newDebts.writtenOffTotal))})</span>`
+      : ""
+  }${
+    report.newDebts.zeroDebtCount
+      ? `<span class="muted"> · ${escapeHtml(labels.zeroDebts)}: ${report.newDebts.zeroDebtCount}</span>`
+      : ""
+  }</div>
   <div class="box">${escapeHtml(labels.payments)}<strong>${escapeHtml(money(report.payments.total))}</strong><span class="muted">${escapeHtml(labels.count)}: ${report.payments.count}</span></div>
   <div class="box">${escapeHtml(labels.netChange)}<strong class="${report.netChange >= 0 ? "good" : "bad"}">${escapeHtml(money(report.netChange))}</strong></div>
   <div class="box">${escapeHtml(labels.overdue)}<strong class="bad">${escapeHtml(money(report.overdue.total))}</strong><span class="muted">${escapeHtml(labels.count)}: ${report.overdue.count}</span></div>

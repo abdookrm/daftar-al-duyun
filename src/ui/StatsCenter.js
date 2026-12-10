@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, Share, TouchableOpacity as T, View } from "react-native";
 import { Btn, H, M, Panel, Row, Sheet } from "./components";
 import { C, DirContext, G, R, Text, dataColor } from "./theme";
 import { Segmented } from "./Segmented";
@@ -42,6 +42,7 @@ import {
   TransactionRows,
 } from "./stats/cards.js";
 import { DetailSheet } from "./stats/DetailSheet.js";
+import { showAlert } from "./dialogs";
 import {
   ProgressivePlaceholder,
   scheduleIdle,
@@ -104,13 +105,14 @@ const WINDOW_INCLUDE = {
 const MATRIX_INCLUDE = WINDOW_INCLUDE;
 const WINDOW_DETAILS = ["daily", "weekly", "monthly", "yearly"];
 
-export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
+export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenContact }) => {
   const today = localDateKey();
   const [side, setSide] = useState("to");
   const [period, setPeriod] = useState("month");
   const [anchor, setAnchor] = useState(today);
   const [topLimit, setTopLimit] = useState(7);
   const [detail, setDetail] = useState(null);
+  const [agingBucket, setAgingBucket] = useState(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const [lastRefresh, setLastRefresh] = useState(() => Date.now());
   const signature = useMemo(
@@ -323,6 +325,40 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
     setRefreshToken((value) => value + 1);
     setLastRefresh(Date.now());
   };
+  const shareSummary = async () => {
+    if (!report) return;
+    const current = report[side];
+    const lines = [
+      t("ملخص دفتر الديون"),
+      t("لي: {value}", { value: money(report.combined.to) }),
+      t("عليّ: {value}", { value: money(report.combined.by) }),
+      t("صافي المركز: {value}", { value: money(report.combined.net) }),
+      t("الفترة: {label}", { label: report.range.label }),
+      t("ديون جديدة: {value} ({n})", {
+        value: money(current.movement.newDebts),
+        n: current.movement.newDebtCount,
+      }),
+      t("ديون معدومة: {value} ({n})", {
+        value: money(current.movement.writtenOffDebts),
+        n: current.movement.writtenOffCount,
+      }),
+      t("مدفوعات: {value} ({n})", {
+        value: money(current.movement.paymentReductions),
+        n: current.movement.paymentCount,
+      }),
+      t("معدل التحصيل: {pct}", {
+        pct: pctText(current.rates.collectionRate),
+      }),
+      t("معدل السداد: {pct}", {
+        pct: pctText(current.rates.settlementRate),
+      }),
+    ];
+    try {
+      await Share.share({ message: lines.join("\n") });
+    } catch (error) {
+      showAlert(t("تعذّرت مشاركة الملخص."), String(error?.message || error));
+    }
+  };
   const mergeSide = (value) => {
     if (!value) return null;
     let merged = value;
@@ -364,27 +400,41 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <H t={t("مركز الإحصائيات")} />
-        <Row s={{ gap: 8, marginTop: -4, marginBottom: 8 }}>
+        <View style={{ gap: 6, marginTop: -4, marginBottom: 8 }}>
           <M
             t={t("آخر تحديث: {time}", {
               time: new Date(lastRefresh).toLocaleTimeString(
                 lang === "en" ? "en" : "ar",
               ),
             })}
-            s={{ flex: 1, fontSize: 10 }}
+            s={{ fontSize: 10 }}
           />
-          <Btn
-            t={t("تحديث الإحصائيات")}
-            c={C.mut}
-            on={refreshStats}
-            s={{
-              minWidth: 0,
-              maxWidth: 180,
-              paddingVertical: 7,
-              paddingHorizontal: 10,
-            }}
-          />
-        </Row>
+          <Row s={{ gap: 6 }}>
+            <Btn
+              t={t("مشاركة الملخص")}
+              c={C.pri}
+              on={shareSummary}
+              disabled={!report}
+              s={{
+                minWidth: 0,
+                maxWidth: 160,
+                paddingVertical: 7,
+                paddingHorizontal: 10,
+              }}
+            />
+            <Btn
+              t={t("تحديث الإحصائيات")}
+              c={C.mut}
+              on={refreshStats}
+              s={{
+                minWidth: 0,
+                maxWidth: 180,
+                paddingVertical: 7,
+                paddingHorizontal: 10,
+              }}
+            />
+          </Row>
+        </View>
         <M
           t={t("تُحدَّث الإحصائيات تلقائيًا في نهاية كل يوم.")}
           s={{ fontSize: 10, marginTop: -4, marginBottom: 8 }}
@@ -544,6 +594,34 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
             )
           }
         />
+        <Section
+          title={t("حركة الديون")}
+          subtitle={t("الديون الجديدة والمعدومة خلال الفترة المختارة.")}
+          t={t}
+        >
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <StatBox
+              t={t}
+              label={t("ديون جديدة")}
+              value={money(stats.movement.newDebts)}
+              hint={t("{n} دين", { n: stats.movement.newDebtCount })}
+            />
+            <StatBox
+              t={t}
+              label={t("ديون معدومة خلال الفترة")}
+              value={money(stats.movement.writtenOffDebts)}
+              hint={t("{n} دين", { n: stats.movement.writtenOffCount })}
+              color={R}
+            />
+            <StatBox
+              t={t}
+              label={t("ديون بمبلغ صفر")}
+              value={String(stats.movement.zeroDebtCount)}
+              hint={t("لا تدخل في الإجماليات")}
+              color={C.mut}
+            />
+          </View>
+        </Section>
         </>
         )}
 
@@ -597,6 +675,12 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
               value={pctText(stats.rates.collectionRate)}
               hint={t("من إجمالي المستحق خلال الفترة.")}
               color={C.info}
+              info={{
+                title: t("معدل التحصيل"),
+                text: t(
+                  "نسبة المدفوعات إلى إجمالي المستحق (رصيد البداية + الديون الجديدة).",
+                ),
+              }}
             />
             <StatBox
               t={t}
@@ -604,6 +688,10 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
               value={pctText(stats.rates.settlementRate)}
               hint={t("قد يتجاوز 100% عند سداد ديون سابقة.")}
               color={G}
+              info={{
+                title: t("معدل السداد"),
+                text: t("نسبة المدفوعات إلى ديون الفترة الجديدة فقط."),
+              }}
             />
           </View>
         </Section>
@@ -680,13 +768,13 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
             <View style={{ flexGrow: 1, flexBasis: 260, minWidth: 220 }}>
               <M t={t("فئات المبالغ")} s={{ fontWeight: "800", color: C.tx }} />
               <View style={{ marginTop: 7 }}>
-                <BucketRows rows={stats.buckets} money={money} t={t} />
+                <BucketRows rows={stats.buckets} money={money} t={t} lang={lang} />
               </View>
             </View>
             <View style={{ flexGrow: 1, flexBasis: 260, minWidth: 220 }}>
               <M t={t("فئات التكرار")} s={{ fontWeight: "800", color: C.tx }} />
               <View style={{ marginTop: 7 }}>
-                <BucketRows rows={stats.frequency} money={money} t={t} showFrequency />
+                <BucketRows rows={stats.frequency} money={money} t={t} lang={lang} showFrequency />
               </View>
             </View>
           </View>
@@ -709,7 +797,12 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           action={{ label: t("عرض الكل"), on: () => setDetail("aging") }}
           t={t}
         >
-          <AgingRows aging={stats.aging} money={money} t={t} />
+          <AgingRows
+            aging={stats.aging}
+            money={money}
+            t={t}
+            onSelect={(row) => setAgingBucket(row.id)}
+          />
         </Section>
         )}
 
@@ -773,14 +866,14 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           <ScrollView style={{ maxHeight: 420 }}>
             <M t={t("فئات المبالغ")} s={{ fontWeight: "800", color: C.tx }} />
             <View style={{ marginTop: 7 }}>
-              <BucketRows rows={stats.buckets} money={money} t={t} />
+              <BucketRows rows={stats.buckets} money={money} t={t} lang={lang} />
             </View>
             <M
               t={t("فئات التكرار")}
               s={{ fontWeight: "800", color: C.tx, marginTop: 14 }}
             />
             <View style={{ marginTop: 7 }}>
-              <BucketRows rows={stats.frequency} money={money} t={t} showFrequency />
+              <BucketRows rows={stats.frequency} money={money} t={t} lang={lang} showFrequency />
             </View>
           </ScrollView>
           <Btn t={t("إغلاق")} c={C.mut} on={() => setDetail(null)} s={{ marginTop: 10 }} />
@@ -795,6 +888,91 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           <Btn t={t("إغلاق")} c={C.mut} on={() => setDetail(null)} s={{ marginTop: 10 }} />
         </Sheet>
       )}
+      {!!stats && !!agingBucket && (() => {
+        const bucket = stats.aging.rows.find((row) => row.id === agingBucket);
+        if (!bucket) return null;
+        return (
+          <Sheet onClose={() => setAgingBucket(null)}>
+            <H t={t(bucket.label.ar)} />
+            <M
+              t={t("{n} دين · {c} زبون · {pct}", {
+                n: bucket.count,
+                c: bucket.customers,
+                pct: pctText(bucket.share),
+              })}
+              s={{ marginBottom: 8 }}
+            />
+            <ScrollView style={{ maxHeight: 420 }}>
+              {(bucket.items || []).map((item) => (
+                <T
+                  key={`${bucket.id}-${item.debtId}`}
+                  onPress={() => {
+                    if (!onOpenContact || item.customerId == null) return;
+                    setAgingBucket(null);
+                    onOpenContact(item.customerId);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("فتح بطاقة الزبون")}
+                  style={{
+                    paddingVertical: 9,
+                    borderTopWidth: 1,
+                    borderColor: C.bd,
+                  }}
+                >
+                  <Row>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        numberOfLines={1}
+                        style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+                      >
+                        {item.customer || t("زبون محذوف")}
+                      </Text>
+                      <M
+                        t={
+                          item.description
+                            ? item.description
+                            : t("حساب بدون وصف")
+                        }
+                        s={{ fontSize: 10 }}
+                      />
+                      {!!item.due && (
+                        <M
+                          t={t("الاستحقاق: {date}", {
+                            date: dateLabel(item.due),
+                          })}
+                          s={{ fontSize: 9 }}
+                        />
+                      )}
+                    </View>
+                    <View style={{ alignItems: "flex-end", marginStart: 8 }}>
+                      <Text
+                        style={{ color: C.tx, fontWeight: "800", fontSize: 12 }}
+                      >
+                        {money(item.amount)}
+                      </Text>
+                      {!!onOpenContact && (
+                        <M
+                          t={t("فتح بطاقة الزبون")}
+                          s={{ fontSize: 9, color: C.pri }}
+                        />
+                      )}
+                    </View>
+                  </Row>
+                </T>
+              ))}
+              {!(bucket.items || []).length && (
+                <M t={t("لا توجد ديون مفتوحة في هذه الفئة.")} />
+              )}
+            </ScrollView>
+            <Btn
+              t={t("إغلاق")}
+              c={C.mut}
+              on={() => setAgingBucket(null)}
+              s={{ marginTop: 10 }}
+            />
+          </Sheet>
+        );
+      })()}
       {!!stats && detail === "transactions" && (
         <Sheet onClose={() => setDetail(null)}>
           <H t={t("كل العمليات")} />

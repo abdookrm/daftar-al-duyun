@@ -67,11 +67,25 @@ export const sideStats = (
   const includeTransactions = include.transactions !== false;
   const includeSeries = include.series !== false;
   const needCustomers = includeCustomers || includeBuckets;
-  const { operations, newDebtTotal, newDebtCount, paymentReductionTotal, paymentIncreaseTotal, paymentCount, activeDates, customers } =
-    operationsForSide(state, side, range.start, range.end);
+  const {
+    operations,
+    newDebtTotal,
+    newDebtCount,
+    writtenOffTotal,
+    writtenOffCount,
+    writtenOffReduction,
+    writtenOffNewPrincipal,
+    zeroDebtCount,
+    paymentReductionTotal,
+    paymentIncreaseTotal,
+    paymentCount,
+    activeDates,
+    customers,
+  } = operationsForSide(state, side, range.start, range.end);
   const opening = sideBalanceAt(state, side, addDaysKey(range.start, -1));
   const closing = sideBalanceAt(state, side, range.end);
   const additions = round(newDebtTotal + paymentIncreaseTotal);
+  const balanceAdditions = round(additions + writtenOffNewPrincipal);
   const reductions = round(paymentReductionTotal);
   const volume = round(additions + reductions);
   const calendarDays = daysBetween(range.start, range.end);
@@ -113,8 +127,14 @@ export const sideStats = (
     },
     movement: {
       additions,
+      balanceAdditions,
       reductions,
       newDebts: round(newDebtTotal),
+      writtenOffDebts: round(writtenOffTotal),
+      writtenOffCount,
+      writtenOffReduction: round(writtenOffReduction),
+      writtenOffNewPrincipal: round(writtenOffNewPrincipal),
+      zeroDebtCount,
       paymentReductions: round(paymentReductionTotal),
       paymentIncreases: round(paymentIncreaseTotal),
       volume,

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { buildAnalytics, rangeForPeriod } from "../src/analytics-core.js";
+import { amountBuckets } from "../src/analytics/operations.js";
 
 const state = {
   schemaVersion: 8,
@@ -60,7 +61,10 @@ assert.equal(report.to.customers.top[0].name, "أحمد");
 assert.equal(report.to.customers.top[0].balance, 340);
 assert.equal(report.to.transactions.top.length, 3);
 assert.equal(report.to.transactions.rest.count, 0);
-assert.equal(report.to.buckets.find((bucket) => bucket.id === "100to500").count, 2);
+assert.equal(
+  report.to.buckets.reduce((sum, bucket) => sum + bucket.count, 0),
+  3,
+);
 assert.equal(report.to.series.length, 7);
 assert.deepEqual(
   report.to.series.map((point) => point.closing),
@@ -158,5 +162,117 @@ const bucketStage = buildAnalytics(state, {
 });
 assert.equal(bucketStage.to.buckets.length, 5);
 assert.equal(bucketStage.to.frequency.length, 5);
+
+const sgdBuckets = amountBuckets([
+  { amount: 250 },
+  { amount: 800 },
+  { amount: 1200 },
+  { amount: 2500 },
+  { amount: 5000 },
+  { amount: 12000 },
+  { amount: 25000 },
+  { amount: 60000 },
+  { amount: 90000 },
+  { amount: 150000 },
+]);
+assert.equal(sgdBuckets.length, 5);
+assert.equal(
+  sgdBuckets.reduce((sum, bucket) => sum + bucket.count, 0),
+  10,
+);
+assert.notEqual(
+  sgdBuckets[4].count,
+  9,
+  "large SDG amounts should spread across dynamic bands",
+);
+
+const writtenOffState = {
+  ...state,
+  debts: [
+    ...state.debts,
+    {
+      id: 99,
+      c: 1,
+      debtor: 1,
+      ao: 700,
+      di: "2026-12-04",
+      due: "2026-12-30",
+      writeOff: { date: "2026-12-06", reason: "تعذر التحصيل" },
+    },
+    {
+      id: 98,
+      c: 1,
+      debtor: 1,
+      ao: 300,
+      di: "2026-11-20",
+      due: "2026-12-30",
+      writeOff: { date: "2026-12-05", reason: "تعذر التحصيل" },
+    },
+  ],
+};
+const writtenOff = buildAnalytics(writtenOffState, {
+  period: "month",
+  anchor: "2026-12-07",
+  today: "2026-12-07",
+  lang: "ar",
+});
+assert.equal(writtenOff.to.movement.newDebts, 100);
+assert.equal(writtenOff.to.movement.writtenOffCount, 2);
+assert.equal(writtenOff.to.movement.writtenOffDebts, 1000);
+assert.equal(writtenOff.to.movement.writtenOffReduction, 300);
+assert.equal(writtenOff.to.movement.writtenOffNewPrincipal, 700);
+assert.equal(
+  writtenOff.to.movement.balanceAdditions,
+  writtenOff.to.movement.additions + 700,
+);
+assert.equal(
+  writtenOff.to.balance.opening +
+    writtenOff.to.movement.balanceAdditions -
+    writtenOff.to.movement.reductions -
+    writtenOff.to.movement.writtenOffDebts,
+  writtenOff.to.balance.closing,
+);
+assert.equal(
+  writtenOff.to.aging.rows.reduce((sum, row) => sum + row.count, 0),
+  2,
+);
+
+const paidWriteOff = buildAnalytics(
+  {
+    ...state,
+    debts: [
+      ...state.debts,
+      {
+        id: 97,
+        c: 1,
+        debtor: 1,
+        ao: 500,
+        di: "2026-12-03",
+        writeOff: { date: "2026-12-05", reason: "تعذر التحصيل" },
+      },
+    ],
+    pays: [
+      ...state.pays,
+      { id: 30, d: 97, a: -100, at: "2026-12-04" },
+    ],
+  },
+  { period: "month", anchor: "2026-12-07", today: "2026-12-07", lang: "ar" },
+);
+assert.equal(paidWriteOff.to.movement.writtenOffDebts, 400);
+assert.equal(paidWriteOff.to.movement.writtenOffNewPrincipal, 500);
+assert.equal(
+  paidWriteOff.to.balance.opening +
+    paidWriteOff.to.movement.balanceAdditions -
+    paidWriteOff.to.movement.reductions -
+    paidWriteOff.to.movement.writtenOffDebts,
+  paidWriteOff.to.balance.closing,
+);
+assert.ok(
+  writtenOff.to.aging.rows.every((row) =>
+    row.items.every((item, index, list) =>
+      index ? list[index - 1].amount >= item.amount : true,
+    ),
+  ),
+);
 
 console.log("ok - analytics periods, balances, movement, rates, aging, buckets");

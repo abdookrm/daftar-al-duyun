@@ -2,12 +2,13 @@ import React from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { Btn, M, Panel, Row } from "../components";
 import { C, G, R, Text } from "../theme";
+import { showAlert } from "../dialogs";
 
 export const round = (value) => Math.round((Number(value) || 0) * 10) / 10;
 export const pctText = (value) => `${round(value)}%`;
 export const colorOf = (value) => (value > 0.005 ? G : value < -0.005 ? R : C.mut);
 
-export const StatBox = ({ label, value, hint, color = C.tx, t }) => (
+export const StatBox = ({ label, value, hint, color = C.tx, info, t }) => (
   <View
     style={{
       flexGrow: 1,
@@ -18,7 +19,37 @@ export const StatBox = ({ label, value, hint, color = C.tx, t }) => (
       padding: 10,
     }}
   >
-    <M t={label} s={{ fontSize: 11 }} />
+    <Row s={{ alignItems: "center", gap: 4 }}>
+      <M t={label} s={{ fontSize: 11 }} />
+      {!!info && (
+        <T
+          onPress={() => showAlert(info.title, info.text)}
+          accessibilityRole="button"
+          accessibilityLabel={info.title}
+          style={{
+            width: 18,
+            height: 18,
+            borderRadius: 9,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: C.card,
+            borderWidth: 1,
+            borderColor: C.bd,
+          }}
+        >
+          <Text
+            style={{
+              color: C.pri,
+              fontSize: 11,
+              fontWeight: "800",
+              lineHeight: 13,
+            }}
+          >
+            ?
+          </Text>
+        </T>
+      )}
+    </Row>
     <Text
       numberOfLines={1}
       adjustsFontSizeToFit

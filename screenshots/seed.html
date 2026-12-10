@@ -48,7 +48,7 @@
             lang: "ar",
           };
           localStorage.setItem("daftar-al-duyun:data", JSON.stringify(state));
-          localStorage.removeItem("daftar-al-duyun:analytics-cache:v1");
+          localStorage.removeItem("daftar-al-duyun:analytics-cache:v2");
           status.textContent = "تم التحميل. جارٍ فتح التطبيق…";
           location.replace(`./?demo=${Date.now()}`);
         })

@@ -62,6 +62,12 @@ export const BarChart = ({
   const byFill = `byFill-${gradientKey}`;
   const selectedPoint =
     selected !== null && data[selected] ? data[selected] : null;
+  const emptyPoint =
+    !!selectedPoint &&
+    !selectedPoint.cashIn &&
+    !selectedPoint.cashOut &&
+    !selectedPoint.netFlow &&
+    !selectedPoint.txCount;
   const tooltipWidth = Math.min(236, width - 16);
   const tooltipLeft = selectedPoint
     ? Math.max(
@@ -352,6 +358,15 @@ export const BarChart = ({
           >
             {pointTitle}
           </Text>
+          {emptyPoint && (
+            <M
+              t={t("لي: {to} | عليّ: {by}", {
+                to: money(selectedPoint.cashIn),
+                by: money(selectedPoint.cashOut),
+              })}
+              s={{ marginTop: 4, fontSize: 11 }}
+            />
+          )}
           <Row s={{ marginTop: 4 }}>
             <M t={t("داخل")} />
             <Text style={{ color: G, fontWeight: "700", fontSize: 12 }}>

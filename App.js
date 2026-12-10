@@ -1107,10 +1107,13 @@ function AppContent() {
       alive = false;
     };
   }, [extCatalog]);
-  const bal = (d) =>
-      d?.writeOff ? 0 : (Number(d.ao) || 0) + (PB[d.id] || 0),
-    sg = (d) => (d.debtor ? 1 : -1) * bal(d),
-    cn = (d) => String(CM[d.c]?.n || "");
+  const bal = (d) => {
+    const writeOffDate = String(d?.writeOff?.date || "").slice(0, 10);
+    const writtenOff = !!d?.writeOff && (!writeOffDate || writeOffDate <= today());
+    return writtenOff ? 0 : (Number(d.ao) || 0) + (PB[d.id] || 0);
+  };
+  const sg = (d) => (d.debtor ? 1 : -1) * bal(d);
+  const cn = (d) => String(CM[d.c]?.n || "");
   const allDebts = S ? S.debts : [];
   const debtOverview = useMemo(() => {
     let to = 0;
@@ -1323,10 +1326,16 @@ function AppContent() {
         debtCount: 0,
         payCount: 0,
         settledCount: 0,
+        writtenOffCount: 0,
+        writtenOffTo: 0,
+        writtenOffBy: 0,
         txCount: 0,
       };
     let newTo = 0;
     let newBy = 0;
+    let writtenOffTo = 0;
+    let writtenOffBy = 0;
+    let writtenOffCount = 0;
     let payIn = 0;
     let payOut = 0;
     const debtSideById = new Map(
@@ -1334,6 +1343,15 @@ function AppContent() {
     );
     for (const debt of allDebts) {
       const amount = Math.abs(Number(debt.ao) || 0);
+      const writeOffDate = String(debt.writeOff?.date || "").slice(0, 10);
+      const writtenOff =
+        !!debt.writeOff && (!writeOffDate || writeOffDate <= today());
+      if (writtenOff) {
+        writtenOffCount += 1;
+        if (debt.debtor) writtenOffTo += amount;
+        else writtenOffBy += amount;
+        continue;
+      }
       if (debt.debtor) newTo += amount;
       else newBy += amount;
     }
@@ -1366,6 +1384,9 @@ function AppContent() {
       settledCount: allDebts.filter(
         (debt) => debt.settled || Math.abs(bal(debt)) < 0.005,
       ).length,
+      writtenOffCount,
+      writtenOffTo,
+      writtenOffBy,
       txCount: allDebts.length + (S?.pays?.length || 0),
     };
   }, [S, PB, summaryOpen]);
@@ -2153,6 +2174,11 @@ function AppContent() {
               lang={lang}
               money={money}
               dataSignature={dataSignature}
+              onOpenContact={(id) => {
+                setSummaryOpen(false);
+                setSummaryView("summary");
+                setSub({ k: "contact", id });
+              }}
             />
           ) : (
             Home

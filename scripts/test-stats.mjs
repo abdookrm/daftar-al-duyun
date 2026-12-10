@@ -32,6 +32,7 @@ assert.equal(stats.counts.contacts, 2);
 assert.equal(stats.counts.debts, 3);
 assert.equal(stats.counts.openDebts, 2);
 assert.equal(stats.counts.settledDebts, 1);
+assert.equal(stats.counts.writtenOffDebts, 0);
 assert.equal(stats.counts.payments, 1);
 assert.equal(stats.counts.overdueDebts, 1);
 assert.equal(stats.totals.owedToMe, 60);
@@ -57,5 +58,29 @@ assert.throws(
   () => parseStatsSnapshot({ format: STATS_FORMAT, version: 2 }),
   /إحصائيات/,
 );
+
+const writtenOffState = {
+  ...state,
+  debts: [
+    ...state.debts,
+    {
+      id: 13,
+      c: 2,
+      ao: 80,
+      debtor: true,
+      di: "2026-04-01",
+      writeOff: { date: "2026-04-02", reason: "تعذر التحصيل" },
+    },
+  ],
+};
+const writtenOffStats = buildStatsSnapshot(writtenOffState, {
+  generatedAt: "2026-12-07T00:00:00.000Z",
+});
+assert.equal(writtenOffStats.counts.writtenOffDebts, 1);
+assert.equal(writtenOffStats.counts.openDebts, 2);
+assert.equal(writtenOffStats.totals.owedToMe, 60);
+assert.equal(writtenOffStats.totals.writtenOffToMe, 80);
+assert.equal(writtenOffStats.totals.cashOut, 140);
+assert.equal(writtenOffStats.analytics.to.balance.closing, 60);
 
 console.log("ok - statistics snapshot, totals, and validation");

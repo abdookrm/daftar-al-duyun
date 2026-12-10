@@ -15,6 +15,7 @@ import {
 import {
   debtBalanceAt,
   debtSide,
+  debtWriteOffDate,
   paymentDate,
   paymentsByDebtAt,
   pct,
@@ -33,9 +34,14 @@ export const agingBuckets = (state, side, asOf, todayKey) => {
     count: 0,
     amount: 0,
     customers: new Set(),
+    items: [],
   }));
   const debts = Array.isArray(state?.debts) ? state.debts : [];
   const pays = Array.isArray(state?.pays) ? state.pays : [];
+  const contacts = Array.isArray(state?.contacts) ? state.contacts : [];
+  const contactById = new Map(
+    contacts.map((contact) => [String(contact?.id), contact]),
+  );
   const paidByDebt = paymentsByDebtAt(pays, asOf);
   let overdueAmount = 0;
   let overdueCount = 0;
@@ -61,9 +67,21 @@ export const agingBuckets = (state, side, asOf, todayKey) => {
         (row.label.max == null || age <= row.label.max),
     );
     if (bucket) {
+      const contact = contactById.get(String(debt.c));
       bucket.count += 1;
       bucket.amount += balance;
       bucket.customers.add(String(debt.c));
+      bucket.items.push({
+        debtId: debt.id,
+        customerId: debt.c,
+        customer: String(contact?.n || ""),
+        phone: String(contact?.ph || ""),
+        description: String(debt.desc || ""),
+        due: dateKeyOf(debt.due),
+        created,
+        age,
+        amount: round(balance),
+      });
     }
     openAmount += balance;
     openCount += 1;
@@ -80,6 +98,11 @@ export const agingBuckets = (state, side, asOf, todayKey) => {
       amount: round(row.amount),
       customers: row.customers.size,
       share: pct(row.amount, openAmount),
+      items: row.items.sort(
+        (left, right) =>
+          right.amount - left.amount ||
+          left.customer.localeCompare(right.customer),
+      ),
     })),
     openAmount: round(openAmount),
     openCount,
@@ -161,7 +184,12 @@ export const buildSeries = (state, side, start, end, unit) => {
     if (debtSide(debt) !== side) continue;
     const created = dateKeyOf(debt.di);
     if (!created) continue;
-    if (created >= start && created <= end) {
+    const writeOff = debtWriteOffDate(debt);
+    if (
+      created >= start &&
+      created <= end &&
+      (!writeOff || writeOff > end)
+    ) {
       const index = pointIndexFor(created);
       if (index >= 0) {
         const point = points[index];
@@ -183,7 +211,8 @@ export const buildSeries = (state, side, start, end, unit) => {
         paid += payments[paymentIndex].amount;
         paymentIndex += 1;
       }
-      point.closing += Math.max(0, amount + paid);
+      const writtenOff = writeOff && writeOff <= point.end;
+      point.closing += writtenOff ? 0 : Math.max(0, amount + paid);
     }
   }
 
@@ -257,8 +286,15 @@ export const buildCustomers = (state, side, start, end, limit) => {
         ),
     );
     const created = dateKeyOf(debt.di);
-    if (created && created >= start && created <= end) {
+    const writeOff = debtWriteOffDate(debt);
+    if (
+      created &&
+      created >= start &&
+      created <= end &&
+      (!writeOff || writeOff > end)
+    ) {
       const amount = Math.abs(num(debt.ao));
+      if (amount < 0.005) continue;
       row.newDebts += amount;
       row.activity += amount;
       row.operations += 1;

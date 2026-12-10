@@ -165,4 +165,8 @@ export default {
   "ألصق رمز الاقتران أولًا.": "Paste the pairing code first.",
   "مزامنة محلية": "Local sync",
   "استقبال محلي": "Local receive",
+  "لم يتم تأكيد حفظ إعدادات القفل.": "The app lock settings could not be confirmed.",
+  "لم يتم تأكيد حذف إعدادات القفل.": "The app lock settings could not be confirmed as deleted.",
+  "تعذّر حذف إعدادات القفل.": "Could not delete the app lock settings.",
+
 };

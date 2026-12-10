@@ -141,13 +141,37 @@ export async function createLockConfig(pin, biometric = false) {
   };
 }
 
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function saveLockConfig(config) {
-  await writeStored(JSON.stringify(config));
-  return config;
+  const raw = JSON.stringify(config);
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await writeStored(raw);
+      if ((await readStored()) === raw) return config;
+      lastError = new Error("لم يتم تأكيد حفظ إعدادات القفل.");
+    } catch (error) {
+      lastError = error;
+    }
+    await pause(80 * (attempt + 1));
+  }
+  throw lastError || new Error("تعذّر حفظ إعدادات القفل.");
 }
 
 export async function clearLockConfig() {
-  await clearStored();
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await clearStored();
+      if ((await readStored()) == null) return;
+      lastError = new Error("لم يتم تأكيد حذف إعدادات القفل.");
+    } catch (error) {
+      lastError = error;
+    }
+    await pause(80 * (attempt + 1));
+  }
+  throw lastError || new Error("تعذّر حذف إعدادات القفل.");
 }
 
 export async function verifyLockPin(pin, config) {
@@ -179,7 +203,7 @@ export async function clearPinFailures(config) {
 export async function upgradeLockConfig(pin, config) {
   if (!config) return config;
   const currentIterations = Number(config.iterations) || 0;
-  if (Number(config.v) >= 2 && currentIterations === PBKDF2_ITERATIONS)
+  if (Number(config.v) >= 2 && currentIterations >= PBKDF2_ITERATIONS)
     return config;
   const next = await createLockConfig(pin, config.biometric);
   await saveLockConfig(next);

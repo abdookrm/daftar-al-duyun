@@ -12,7 +12,7 @@ import {
 export function buildMonthlyReport(
   state,
   key,
-  { lang = "ar", today = localDateKey(), topLimit = 5 } = {},
+  { lang = "ar", today = localDateKey(), topLimit = 5, side = "all" } = {},
 ) {
   const month = String(key || monthKeyOf()).slice(0, 7);
   const bounds = monthBounds(month);
@@ -27,6 +27,7 @@ export function buildMonthlyReport(
       period: "month",
       label: monthLabel(month, lang),
       month,
+      side,
     },
   );
 }
@@ -39,6 +40,7 @@ export function buildPeriodReport(
     lang = "ar",
     topLimit = 7,
     today = localDateKey(),
+    side = "all",
   } = {},
 ) {
   const safePeriod = ["day", "week", "month", "year"].includes(period)
@@ -56,6 +58,7 @@ export function buildPeriodReport(
       topLimit,
       period: safePeriod,
       label: periodLabel(safePeriod, range, lang),
+      side,
     },
   );
   return {

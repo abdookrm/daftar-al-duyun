@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Platform, Switch, View } from "react-native";
 import { Btn, Card, In, M, Row } from "./components";
 import { C, R, Text } from "./theme";
@@ -13,13 +13,13 @@ import {
   verifyLockPin,
 } from "../lock";
 
-const pinInput = (value, setValue) => ({
+const pinInput = (value, setValue, editable = true) => ({
   value,
   onChangeText: (text) => setValue(String(text).replace(/\D/g, "")),
   keyboardType: "number-pad",
   secureTextEntry: true,
   maxLength: 8,
-  editable: true,
+  editable,
 });
 
 export function SecurityCard({ config, onChange, t }) {
@@ -34,6 +34,7 @@ export function SecurityCard({ config, onChange, t }) {
     label: "",
   });
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -58,15 +59,19 @@ export function SecurityCard({ config, onChange, t }) {
   };
 
   const run = async (action) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError("");
     setNotice("");
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Let the busy state paint before PBKDF2 and secure storage work starts.
+    await new Promise((resolve) => setTimeout(resolve, 40));
     try {
       await action();
     } catch (e) {
       setError(t(String(e?.message || e)));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -198,17 +203,17 @@ export function SecurityCard({ config, onChange, t }) {
               ) : (
                 <>
                   <In
-                    {...pinInput(currentPin, setCurrentPin)}
+                    {...pinInput(currentPin, setCurrentPin, !busy)}
                     placeholder={t("الرمز الحالي")}
                   />
                   {mode === "change" ? (
                     <>
                       <In
-                        {...pinInput(pin, setPin)}
+                        {...pinInput(pin, setPin, !busy)}
                         placeholder={t("رمز PIN الجديد (4-8 أرقام)")}
                       />
                       <In
-                        {...pinInput(confirmPin, setConfirmPin)}
+                        {...pinInput(confirmPin, setConfirmPin, !busy)}
                         placeholder={t("تأكيد رمز PIN الجديد")}
                       />
                     </>
@@ -239,11 +244,11 @@ export function SecurityCard({ config, onChange, t }) {
           ) : (
             <>
               <In
-                {...pinInput(pin, setPin)}
+                {...pinInput(pin, setPin, !busy)}
                 placeholder={t("رمز PIN (4-8 أرقام)")}
               />
               <In
-                {...pinInput(confirmPin, setConfirmPin)}
+                {...pinInput(confirmPin, setConfirmPin, !busy)}
                 placeholder={t("تأكيد رمز PIN")}
               />
               {limitedBiometrics ? null : (

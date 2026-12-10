@@ -62,4 +62,7 @@ export default {
   "ديون: {d} · دفعات: {p}": "Debts: {d} · Payments: {p}",
   "اضغط على أي عمود لعرض التفاصيل.": "Tap any bar for details.",
   "مسدّد": "Settled",
+  "فرق السيولة المتداولة خلال كامل السجل (لا يمثل صافي المركز الحالي)": "Difference in circulating liquidity across the full ledger (not the current net position)",
+  "لي: {to} | عليّ: {by}": "Owed to me: {to} | I owe: {by}",
+  "لا توجد حركة في هذه الفترة.": "No activity in this period.",
 };

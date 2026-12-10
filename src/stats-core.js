@@ -51,22 +51,35 @@ export function buildStatsSnapshot(
   let owedByMe = 0;
   let principalToMe = 0;
   let principalByMe = 0;
+  let writtenOffToMe = 0;
+  let writtenOffByMe = 0;
   let openDebts = 0;
   let settledDebts = 0;
+  let writtenOffDebts = 0;
   let overdueDebts = 0;
   let dueSoonDebts = 0;
   let lastDebtAt = "";
   for (const debt of debts) {
-    const balance = number(debt?.ao) + (paidByDebt.get(String(debt?.id ?? "")) || 0);
+    const writeOffDate = dateKey(debt?.writeOff?.date);
+    const writeOff = Boolean(
+      debt?.writeOff && (!writeOffDate || writeOffDate <= today),
+    );
+    const balance = writeOff
+      ? 0
+      : number(debt?.ao) + (paidByDebt.get(String(debt?.id ?? "")) || 0);
     const principal = Math.abs(number(debt?.ao));
+    if (writeOff) writtenOffDebts += 1;
     if (debt?.debtor) {
       owedToMe += balance;
       principalToMe += principal;
+      if (writeOff) writtenOffToMe += principal;
     } else {
       owedByMe += balance;
       principalByMe += principal;
+      if (writeOff) writtenOffByMe += principal;
     }
-    const isSettled = Boolean(debt?.settled) || Math.abs(balance) < 0.005;
+    const isSettled =
+      Boolean(debt?.settled) || writeOff || Math.abs(balance) < 0.005;
     if (isSettled) {
       settledDebts += 1;
     } else {
@@ -111,6 +124,7 @@ export function buildStatsSnapshot(
       debts: debts.length,
       openDebts,
       settledDebts,
+      writtenOffDebts,
       payments: pays.length,
       overdueDebts,
       dueSoonDebts,
@@ -122,11 +136,20 @@ export function buildStatsSnapshot(
       net: round(owedToMe - owedByMe),
       principalToMe: round(principalToMe),
       principalByMe: round(principalByMe),
+      writtenOffToMe: round(writtenOffToMe),
+      writtenOffByMe: round(writtenOffByMe),
       paymentsIn: round(paymentsIn),
       paymentsOut: round(paymentsOut),
-      cashIn: round(principalByMe + paymentsIn),
-      cashOut: round(principalToMe + paymentsOut),
-      volume: round(principalByMe + paymentsIn + principalToMe + paymentsOut),
+      cashIn: round(principalByMe - writtenOffByMe + paymentsIn),
+      cashOut: round(principalToMe - writtenOffToMe + paymentsOut),
+      volume: round(
+        principalByMe -
+          writtenOffByMe +
+          paymentsIn +
+          principalToMe -
+          writtenOffToMe +
+          paymentsOut,
+      ),
     },
     activity: {
       lastDebtAt: lastDebtAt || null,

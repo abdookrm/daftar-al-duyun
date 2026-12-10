@@ -219,7 +219,10 @@ test("CSV and HTML include the summary and escape cells", () => {
   const report = buildMonthlyReport(
     {
       ...state,
-      contacts: [{ id: 1, n: 'أحمد "أ"', ph: "0912345678" }],
+      contacts: [
+        { id: 1, n: 'أحمد "أ"', ph: "0912345678" },
+        { id: 2, n: "=1+1", ph: "-1+cmd" },
+      ],
     },
     "2026-12",
     { lang: "ar", today: "2026-12-08" },
@@ -228,9 +231,92 @@ test("CSV and HTML include the summary and escape cells", () => {
   assert.ok(csv.startsWith("\uFEFF"));
   assert.match(csv, /ديون جديدة/);
   assert.match(csv, /"أحمد ""أ"""/);
+  assert.match(csv, /'=1\+1/);
+  assert.match(csv, /'-1\+cmd/);
   const html = buildMonthlyReportHtml(report, { lang: "ar" });
   assert.match(html, /dir="rtl"/);
   assert.match(html, /أحمد &quot;أ&quot;/);
+});
+
+
+test("report side filter keeps owed-to-me and I-owe separate", () => {
+  const toReport = buildPeriodReport(state, {
+    period: "month",
+    anchor: "2026-12-07",
+    lang: "ar",
+    today: "2026-12-08",
+    side: "to",
+  });
+  assert.equal(toReport.side, "to");
+  assert.equal(toReport.newDebts.total, 1300);
+  assert.equal(toReport.newDebts.byMe, 0);
+  assert.equal(toReport.payments.total, 200);
+  assert.equal(toReport.overdue.total, 800);
+  assert.equal(toReport.topCustomers[0].name, "أحمد");
+
+  const byReport = buildPeriodReport(state, {
+    period: "month",
+    anchor: "2026-12-07",
+    lang: "ar",
+    today: "2026-12-08",
+    side: "by",
+  });
+  assert.equal(byReport.side, "by");
+  assert.equal(byReport.newDebts.total, 0);
+  assert.equal(byReport.payments.total, 100);
+  assert.equal(byReport.overdue.total, 400);
+  assert.equal(byReport.topCustomers[0].name, "خالد");
+});
+
+test("new debt totals keep original amounts and exclude written-off rows", () => {
+  const report = buildPeriodReport(
+    {
+      ...state,
+      debts: [
+        ...state.debts,
+        {
+          id: 40,
+          c: 1,
+          debtor: 1,
+          ao: 700,
+          di: "2026-12-04",
+          due: "2026-12-20",
+          writeOff: { date: "2026-12-06", reason: "تعذر التحصيل" },
+        },
+        {
+          id: 41,
+          c: 1,
+          debtor: 1,
+          ao: 0,
+          di: "2026-12-04",
+          due: "2026-12-20",
+        },
+        {
+          id: 42,
+          c: 1,
+          debtor: 1,
+          ao: 300,
+          di: "2026-11-20",
+          due: "2026-12-20",
+          writeOff: { date: "2026-12-05", reason: "تعذر التحصيل" },
+        },
+      ],
+    },
+    {
+      period: "month",
+      anchor: "2026-12-07",
+      lang: "ar",
+      today: "2026-12-08",
+    },
+  );
+  assert.equal(report.newDebts.total, 1300);
+  assert.equal(report.newDebts.count, 2);
+  assert.equal(report.newDebts.writtenOffCount, 2);
+  assert.equal(report.newDebts.writtenOffTotal, 1000);
+  assert.equal(report.newDebts.zeroDebtCount, 1);
+  const csv = buildMonthlyReportCsv(report, { lang: "ar" });
+  assert.match(csv, /ديون معدومة/);
+  assert.match(csv, /التصفية/);
 });
 
 let failed = 0;

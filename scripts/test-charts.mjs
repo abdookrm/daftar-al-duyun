@@ -225,6 +225,27 @@ test('empty days report zero balances and percentages', () => {
   assert.equal(series[1].byPct, 0);
 });
 
+
+test('written-off debts stop contributing to balances and new debt totals', () => {
+  const series = buildYearSeries(
+    [
+      {
+        id: 50,
+        debtor: 1,
+        ao: 1000,
+        di: '2026-12-01',
+        writeOff: { date: '2026-12-03', reason: 'تعذر التحصيل' },
+      },
+      { id: 51, debtor: 1, ao: 10, di: '2026-12-01' },
+    ],
+    [],
+    new Date(2026, 11, 4),
+    ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'],
+  );
+  assert.equal(series[11].to, 10);
+  assert.equal(series[11].newTo, 10);
+});
+
 let failed = 0;
 for (const { name, fn } of tests) {
   try {

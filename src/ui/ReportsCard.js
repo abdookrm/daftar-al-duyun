@@ -52,12 +52,13 @@ export const ReportsCard = ({ state, t, lang, money }) => {
   const nextGlyph = dir === "rtl" ? "←" : "→";
   const [period, setPeriod] = useState("month");
   const [anchor, setAnchor] = useState(() => localDateKey());
+  const [side, setSide] = useState("all");
   const [topLimit, setTopLimit] = useState(7);
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const report = useMemo(
-    () => buildPeriodReport(state, { period, anchor, lang, topLimit }),
-    [state, period, anchor, lang, topLimit],
+    () => buildPeriodReport(state, { period, anchor, lang, topLimit, side }),
+    [state, period, anchor, lang, topLimit, side],
   );
   const nextDisabled = report.end >= localDateKey();
   const periodLabel = t(
@@ -80,6 +81,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         anchor,
         lang,
         topLimit,
+        side,
         dialogTitle: t("تقرير {period}", { period: periodLabel }),
         t,
       };
@@ -169,6 +171,22 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         style={{ marginTop: 10 }}
       />
 
+      <Segmented
+        items={[
+          { key: "all", label: t("الكل") },
+          { key: "to", label: t("لي") },
+          { key: "by", label: t("عليّ") },
+        ]}
+        value={side}
+        onChange={(value) => {
+          setSide(value);
+          setStatus("");
+        }}
+        disabled={!!busy}
+        size="lg"
+        style={{ marginTop: 8 }}
+      />
+
       <View
         style={{
           flexDirection: "row",
@@ -203,6 +221,21 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           hint={t("{n} حساب متأخر", { n: report.overdue.count })}
         />
       </View>
+      {!!report.newDebts.writtenOffCount && (
+        <M
+          t={t("ديون معدومة: {n} · {value}", {
+            n: report.newDebts.writtenOffCount,
+            value: money(report.newDebts.writtenOffTotal),
+          })}
+          s={{ marginTop: 6, fontSize: 10 }}
+        />
+      )}
+      {!!report.newDebts.zeroDebtCount && (
+        <M
+          t={t("ديون بمبلغ صفر: {n}", { n: report.newDebts.zeroDebtCount })}
+          s={{ marginTop: 2, fontSize: 10 }}
+        />
+      )}
 
       <Row s={{ marginTop: 10, gap: 6, flexWrap: "wrap" }}>
         <Text style={{ fontWeight: "700", color: C.tx }}>

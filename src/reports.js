@@ -8,12 +8,14 @@ import {
   buildReportHtml,
 } from "./reports-core.js";
 
-const fileName = (report, extension) =>
-  report.period === "month" && report.month
-    ? `monthly-report-${report.month}.${extension}`
-    : `${report.period}-report-${report.start}${
-        report.end !== report.start ? `_${report.end}` : ""
-      }.${extension}`;
+const fileName = (report, extension) => {
+  const side = report.side && report.side !== "all" ? `-${report.side}` : "";
+  if (report.period === "month" && report.month)
+    return `monthly-report-${report.month}${side}.${extension}`;
+  return `${report.period}-report-${report.start}${
+    report.end !== report.start ? `_${report.end}` : ""
+  }${side}.${extension}`;
+};
 
 const shareFile = async (uri, mimeType, dialogTitle, t) => {
   if (!(await Sharing.isAvailableAsync()))
@@ -41,34 +43,34 @@ const sharePdf = async (report, { lang, dialogTitle, t }) => {
 
 export async function shareReportCsv(
   state,
-  { period = "month", anchor, lang = "ar", topLimit = 7, dialogTitle = "تقرير", t = (text) => text } = {},
+  { period = "month", anchor, lang = "ar", topLimit = 7, side = "all", dialogTitle = "تقرير", t = (text) => text } = {},
 ) {
-  const report = buildPeriodReport(state, { period, anchor, lang, topLimit });
+  const report = buildPeriodReport(state, { period, anchor, lang, topLimit, side });
   return shareCsv(report, { lang, dialogTitle, t });
 }
 
 export async function shareReportPdf(
   state,
-  { period = "month", anchor, lang = "ar", topLimit = 7, dialogTitle = "تقرير", t = (text) => text } = {},
+  { period = "month", anchor, lang = "ar", topLimit = 7, side = "all", dialogTitle = "تقرير", t = (text) => text } = {},
 ) {
-  const report = buildPeriodReport(state, { period, anchor, lang, topLimit });
+  const report = buildPeriodReport(state, { period, anchor, lang, topLimit, side });
   return sharePdf(report, { lang, dialogTitle, t });
 }
 
 export async function shareMonthlyReportCsv(
   state,
   month,
-  { lang = "ar", dialogTitle = "تقرير شهري", t = (text) => text } = {},
+  { lang = "ar", dialogTitle = "تقرير شهري", side = "all", t = (text) => text } = {},
 ) {
-  const report = buildMonthlyReport(state, month, { lang });
+  const report = buildMonthlyReport(state, month, { lang, side });
   return shareCsv(report, { lang, dialogTitle, t });
 }
 
 export async function shareMonthlyReportPdf(
   state,
   month,
-  { lang = "ar", dialogTitle = "تقرير شهري", t = (text) => text } = {},
+  { lang = "ar", dialogTitle = "تقرير شهري", side = "all", t = (text) => text } = {},
 ) {
-  const report = buildMonthlyReport(state, month, { lang });
+  const report = buildMonthlyReport(state, month, { lang, side });
   return sharePdf(report, { lang, dialogTitle, t });
 }
