@@ -1814,6 +1814,13 @@
     },
     {
         "type": "file",
+        "url": "https://registry.npmjs.org/expo-intent-launcher/-/expo-intent-launcher-58.0.3.tgz",
+        "sha512": "9be227c23bc2e73f66004a8d84e99e9f94e400553abea19dafe0922fd5d24261294f561f6a726c1e0f6673c3f98399827a92a4dfd21feeff6fcfcbfd89e92bb2",
+        "dest-filename": "27c23bc2e73f66004a8d84e99e9f94e400553abea19dafe0922fd5d24261294f561f6a726c1e0f6673c3f98399827a92a4dfd21feeff6fcfcbfd89e92bb2",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/9b/e2"
+    },
+    {
+        "type": "file",
         "url": "https://registry.npmjs.org/expo-keep-awake/-/expo-keep-awake-58.0.4.tgz",
         "sha512": "cd7249441c0ca56976436023f6b92c31ed67733e9aa6138fa989c6deb4e408500b662336db1402aa942a065a03710ea0e117464f2fbe9519ec0d7ecc5a92b5ab",
         "dest-filename": "49441c0ca56976436023f6b92c31ed67733e9aa6138fa989c6deb4e408500b662336db1402aa942a065a03710ea0e117464f2fbe9519ec0d7ecc5a92b5ab",
@@ -5831,6 +5838,12 @@
         "contents": "ad7954618f2c0e75d42e87fa96b9df37ba7aa9cc\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/ws/-/ws-8.23.2.tgz\", \"integrity\": \"sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==\", \"time\": 0, \"size\": 36600, \"metadata\": {\"url\": \"https://registry.npmjs.org/ws/-/ws-8.23.2.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
         "dest-filename": "a1ec6bca943e7114715a16ccbc2832cd06870724a696eef57cf7684c67e2",
         "dest": "flatpak-node/npm-cache/_cacache/index-v5/4c/0d"
+    },
+    {
+        "type": "inline",
+        "contents": "ae3b48f9b9108592a2f7b38ac741f79d4e04c9f7\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/expo-intent-launcher/-/expo-intent-launcher-58.0.3.tgz\", \"integrity\": \"sha512-m+InwjvC5z9mAEqNhOmen5TkAFU6vqGdr+CSL9XSQmEpT1YfanJsHg9mc8P5g5mCepKk39If7v9vz8v9iekrsg==\", \"time\": 0, \"size\": 58365, \"metadata\": {\"url\": \"https://registry.npmjs.org/expo-intent-launcher/-/expo-intent-launcher-58.0.3.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+        "dest-filename": "ccccf08f13d488385149a34c1ad07da5ed6188cfd100a68b22b042c93b61",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/d0/54"
     },
     {
         "type": "inline",
