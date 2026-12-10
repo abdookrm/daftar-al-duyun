@@ -484,9 +484,9 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     app.setAppUserModelId("com.abdookrm.debtsledger");
-    // Linux/Flatpak relies on the packaged .desktop MimeType; registering from
-    // inside the sandbox would write an inaccessible /app path on the host.
-    if (process.platform === "win32" || process.platform === "darwin")
+    // Flatpak relies on the packaged .desktop MimeType; registering from inside
+    // the sandbox would write an inaccessible /app path on the host.
+    if (!process.env.FLATPAK_ID)
       app.setAsDefaultProtocolClient(DROPBOX_PROTOCOL);
     nativeTheme.themeSource = "light";
     app.setAboutPanelOptions({
