@@ -88,7 +88,8 @@
       "uninstallDisplayName": "$(appName) ${version}",
       "include": "installer.nsh",
       "installerLanguages": [
-        "en_US"
+        "en_US",
+        "ar_SA"
       ],
       "artifactName": "daftar-al-duyun-${version}-windows-${arch}-setup.${ext}"
     },

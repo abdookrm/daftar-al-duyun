@@ -31,8 +31,9 @@ assert.equal(
 assert.equal(desktop.build.nsis.shortcutName, "$(appName)");
 assert.equal(desktop.build.nsis.uninstallDisplayName, "$(appName) ${version}");
 assert.equal(desktop.build.nsis.include, "installer.nsh");
+assert.ok(desktop.build.nsis.installerLanguages.includes("ar_SA"));
 assert.ok(fs.existsSync("desktop/electron/build/installer.nsh"));
-assert.match(installer, /MUI_LANGUAGE "Arabic"/);
+assert.doesNotMatch(installer, /MUI_LANGUAGE/);
 assert.match(installer, /LangString appName \$\{LANG_ENGLISH\} "Debt Ledger"/);
 assert.match(installer, /LangString appName \$\{LANG_ARABIC\} "دفتر الديون"/);
 
