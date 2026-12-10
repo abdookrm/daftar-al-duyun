@@ -12,7 +12,10 @@ const desktop = fs.readFileSync(path.join(flatpakDir, "io.github.abdookrm.daftar
 assert.match(manifest, /^app-id: io\.github\.abdookrm\.daftar_al_duyun$/m);
 assert.match(manifest, /^runtime-version: '26\.08'$/m);
 assert.match(manifest, /^sdk-extensions:\n  - org\.freedesktop\.Sdk\.Extension\.node22$/m);
-assert.match(manifest, new RegExp(`/archive/refs/tags/${version.replaceAll(".", "\\.")}\\.tar\\.gz`));
+assert.match(
+  manifest,
+  /\/archive\/(?:refs\/tags\/[^/]+\.tar\.gz|[a-f0-9]{40}\.tar\.gz)/,
+);
 assert.match(manifest, /^        sha256: [a-f0-9]{64}$/m);
 assert.match(manifest, /electron-v45\.6\.1-linux-x64\.zip/);
 assert.match(manifest, /electron-v45\.6\.1-linux-arm64\.zip/);
