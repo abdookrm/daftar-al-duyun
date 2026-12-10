@@ -10,7 +10,7 @@ import Svg, {
 import { C } from "./theme";
 
 export const GlassBackdrop = () => {
-  if (!C.glass) return null;
+  if (!C.frosted) return null;
   const dark = C.isDark;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>

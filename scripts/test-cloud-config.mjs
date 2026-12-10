@@ -3,8 +3,6 @@ import {
   TELEGRAM_AUTO_SYNC_INTERVAL_MS,
   autoSyncRemainingMs,
   canAutoSync,
-  phoneLinks,
-  validPhone,
 } from "../src/cloud-config.js";
 
 const now = Date.parse("2026-12-07T12:00:00.000Z");
@@ -21,13 +19,4 @@ assert.equal(
 );
 assert.equal(autoSyncRemainingMs("", now), 0);
 
-const links = phoneLinks("+249 912-345-678");
-assert.equal(links.digits, "249912345678");
-assert.equal(links.whatsapp, "whatsapp://send?phone=249912345678");
-assert.equal(links.whatsappWeb, "https://wa.me/249912345678");
-assert.equal(links.telegram, "tg://resolve?phone=249912345678");
-assert.equal(links.telegramWeb, "https://t.me/+249912345678");
-assert.equal(validPhone("+249912345678"), true);
-assert.equal(validPhone("123"), false);
-
-console.log("ok - daily auto-sync guard and phone links");
+console.log("ok - daily auto-sync guard");

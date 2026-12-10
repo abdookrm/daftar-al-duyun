@@ -1,5 +1,8 @@
 import * as FS from "expo-file-system/legacy";
 import Constants from "expo-constants";
+import * as Device from "expo-device";
+import { Platform } from "react-native";
+import { isNewerVersion, selectReleaseAssets } from "./update-core.js";
 
 const REPO = "abdookrm/daftar-al-duyun";
 const CURRENT_RELEASE_TAG =
@@ -17,26 +20,27 @@ const webStorage = () => {
   }
 };
 
-const versionNumber = (tag) => {
-  const match = String(tag || "").match(/(\d+(?:\.\d+)*)/);
-  return match ? match[1].split(".").map(Number) : [];
-};
+const releaseFromApi = (release) => ({
+  tag: release?.tag_name,
+  name: release?.name || release?.tag_name,
+  notes: release?.body || "",
+  body: release?.body || "",
+  url: release?.html_url,
+  date: release?.published_at || release?.created_at || "",
+  assets: Array.isArray(release?.assets) ? release.assets : [],
+});
 
-const isNewer = (candidate, current) => {
-  const candidateLegacy = /^v\d+$/i.test(String(candidate || ""));
-  const currentLegacy = /^v\d+$/i.test(String(current || ""));
-  if (currentLegacy && !candidateLegacy) return true;
-  if (!currentLegacy && candidateLegacy) return false;
-  const a = versionNumber(candidate);
-  const b = versionNumber(current);
-  if (!a.length || !b.length) return String(candidate) !== String(current);
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-    const left = a[i] || 0;
-    const right = b[i] || 0;
-    if (left !== right) return left > right;
+async function fetchLatestRelease() {
+  try {
+    const response = await fetch(API_URI, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) return null;
+    return releaseFromApi(await response.json());
+  } catch (e) {
+    return null;
   }
-  return false;
-};
+}
 
 async function readState() {
   const store = webStorage();
@@ -69,15 +73,124 @@ async function writeState(state) {
   }
 }
 
+const platformLabel = (platform) => {
+  const key = String(platform || "").toLowerCase();
+  if (key === "win32" || key === "windows") return "Windows";
+  if (key === "darwin" || key === "macos" || key === "mac") return "macOS";
+  if (key === "linux") return "Linux";
+  if (key === "android") return "Android";
+  if (key === "ios") return "iOS";
+  if (key === "web") return "Web";
+  return key || "";
+};
+
+export async function getDeviceInfo() {
+  const desktop = globalThis.daftarDesktop;
+  if (desktop?.isDesktop) {
+    let info = null;
+    try {
+      info = await desktop.appInfo?.();
+    } catch (e) {}
+    const platform = desktop.platform || info?.platform || "";
+    return {
+      platform,
+      platformLabel: platformLabel(platform),
+      arch: desktop.arch || info?.arch || "",
+      osName: platformLabel(platform),
+      osVersion: info?.osVersion || "",
+      model: info?.model || "",
+      appVersion: CURRENT_RELEASE_TAG,
+      buildVersion: info?.version || "",
+      desktop: true,
+      portable: Boolean(desktop.portable || info?.portable),
+      flatpak: Boolean(desktop.flatpak || info?.flatpak),
+      packageType: desktop.packageType || info?.packageType || "",
+    };
+  }
+
+  if (Platform.OS === "web") {
+    const nav = globalThis.navigator || {};
+    const ua = String(nav.userAgent || "");
+    const osName = /Windows/i.test(ua)
+      ? "Windows"
+      : /Macintosh|Mac OS X/i.test(ua)
+        ? "macOS"
+        : /Android/i.test(ua)
+          ? "Android"
+          : /Linux|X11/i.test(ua)
+            ? "Linux"
+            : "Web";
+    const arch = /arm64|aarch64/i.test(ua)
+      ? "arm64"
+      : /x86_64|Win64|x64|amd64/i.test(ua)
+        ? "x64"
+        : "";
+    return {
+      platform: "web",
+      platformLabel: "Web",
+      arch,
+      osName,
+      osVersion: "",
+      model: nav.userAgentData?.platform || nav.platform || "",
+      appVersion: CURRENT_RELEASE_TAG,
+      buildVersion: "",
+      web: true,
+    };
+  }
+
+  let supportedArchitectures = [];
+  try {
+    supportedArchitectures = Array.isArray(Device.supportedCpuArchitectures)
+      ? Device.supportedCpuArchitectures
+      : [];
+  } catch (e) {}
+  const model = [Device.manufacturer, Device.modelName]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  return {
+    platform: Platform.OS,
+    platformLabel: platformLabel(Platform.OS),
+    arch: supportedArchitectures[0] || "",
+    supportedArchitectures,
+    osName: Device.osName || platformLabel(Platform.OS),
+    osVersion: Device.osVersion || String(Platform.Version || ""),
+    model: model || Device.deviceName || "",
+    appVersion: CURRENT_RELEASE_TAG,
+    buildVersion:
+      Constants.nativeBuildVersion ||
+      String(Constants.expoConfig?.android?.versionCode || "") ||
+      String(Constants.expoConfig?.ios?.buildNumber || ""),
+    deviceType: Device.deviceType || "",
+  };
+}
+
+export async function checkForUpdateDetails() {
+  const [release, device] = await Promise.all([
+    fetchLatestRelease(),
+    getDeviceInfo(),
+  ]);
+  if (!release?.tag) {
+    return { status: "error", current: CURRENT_RELEASE_TAG, device };
+  }
+  const selected = selectReleaseAssets(release, device);
+  return {
+    status: isNewerVersion(release.tag, CURRENT_RELEASE_TAG)
+      ? "available"
+      : "current",
+    current: CURRENT_RELEASE_TAG,
+    latest: release.tag,
+    release,
+    device,
+    ...selected,
+  };
+}
+
 export async function checkForUpdate() {
   try {
-    const response = await fetch(API_URI, {
-      headers: { Accept: "application/vnd.github+json" },
-    });
-    if (!response.ok) return null;
-    const release = await response.json();
-    const tag = release?.tag_name;
-    if (!tag || !isNewer(tag, CURRENT_RELEASE_TAG)) return null;
+    const release = await fetchLatestRelease();
+    const tag = release?.tag;
+    if (!tag || !isNewerVersion(tag, CURRENT_RELEASE_TAG)) return null;
 
     const state = await readState();
     if (state.lastNotifiedTag === tag) return null;
@@ -86,8 +199,8 @@ export async function checkForUpdate() {
     return {
       tag,
       name: release.name || tag,
-      notes: release.body || "",
-      url: release.html_url,
+      notes: release.notes || "",
+      url: release.url,
     };
   } catch (e) {
     return null;

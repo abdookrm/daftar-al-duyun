@@ -4,7 +4,7 @@ import { BlurView } from "expo-blur";
 import { C } from "./theme";
 
 export const BlurBackdrop = ({ intensity = 42 }) => {
-  if (!C.glass) return null;
+  if (!C.frosted) return null;
   return (
     <BlurView
       pointerEvents="none"

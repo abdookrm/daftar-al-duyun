@@ -1,0 +1,227 @@
+export default {
+  // Cloud backup
+  "النسخ الاحتياطي السحابي": "Cloud backup",
+  "نسخة احتياطية دفتر الديون": "Debt ledger backup",
+  "استعادة من {source}": "Restore from {source}",
+  "Dropbox": "Dropbox",
+  "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. لا يُحفظ كلمة مرور Dropbox داخل التطبيق.":
+    "Link your Dropbox account to upload and restore a database backup from any device. Your Dropbox password is never stored in the app.",
+  "خدمة Dropbox غير مهيأة في هذا الإصدار. حدّث التطبيق ثم حاول مرة أخرى.":
+    "Dropbox is not configured in this build. Update the app and try again.",
+  "تعذّر رفع النسخة إلى Dropbox. تحقق من اتصال الإنترنت ثم أعد المحاولة.":
+    "Could not upload the backup to Dropbox. Check your internet connection and try again.",
+  "أضف مفتاح التطبيق في ملف .env ثم أعد بناء التطبيق:":
+    "Add the app key to the .env file, then rebuild the app:",
+  "المفتاح عام وليس سرًا. لا تضع App Secret داخل التطبيق.":
+    "The key is public, not a secret. Never put the App Secret in the app.",
+  "أو الصق App Key هنا لحفظه على هذا الجهاز فقط:":
+    "Or paste the App Key here to save it on this device only:",
+  "حفظ المفتاح": "Save key",
+  "أدخل App Key أولًا.": "Enter the App Key first.",
+  "تم حفظ مفتاح Dropbox على هذا الجهاز.":
+    "Dropbox app key saved on this device.",
+  "تعذّر حفظ مفتاح Dropbox": "Could not save the Dropbox app key",
+  "Redirect URI الذي يجب تسجيله في Dropbox:":
+    "Redirect URI to register in Dropbox:",
+  "متصل: {name}": "Connected: {name}",
+  "رفع نسخة إلى Dropbox": "Upload a backup to Dropbox",
+  "تحديث القائمة": "Refresh list",
+  "لا توجد نسخ في Dropbox بعد.": "No Dropbox backups yet.",
+  "فصل Dropbox": "Disconnect Dropbox",
+  "إكمال الربط يدويًا": "Complete linking manually",
+  "إكمال الربط": "Complete linking",
+  "الصق رابط التحويل من المتصفح هنا": "Paste the redirect URL from the browser here",
+  "لم يكتمل الربط. تحقق من الرابط وحاول مرة أخرى.":
+    "Linking did not complete. Check the URL and try again.",
+  "ربط Dropbox": "Link Dropbox",
+  "تم تحديث قائمة نسخ Dropbox.": "Dropbox backup list refreshed.",
+  "تم ربط Dropbox.": "Dropbox linked.",
+  "تعذّر ربط Dropbox": "Could not link Dropbox",
+  "تم رفع النسخة إلى Dropbox.": "Backup uploaded to Dropbox.",
+  "تعذّر النسخ إلى Dropbox": "Could not back up to Dropbox",
+  "تعذّر الاستعادة من Dropbox": "Could not restore from Dropbox",
+  "تم فصل Dropbox.": "Dropbox disconnected.",
+  "تعذّر فصل Dropbox": "Could not disconnect Dropbox",
+  "احفظ رقم واتساب ومعرف تيليجرام لاستخدام محادثتك الخاصة كنسخة احتياطية. واتساب لا يسمح بالرفع التلقائي من تطبيق شخصي، لذلك يفتح زر المشاركة محادثتك لاختيارها.":
+    "Save your WhatsApp number and Telegram username to use your private chat as a backup. WhatsApp does not allow automatic upload from a personal app, so the share button opens your chat for you to choose it.",
+  "رقم واتساب الخاص": "Your WhatsApp number",
+  "مثال: +249912345678": "Example: +249912345678",
+  "معرف تيليجرام بدون @": "Telegram username without @",
+  "مثال: username": "Example: username",
+  "توكن بوت تيليجرام": "Telegram bot token",
+  "التوكن من BotFather": "Token from BotFather",
+  "معرف محادثة تيليجرام": "Telegram chat ID",
+  "يُكتشف تلقائيًا بعد ربط المحادثة":
+    "Detected automatically after linking the chat",
+  "رقم واتساب الخاص (اختياري)": "Your WhatsApp number (optional)",
+  "معرف تيليجرام بدون @ (اختياري)": "Telegram username without @ (optional)",
+  "توكن بوت تيليجرام (اختياري)": "Telegram bot token (optional)",
+  "معرف محادثة تيليجرام (يُكتشف تلقائيًا)":
+    "Telegram chat ID (detected automatically)",
+  "لتيليجرام: أنشئ بوتًا عبر BotFather، أرسل له رسالة، ثم الصق التوكن واضغط ربط المحادثة.":
+    "For Telegram: create a bot with BotFather, send it a message, then paste the token and tap Link chat.",
+  "مشاركة نسخة": "Share a copy",
+  "ربط تيليجرام": "Link Telegram",
+  "رفع إلى تيليجرام": "Upload to Telegram",
+  "جارٍ…": "Working…",
+  "تم حفظ بيانات النسخ السحابي.": "Cloud backup details saved.",
+  "تم فتح مشاركة الملف. اختر واتساب أو تيليجرام ثم المحادثة الخاصة بك.":
+    "The share sheet is open. Choose WhatsApp or Telegram, then your private chat.",
+  "تم ربط محادثة تيليجرام: {title}": "Telegram chat linked: {title}",
+  "تم رفع النسخة الاحتياطية إلى محادثة تيليجرام.":
+    "The backup was uploaded to the Telegram chat.",
+  "تعذّر النسخ السحابي": "Cloud backup failed",
+  "يبقى توكن البوت على جهازك ويُستبعد من ملف النسخة المشترك.":
+    "The bot token stays on your device and is excluded from the shared backup file.",
+
+  "الرصيد الصافي: {amount}": "Net balance: {amount}",
+  "المتبقي لي: {amount}": "Owed to me: {amount}",
+  "المتبقي عليّ: {amount}": "I owe: {amount}",
+  "الزبائن: {n} · الديون: {d} · الدفعات: {p}":
+    "Customers: {n} · Debts: {d} · Payments: {p}",
+  "قاعدة بيانات دفتر الديون": "Debt ledger database",
+  "إحصائيات دفتر الديون": "Debt ledger statistics",
+  "قاعدة بيانات": "Database",
+  "إحصائيات": "Statistics",
+  "نسخ قاعدة البيانات": "Back up database",
+  "نسخ الإحصائيات": "Back up statistics",
+  "استعادة قاعدة البيانات": "Restore database",
+  "استعادة الإحصائيات": "Restore statistics",
+  "تم رفع قاعدة البيانات إلى محادثة تيليجرام.":
+    "The database was uploaded to the Telegram chat.",
+  "تم رفع الإحصائيات إلى محادثة تيليجرام.":
+    "The statistics were uploaded to the Telegram chat.",
+  "تم استعادة قاعدة البيانات من تيليجرام.":
+    "The database was restored from Telegram.",
+  "تم استعادة الإحصائيات": "Statistics restored",
+  "تم استعادة الإحصائيات من تيليجرام.":
+    "The statistics were restored from Telegram.",
+  "آخر قاعدة بيانات مرفوعة: {name} · {date}":
+    "Last uploaded database: {name} · {date}",
+  "آخر إحصائيات مرفوعة: {name} · {date}":
+    "Last uploaded statistics: {name} · {date}",
+  "ملخص الإحصائيات": "Statistics summary",
+  "كل زر يرفع ملفًا منفصلًا: قاعدة البيانات الكاملة، أو الإحصائيات المجمعة فقط. الاستعادة تستخدم آخر ملف من النوع المحدد.":
+    "Each button uploads a separate file: the full database, or aggregated statistics only. Restore uses the latest file of the selected type.",
+  "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام المرتبطة. ارفع الإحصائيات أولًا.":
+    "No statistics file was found in the linked Telegram chat. Upload statistics first.",
+  "لم يتم العثور على نسخة قاعدة بيانات في محادثة تيليجرام المرتبطة. ارفع النسخة أولًا.":
+    "No database backup was found in the linked Telegram chat. Upload a backup first.",
+  "لم يتم العثور على نسخة قاعدة بيانات. اربط المحادثة وارفع النسخة أولًا.":
+    "No database backup was found. Link the chat and upload a backup first.",
+  "الملف المرفوع في تيليجرام لا يحتوي إحصائيات صالحة.":
+    "The file in Telegram does not contain valid statistics.",
+  "ملف الإحصائيات ليس JSON صالحًا.": "The statistics file is not valid JSON.",
+  "الملف لا يحتوي إحصائيات دفتر الديون الصالحة.":
+    "The file does not contain valid debt ledger statistics.",
+  "تعذّر تجهيز الملف من تيليجرام.": "Could not prepare the file from Telegram.",
+  "تعذّر تحميل الملف من تيليجرام.": "Could not download the file from Telegram.",
+  "مزامنة جهازين على الشبكة المحلية": "Sync two devices over the local network",
+  "الجهاز الذي يملك البيانات يستقبل الآخر عبر Wi-Fi مباشرة. لا يحتاج إنترنت ولا حسابًا سحابيًا. تُنقل لقطة مشفرة، ثم يستبدل الجهاز المستقبل بياناته بعد نسخة أمان.":
+    "The device that owns the data receives the other directly over Wi-Fi. No internet or cloud account is needed. An encrypted snapshot is transferred, and the receiving device replaces its data after a safety backup.",
+  "بدء استقبال جهاز آخر": "Start receiving another device",
+  "العنوان: {host}:{port} · الرمز: {code}": "Address: {host}:{port} · Code: {code}",
+  "رمز الاقتران (انسخه إلى الجهاز الآخر):": "Pairing code (copy it to the other device):",
+  "رمز الاقتران يحتوي مفتاح التشفير؛ لا تشاركه إلا مع جهازك.":
+    "The pairing code contains the encryption key; share it only with your device.",
+  "إعدادات تيليجرام: مشمولة": "Telegram settings: included",
+  "إعدادات تيليجرام: مستبعدة": "Telegram settings: excluded",
+  "لا يُنقل رمز ربط الجهاز داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.":
+    "The device link token is not transferred in the pairing package; link the chat on each device separately.",
+  "التوكن: مشمول": "Token: included",
+  "التوكن: مستبعد": "Token: excluded",
+  "التوكن مستبعد افتراضيًا. عند تضمينه سينتقل إلى الجهاز الآخر داخل اللقطة المشفرة.":
+    "The token is excluded by default. If included, it moves to the other device inside the encrypted snapshot.",
+  "إعدادات اقتران الأجهزة غير صالحة.": "The device pairing settings are invalid.",
+  "نسخ رمز الاقتران": "Copy pairing code",
+  "إيقاف": "Stop",
+  "تم إيقاف استقبال المزامنة.": "Local sync receiving stopped.",
+  "المزامنة جاهزة على الشبكة المحلية.": "Local sync is ready on the local network.",
+  "تعذّر بدء المزامنة": "Could not start sync",
+  "تعذّر إيقاف المزامنة": "Could not stop sync",
+  "تم نسخ رمز الاقتران.": "Pairing code copied.",
+  "تم فتح مشاركة رمز الاقتران.": "Pairing code share opened.",
+  "تعذّر نسخ رمز الاقتران": "Could not copy pairing code",
+  "الصق رمز الاقتران من الجهاز الذي يملك البيانات:":
+    "Paste the pairing code from the device that owns the data:",
+  "رمز الاقتران": "Pairing code",
+  "اختبار الاتصال": "Test connection",
+  "سحب البيانات": "Pull data",
+  "الجهاز متاح: {name} · لقطة {id}": "Device available: {name} · snapshot {id}",
+  "جهاز": "Device",
+  "تعذّر الاتصال بالجهاز.": "Could not reach the device.",
+  "تعذّر اختبار الاتصال": "Connection test failed",
+  "تعذّر جلب لقطة المزامنة.": "Could not fetch the sync snapshot.",
+  "استخدم الأسهم للتنقل بين الفترات، واضغط على أي عمود لعرض التفاصيل.":
+    "Use the arrows to move between periods, and tap any bar for details.",
+  "تمت مزامنة البيانات من الجهاز الآخر.": "Data synced from the other device.",
+  "تعذّرت المزامنة": "Sync failed",
+  "إذا كان التطبيق مفتوحًا عبر HTTPS فقد يمنع المتصفح الاتصال بعنوان HTTP محلي. استخدم نسخة سطح المكتب أو Android.":
+    "If the app is served over HTTPS, the browser may block a local HTTP address. Use the desktop or Android build.",
+  "يجب أن يكون الجهازان على نفس شبكة Wi-Fi. إذا كان الراوتر يعزل الأجهزة، استخدم نقطة اتصال من أحد الهاتفين.":
+    "Both devices must be on the same Wi-Fi network. If the router isolates devices, use a phone hotspot.",
+  "لا تُنقل إعدادات القفل أو توكن تيليجرام أو إعدادات الإضافات.":
+    "Lock settings, the Telegram token, and extension settings are not transferred.",
+  "المزامنة غير متاحة الآن.": "Sync is not available right now.",
+  "لقطة المزامنة غير صالحة.": "The sync snapshot is invalid.",
+  "مفتاح المزامنة غير صالح.": "The sync key is invalid.",
+  "nonce المزامنة غير صالح.": "The sync nonce is invalid.",
+  "حزمة المزامنة غير صالحة.": "The sync package is invalid.",
+  "تعذّر فك تشفير المزامنة. تحقق من رمز الاقتران.":
+    "Could not decrypt the sync data. Check the pairing code.",
+  "محتوى المزامنة غير صالح.": "The sync content is invalid.",
+  "تحقق من سلامة لقطة المزامنة فشل.": "Sync snapshot integrity check failed.",
+  "رمز الاقتران غير صالح.": "The pairing code is invalid.",
+  "إصدار رمز الاقتران غير مدعوم.": "The pairing code version is not supported.",
+  "مفتاح الاقتران غير صالح.": "The pairing key is invalid.",
+  "رمز الاقتران غير مكتمل.": "The pairing code is incomplete.",
+  "منفذ الاقتران غير صالح.": "The pairing port is invalid.",
+  "بيانات الاقتران غير صالحة.": "The pairing data is invalid.",
+  "رمز مزامنة غير صالح": "Invalid sync code",
+  "لقطة المزامنة غير صالحة": "Invalid sync snapshot",
+  "مزامنة الجهاز غير مفعّلة": "Device sync is not enabled",
+  "استعادة من تيليجرام تستخدم آخر نسخة رفعتها. إن لم تكن محفوظة، أرسل ملف JSON إلى البوت ثم اضغط استعادة.":
+    "Restore from Telegram uses the last backup you uploaded. If it is not stored, send a JSON file to the bot, then tap Restore.",
+  "استعادة من تيليجرام": "Restore from Telegram",
+  "تم استعادة النسخة الاحتياطية من تيليجرام.":
+    "The backup was restored from Telegram.",
+  "آخر نسخة مرفوعة: {name} · {date}": "Last uploaded backup: {name} · {date}",
+  "نسخة احتياطية": "Backup",
+  "لم يتم العثور على نسخة احتياطية في محادثة تيليجرام المرتبطة. أرسل ملف JSON إلى البوت أولًا.":
+    "No backup was found in the linked Telegram chat. Send a JSON file to the bot first.",
+  "لم يتم العثور على نسخة احتياطية. اربط المحادثة وأرسل ملف JSON إلى البوت أولًا.":
+    "No backup was found. Link the chat and send a JSON file to the bot first.",
+  "تعذّر تجهيز ملف النسخة الاحتياطية من تيليجرام.":
+    "Could not prepare the Telegram backup file.",
+  "تعذّر تحميل ملف النسخة الاحتياطية من تيليجرام.":
+    "Could not download the Telegram backup file.",
+  "الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.":
+    "The file in Telegram is not a valid JSON backup.",
+  "الملف المرفوع في تيليجرام لا يحتوي بيانات دفتر الديون.":
+    "The file in Telegram does not contain debt ledger data.",
+  "النسخة الاحتياطية غير صالحة.": "The backup is invalid.",
+  "أدخل رمز PIN لتأكيد استعادة النسخة الاحتياطية.":
+    "Enter your PIN to confirm restoring the backup.",
+  "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد استعادة النسخة الاحتياطية.":
+    "Enter this device's PIN to confirm restoring the backup.",
+  "سيتم استبدال البيانات الحالية بنسخة {name}: {c} زبون و{d} دين و{p} معاملة. هل تريد المتابعة؟":
+    "The current data will be replaced with {name}: {c} customers, {d} debts, and {p} transactions. Continue?",
+  "استعادة نسخة احتياطية JSON": "Restore a JSON backup",
+  "اختر ملف JSON من الكمبيوتر، أو اسحبه وأفلته داخل نافذة التطبيق. استعادة SQLite متاحة على Android فقط.":
+    "Choose a JSON file from your computer, or drag and drop it into the app window. SQLite restore is available on Android only.",
+  "اختيار ملف JSON": "Choose JSON file",
+  "تصدير JSON": "Export JSON",
+  "أفلت ملف النسخة الاحتياطية هنا": "Drop the backup file here",
+  "سيتم استبدال البيانات بعد تأكيد رمز PIN.":
+    "The data will be replaced after PIN confirmation.",
+  "الملف ليس نسخة احتياطية JSON صالحة.": "The file is not a valid JSON backup.",
+  "الملف لا يحتوي بيانات دفتر الديون.":
+    "The file does not contain debt ledger data.",
+  "النسخة تحتوي معرفات مكررة، ولم يتم استخدامها لحماية البيانات.":
+    "The backup contains duplicate IDs and was not used to protect the data.",
+  "النسخة تحتوي مراجع مفقودة بين الزبائن والديون والدفعات، ولم يتم استخدامها لحماية البيانات.":
+    "The backup has missing links between customers, debts, and payments and was not used to protect the data.",
+  "تعذّر قراءة الملف.": "Could not read the file.",
+  "استيراد SQLite غير متاح على سطح المكتب أو الويب. استخدم ملف JSON، أو استورد قاعدة البيانات على Android.":
+    "SQLite import is not available on desktop or web. Use a JSON file, or import the database on Android.",
+};

@@ -86,7 +86,7 @@
 
 > **تنبيه:** كل ما في هذا القسم خطة مقترحة فقط، ولم يُنفَّذ بعد. لا تعتمد عليه كوظيفة متاحة في الإصدار الحالي.
 
-### 1.3.0 — المتبقي
+### 1.3.x — المتبقي
 
 - [ ] تعدد العملات لكل دين، مع إجماليات منفصلة ومنع جمع عملات مختلفة في رقم واحد.
 - [ ] الأقساط والديون المتكررة، مع جدول استحقاق وتذكيرات لكل قسط.
@@ -184,7 +184,7 @@ npm run test:settings
 لتشغيل كل الاختبارات معًا:
 
 ```bash
-npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize
+npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize && npm run test:telegram-worker && npm run test:cloud-config && npm run test:telegram-bot
 ```
 
 ## البناء السحابي والإصدارات
@@ -306,7 +306,7 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 ## بنية المشروع
 
 - `App.js`: التنسيق العام، التنقل، ربط الوحدات، وإدارة العملاء والحسابات والعمليات.
-- `src/ui/`: مكونات الواجهة (`CloudCard`، `ExtensionsCard`، `ExtensionQuotes`، `Charts`، `Modals`، `DatePicker`، والثيم والعناصر المشتركة).
+- `src/ui/`: مكونات الواجهة (`CloudCard`، `ExtensionsCard`، `ExtensionQuotes`، `Charts`، `Modals`، `DatePicker`، `NotificationsCard`، `ReportsCard`، والثيم والعناصر المشتركة).
 - `src/i18n.js`: نصوص الواجهة بالعربية والإنجليزية ودوال الترجمة والأخطاء.
 - `src/state.js`: تطبيع الحالة، ترحيل الصيغ القديمة، تحويل صفوف قاعدة البيانات، وفحص سلامة البيانات.
 - `src/store.js` و`src/store.web.js`: التخزين المحلي على Android والويب.
@@ -320,6 +320,7 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 - `extensions/catalog.json`: كتالوج الإضافات البعيد (28 إضافة).
 - `src/dbfile.js` و`src/dbfile.web.js`: استيراد وتصدير قواعد SQLite.
 - `src/statement.js` و`src/statement.web.js` و`src/statement-core.js`: كشف الحساب ومشاركته.
+- `src/reports.js` و`src/reports.web.js` و`src/reports-core.js`: تقارير CSV وPDF وفتح كشف الحساب من الإعدادات.
 - `src/legacy.js` و`src/format.js`: محول القواعد القديمة وتنسيق المبالغ والتواريخ.
 - `src/update.js`: فحص الإصدارات وقراءة سجل الإصدارات من GitHub.
 - `src/charts.js`: تجميع أرصدة الأيام والشهور لانفوغرافيك الملخص.

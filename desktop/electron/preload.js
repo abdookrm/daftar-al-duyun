@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld("daftarDesktop", {
   isDesktop: true,
   platform: process.platform,
   arch: process.arch,
+  flatpak: Boolean(process.env.FLATPAK_ID),
+  portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
+  packageType: process.env.FLATPAK_ID ? "flatpak" : "",
   versions: {
     electron: process.versions.electron,
     chrome: process.versions.chrome,

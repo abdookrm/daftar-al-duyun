@@ -113,6 +113,16 @@ export function ContactModal({ init, onSave, onDel, onClose, t, lang }) {
         />
       }
     >
+      <Text
+        style={{
+          color: C.tx,
+          fontSize: 19,
+          fontWeight: "800",
+          marginBottom: 8,
+        }}
+      >
+        {init?.n ? t("تعديل بيانات الزبون") : t("زبون جديد")}
+      </Text>
       <In
         placeholder={t("اسم الزبون")}
         value={n}

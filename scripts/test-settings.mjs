@@ -55,6 +55,18 @@ const font = searchSettings("خط", "ar");
 assert.equal(font[0]?.section.id, "appearance");
 assert.ok(font[0].items.some((item) => item.id === "fontScale"));
 
+const notifications = searchSettings("إشعارات", "ar");
+assert.equal(notifications[0]?.section.id, "notifications");
+assert.ok(notifications[0].items.some((item) => item.id === "dueReminders"));
+
+const density = searchSettings("كثافة", "ar");
+assert.equal(density[0]?.section.id, "appearance");
+assert.ok(density[0].items.some((item) => item.id === "displayDensity"));
+
+const reports = searchSettings("كشف حساب", "ar");
+assert.equal(reports[0]?.section.id, "data");
+assert.ok(reports[0].items.some((item) => item.id === "reports"));
+
 assert.deepEqual(searchSettings("شيء غير موجود", "ar"), []);
 
 const broken = validateSettingsRegistry(
@@ -86,4 +98,4 @@ assert.ok(broken.some((error) => error.includes("order")));
 assert.ok(broken.some((error) => error.includes("scope")));
 
 console.log("ok - settings registry, grouping, labels, validation, and Arabic/English search");
-console.log("9/9 passed");
+console.log("12/12 passed");

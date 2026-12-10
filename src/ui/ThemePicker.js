@@ -4,8 +4,11 @@ import { C, Text } from "./theme";
 import { THEME_FAMILIES, resolveTheme } from "./themes.js";
 
 const glassStyle = () =>
-  C.glass && Platform.OS === "web"
-    ? { backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)" }
+  C.frosted && Platform.OS === "web"
+    ? {
+        backdropFilter: "blur(18px) saturate(145%)",
+        WebkitBackdropFilter: "blur(18px) saturate(145%)",
+      }
     : null;
 
 export const ThemePicker = ({ value, mode, lang = "ar", onChange }) => (
@@ -27,6 +30,7 @@ export const ThemePicker = ({ value, mode, lang = "ar", onChange }) => (
               flexGrow: 1,
               flexBasis: "47%",
               minWidth: 140,
+              maxWidth: 260,
               borderWidth: 2,
               borderColor: selected ? C.pri : C.bd,
               borderRadius: C.radius,

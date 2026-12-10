@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import { Card, H, M, Metric, Row } from "./components";
 import { C, G, R, Text } from "./theme";
 import { ExtensionsCard } from "./ExtensionsCard";
@@ -94,31 +94,76 @@ export const AdditionsCenter = ({
   busyId,
   error,
   onToggle,
-  onRefresh,
   onRefreshAll,
   onConfigChange,
   settings,
   t,
   lang,
 }) => (
-  <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28 }}>
-    <H t={t("الإضافات")} />
-    <DebtOverviewCard summary={summary} t={t} />
-    <ExtensionsCard
-      catalog={catalog}
-      installed={installed}
-      data={data}
-      busyId={busyId}
-      error={error}
-      onToggle={onToggle}
-      onRefresh={onRefresh}
-      onRefreshAll={onRefreshAll}
-      onConfigChange={onConfigChange}
-      settings={settings}
-      t={t}
-      lang={lang}
-      installedOnly
-      manage={false}
-    />
-  </ScrollView>
+  <View style={{ flex: 1 }}>
+    <ScrollView
+      contentContainerStyle={{
+        padding: 16,
+        paddingBottom: 96,
+        width: "100%",
+        maxWidth: 1040,
+        alignSelf: "center",
+      }}
+    >
+      <H t={t("الإضافات")} />
+      <DebtOverviewCard summary={summary} t={t} />
+      <ExtensionsCard
+        catalog={catalog}
+        installed={installed}
+        data={data}
+        busyId={busyId}
+        error={error}
+        onToggle={onToggle}
+        onRefreshAll={onRefreshAll}
+        onConfigChange={onConfigChange}
+        settings={settings}
+        t={t}
+        lang={lang}
+        installedOnly
+        manage={false}
+        showRefreshAll={false}
+      />
+    </ScrollView>
+    {!!onRefreshAll && !!installed?.length && (
+      <T
+        onPress={busyId ? undefined : onRefreshAll}
+        disabled={!!busyId}
+        accessibilityRole="button"
+        accessibilityLabel={t("تحديث كل الإضافات")}
+        style={{
+          position: "absolute",
+          bottom: 18,
+          end: 18,
+          width: 58,
+          height: 58,
+          borderRadius: 29,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: C.pri,
+          shadowColor: C.shadow,
+          shadowOpacity: C.isDark ? 0.45 : 0.24,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 10,
+          opacity: busyId ? 0.65 : 1,
+        }}
+      >
+        <Text
+          style={{
+            color: C.onPri,
+            fontSize: 26,
+            fontWeight: "800",
+            lineHeight: 30,
+          }}
+        >
+          {busyId ? "…" : "↻"}
+        </Text>
+      </T>
+    )}
+  </View>
 );

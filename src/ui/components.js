@@ -7,12 +7,12 @@ import {
   ScrollView,
   Keyboard,
   Dimensions,
-  PanResponder,
   Platform,
   useWindowDimensions,
   StyleSheet,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
 import {
   C,
   DirContext,
@@ -21,14 +21,19 @@ import {
   R,
   Text,
   nativeRTL,
+  withAlpha,
 } from "./theme";
 
 const glassStyle = () =>
-  C.glass
+  C.frosted
     ? {
         ...(Platform.OS === "web"
-          ? { backdropFilter: "blur(22px)", WebkitBackdropFilter: "blur(22px)" }
+          ? {
+              backdropFilter: "blur(20px) saturate(145%)",
+              WebkitBackdropFilter: "blur(20px) saturate(145%)",
+            }
           : null),
+        borderWidth: 1,
         borderColor: C.glassBorder,
         shadowColor: C.shadow,
         shadowOpacity: C.isDark ? 0.42 : 0.16,
@@ -38,21 +43,48 @@ const glassStyle = () =>
       }
     : null;
 
-const GlassSheen = () =>
-  C.glass ? (
-    <View
+const GlassBlur = ({ intensity = 18 }) =>
+  C.frosted && Platform.OS !== "web" ? (
+    <BlurView
       pointerEvents="none"
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 18,
-        right: 18,
-        height: 1,
-        backgroundColor: C.isDark
-          ? "rgba(255,255,255,0.38)"
-          : "rgba(255,255,255,0.95)",
-      }}
+      intensity={intensity}
+      tint={C.isDark ? "dark" : "light"}
+      experimentalBlurMethod="dimezisBlurView"
+      style={StyleSheet.absoluteFill}
     />
+  ) : null;
+
+const GlassSheen = () =>
+  C.frosted ? (
+    <>
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 18,
+          right: 18,
+          height: 1,
+          backgroundColor: C.isDark
+            ? "rgba(255,255,255,0.38)"
+            : "rgba(255,255,255,0.95)",
+        }}
+      />
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: 1,
+          left: 24,
+          width: "38%",
+          height: 18,
+          borderRadius: 18,
+          backgroundColor: C.isDark
+            ? "rgba(125,211,252,0.08)"
+            : "rgba(255,255,255,0.28)",
+        }}
+      />
+    </>
   ) : null;
 
 export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
@@ -63,11 +95,16 @@ export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
   const bright = c === C.pri || c === G || c === R || c === C.success;
   const foreground = muted
     ? C.onPri
-    : C.glass && bright
-      ? "#04121f"
+    : C.frosted && bright
+      ? C.isDark
+        ? "#f8fbff"
+        : "#04121f"
       : c === C.pri
         ? C.onPri
         : "#fff";
+  const glassBackground = C.frosted
+    ? withAlpha(background, muted ? 0.62 : C.isDark ? 0.34 : 0.42)
+    : background;
   return (
     <T
       onPress={disabled ? undefined : on}
@@ -75,10 +112,10 @@ export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
       accessibilityState={{ disabled }}
       style={[
         {
-          backgroundColor: background,
-          paddingVertical: 10,
+          backgroundColor: glassBackground,
+          paddingVertical: 11,
           paddingHorizontal: 14,
-          minHeight: 40,
+          minHeight: 42,
           borderRadius: C.radiusSm,
           alignItems: "center",
           justifyContent: "center",
@@ -86,10 +123,11 @@ export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
         },
         glassStyle(),
         disabled ? { opacity: 0.55 } : null,
-        wide ? { minWidth: 180, maxWidth: 520, alignSelf: "center" } : null,
+        wide ? { minWidth: 0, maxWidth: 520, alignSelf: "center" } : null,
         s,
       ]}
     >
+      <GlassBlur />
       <GlassSheen />
       <Text style={{ color: foreground, fontWeight: "700" }}>{t}</Text>
     </T>
@@ -114,6 +152,7 @@ export const Card = ({ children, on, onLongPress, delayLongPress = 450, s }) => 
       s,
     ]}
   >
+    <GlassBlur intensity={16} />
     <GlassSheen />
     {children}
   </T>
@@ -133,6 +172,7 @@ export const Panel = ({ children, s }) => (
       s,
     ]}
   >
+    <GlassBlur intensity={16} />
     <GlassSheen />
     {children}
   </View>
@@ -174,6 +214,12 @@ export const In = ({ style, ...p }) => {
           writingDirection: dir,
           backgroundColor: C.input,
           color: C.tx,
+          ...(C.frosted && Platform.OS === "web"
+            ? {
+                backdropFilter: "blur(14px)",
+                WebkitBackdropFilter: "blur(14px)",
+              }
+            : null),
         },
         style,
         { fontSize: Math.round(size * fontScale * 10) / 10 },
@@ -254,7 +300,15 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
   );
 };
 
-export const Sheet = ({ children, footer, onClose, scrollRef }) => {
+export const Sheet = ({
+  children,
+  footer,
+  onClose,
+  scrollRef,
+  maxWidth = 560,
+  showClose = false,
+  closeLabel = "إغلاق",
+}) => {
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
@@ -274,14 +328,27 @@ export const Sheet = ({ children, footer, onClose, scrollRef }) => {
     onClose?.();
   };
   const screenHeight = Dimensions.get("screen").height;
-  const { height: windowHeight } = useWindowDimensions();
+  const windowDimensions = useWindowDimensions();
+  const browserWidth =
+    Platform.OS === "web" && typeof window !== "undefined"
+      ? window.innerWidth
+      : 0;
+  const viewportWidth = browserWidth || windowDimensions.width;
+  const windowHeight = windowDimensions.height;
   const windowAlreadyResized =
     keyboardHeight > 0 && windowHeight < screenHeight - 120;
   const keyboardOffset = windowAlreadyResized ? 0 : keyboardHeight;
   const availableHeight = windowAlreadyResized
     ? windowHeight
     : screenHeight - keyboardHeight;
-  const maxHeight = Math.max(240, availableHeight - insets.top - 24);
+  const wide = viewportWidth >= 720;
+  const cardWidth = wide
+    ? Math.min(maxWidth, Math.max(320, viewportWidth - 48))
+    : viewportWidth;
+  const maxHeight = Math.max(
+    240,
+    Math.min(availableHeight - insets.top - 24, wide ? 760 : Infinity),
+  );
   const bottomInset = Math.max(insets.bottom, 12);
   return (
     <Modal
@@ -295,27 +362,71 @@ export const Sheet = ({ children, footer, onClose, scrollRef }) => {
         style={{
           flex: 1,
           backgroundColor: C.overlay,
-          justifyContent: "flex-end",
+          justifyContent: wide ? "center" : "flex-end",
+          alignItems: "center",
+          paddingHorizontal: wide ? 24 : 0,
+          paddingVertical: wide ? 24 : 0,
         }}
       >
         <View
           style={[
             {
+              width: cardWidth,
+              maxWidth: "100%",
               maxHeight,
               marginBottom: keyboardOffset,
               backgroundColor: C.card,
+              borderRadius: wide ? C.radiusLg : 0,
               borderTopLeftRadius: C.radiusLg,
               borderTopRightRadius: C.radiusLg,
+              borderWidth: wide ? 1 : 0,
+              borderColor: C.bd,
               overflow: "hidden",
             },
             glassStyle(),
+            wide
+              ? {
+                  shadowColor: C.shadow,
+                  shadowOpacity: C.isDark ? 0.45 : 0.2,
+                  shadowRadius: 32,
+                  shadowOffset: { width: 0, height: 16 },
+                  elevation: 18,
+                }
+              : null,
           ]}
         >
+          <GlassBlur intensity={24} />
+          {showClose && (
+            <T
+              onPress={close}
+              accessibilityRole="button"
+              accessibilityLabel={closeLabel}
+              style={{
+                position: "absolute",
+                top: 8,
+                end: 8,
+                zIndex: 10,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: C.soft,
+                borderWidth: 1,
+                borderColor: C.bd,
+              }}
+            >
+              <Text style={{ color: C.tx, fontSize: 20, lineHeight: 22 }}>
+                ×
+              </Text>
+            </T>
+          )}
           <ScrollView
             ref={scrollRef}
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{
-              padding: 18,
+              padding: wide ? 22 : 18,
+              paddingTop: showClose ? (wide ? 48 : 44) : wide ? 22 : 18,
               paddingBottom: footer ? 12 : bottomInset,
             }}
             keyboardShouldPersistTaps="handled"
@@ -326,7 +437,7 @@ export const Sheet = ({ children, footer, onClose, scrollRef }) => {
           {footer ? (
             <View
               style={{
-                paddingHorizontal: 18,
+                paddingHorizontal: wide ? 22 : 18,
                 paddingTop: 8,
                 paddingBottom: bottomInset,
                 borderTopWidth: 1,
@@ -356,6 +467,7 @@ export const Tog = ({ v, set, o }) => {
           on={() => set(k)}
           s={{
             flex: 1,
+            minWidth: 0,
             ...(i ? (rtl ? { marginRight: 6 } : { marginLeft: 6 }) : {}),
           }}
         />
@@ -365,10 +477,15 @@ export const Tog = ({ v, set, o }) => {
 };
 
 export const Acts = ({ ok, del, close, t }) => (
-  <Row s={{ marginTop: 6 }}>
-    <Btn t={t("حفظ")} on={ok} />
-    {del && <Btn t={t("حذف")} c={R} on={del} />}
-    <Btn t={t("إلغاء")} c={C.mut} on={close} />
+  <Row s={{ marginTop: 6, gap: 8 }}>
+    <Btn t={t("حفظ")} on={ok} s={{ flex: 1, minWidth: 0 }} />
+    {del && <Btn t={t("حذف")} c={R} on={del} s={{ flex: 1, minWidth: 0 }} />}
+    <Btn
+      t={t("إلغاء")}
+      c={C.mut}
+      on={close}
+      s={{ flex: 1, minWidth: 0 }}
+    />
   </Row>
 );
 
@@ -493,106 +610,5 @@ export const Dropdown = ({
         </View>
       </Modal>
     </>
-  );
-};
-
-export const SizeSlider = ({
-  value,
-  min = 0.75,
-  max = 1.5,
-  step = 0.05,
-  onChange,
-  t,
-}) => {
-  const dir = useContext(DirContext);
-  const rtl = dir === "rtl";
-  const widthRef = useRef(0);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  const update = (locationX) => {
-    const width = widthRef.current;
-    if (!width) return;
-    const position = Math.max(0, Math.min(1, Number(locationX) / width));
-    const ratio = rtl ? 1 - position : position;
-    const raw = min + ratio * (max - min);
-    const rounded = Math.round(raw / step) * step;
-    onChangeRef.current(Number(rounded.toFixed(2)));
-  };
-  const responder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (event) =>
-        update(
-          event.nativeEvent.locationX ?? event.nativeEvent.offsetX ?? 0,
-        ),
-      onPanResponderMove: (event) =>
-        update(
-          event.nativeEvent.locationX ?? event.nativeEvent.offsetX ?? 0,
-        ),
-    }),
-  ).current;
-  const percent = Math.max(
-    0,
-    Math.min(100, ((Number(value) - min) / (max - min)) * 100),
-  );
-  const press = (event) => {
-    const native = event?.nativeEvent || {};
-    update(native.locationX ?? native.offsetX ?? 0);
-  };
-  return (
-    <View style={{ marginVertical: 4 }}>
-      <View
-        onLayout={(event) => {
-          widthRef.current = event.nativeEvent.layout.width;
-        }}
-        {...responder.panHandlers}
-        {...(Platform.OS === "web" ? { onClick: press } : {})}
-        style={{ height: 34, justifyContent: "center" }}
-      >
-        <View
-          style={{
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: C.soft,
-            position: "relative",
-          }}
-        >
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              left: rtl ? undefined : 0,
-              right: rtl ? 0 : undefined,
-              width: `${percent}%`,
-              height: 6,
-              borderRadius: 3,
-              backgroundColor: C.pri,
-            }}
-          />
-        </View>
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: rtl ? undefined : `${percent}%`,
-            right: rtl ? `${percent}%` : undefined,
-            marginLeft: rtl ? 0 : -10,
-            marginRight: rtl ? -10 : 0,
-            width: 20,
-            height: 20,
-            borderRadius: 10,
-            backgroundColor: C.pri,
-            borderWidth: 2,
-            borderColor: C.card,
-          }}
-        />
-      </View>
-      <Row>
-        <M t={t("أصغر")} s={{ fontSize: 10 }} />
-        <M t={`${Math.round(Number(value) * 100)}%`} s={{ fontSize: 10 }} />
-        <M t={t("أكبر")} s={{ fontSize: 10 }} />
-      </Row>
-    </View>
   );
 };

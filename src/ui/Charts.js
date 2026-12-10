@@ -45,7 +45,9 @@ export const BarChart = ({
     const valueHeight = (Math.abs(Number(value) || 0) / max) * (plotHeight / 2 - 8);
     return valueHeight > 0 ? Math.max(2, valueHeight) : 0;
   };
-  const percentSize = data.length > 12 ? 6 : 8;
+  const percentSize = data.length > 12 ? 7 : 9;
+  const labelSize =
+    data.length <= 7 ? 12 : data.length <= 12 ? 11 : data.length <= 16 ? 9 : 8;
   const now = new Date();
   const currentDate = localDateKey(now);
   const showPercent = data.length <= 12;
@@ -76,16 +78,16 @@ export const BarChart = ({
             disabled={!canPrev}
             onPress={canPrev ? onPrev : undefined}
             style={{
-              width: 34,
-              height: 30,
-              borderRadius: 9,
+              width: 38,
+              height: 34,
+              borderRadius: 10,
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: canPrev ? C.soft : "transparent",
               opacity: canPrev ? 1 : 0.35,
             }}
           >
-            <Text style={{ color: C.tx, fontSize: 20, lineHeight: 22 }}>
+            <Text style={{ color: C.tx, fontSize: 21, lineHeight: 23 }}>
               {prevGlyph}
             </Text>
           </T>
@@ -94,8 +96,8 @@ export const BarChart = ({
             style={{
               flex: 1,
               textAlign: "center",
-              fontSize: 12,
-              fontWeight: "700",
+              fontSize: 13,
+              fontWeight: "800",
               color: C.tx,
             }}
           >
@@ -105,16 +107,16 @@ export const BarChart = ({
             disabled={!canNext}
             onPress={canNext ? onNext : undefined}
             style={{
-              width: 34,
-              height: 30,
-              borderRadius: 9,
+              width: 38,
+              height: 34,
+              borderRadius: 10,
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: canNext ? C.soft : "transparent",
               opacity: canNext ? 1 : 0.35,
             }}
           >
-            <Text style={{ color: C.tx, fontSize: 20, lineHeight: 22 }}>
+            <Text style={{ color: C.tx, fontSize: 21, lineHeight: 23 }}>
               {nextGlyph}
             </Text>
           </T>
@@ -166,6 +168,26 @@ export const BarChart = ({
               width={step}
               height={plotHeight}
               fill={C.soft}
+              stroke={C.pri}
+              strokeWidth={1.2}
+              strokeDasharray="4 3"
+              rx={4}
+            />
+          ) : null,
+        )}
+        {data.map((point, index) =>
+          selected === index ? (
+            <Rect
+              key={`pressed-${point.label}-${index}`}
+              x={x(index) - step / 2}
+              y={top}
+              width={step}
+              height={plotHeight}
+              fill={C.pri}
+              opacity={0.14}
+              stroke={C.pri}
+              strokeWidth={1.5}
+              rx={4}
             />
           ) : null,
         )}
@@ -258,7 +280,8 @@ export const BarChart = ({
         <SvgText
           x={8}
           y={top - 5}
-          fontSize={8}
+          fontSize={9}
+          fontWeight="600"
           fill={C.mut}
           textAnchor="start"
         >
@@ -267,7 +290,8 @@ export const BarChart = ({
         <SvgText
           x={width - 8}
           y={middle - 4}
-          fontSize={8}
+          fontSize={9}
+          fontWeight="600"
           fill={C.mut}
           textAnchor="end"
         >
@@ -281,17 +305,18 @@ export const BarChart = ({
           <T
             key={`label-${point.label}-${index}`}
             onPress={() => setSelected(selected === index ? null : index)}
-            style={{ flex: 1, alignItems: "center", paddingVertical: 2 }}
+            style={{ flex: 1, alignItems: "center", paddingVertical: 4 }}
           >
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.55}
+              minimumFontScale={data.length <= 7 ? 0.84 : 0.6}
               style={{
                 textAlign: "center",
-                fontSize: data.length > 7 ? 8 : 9,
+                fontSize: labelSize,
+                lineHeight: labelSize + 3,
                 color: isCurrent(point) ? C.tx : C.mut,
-                fontWeight: isCurrent(point) ? "700" : "400",
+                fontWeight: isCurrent(point) ? "800" : "500",
               }}
             >
               {point.label}
@@ -365,46 +390,59 @@ export const BarChart = ({
 
 export const ChartPager = ({ pages, width, t, currency, money }) => {
   const [page, setPage] = useState(0);
+  const [layoutWidth, setLayoutWidth] = useState(0);
   const ref = useRef(null);
   const reverse = nativeRTL;
+  const effectiveWidth = Math.max(
+    180,
+    Math.min(width || 0, layoutWidth || width || 0),
+  );
   const visualIndex = (index) => (reverse ? pages.length - 1 - index : index);
   const pageFromOffset = (offset) => {
     const visual = Math.max(
       0,
-      Math.min(pages.length - 1, Math.round(offset / width)),
+      Math.min(pages.length - 1, Math.round(offset / effectiveWidth)),
     );
     return reverse ? pages.length - 1 - visual : visual;
   };
   const go = (index) => {
     setPage(index);
-    ref.current?.scrollTo({ x: visualIndex(index) * width, animated: true });
+    ref.current?.scrollTo({
+      x: visualIndex(index) * effectiveWidth,
+      animated: true,
+    });
   };
   useEffect(() => {
     const timer = setTimeout(() => {
       ref.current?.scrollTo({
-        x: visualIndex(page) * width,
+        x: visualIndex(page) * effectiveWidth,
         animated: false,
       });
     }, 0);
     return () => clearTimeout(timer);
-  }, [width, pages.length, reverse]);
+  }, [effectiveWidth, pages.length, reverse]);
   return (
-    <View>
+    <View
+      onLayout={(event) => {
+        const next = Math.round(event.nativeEvent.layout.width);
+        if (next > 0 && next !== layoutWidth) setLayoutWidth(next);
+      }}
+    >
       <ScrollView
         ref={ref}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        style={{ width }}
+        style={{ width: effectiveWidth }}
         onMomentumScrollEnd={(event) =>
           setPage(pageFromOffset(event.nativeEvent.contentOffset.x))
         }
       >
         {pages.map((item) => (
-          <View key={item.key} style={{ width }}>
+          <View key={item.key} style={{ width: effectiveWidth }}>
             <BarChart
               data={item.data}
-              width={width}
+              width={effectiveWidth}
               t={t}
               heading={item.heading}
               currency={currency}
@@ -424,7 +462,8 @@ export const ChartPager = ({ pages, width, t, currency, money }) => {
           const index = pages.findIndex((item) => item.key === key);
           if (index >= 0) go(index);
         }}
-        style={{ marginTop: 10 }}
+        size="lg"
+        style={{ marginTop: 12 }}
       />
     </View>
   );

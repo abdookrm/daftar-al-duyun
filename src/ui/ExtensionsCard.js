@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { Btn, Card, Dropdown, M, Row } from "./components";
-import { C, G, R, Text, nativeRTL } from "./theme";
+import { C, R, Text, nativeRTL } from "./theme";
 import { ExtensionQuoteRows } from "./ExtensionQuotes";
 import { effectiveConfig } from "../extensions-unified.js";
 
@@ -64,7 +64,6 @@ export const ExtensionsCard = ({
   busyId,
   error,
   onToggle,
-  onRefresh,
   onRefreshAll,
   onConfigChange,
   settings,
@@ -72,6 +71,7 @@ export const ExtensionsCard = ({
   lang,
   installedOnly = false,
   manage = true,
+  showRefreshAll = true,
 }) => {
   const [category, setCategory] = useState("all");
   const dir = lang === "en" ? "ltr" : "rtl";
@@ -96,183 +96,181 @@ export const ExtensionsCard = ({
   }, [catalog, category, installed, installedOnly]);
 
   return (
-    <Card>
-      <Row>
-        <Text style={{ fontWeight: "700", color: C.tx }}>
-          {installedOnly ? t("الإضافات المفعّلة") : t("الإضافات")}
-        </Text>
+    <View>
+      <Card s={{ marginBottom: 12 }}>
+        <Row>
+          <Text style={{ fontWeight: "700", color: C.tx }}>
+            {installedOnly ? t("الإضافات المفعّلة") : t("الإضافات")}
+          </Text>
+          <M
+            t={
+              installedOnly
+                ? t("المفعّلة: {n}", { n: installed.length })
+                : t("المثبتة: {n} من {total}", {
+                    n: installed.length,
+                    total: (catalog || []).length,
+                  })
+            }
+            s={{ fontSize: 11 }}
+          />
+        </Row>
         <M
           t={
             installedOnly
-              ? t("المفعّلة: {n}", { n: installed.length })
-              : t("المثبتة: {n} من {total}", {
-                  n: installed.length,
-                  total: (catalog || []).length,
-                })
+              ? t("إضافات اخترتها من الإعدادات. استخدم زر التحديث العائم لجلب أحدث الأسعار.")
+              : t(
+                  "اختر الإضافات التي تريد عرضها، ويمكنك تغيير عملتها أو مصدرها في أي وقت. الإضافات بيانات فقط ولا تنفذ كودًا داخل التطبيق.",
+                )
           }
-          s={{ fontSize: 11 }}
+          s={{ marginVertical: 6 }}
         />
-      </Row>
-      <M
-        t={
-          installedOnly
-            ? t("إضافات اخترتها من الإعدادات. اضغط تحديث لجلب أحدث الأسعار.")
-            : t(
-                "اختر الإضافات التي تريد عرضها، ويمكنك تغيير عملتها أو مصدرها في أي وقت. الإضافات بيانات فقط ولا تنفذ كودًا داخل التطبيق.",
-              )
-        }
-        s={{ marginVertical: 6 }}
-      />
-      {!!onRefreshAll && !!installed.length && (
-        <Btn
-          t={busyId === "all" ? t("جارٍ…") : t("تحديث الكل")}
-          c={C.mut}
-          on={onRefreshAll}
-          disabled={!!busyId}
-          s={{ marginBottom: 8 }}
-        />
-      )}
-      {!catalog && <M t={t("جارٍ تحميل كتالوج الإضافات…")} />}
-      {!!catalog && !!categories.length && (
-        <View
-          style={{
-            flexDirection: chipsDirection,
-            flexWrap: "wrap",
-            gap: 6,
-            marginVertical: 8,
-          }}
-        >
-          {categories.map((key) => {
-            const active = category === key;
-            return (
-              <T
-                key={key}
-                onPress={() => setCategory(key)}
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor: active ? C.pri : C.bd,
-                  backgroundColor: active ? C.pri : C.card,
-                }}
-              >
-                <Text
+        {showRefreshAll && !!onRefreshAll && !!installed.length && (
+          <Btn
+            t={busyId === "all" ? t("جارٍ…") : t("تحديث الكل")}
+            c={C.mut}
+            on={onRefreshAll}
+            disabled={!!busyId}
+            s={{ marginBottom: 8 }}
+          />
+        )}
+        {!catalog && <M t={t("جارٍ تحميل كتالوج الإضافات…")} />}
+        {!!catalog && !!categories.length && (
+          <View
+            style={{
+              flexDirection: chipsDirection,
+              flexWrap: "wrap",
+              gap: 6,
+              marginVertical: 8,
+            }}
+          >
+            {categories.map((key) => {
+              const active = category === key;
+              return (
+                <T
+                  key={key}
+                  onPress={() => setCategory(key)}
                   style={{
-                    color: active ? "#fff" : C.mut,
-                    fontSize: 12,
-                    fontWeight: active ? "700" : "400",
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: active ? C.pri : C.bd,
+                    backgroundColor: active ? C.pri : C.card,
                   }}
                 >
-                  {t(CATEGORY_LABELS[key] || key)}
-                </Text>
-              </T>
+                  <Text
+                    style={{
+                      color: active ? "#fff" : C.mut,
+                      fontSize: 12,
+                      fontWeight: active ? "700" : "400",
+                    }}
+                  >
+                    {t(CATEGORY_LABELS[key] || key)}
+                  </Text>
+                </T>
+              );
+            })}
+          </View>
+        )}
+        {!!catalog && !filtered.length && (
+          <M
+            t={
+              installedOnly
+                ? t("فعّل الإضافات من الإعدادات لتظهر هنا.")
+                : t("لا توجد إضافات في هذا التصنيف.")
+            }
+            s={{ marginTop: 8 }}
+          />
+        )}
+        {!!error && <M t={error} s={{ color: R, marginTop: 8 }} />}
+        <M
+          t={t(
+            "يُحمّل الكتالوج من GitHub. أسعار الأسهم والسلع والمؤشرات عبر TradingView غير رسمية وقد تتوقف أو تُحجب على الويب، مع Yahoo كبديل احتياطي.",
+          )}
+          s={{ fontSize: 10, marginTop: 10 }}
+        />
+      </Card>
+      {!!filtered.length && (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          {filtered.map((item) => {
+            const enabled = installed.includes(item.id);
+            const result = data?.[item.id];
+            const updatedAt = formatUpdated(result?.fetchedAt, lang);
+            return (
+              <Card
+                key={item.id}
+                s={{
+                  flexGrow: 1,
+                  flexBasis: 300,
+                  minWidth: 260,
+                  maxWidth: 480,
+                  marginBottom: 0,
+                }}
+              >
+                <Row>
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontWeight: "800",
+                      color: C.tx,
+                      textAlign: lang === "ar" ? "right" : "left",
+                    }}
+                  >
+                    {lang === "ar" ? item.nameAr : item.name}
+                  </Text>
+                  <M t={item.license} s={{ fontSize: 10 }} />
+                </Row>
+                <M
+                  t={lang === "ar" ? item.descriptionAr : item.description}
+                  s={{ marginTop: 3 }}
+                />
+                <M
+                  t={t("المزود: {provider}", {
+                    provider: result?.source || item.provider,
+                  })}
+                  s={{ fontSize: 10, marginTop: 2 }}
+                />
+                {enabled && (
+                  <M
+                    t={
+                      updatedAt
+                        ? t("آخر تحديث: {date}", { date: updatedAt })
+                        : t("لم يتم تحديث هذه الإضافة بعد.")
+                    }
+                    s={{ fontSize: 10, marginTop: 2 }}
+                  />
+                )}
+                {enabled && (
+                  <ExtensionConfigControls
+                    item={item}
+                    settings={settings}
+                    onConfigChange={onConfigChange}
+                    t={t}
+                  />
+                )}
+                {manage && (
+                  <Row s={{ gap: 8, marginTop: 8 }}>
+                    <Btn
+                      t={enabled ? t("إزالة الإضافة") : t("تثبيت الإضافة")}
+                      c={enabled ? C.mut : C.pri}
+                      on={() => onToggle(item.id, !enabled)}
+                      s={{ flex: 1, minWidth: 0 }}
+                    />
+                  </Row>
+                )}
+                {enabled && (
+                  <ExtensionQuoteRows
+                    result={result}
+                    t={t}
+                    lang={lang}
+                    showTime={false}
+                  />
+                )}
+              </Card>
             );
           })}
         </View>
       )}
-      {filtered.map((item) => {
-        const enabled = installed.includes(item.id);
-        const result = data?.[item.id];
-        const updatedAt = formatUpdated(result?.fetchedAt, lang);
-        return (
-          <View
-            key={item.id}
-            style={{
-              borderTopWidth: 1,
-              borderColor: C.bd,
-              paddingTop: 10,
-              marginTop: 10,
-            }}
-          >
-            <Row>
-              <Text
-                style={{
-                  flex: 1,
-                  fontWeight: "700",
-                  color: C.tx,
-                  textAlign: lang === "ar" ? "right" : "left",
-                }}
-              >
-                {lang === "ar" ? item.nameAr : item.name}
-              </Text>
-              <M t={item.license} s={{ fontSize: 10 }} />
-            </Row>
-            <M
-              t={lang === "ar" ? item.descriptionAr : item.description}
-              s={{ marginTop: 3 }}
-            />
-            <M
-              t={t("المزود: {provider}", {
-                provider: result?.source || item.provider,
-              })}
-              s={{ fontSize: 10, marginTop: 2 }}
-            />
-            {enabled && (
-              <M
-                t={
-                  updatedAt
-                    ? t("آخر تحديث: {date}", { date: updatedAt })
-                    : t("لم يتم تحديث هذه الإضافة بعد.")
-                }
-                s={{ fontSize: 10, marginTop: 2 }}
-              />
-            )}
-            {enabled && (
-              <ExtensionConfigControls
-                item={item}
-                settings={settings}
-                onConfigChange={onConfigChange}
-                t={t}
-              />
-            )}
-            <Row s={{ gap: 8, marginTop: 8 }}>
-              {manage && (
-                <Btn
-                  t={enabled ? t("إزالة الإضافة") : t("تثبيت الإضافة")}
-                  c={enabled ? C.mut : C.pri}
-                  on={() => onToggle(item.id, !enabled)}
-                  s={{ flex: 1 }}
-                />
-              )}
-              {enabled && (
-                <Btn
-                  t={busyId === item.id ? t("جارٍ…") : t("تحديث")}
-                  c={G}
-                  on={() => onRefresh(item)}
-                  disabled={!!busyId}
-                  s={{ flex: 1 }}
-                />
-              )}
-            </Row>
-            {enabled && (
-              <ExtensionQuoteRows
-                result={result}
-                t={t}
-                lang={lang}
-                showTime={false}
-              />
-            )}
-          </View>
-        );
-      })}
-      {!!catalog && !filtered.length && (
-        <M
-          t={
-            installedOnly
-              ? t("فعّل الإضافات من الإعدادات لتظهر هنا.")
-              : t("لا توجد إضافات في هذا التصنيف.")
-          }
-          s={{ marginTop: 8 }}
-        />
-      )}
-      {!!error && <M t={error} s={{ color: R, marginTop: 8 }} />}
-      <M
-        t={t(
-          "يُحمّل الكتالوج من GitHub. أسعار الأسهم والسلع والمؤشرات عبر TradingView غير رسمية وقد تتوقف أو تُحجب على الويب، مع Yahoo كبديل احتياطي.",
-        )}
-        s={{ fontSize: 10, marginTop: 10 }}
-      />
-    </Card>
+    </View>
   );
 };

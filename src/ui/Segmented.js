@@ -1,5 +1,5 @@
 import React, { useContext } from "react";
-import { TouchableOpacity as T, View } from "react-native";
+import { Platform, TouchableOpacity as T, View } from "react-native";
 import { C, DirContext, Text, nativeRTL } from "./theme";
 
 export const Segmented = ({
@@ -8,10 +8,15 @@ export const Segmented = ({
   onChange,
   style,
   compact = false,
+  size = "md",
   disabled = false,
 }) => {
   const dir = useContext(DirContext);
   const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  const large = size === "lg";
+  const paddingY = large ? 10 : compact ? 7 : 9;
+  const paddingX = large ? 14 : compact ? 9 : 11;
+  const fontSize = large ? 14 : compact ? 11 : 13;
   return (
     <View
       style={[
@@ -24,8 +29,15 @@ export const Segmented = ({
           borderColor: C.bd,
           backgroundColor: C.soft,
         },
-        C.glass
+        C.frosted
           ? {
+              ...(Platform.OS === "web"
+                ? {
+                    backdropFilter: "blur(18px) saturate(140%)",
+                    WebkitBackdropFilter: "blur(18px) saturate(140%)",
+                  }
+                : null),
+              borderColor: C.glassBorder,
               shadowColor: C.shadow,
               shadowOpacity: C.isDark ? 0.35 : 0.12,
               shadowRadius: 14,
@@ -51,16 +63,23 @@ export const Segmented = ({
             style={{
               flex: 1,
               minWidth: 0,
-              paddingVertical: compact ? 6 : 8,
-              paddingHorizontal: compact ? 8 : 10,
+              minHeight: large ? 40 : 0,
+              paddingVertical: paddingY,
+              paddingHorizontal: paddingX,
               borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: active ? C.elevated : "transparent",
               borderWidth: active ? 1 : 0,
               borderColor: active ? C.glassBorder : "transparent",
-              ...(active && C.glass
+              ...(active && C.frosted
                 ? {
+                    ...(Platform.OS === "web"
+                      ? {
+                          backdropFilter: "blur(14px)",
+                          WebkitBackdropFilter: "blur(14px)",
+                        }
+                      : null),
                     shadowColor: C.shadow,
                     shadowOpacity: C.isDark ? 0.4 : 0.14,
                     shadowRadius: 8,
@@ -73,11 +92,12 @@ export const Segmented = ({
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.72}
+              minimumFontScale={large ? 0.86 : 0.72}
               style={{
                 color: active ? C.pri : C.mut,
                 fontWeight: active ? "800" : "600",
-                fontSize: compact ? 11 : 12,
+                fontSize,
+                lineHeight: fontSize + 4,
                 textAlign: "center",
               }}
             >

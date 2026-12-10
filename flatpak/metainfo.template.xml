@@ -48,7 +48,7 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>Faster and safer cloud backup, Dropbox support, Telegram linking, LAN device sync, Telegram bot statistics, and daily sync.</p>
+        <p>Due-date notifications, a clearer settings layout, display density and report shortcuts, more precise update checks, and desktop/Flatpak fixes.</p>
       </description>
     </release>
   </releases>

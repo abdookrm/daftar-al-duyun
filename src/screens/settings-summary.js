@@ -1,0 +1,50 @@
+import Constants from "expo-constants";
+import { installedIds } from "../extensions-core.js";
+import { C } from "../ui/theme";
+import { themeFamilyLabel } from "../ui/themes.js";
+
+export const settingsSummaryFor = ({
+  id,
+  S,
+  currency,
+  lang,
+  t,
+  fontScale,
+  lockConfig,
+}) => {
+  const cloud = S?.settings?.cloud || {};
+  if (id === "appearance") {
+    const modeLabel =
+      S?.settings?.theme === "auto"
+        ? t("تلقائي")
+        : C.isDark
+          ? t("داكن")
+          : t("فاتح");
+    return `${currency} · ${lang === "en" ? "English" : "العربية"} · ${themeFamilyLabel(
+      S?.settings?.themeStyle,
+      lang,
+    )} · ${modeLabel} · ${Math.round(fontScale * 100)}%`;
+  }
+  if (id === "security") return lockConfig ? t("مفعّل") : t("غير مفعّل");
+  if (id === "notifications")
+    return S?.settings?.notificationsEnabled === false
+      ? t("معطّلة")
+      : t("مفعّلة");
+  if (id === "backup") {
+    if (!cloud.telegramDeviceToken) return t("تيليجرام غير متصل");
+    const name = cloud.telegramChatTitle || t("تيليجرام متصل");
+    return lockConfig ? name : `${name} · ${t("القفل مطلوب")}`;
+  }
+  if (id === "data")
+    return t("{audit} حدث · {trash} عنصر", {
+      audit: (S?.audit || []).length,
+      trash: (S?.trash || []).length,
+    });
+  if (id === "extensions")
+    return t("{n} مثبتة", { n: installedIds(S?.settings).length });
+  if (id === "about")
+    return t("الإصدار {version}", {
+      version: String(Constants.expoConfig?.version || ""),
+    });
+  return "";
+};

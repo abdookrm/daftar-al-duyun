@@ -1,0 +1,125 @@
+%global commit 1.3.1
+%global srcname daftar-al-duyun-%{commit}
+%global debug_package %{nil}
+
+Name:           daftar-al-duyun
+Version:        1.3.1
+Release:        1%{?dist}
+Summary:        Arabic debt ledger and client management
+License:        GPL-3.0-or-later
+URL:            https://github.com/abdookrm/daftar-al-duyun
+Source0:        %{url}/archive/%{commit}.tar.gz#/%{name}-%{version}.tar.gz
+Source1:        https://github.com/electron/electron/releases/download/v45.6.1/electron-v45.6.1-linux-x64.zip
+Source2:        https://github.com/electron/electron/releases/download/v45.6.1/electron-v45.6.1-linux-arm64.zip
+
+%ifarch x86_64
+%global electron_zip %{SOURCE1}
+%endif
+%ifarch aarch64
+%global electron_zip %{SOURCE2}
+%endif
+
+ExclusiveArch:  x86_64 aarch64
+
+BuildRequires:  nodejs >= 22
+BuildRequires:  npm
+BuildRequires:  git
+BuildRequires:  python3
+BuildRequires:  make
+BuildRequires:  gcc
+BuildRequires:  gcc-c++
+BuildRequires:  unzip
+BuildRequires:  desktop-file-utils
+BuildRequires:  appstream
+
+Requires:       gtk3
+Requires:       libnotify
+Requires:       nss
+Requires:       libXScrnSaver
+Requires:       libXtst
+Requires:       xdg-utils
+Requires:       at-spi2-core
+Requires:       at-spi2-atk
+Requires:       libuuid
+Requires:       libsecret
+Requires:       alsa-lib
+Requires:       cups-libs
+Requires:       libdrm
+Requires:       libgbm
+Requires:       mesa-libGL
+Requires(post): desktop-file-utils
+Requires(postun): desktop-file-utils
+
+Provides:       bundled(electron) = 45.6.1
+
+%description
+Daftar Al-Duyun is a local-first debt ledger for managing customers,
+balances, payments, reports, and backups. It includes optional encrypted
+cloud backup and LAN device sync, with Arabic and English interfaces.
+
+%prep
+%autosetup -n %{srcname}
+mkdir -p %{_builddir}/electron-dist
+unzip -q %{electron_zip} -d %{_builddir}/electron-dist
+
+%build
+export CI=1
+export EXPO_NO_TELEMETRY=1
+export ELECTRON_SKIP_BINARY_DOWNLOAD=1
+npm ci --no-audit --no-fund
+npm run desktop:web
+npm --prefix desktop/electron ci --no-audit --no-fund
+npm --prefix desktop/electron run pack:linux -- --config.electronDist=%{_builddir}/electron-dist
+
+%check
+desktop-file-validate flatpak/io.github.abdookrm.daftar_al_duyun.desktop
+appstreamcli validate --no-net flatpak/io.github.abdookrm.daftar_al_duyun.metainfo.xml
+
+%install
+rm -rf %{buildroot}
+install -d %{buildroot}%{_libdir}/%{name}
+cp -a desktop/electron/dist/linux-unpacked/. %{buildroot}%{_libdir}/%{name}/
+install -d %{buildroot}%{_bindir}
+cat > %{buildroot}%{_bindir}/%{name} <<WRAPPER
+#!/bin/sh
+exec %{_libdir}/%{name}/%{name} "$@"
+WRAPPER
+chmod 0755 %{buildroot}%{_bindir}/%{name}
+install -Dm644 flatpak/io.github.abdookrm.daftar_al_duyun.desktop \
+  %{buildroot}%{_datadir}/applications/io.github.abdookrm.daftar_al_duyun.desktop
+install -Dm644 flatpak/io.github.abdookrm.daftar_al_duyun.metainfo.xml \
+  %{buildroot}%{_metainfodir}/io.github.abdookrm.daftar_al_duyun.metainfo.xml
+install -Dm644 flatpak/io.github.abdookrm.daftar_al_duyun.png \
+  %{buildroot}%{_datadir}/icons/hicolor/512x512/apps/io.github.abdookrm.daftar_al_duyun.png
+install -Dm644 LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
+install -Dm644 desktop/electron/dist/linux-unpacked/LICENSE.electron.txt \
+  %{buildroot}%{_licensedir}/%{name}/LICENSE.electron.txt
+install -Dm644 desktop/electron/dist/linux-unpacked/LICENSES.chromium.html \
+  %{buildroot}%{_licensedir}/%{name}/LICENSES.chromium.html
+
+%post
+update-desktop-database -q %{_datadir}/applications &>/dev/null || :
+
+%postun
+update-desktop-database -q %{_datadir}/applications &>/dev/null || :
+
+%posttrans
+touch --no-create %{_datadir}/icons/hicolor &>/dev/null || :
+gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor &>/dev/null || :
+
+%files
+%{_bindir}/%{name}
+%dir %{_libdir}/%{name}
+%{_libdir}/%{name}/*
+%exclude %{_libdir}/%{name}/chrome-sandbox
+%attr(4755,root,root) %{_libdir}/%{name}/chrome-sandbox
+%{_datadir}/applications/io.github.abdookrm.daftar_al_duyun.desktop
+%{_metainfodir}/io.github.abdookrm.daftar_al_duyun.metainfo.xml
+%{_datadir}/icons/hicolor/512x512/apps/io.github.abdookrm.daftar_al_duyun.png
+%license %{_licensedir}/%{name}/LICENSE
+%license %{_licensedir}/%{name}/LICENSE.electron.txt
+%license %{_licensedir}/%{name}/LICENSES.chromium.html
+
+%changelog
+* Thu Dec 10 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.1-1
+- Initial Copr package

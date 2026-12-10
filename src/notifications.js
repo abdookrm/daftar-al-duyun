@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { dateLabel } from "./format.js";
 
@@ -31,6 +31,69 @@ export const setupNotifications = () => {
   return setupPromise;
 };
 
+export const notificationPermissionStatus = async () => {
+  if (Platform.OS === "web") return "unavailable";
+  await setupNotifications();
+  const current = await Notifications.getPermissionsAsync();
+  return current.status;
+};
+
+export const requestNotificationPermission = async () => {
+  if (Platform.OS === "web") return "unavailable";
+  await setupNotifications();
+  const current = await Notifications.getPermissionsAsync();
+  if (current.status === "granted") return "granted";
+  const requested = await Notifications.requestPermissionsAsync();
+  return requested.status;
+};
+
+export const openNotificationSettings = async () => {
+  if (Platform.OS === "web") return;
+  await Linking.openSettings();
+};
+
+export const sendTestNotification = async (t) => {
+  if (Platform.OS === "web") throw new Error(t("الإشعارات غير متاحة على هذا الجهاز."));
+  await setupNotifications();
+  if ((await notificationPermissionStatus()) !== "granted")
+    throw new Error(t("صلاحية الإشعارات غير ممنوحة."));
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: t("إشعار تجريبي"),
+      body: t("ستظهر تذكيرات الاستحقاق هنا."),
+      data: { test: true },
+      sound: "default",
+      color: "#15803d",
+    },
+    trigger: null,
+  });
+};
+
+export const debtIdFromNotificationResponse = (response) => {
+  const value = Number(
+    response?.notification?.request?.content?.data?.debtId,
+  );
+  return Number.isFinite(value) ? value : null;
+};
+
+export const subscribeNotificationResponses = (handler) => {
+  if (Platform.OS === "web") return () => {};
+  const handle = (response) => {
+    const debtId = debtIdFromNotificationResponse(response);
+    if (debtId !== null) handler(debtId);
+  };
+  const subscription =
+    Notifications.addNotificationResponseReceivedListener(handle);
+  Notifications.getLastNotificationResponseAsync()
+    .then(async (response) => {
+      if (!response) return;
+      handle(response);
+      await Notifications.clearLastNotificationResponseAsync();
+    })
+    .catch(() => {});
+  return () => subscription.remove();
+};
+
 const permissionGranted = async (ask) => {
   const current = await Notifications.getPermissionsAsync();
   if (current.status === "granted") return true;
@@ -58,12 +121,31 @@ const dueDateAt = (value, daysBefore = 0) => {
   return date;
 };
 
-const runSync = async ({ debts, customerName, lastActivity, t, ask = false }) => {
+const runSync = async ({
+  debts,
+  customerName,
+  lastActivity,
+  t,
+  ask = false,
+  enabled = true,
+}) => {
   if (Platform.OS === "web") return;
   await setupNotifications();
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  if (!enabled) {
+    await Promise.all(
+      scheduled
+        .filter((request) => request.identifier.startsWith("due-"))
+        .map((request) =>
+          Notifications.cancelScheduledNotificationAsync(
+            request.identifier,
+          ).catch(() => {}),
+        ),
+    );
+    return;
+  }
   if (!(await permissionGranted(ask))) return;
 
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const existing = new Map(
     scheduled.map((request) => [request.identifier, request]),
   );

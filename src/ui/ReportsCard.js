@@ -121,14 +121,15 @@ export const ReportsCard = ({ state, t, lang, money }) => {
             c={C.mut}
             on={() => setAnchor((value) => shiftAnchor(value, period, -1))}
             disabled={!!busy}
-            s={{ minWidth: 36, paddingHorizontal: 10, paddingVertical: 6 }}
+            s={{ minWidth: 40, paddingHorizontal: 11, paddingVertical: 8 }}
           />
           <Text
             numberOfLines={1}
             style={{
               minWidth: 120,
               textAlign: "center",
-              fontWeight: "700",
+              fontWeight: "800",
+              fontSize: 14,
               color: C.tx,
             }}
           >
@@ -139,7 +140,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
             c={C.mut}
             on={() => setAnchor((value) => shiftAnchor(value, period, 1))}
             disabled={nextDisabled || !!busy}
-            s={{ minWidth: 36, paddingHorizontal: 10, paddingVertical: 6 }}
+            s={{ minWidth: 40, paddingHorizontal: 11, paddingVertical: 8 }}
           />
         </View>
       </Row>
@@ -164,6 +165,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           setStatus("");
         }}
         disabled={!!busy}
+        size="lg"
         style={{ marginTop: 10 }}
       />
 
@@ -262,7 +264,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           c={C.mut}
           on={() => run("csv")}
           disabled={!!busy}
-          s={{ flex: 1 }}
+          s={{ flex: 1, minWidth: 0, minHeight: 44 }}
         />
         <Btn
           t={
@@ -275,7 +277,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           c={C.pri}
           on={() => run("pdf")}
           disabled={!!busy}
-          s={{ flex: 1 }}
+          s={{ flex: 1, minWidth: 0, minHeight: 44 }}
         />
       </Row>
       {period === "year" && (

@@ -7,6 +7,7 @@ import {
   migrateLegacy,
   normalizeState,
 } from '../src/state.js';
+import { mergeContactsInto } from '../src/contact-merge.js';
 
 const balance = (state, debtId) => {
   const debt = state.debts.find((item) => item.id === debtId);
@@ -18,6 +19,34 @@ const balance = (state, debtId) => {
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
+
+test('merging contacts reassigns their debts and removes duplicates', () => {
+  const state = {
+    contacts: [
+      { id: 1, n: 'أحمد' },
+      { id: 2, n: 'سارة' },
+      { id: 3, n: 'خالد' },
+    ],
+    debts: [
+      { id: 10, c: 1, ao: 100 },
+      { id: 11, c: 2, ao: 200 },
+      { id: 12, c: 3, ao: 300 },
+    ],
+  };
+  mergeContactsInto(state, 1, [2, 3]);
+  assert.deepEqual(
+    state.contacts.map((contact) => contact.id),
+    [1],
+  );
+  assert.deepEqual(
+    state.debts.map((debt) => [debt.id, debt.c]),
+    [
+      [10, 1],
+      [11, 1],
+      [12, 1],
+    ],
+  );
+});
 
 test('empty state has a schema version and defaults', () => {
   const state = empty();

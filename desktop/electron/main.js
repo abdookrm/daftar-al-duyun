@@ -12,6 +12,7 @@ const {
   shell,
 } = require("electron");
 const fs = require("node:fs/promises");
+const os = require("node:os");
 const path = require("node:path");
 const { startSyncServer } = require("./sync-server");
 
@@ -211,7 +212,11 @@ const registerIpc = () => {
       version: app.getVersion(),
       platform: process.platform,
       arch: process.arch,
+      osVersion: os.release(),
       packaged: app.isPackaged,
+      flatpak: Boolean(process.env.FLATPAK_ID),
+      portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
+      packageType: process.env.FLATPAK_ID ? "flatpak" : "",
       encryptionAvailable: encryptionAvailable(),
     };
   });

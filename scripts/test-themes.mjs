@@ -24,6 +24,7 @@ const required = [
   "overlay",
   "elevated",
   "glass",
+  "frosted",
   "glassBorder",
   "shadow",
   "radius",
@@ -36,6 +37,8 @@ const required = [
   "danger",
   "info",
   "chart",
+  "flowAdd",
+  "flowReduce",
   "family",
   "mode",
   "isDark",
@@ -64,6 +67,12 @@ const composite = (front, back) => {
   return [r * a + br * (1 - a), g * a + bg * (1 - a), b * a + bb * (1 - a)];
 };
 
+const distance = (left, right) => {
+  const a = parseColor(left);
+  const b = parseColor(right);
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+};
+
 const luminance = (color) => {
   const [r, g, b] = Array.isArray(color) ? color : parseColor(color);
   const channels = [r, g, b].map((channel) => {
@@ -81,10 +90,20 @@ const contrast = (left, right, background) => {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 };
 
-assert.equal(THEME_FAMILIES.length, 6);
+assert.equal(THEME_FAMILIES.length, 9);
 assert.deepEqual(
   THEME_FAMILIES.map((family) => family.id),
-  ["material", "paper", "vibrant", "transparent", "glass", "emerald"],
+  [
+    "material",
+    "paper",
+    "vibrant",
+    "transparent",
+    "glass",
+    "emerald",
+    "android",
+    "ios",
+    "windows",
+  ],
 );
 
 for (const family of THEME_FAMILIES) {
@@ -95,6 +114,12 @@ for (const family of THEME_FAMILIES) {
     assert.equal(theme.mode, mode);
     assert.equal(theme.isDark, mode === "dark");
     assert.equal(theme.chart.length, 6);
+    assert.equal(new Set(theme.chart).size, theme.chart.length);
+    assert.notEqual(theme.flowAdd, theme.flowReduce);
+    assert.ok(
+      distance(theme.flowAdd, theme.flowReduce) >= 100,
+      `${family.id}/${mode}: flow colors are too similar`,
+    );
     assert.ok(
       contrast(theme.tx, theme.card, theme.bg) >= 4.5,
       `${family.id}/${mode}: text contrast`,

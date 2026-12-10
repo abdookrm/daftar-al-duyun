@@ -58,12 +58,12 @@ export const SideDrawer = ({
           bottom: 0,
           width: panelWidth,
           [side]: 0,
-          backgroundColor: C.glass ? C.card : C.bg,
-          borderWidth: C.glass ? 1 : 0,
+          backgroundColor: C.frosted ? C.card : C.bg,
+          borderWidth: C.frosted ? 1 : 0,
           borderColor: C.glassBorder || C.bd,
           paddingTop: StatusBar.currentHeight || 44,
           overflow: "hidden",
-          ...(C.glass && wide
+          ...(C.frosted && wide
             ? {
                 borderTopRightRadius: dir === "rtl" ? 0 : 28,
                 borderBottomRightRadius: dir === "rtl" ? 0 : 28,
@@ -85,7 +85,7 @@ export const SideDrawer = ({
             paddingVertical: 10,
             borderBottomWidth: 1,
             borderColor: C.bd,
-            backgroundColor: C.glass ? C.cardAlt : C.card,
+            backgroundColor: C.frosted ? C.cardAlt : C.card,
             flexDirection: "row",
             alignItems: "center",
             gap: 8,
@@ -105,7 +105,7 @@ export const SideDrawer = ({
           <T
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel={t("إغلاق")}
+            accessibilityLabel={t("رجوع إلى التطبيق")}
             style={{
               width: 38,
               height: 38,
@@ -117,7 +117,9 @@ export const SideDrawer = ({
               borderColor: C.bd,
             }}
           >
-            <Text style={{ color: C.tx, fontSize: 18 }}>✕</Text>
+            <Text style={{ color: C.tx, fontSize: 20, lineHeight: 22 }}>
+              {dir === "rtl" ? "→" : "←"}
+            </Text>
           </T>
         </View>
         <View style={{ flex: 1 }}>{children}</View>

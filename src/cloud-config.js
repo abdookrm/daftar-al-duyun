@@ -30,16 +30,3 @@ export const autoSyncRemainingMs = (lastSyncAt, now = Date.now()) => {
 };
 
 export const phoneDigits = (value) => String(value || "").replace(/\D/g, "");
-
-export const phoneLinks = (phone) => {
-  const digits = phoneDigits(phone);
-  return {
-    digits,
-    whatsapp: `whatsapp://send?phone=${digits}`,
-    whatsappWeb: `https://wa.me/${digits}`,
-    telegram: `tg://resolve?phone=${digits}`,
-    telegramWeb: `https://t.me/+${digits}`,
-  };
-};
-
-export const validPhone = (value) => phoneDigits(value).length >= 6;

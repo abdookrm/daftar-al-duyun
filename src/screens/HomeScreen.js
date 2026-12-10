@@ -1,0 +1,325 @@
+import React from "react";
+import { C, G, R, Text } from "../ui/theme";
+import { Card, H, M, Panel, Row } from "../ui/components";
+import { ChartPager } from "../ui/Charts";
+import { ReportsCard } from "../ui/ReportsCard";
+import { ScrollView, TouchableOpacity as T, View } from "react-native";
+import { col } from "../ui/helpers";
+import { dateLabel } from "../format";
+
+export const HomeScreen = ({ ctx }) => {
+  const { S, ShareBar, by, chartPages, chartWidth, cn, currency, dueAlerts, dueText, homeActive, lang, ledgerTotals, money, outstandingBy, outstandingTo, rowDirection, setSub, setSummaryOpen, setSummaryView, sg, t, to, windowWidth } = ctx;
+  return (
+homeActive ? (
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <H t={t("ملخص الديون")} />
+        <Row s={{ gap: 8, alignItems: "stretch", marginBottom: 10 }}>
+          <Card
+            s={{
+              flex: 1,
+              minWidth: 0,
+              marginBottom: 0,
+              justifyContent: "center",
+              alignItems: "center",
+              paddingVertical: 14,
+              paddingHorizontal: 10,
+            }}
+          >
+            <M t={t("الرصيد الصافي")} s={{ textAlign: "center" }} />
+            <Text
+              numberOfLines={1}
+              style={{
+                textAlign: "center",
+                fontSize: windowWidth < 480 ? 18 : windowWidth < 700 ? 24 : 28,
+                fontWeight: "800",
+                color: col(to - by),
+                marginVertical: 4,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {money(to - by)}
+            </Text>
+            <M
+              t={t("صافي كل الأرصدة الحالية")}
+              s={{ textAlign: "center", fontSize: 11 }}
+            />
+          </Card>
+
+          <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+            <Card
+              s={{
+                flex: 1,
+                marginBottom: 0,
+                justifyContent: "center",
+                paddingVertical: 10,
+                paddingHorizontal: 10,
+              }}
+            >
+              <M t={t("المتبقي لي")} />
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: G,
+                  fontWeight: "800",
+                  fontSize: windowWidth < 600 ? 14 : 16,
+                  marginTop: 3,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {money(to)}
+              </Text>
+              <ShareBar
+                ratio={outstandingTo}
+                color={G}
+                s={{ marginTop: 8 }}
+              />
+            </Card>
+            <Card
+              s={{
+                flex: 1,
+                marginBottom: 0,
+                justifyContent: "center",
+                paddingVertical: 10,
+                paddingHorizontal: 10,
+              }}
+            >
+              <ShareBar ratio={outstandingBy} color={R} s={{ marginBottom: 8 }} />
+              <M t={t("المتبقي عليّ")} />
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: R,
+                  fontWeight: "800",
+                  fontSize: windowWidth < 600 ? 14 : 16,
+                  marginTop: 3,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {money(by)}
+              </Text>
+            </Card>
+          </View>
+        </Row>
+
+        {dueAlerts.length > 0 && (
+          <Panel s={{ marginTop: 12, borderColor: C.bd }}>
+            <Row>
+              <Text style={{ fontWeight: "700", color: C.tx }}>
+                {t("تنبيهات الاستحقاق")}
+              </Text>
+              <M t={t("{n} استحقاق", { n: dueAlerts.length })} />
+            </Row>
+            {dueAlerts.map(({ d, days, last }) => (
+              <T
+                key={d.id}
+                onPress={() => {
+                  setSummaryOpen(false);
+                  setSummaryView("summary");
+                  setSub({ k: "debt", id: d.id });
+                }}
+                style={{
+                  paddingVertical: 9,
+                  borderTopWidth: 1,
+                  borderColor: C.bd,
+                  marginTop: 8,
+                }}
+              >
+                <Row>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontWeight: "700", color: C.tx }}>
+                      {cn(d)}
+                    </Text>
+                    <M t={d.desc || t("حساب بدون وصف")} />
+                    <M
+                      t={t("الاستحقاق: {date} · {status}", {
+                        date: dateLabel(d.due),
+                        status: dueText(days),
+                      })}
+                      s={{ color: days <= 0 ? R : C.mut }}
+                    />
+                    {!!last && (
+                      <M
+                        t={t("آخر عملية: {when}", { when: last })}
+                        s={{ fontSize: 11 }}
+                      />
+                    )}
+                  </View>
+                  <Text
+                    style={{
+                      color: col(sg(d)),
+                      fontWeight: "700",
+                      marginHorizontal: 6,
+                    }}
+                  >
+                    {money(sg(d))}
+                  </Text>
+                </Row>
+              </T>
+            ))}
+          </Panel>
+        )}
+
+        <Panel s={{ marginTop: 12, padding: 10 }}>
+          <Text style={{ fontWeight: "700", color: C.tx }}>
+            {t("حركة الأرصدة")}
+          </Text>
+          <M
+            t={t("اسحب يمينًا أو يسارًا لعرض الأسبوع والشهر والسنة")}
+            s={{ marginBottom: 2 }}
+          />
+          <M
+            t={t(
+              "استخدم الأسهم للتنقل بين الفترات، واضغط على أي عمود لعرض التفاصيل.",
+            )}
+            s={{ marginBottom: 6, fontSize: 11 }}
+          />
+          {chartPages.length > 0 && (
+            <ChartPager
+              pages={chartPages}
+              width={chartWidth}
+              t={t}
+              currency={currency}
+              money={money}
+            />
+          )}
+        </Panel>
+        <Panel>
+          <Row>
+            <Text style={{ fontWeight: "700", color: C.tx }}>
+              {t("حجم الحركة")}
+            </Text>
+            <M t={t("{n} عملية", { n: ledgerTotals.txCount })} />
+          </Row>
+          <M
+            t={t(
+              "الداخل والخارج من كل الديون والدفعات، بما فيها المسددة والمصفرة.",
+            )}
+            s={{ marginTop: 4 }}
+          />
+          <View
+            style={{
+              flexDirection: rowDirection,
+              gap: 8,
+              marginTop: 12,
+            }}
+          >
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: C.posSoft,
+                borderRadius: 12,
+                padding: 12,
+              }}
+            >
+              <M t={t("الداخل")} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  color: G,
+                  fontWeight: "800",
+                  fontSize: 16,
+                  marginTop: 4,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {money(ledgerTotals.cashIn)}
+              </Text>
+              <M
+                t={t("{pct}% من الحركة", {
+                  pct: ledgerTotals.volume
+                    ? Math.round(
+                        (ledgerTotals.cashIn / ledgerTotals.volume) * 100,
+                      )
+                    : 0,
+                })}
+                s={{ fontSize: 11, marginTop: 2 }}
+              />
+            </View>
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: C.negSoft,
+                borderRadius: 12,
+                padding: 12,
+              }}
+            >
+              <M t={t("الخارج")} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  color: R,
+                  fontWeight: "800",
+                  fontSize: 16,
+                  marginTop: 4,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {money(ledgerTotals.cashOut)}
+              </Text>
+              <M
+                t={t("{pct}% من الحركة", {
+                  pct: ledgerTotals.volume
+                    ? Math.round(
+                        (ledgerTotals.cashOut / ledgerTotals.volume) * 100,
+                      )
+                    : 0,
+                })}
+                s={{ fontSize: 11, marginTop: 2 }}
+              />
+            </View>
+          </View>
+          <View
+            style={{
+              height: 10,
+              borderRadius: 5,
+              overflow: "hidden",
+              backgroundColor: C.soft,
+              marginTop: 12,
+              flexDirection: rowDirection,
+            }}
+          >
+            <View
+              style={{
+                width: `${ledgerTotals.volume ? Math.max(2, (ledgerTotals.cashIn / ledgerTotals.volume) * 100) : 50}%`,
+                backgroundColor: G,
+              }}
+            />
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: R,
+              }}
+            />
+          </View>
+          <Row s={{ marginTop: 8 }}>
+            <M t={t("صافي التدفق")} />
+            <Text
+              style={{
+                color: col(ledgerTotals.net),
+                fontWeight: "700",
+                fontSize: 14,
+              }}
+            >
+              {money(ledgerTotals.net)}
+            </Text>
+          </Row>
+          <M
+            t={t("ديون: {d} · دفعات: {p} · مسددة: {s}", {
+              d: ledgerTotals.debtCount,
+              p: ledgerTotals.payCount,
+              s: ledgerTotals.settledCount,
+            })}
+            s={{ marginTop: 4, fontSize: 11 }}
+          />
+        </Panel>
+
+        <ReportsCard state={S} t={t} lang={lang} money={money} />
+
+      </ScrollView>
+    </View>
+  ) : null
+  );
+};
