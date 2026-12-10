@@ -2,14 +2,14 @@
   "expo": {
     "name": "دفتر الديون",
     "slug": "daftar-al-duyun",
-    "version": "1.3.1",
+    "version": "1.3.2",
     "scheme": "daftaralduyun",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.abdookrm.debtsledger",
-      "versionCode": 1003004,
+      "versionCode": 1003005,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#15803d"
@@ -43,7 +43,7 @@
       "./plugins/withLocalNetwork"
     ],
     "extra": {
-      "releaseTag": "1.3.1",
+      "releaseTag": "1.3.2",
       "dropboxAppKey": "z7die43do9n0xu7",
       "eas": {
         "projectId": "d4568175-f371-44a6-bc00-caab11f4088d"

@@ -16,7 +16,7 @@
 
 ```bash
 node scripts/update-flatpak.mjs \
-  --version 1.3.1 \
+  --version 1.3.2 \
   --source-rev <commit-sha-or-tag> \
   --sha256 <sha256-of-source-tarball> \
   --date 2026-12-08

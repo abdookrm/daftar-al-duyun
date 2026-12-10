@@ -48,7 +48,7 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>Due-date notifications, a clearer settings layout, display density and report shortcuts, more precise update checks, and desktop/Flatpak fixes.</p>
+        <p>Fixes a Statistics Center crash and a manual Dropbox linking crash, audits imports, and refreshes screenshots.</p>
       </description>
     </release>
   </releases>

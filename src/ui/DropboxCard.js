@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Btn, Card, M, Row } from "./components";
+import { Btn, Card, In, M, Row } from "./components";
 import { C, G, Text } from "./theme";
 import { showAlert } from "./dialogs";
 import { translateError } from "../i18n";
