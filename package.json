@@ -46,7 +46,8 @@
     "test:telegram-worker": "node scripts/test-telegram-worker.mjs",
     "test:cloud-config": "node scripts/test-cloud-config.mjs",
     "test:telegram-bot": "node scripts/test-telegram-bot.mjs",
-    "demo:store": "node scripts/generate-demo-store.mjs"
+    "demo:store": "node scripts/generate-demo-store.mjs",
+    "screenshots:docs": "npm run export:web && node scripts/capture-docs-screenshots.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",
@@ -80,6 +81,7 @@
     "@babel/parser": "^8.1.6",
     "@babel/traverse": "^8.1.6",
     "expo-dev-client": "~58.0.22",
-    "expo-doctor": "^1.21.9"
+    "expo-doctor": "^1.21.9",
+    "playwright-core": "^1.55.0"
   }
 }

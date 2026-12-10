@@ -11,6 +11,7 @@ on:
       - "TODO.md"
       - "desktop/README.md"
       - "docs/**"
+      - "screenshots/**"
       - "flatpak/**"
       - "release-notes/**"
       - ".github/**"

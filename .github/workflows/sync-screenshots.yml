@@ -1,0 +1,66 @@
+name: Sync Screenshots
+
+on:
+  workflow_run:
+    workflows:
+      - Android GitHub Build
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-screenshots
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: Capture and commit screenshots
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Locate Chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          CHROME=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)
+          test -n "$CHROME"
+          echo "CHROME_PATH=$CHROME" >> "$GITHUB_ENV"
+
+      - name: Export web bundle
+        run: npm run export:web
+
+      - name: Capture screenshots
+        run: node scripts/capture-docs-screenshots.mjs
+
+      - name: Commit updated screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "openhands"
+          git config user.email "openhands@all-hands.dev"
+          git add docs/screenshots screenshots/material-light screenshots/gallery.html
+          if git diff --cached --quiet; then
+            echo "No screenshot changes"
+            exit 0
+          fi
+          git commit -m "Sync screenshots after release" -m "Co-authored-by: openhands <openhands@all-hands.dev>"
+          git push origin HEAD:main
