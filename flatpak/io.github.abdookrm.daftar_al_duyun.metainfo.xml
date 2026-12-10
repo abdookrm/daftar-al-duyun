@@ -4,14 +4,14 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
 
-  <name>Daftar Al-Duyun</name>
+  <name>Debt Ledger</name>
   <name xml:lang="ar">دفتر الديون</name>
-  <summary>Arabic debt and client management</summary>
+  <summary>Debt ledger and client management</summary>
   <summary xml:lang="ar">إدارة الديون والعملاء</summary>
 
   <description>
-    <p>Daftar Al-Duyun is an offline debt ledger for managing customers, balances, payments, reports, and backups.</p>
-    <p xml:lang="ar">دفتر الديون تطبيق محلي لإدارة العملاء والأرصدة والدفعات والتقارير والنسخ الاحتياطي، مع دعم العربية والإنجليزية.</p>
+    <p>Debt Ledger is a local-first debt ledger for managing customers, balances, payments, reports, and backups, with optional encrypted cloud backup and device sync.</p>
+    <p xml:lang="ar">دفتر الديون تطبيق محلي أولًا لإدارة العملاء والأرصدة والدفعات والتقارير والنسخ الاحتياطي، مع نسخ سحابي ومزامنة اختيارية، ودعم العربية والإنجليزية.</p>
   </description>
 
   <launchable type="desktop-id">io.github.abdookrm.daftar_al_duyun.desktop</launchable>
@@ -48,7 +48,7 @@
   <releases>
     <release version="1.3.0" date="2026-12-09">
       <description>
-        <p>Liquid glass UI, standalone settings drawer, PDF export fixes, Binance P2P fallback, debt write-off, and basic contact merge.</p>
+        <p>Faster and safer cloud backup, Dropbox support, Telegram linking, LAN device sync, Telegram bot statistics, and daily sync.</p>
       </description>
     </release>
   </releases>

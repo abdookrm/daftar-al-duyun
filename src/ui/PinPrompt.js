@@ -51,6 +51,8 @@ export function PinPrompt({
         secureTextEntry
         maxLength={8}
         autoFocus
+        returnKeyType="done"
+        blurOnSubmit
         editable={!busy}
         onSubmitEditing={() => pin && onSubmit(pin)}
       />

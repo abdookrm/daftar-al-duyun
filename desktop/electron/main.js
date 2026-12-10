@@ -484,7 +484,10 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     app.setAppUserModelId("com.abdookrm.debtsledger");
-    app.setAsDefaultProtocolClient(DROPBOX_PROTOCOL);
+    // Linux/Flatpak relies on the packaged .desktop MimeType; registering from
+    // inside the sandbox would write an inaccessible /app path on the host.
+    if (process.platform === "win32" || process.platform === "darwin")
+      app.setAsDefaultProtocolClient(DROPBOX_PROTOCOL);
     nativeTheme.themeSource = "light";
     app.setAboutPanelOptions({
       applicationName: "دفتر الديون",

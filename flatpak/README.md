@@ -16,7 +16,7 @@
 
 ```bash
 node scripts/update-flatpak.mjs \
-  --version 1.2.0 \
+  --version 1.3.0 \
   --source-rev <commit-sha-or-tag> \
   --sha256 <sha256-of-source-tarball> \
   --date 2026-12-08
@@ -38,10 +38,10 @@ flatpak remote-add --if-not-exists flathub \
   https://flathub.org/repo/flathub.flatpakrepo
 
 flatpak install -y flathub \
-  org.freedesktop.Sdk//25.08 \
-  org.freedesktop.Sdk.Extension.node22//25.08 \
-  org.freedesktop.Platform//25.08 \
-  org.electronjs.Electron2.BaseApp//25.08
+  org.freedesktop.Sdk//26.08 \
+  org.freedesktop.Sdk.Extension.node22//26.08 \
+  org.freedesktop.Platform//26.08 \
+  org.electronjs.Electron2.BaseApp//26.08
 
 flatpak-builder --user --install --force-clean \
   flatpak/build-dir flatpak/io.github.abdookrm.daftar_al_duyun.yml

@@ -381,6 +381,11 @@ const EN = {
   "تحديث القائمة": "Refresh list",
   "لا توجد نسخ في Dropbox بعد.": "No Dropbox backups yet.",
   "فصل Dropbox": "Disconnect Dropbox",
+  "إكمال الربط يدويًا": "Complete linking manually",
+  "إكمال الربط": "Complete linking",
+  "الصق رابط التحويل من المتصفح هنا": "Paste the redirect URL from the browser here",
+  "لم يكتمل الربط. تحقق من الرابط وحاول مرة أخرى.":
+    "Linking did not complete. Check the URL and try again.",
   "ربط Dropbox": "Link Dropbox",
   "تم تحديث قائمة نسخ Dropbox.": "Dropbox backup list refreshed.",
   "تم ربط Dropbox.": "Dropbox linked.",
@@ -1139,6 +1144,15 @@ const EN = {
 
   // Cloud account and locked backups
   "حساب تيليجرام": "Telegram account",
+  "متصل": "Connected",
+  "خيارات الربط": "Link options",
+  "النسخ الاحتياطي": "Backup",
+  "المزامنة": "Sync",
+  "إدارة الحساب": "Account",
+  "اربط محادثتك الخاصة، ثم اختر النسخ أو المزامنة من الأقسام المختصرة.":
+    "Link your private chat, then choose backup or sync from the collapsed sections.",
+  "إلغاء الربط يوقف النسخ والمزامنة لهذه المحادثة، ولا يحذف الملفات الموجودة في تيليجرام.":
+    "Unlinking stops backup and sync for this chat. Files already in Telegram are not deleted.",
   "تيليجرام · متصل": "Telegram · Connected",
   "القفل مطلوب": "Lock required",
   "قفل التطبيق مطلوب": "App lock required",

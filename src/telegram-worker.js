@@ -68,6 +68,25 @@ export async function startTelegramLink(workerUrl) {
   };
 }
 
+const chatProfile = (chat = {}) => {
+  const firstName = String(chat.firstName || "");
+  const lastName = String(chat.lastName || "");
+  const name =
+    String(chat.name || "") ||
+    [firstName, lastName].filter(Boolean).join(" ") ||
+    String(chat.title || "");
+  return {
+    chatId: String(chat.chatId || ""),
+    userId: String(chat.userId || chat.chatId || ""),
+    name,
+    title: String(chat.title || name),
+    firstName,
+    lastName,
+    username: String(chat.username || ""),
+    avatar: String(chat.avatar || ""),
+  };
+};
+
 export async function pollTelegramLink(workerUrl, code) {
   const value = String(code || "")
     .trim()
@@ -81,11 +100,7 @@ export async function pollTelegramLink(workerUrl, code) {
   return {
     linked: true,
     deviceToken: String(payload.deviceToken || ""),
-    chat: {
-      chatId: String(payload.chat?.chatId || ""),
-      title: String(payload.chat?.title || ""),
-      username: String(payload.chat?.username || ""),
-    },
+    chat: chatProfile(payload.chat),
   };
 }
 
@@ -93,11 +108,7 @@ export async function validateTelegramWorker(workerUrl, deviceToken) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
   const payload = await request(workerUrl, "/api/me", { deviceToken });
-  return {
-    chatId: String(payload.chat?.chatId || ""),
-    title: String(payload.chat?.title || ""),
-    username: String(payload.chat?.username || ""),
-  };
+  return chatProfile(payload.chat);
 }
 
 export async function uploadWorkerFile({

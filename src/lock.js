@@ -69,7 +69,12 @@ const readStored = async () => {
   if (bridge?.secureStore?.get) {
     try {
       const value = await bridge.secureStore.get(STORE_KEY);
-      if (value != null) return value;
+      if (value != null) {
+        try {
+          webStorage()?.setItem(STORE_KEY, value);
+        } catch (error) {}
+        return value;
+      }
     } catch (error) {}
   }
   if (Platform.OS === "web") return webStorage()?.getItem(STORE_KEY) ?? null;
@@ -79,10 +84,17 @@ const readStored = async () => {
 const writeStored = async (raw) => {
   const bridge = desktopBridge();
   if (bridge?.secureStore?.set) {
+    let saved = false;
     try {
       await bridge.secureStore.set(STORE_KEY, raw);
-      return;
+      saved = true;
     } catch (error) {}
+    if (saved) {
+      try {
+        webStorage()?.setItem(STORE_KEY, raw);
+      } catch (error) {}
+      return;
+    }
   }
   if (Platform.OS === "web") {
     const storage = webStorage();

@@ -196,6 +196,8 @@ curl -X DELETE "https://daftar-telegram-worker.<account>.workers.dev/api/backup/
 | POST | `/api/unlink` | Bearer | إلغاء جلسة الجهاز |
 | POST | `/telegram/webhook` | Telegram secret | استقبال تحديثات البوت وأوامر `/start` و`/stats` و`/help` |
 
+`/api/link/status` و`/api/me` يعيدان بيانات الملف الشخصي: `chatId` و`userId` و`name` و`firstName` و`lastName` و`username` و`avatar` (صورة base64 عند توفرها).
+
 ## ربط التطبيق
 
 تم ربط التطبيق بالـ Worker عبر `src/telegram-worker.js`:
@@ -207,7 +209,7 @@ curl -X DELETE "https://daftar-telegram-worker.<account>.workers.dev/api/backup/
 - `listTelegramBackups` و`downloadTelegramBackup` و`downloadTelegramStats` و`deleteTelegramMessage` تستدعي مسارات `/api/backups` و`/api/backup/:messageId`.
 - `unlinkTelegramWorker` يستدعي `POST /api/unlink`.
 
-يُخزَّن `deviceToken` في التخزين الآمن (SecureStore على Android، وElectron `safeStorage` على سطح المكتب) ولا يُحفظ داخل ملف البيانات أو النسخ المشتركة. يبقى `telegramChatId` و`telegramChatTitle` للعرض فقط. لا حاجة إلى `telegramToken` بعد الآن.
+يُخزَّن `deviceToken` في التخزين الآمن (SecureStore على Android، وElectron `safeStorage` على سطح المكتب) ولا يُحفظ داخل ملف البيانات أو النسخ المشتركة. تبقى بيانات العرض `telegramChatId` و`telegramChatTitle` و`telegramChatUserId` و`telegramChatAvatar` للعرض فقط، وتُزال الصورة من النسخ المشتركة. لا حاجة إلى `telegramToken` بعد الآن.
 
 يمكن تغيير عنوان الـ Worker من حقل الإعدادات، والافتراضي هو `https://daftar-telegram-worker.abdookrm.workers.dev`.
 

@@ -5,7 +5,6 @@ import { showAlert } from "./dialogs";
 import { Btn, Card, In, M, Row } from "./components";
 import { C, G, Text } from "./theme";
 import { CloudProfile } from "./CloudProfile";
-import { PhoneCard } from "./PhoneCard";
 import { CopyCode } from "./CopyCode";
 import { canAutoSync, autoSyncRemainingMs } from "../cloud-config";
 import {
@@ -59,12 +58,18 @@ export const CloudCard = ({
   lang,
 }) => {
   const cloud = settings?.cloud || {};
-  const [whatsapp, setWhatsapp] = useState(String(cloud.whatsapp || ""));
   const [telegram, setTelegram] = useState(String(cloud.telegram || ""));
   const [deviceToken, setDeviceToken] = useState(
     String(cloud.telegramDeviceToken || ""),
   );
   const [chatId, setChatId] = useState(String(cloud.telegramChatId || ""));
+  const [chatUserId, setChatUserId] = useState(
+    String(cloud.telegramChatUserId || cloud.telegramChatId || ""),
+  );
+  const [chatAvatar, setChatAvatar] = useState(
+    String(cloud.telegramChatAvatar || ""),
+  );
+  const [openPanel, setOpenPanel] = useState("");
   const [linkCode, setLinkCode] = useState("");
   const [botLink, setBotLink] = useState("");
   const [chatTitle, setChatTitle] = useState(
@@ -121,19 +126,12 @@ export const CloudCard = ({
   const [stats, setStats] = useState(cloud.telegramStats || null);
   const [botName, setBotName] = useState("");
   const cloudDeviceTokenRef = useRef(cloud.telegramDeviceToken);
-  const cloudContactRef = useRef(
-    `${cloud.whatsapp || ""}\u0000${cloud.telegram || ""}`,
-  );
   const cloudChatRef = useRef(
     `${cloud.telegramChatId || ""}\u0000${cloud.telegramChatTitle || ""}`,
   );
   useEffect(() => {
-    const next = `${cloud.whatsapp || ""}\u0000${cloud.telegram || ""}`;
-    if (cloudContactRef.current === next) return;
-    cloudContactRef.current = next;
-    setWhatsapp(String(cloud.whatsapp || ""));
     setTelegram(String(cloud.telegram || ""));
-  }, [cloud.whatsapp, cloud.telegram]);
+  }, [cloud.telegram]);
   useEffect(() => {
     if (cloudDeviceTokenRef.current === cloud.telegramDeviceToken) return;
     cloudDeviceTokenRef.current = cloud.telegramDeviceToken;
@@ -146,6 +144,14 @@ export const CloudCard = ({
     setChatId(String(cloud.telegramChatId || ""));
     updateChatTitle(String(cloud.telegramChatTitle || ""));
   }, [cloud.telegramChatId, cloud.telegramChatTitle]);
+  useEffect(() => {
+    setChatUserId(
+      String(cloud.telegramChatUserId || cloud.telegramChatId || ""),
+    );
+  }, [cloud.telegramChatUserId, cloud.telegramChatId]);
+  useEffect(() => {
+    setChatAvatar(String(cloud.telegramChatAvatar || ""));
+  }, [cloud.telegramChatAvatar]);
   useEffect(() => {
     setChatPhotoPath(String(cloud.telegramChatPhotoPath || ""));
   }, [cloud.telegramChatPhotoPath]);
@@ -224,14 +230,22 @@ export const CloudCard = ({
   const workerUrl = telegramWorkerUrl(cloud.telegramWorkerUrl);
   const profileName =
     chatTitle || (telegram ? `@${telegram}` : "") || t("حساب تيليجرام");
-  const profileAvatar = "";
+  const profileSubtitle = [
+    telegram ? `@${telegram}` : "",
+    chatUserId ? `ID ${chatUserId}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const profileAvatar = chatAvatar;
   const values = () => ({
-    whatsapp: whatsapp.trim(),
+    whatsapp: String(cloud.whatsapp || "").trim(),
     telegram: telegram.trim().replace(/^@+/, ""),
     telegramWorkerUrl: workerUrl,
     telegramDeviceToken: deviceToken.trim(),
     telegramChatId: chatId.trim(),
     telegramChatTitle: chatTitleRef.current.trim(),
+    telegramChatUserId: String(chatUserId || chatId).trim(),
+    telegramChatAvatar: chatAvatar,
     telegramChatPhotoPath: chatPhotoPath,
     telegramLastFileId: dbFileId,
     telegramLastFileName: dbFileName,
@@ -255,13 +269,8 @@ export const CloudCard = ({
     onSave(values());
     setStatus(t("تم حفظ بيانات النسخ السحابي."));
   };
-  const savePhone = (nextPhone) => {
-    if (busyRef.current || cleanupRef.current) return;
-    const next = String(nextPhone || "").trim();
-    setWhatsapp(next);
-    onSave({ ...values(), whatsapp: next });
-    setStatus(t("تم حفظ رقم الهاتف."));
-  };
+  const togglePanel = (name) =>
+    setOpenPanel((current) => (current === name ? "" : name));
   const ensureChat = async () => {
     if (!deviceToken.trim())
       throw new Error(t("اربط محادثة تيليجرام أولًا."));
@@ -301,10 +310,25 @@ export const CloudCard = ({
         );
       } else if (kind === "test") {
         const chat = await validateTelegramWorker(workerUrl, deviceToken);
-        setBotName(chat.username ? `@${chat.username}` : chat.title);
+        const nextName = chat.name || chat.title || chatTitle;
+        const nextUsername = chat.username || telegram;
+        const nextUserId = chat.userId || chat.chatId || chatId;
+        const nextAvatar = chat.avatar || chatAvatar;
+        setBotName(nextUsername ? `@${nextUsername}` : nextName);
+        updateChatTitle(nextName);
+        if (nextUsername) setTelegram(nextUsername);
+        setChatUserId(nextUserId);
+        setChatAvatar(nextAvatar);
+        onSave({
+          ...values(),
+          telegram: nextUsername,
+          telegramChatTitle: nextName,
+          telegramChatUserId: nextUserId,
+          telegramChatAvatar: nextAvatar,
+        });
         setStatus(
           t("تم التحقق من الاتصال: {name}", {
-            name: chat.username ? `@${chat.username}` : chat.title,
+            name: nextUsername ? `@${nextUsername}` : nextName,
           }),
         );
       } else if (kind === "new-link") {
@@ -327,12 +351,18 @@ export const CloudCard = ({
         }
         const chat = linked.chat;
         const nextToken = linked.deviceToken;
+        const nextName = chat.name || chat.title || "";
+        const nextUsername = chat.username || "";
+        const nextUserId = chat.userId || chat.chatId || "";
+        const nextAvatar = chat.avatar || "";
         setDeviceToken(nextToken);
         setChatId(chat.chatId);
-        updateChatTitle(chat.title);
+        updateChatTitle(nextName);
         setChatPhotoPath("");
-        if (chat.username) setTelegram(chat.username);
-        setBotName(chat.username ? `@${chat.username}` : chat.title);
+        setChatUserId(nextUserId);
+        setChatAvatar(nextAvatar);
+        if (nextUsername) setTelegram(nextUsername);
+        setBotName(nextUsername ? `@${nextUsername}` : nextName);
         setDbFileId("");
         setDbFileName("");
         setDbUploadedAt("");
@@ -351,10 +381,12 @@ export const CloudCard = ({
         setBotLink("");
         onSave({
           ...values(),
-          telegram: chat.username || telegram.trim(),
+          telegram: nextUsername,
           telegramDeviceToken: nextToken,
           telegramChatId: chat.chatId,
-          telegramChatTitle: chat.title,
+          telegramChatTitle: nextName,
+          telegramChatUserId: nextUserId,
+          telegramChatAvatar: nextAvatar,
           telegramChatPhotoPath: "",
           telegramLastFileId: "",
           telegramLastFileName: "",
@@ -741,6 +773,8 @@ export const CloudCard = ({
         setLinkCode("");
         setBotLink("");
         setChatId("");
+        setChatUserId("");
+        setChatAvatar("");
         updateChatTitle("");
         setChatPhotoPath("");
         setRemoteBackups([]);
@@ -763,6 +797,8 @@ export const CloudCard = ({
           telegramDeviceToken: "",
           telegramChatId: "",
           telegramChatTitle: "",
+          telegramChatUserId: "",
+          telegramChatAvatar: "",
           telegramChatPhotoPath: "",
           telegramBackupProof: null,
           telegramLastFileId: "",
@@ -791,44 +827,50 @@ export const CloudCard = ({
       }
     }
   };
+  const linkLabel =
+    busy === "link"
+      ? t("جارٍ…")
+      : linkCode
+        ? t("تأكيد الربط")
+        : deviceToken.trim()
+          ? t("إعادة الربط")
+          : t("ربط المحادثة");
+  const panelStyle = {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.bd,
+    backgroundColor: C.bg,
+  };
   return (
-    <>
-      <PhoneCard
-        phone={whatsapp}
-        onChange={setWhatsapp}
-        onSave={savePhone}
-        onLinkTelegram={() => run("new-link")}
-        linkedTitle={deviceToken ? chatTitle || chatId : ""}
-        busy={busy}
-        t={t}
-        lang={lang}
-      />
-      <Card>
-      <Text style={{ fontWeight: "700", color: C.tx }}>
-        {t("تيليجرام والنسخ السحابي")}
-      </Text>
-      <M
-        t={t(
-          "كل إعدادات تيليجرام في مكان واحد: الربط، النسخ الاحتياطي، الاستعادة، والمزامنة اليومية. لا تستخدم مجموعة أو قناة.",
+    <Card>
+      <Row s={{ alignItems: "flex-start" }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontWeight: "700", color: C.tx }}>
+            {t("تيليجرام والنسخ السحابي")}
+          </Text>
+          <M
+            t={t(
+              "اربط محادثتك الخاصة، ثم اختر النسخ أو المزامنة من الأقسام المختصرة.",
+            )}
+            s={{ marginTop: 4, fontSize: 11 }}
+          />
+        </View>
+        {!!deviceToken && (
+          <Text style={{ color: G, fontWeight: "700", fontSize: 11 }}>
+            {t("متصل")}
+          </Text>
         )}
-        s={{ marginVertical: 6 }}
-      />
+      </Row>
 
       {!!deviceToken && (
-        <View
-          style={{
-            marginVertical: 8,
-            padding: 10,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: C.bd,
-            backgroundColor: C.bg,
-          }}
-        >
+        <View style={panelStyle}>
           <CloudProfile
             name={profileName}
-            subtitle={t("تيليجرام · متصل")}
+            subtitle={profileSubtitle || t("تيليجرام · متصل")}
             avatarUri={profileAvatar}
+            size={44}
           />
         </View>
       )}
@@ -841,421 +883,407 @@ export const CloudCard = ({
         />
       )}
 
-      <M
-        t={t(
-          "تيليجرام: اربط محادثتك الخاصة بالبوت الرسمي. لا تستخدم مجموعة أو قناة.",
-        )}
-        s={{ marginTop: 4, fontWeight: "700", color: C.tx }}
-      />
-      <M
-        t={t(
-          "اضغط «ربط المحادثة» ليُفتح البوت من حسابك الخاص، ثم أرسل إليه كود الربط. لا تحتاج إلى إنشاء بوت أو نسخ أي توكن.",
-        )}
-        s={{ marginTop: 2, color: C.mut, fontSize: 11 }}
-      />
-      <Row s={{ gap: 8, marginTop: 8 }}>
+      <Row s={{ gap: 8, marginTop: 10 }}>
         <Btn
-          t={
-            busy === "link"
-              ? t("جارٍ…")
-              : linkCode
-                ? t("تأكيد الربط")
-                : deviceToken.trim()
-                  ? t("إعادة الربط")
-                  : t("ربط المحادثة")
-          }
+          t={linkLabel}
           c={G}
-          on={() => run("link")}
+          on={() => {
+            setOpenPanel("link");
+            run("link");
+          }}
           disabled={!!busy}
           s={{ flex: 1 }}
         />
         <Btn
-          t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
-          c={C.pri}
-          on={() => run("test")}
-          disabled={!!busy || !deviceToken.trim()}
+          t={openPanel === "link" ? t("إغلاق") : t("خيارات الربط")}
+          c={C.mut}
+          on={() => togglePanel("link")}
+          disabled={!!busy}
           s={{ flex: 1 }}
         />
       </Row>
-      {!!linkCode && (
-        <>
-          <CopyCode
-            value={`/start ${linkCode}`}
-            t={t}
-            label={t("أمر الربط (اضغط للنسخ):")}
-            hint={t(
-              "افتح البوت من حسابك الخاص وأرسل الأمر ثم اضغط «تأكيد الربط».",
+
+      {openPanel === "link" && (
+        <View style={panelStyle}>
+          <M
+            t={t(
+              "اضغط «ربط المحادثة» ليُفتح البوت من حسابك الخاص، ثم أرسل إليه كود الربط. لا تحتاج إلى إنشاء بوت أو نسخ أي توكن.",
             )}
-            style={{ marginTop: 8 }}
+            s={{ fontSize: 11 }}
           />
-          {!!botLink && (
-            <CopyCode
-              value={botLink}
-              t={t}
-              label={t("رابط البوت (اضغط للنسخ):")}
-              style={{ marginTop: 8 }}
-              compact
-            />
+          {!!linkCode && (
+            <>
+              <CopyCode
+                value={`/start ${linkCode}`}
+                t={t}
+                label={t("أمر الربط (اضغط للنسخ):")}
+                hint={t(
+                  "افتح البوت من حسابك الخاص وأرسل الأمر ثم اضغط «تأكيد الربط».",
+                )}
+                style={{ marginTop: 8 }}
+              />
+              {!!botLink && (
+                <CopyCode
+                  value={botLink}
+                  t={t}
+                  label={t("رابط البوت (اضغط للنسخ):")}
+                  style={{ marginTop: 8 }}
+                  compact
+                />
+              )}
+            </>
           )}
-          {!!botLink && (
+          <Row s={{ gap: 8, marginTop: 8 }}>
             <Btn
-              t={t("فتح البوت")}
+              t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
               c={C.pri}
-              on={() => Linking.openURL(botLink).catch(() => {})}
-              disabled={!!busy}
-              s={{ marginTop: 6 }}
+              on={() => run("test")}
+              disabled={!!busy || !deviceToken.trim()}
+              s={{ flex: 1 }}
             />
+            <Btn
+              t={busy === "new-link" ? t("جارٍ…") : t("كود جديد")}
+              c={C.mut}
+              on={() => run("new-link")}
+              disabled={!!busy}
+              s={{ flex: 1 }}
+            />
+          </Row>
+          {!!botName && (
+            <M t={t("البوت: {name}", { name: botName })} s={{ marginTop: 6 }} />
           )}
-          <Btn
-            t={busy === "new-link" ? t("جارٍ…") : t("كود جديد")}
-            c={C.mut}
-            on={() => run("new-link")}
-            disabled={!!busy}
-            s={{ marginTop: 6 }}
-          />
-        </>
-      )}
-      {!!botName && (
-        <M t={t("البوت: {name}", { name: botName })} s={{ marginTop: 6 }} />
-      )}
-      {!!deviceToken && (
-        <M
-          t={t("محادثة مرتبطة: {title}", {
-            title: chatTitle || chatId,
-          })}
-          s={{ marginTop: 4, color: G, fontWeight: "700", fontSize: 11 }}
-        />
-      )}
-      {!!dbUploadedAt && (
-        <M
-          t={t("آخر قاعدة بيانات مرفوعة: {name} · {date}", {
-            name: dbFileName || t("قاعدة بيانات"),
-            date: new Date(dbUploadedAt).toLocaleString(
-              lang === "en" ? "en" : "ar",
-            ),
-          })}
-          s={{ marginTop: 4, color: C.mut, fontSize: 11 }}
-        />
-      )}
-      {!!statsUploadedAt && (
-        <M
-          t={t("آخر إحصائيات مرفوعة: {name} · {date}", {
-            name: statsFileName || t("إحصائيات"),
-            date: new Date(statsUploadedAt).toLocaleString(
-              lang === "en" ? "en" : "ar",
-            ),
-          })}
-          s={{ marginTop: 2, color: C.mut, fontSize: 11 }}
-        />
-      )}
-      {!!(stats && stats.totals && stats.counts) && (
-        <View
-          style={{
-            marginTop: 8,
-            padding: 10,
-            borderRadius: 10,
-            backgroundColor: C.bg,
-            borderWidth: 1,
-            borderColor: C.bd,
-          }}
-        >
-          <Text style={{ fontWeight: "700", color: C.tx, fontSize: 12 }}>
-            {t("ملخص الإحصائيات")}
-          </Text>
-          <M t={statsSummary(stats, t)} s={{ marginTop: 4, fontSize: 11 }} />
         </View>
       )}
-      <View
-        style={{
-          marginTop: 14,
-          paddingTop: 12,
-          borderTopWidth: 1,
-          borderTopColor: C.bd,
-        }}
-      >
-      <Text style={{ fontWeight: "700", color: C.tx }}>
-        {t("النسخ والاستعادة")}
-      </Text>
-      <M
-        t={t(
-          "كل زر يرفع ملفًا منفصلًا: قاعدة البيانات الكاملة، أو الإحصائيات المجمعة فقط. الاستعادة تستخدم آخر ملف من النوع المحدد.",
-        )}
-        s={{ fontSize: 10, marginTop: 8, color: C.mut }}
-      />
-      <View
-        style={{
-          marginTop: 10,
-          padding: 10,
-          borderRadius: 10,
-          borderWidth: 1,
-          borderColor: C.bd,
-          backgroundColor: C.bg,
-        }}
-      >
-        <Row s={{ gap: 8, alignItems: "center" }}>
-          <Text style={{ flex: 1, fontWeight: "700", color: C.tx }}>
-            {t("النسخ السحابية المكتشفة")}
-          </Text>
-          <Btn
-            t={busy === "discover" ? t("جارٍ…") : t("اكتشاف النسخ")}
-            c={C.mut}
-            on={() => run("discover")}
-            disabled={!!busy || !deviceToken.trim()}
-            s={{ minWidth: 0, paddingHorizontal: 10 }}
-          />
-        </Row>
-        <M
-          t={t(
-            "اختر النسخة التي تريد مزامنتها. ستظهر كلمة السر المطلوبة قبل الاستعادة.",
-          )}
-          s={{ marginVertical: 6, fontSize: 11 }}
-        />
-        {databaseBackups.length ? (
-          databaseBackups.map((entry) => {
-            const active =
-              String(selectedBackup?.messageId || "") ===
-              String(entry.messageId);
-            return (
-              <T
-                key={entry.messageId}
-                onPress={() => setSelectedBackupId(String(entry.messageId))}
-                disabled={!!busy}
-                style={{
-                  marginTop: 6,
-                  padding: 8,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: active ? C.pri : C.bd,
-                  backgroundColor: active ? C.soft : C.card,
-                }}
-              >
-                <Row s={{ gap: 8, alignItems: "center" }}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text
-                      numberOfLines={1}
-                      style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
-                    >
-                      {entry.fileName || t("نسخة احتياطية")}
-                    </Text>
-                    <M
-                      t={
-                        backupTimestamp(entry.date)
-                          ? new Date(backupTimestamp(entry.date)).toLocaleString(
-                              lang === "en" ? "en" : "ar",
-                            )
-                          : t("بدون تاريخ")
-                      }
-                      s={{ fontSize: 10, marginTop: 2 }}
-                    />
-                  </View>
-                  <Text style={{ color: active ? C.pri : C.mut }}>
-                    {active ? "✓" : "○"}
-                  </Text>
-                </Row>
-              </T>
-            );
-          })
-        ) : (
-          <M
-            t={t("لم يتم اكتشاف نسخ بعد. اضغط «اكتشاف النسخ».")}
-            s={{ fontSize: 11, color: C.mut }}
-          />
-        )}
-        {!!selectedBackup && (
-          <>
-            <M
-              t={t("كلمة سر قفل التطبيق لهذه النسخة")}
-              s={{ marginTop: 8, fontSize: 11, fontWeight: "700" }}
+
+      {!!deviceToken && (
+        <>
+          <Row s={{ gap: 8, marginTop: 8 }}>
+            <Btn
+              t={openPanel === "backup" ? t("إغلاق") : t("النسخ الاحتياطي")}
+              c={openPanel === "backup" ? C.pri : C.mut}
+              on={() => togglePanel("backup")}
+              disabled={!!busy}
+              s={{ flex: 1 }}
             />
-            <In
-              value={syncPassword}
-              onChangeText={(value) =>
-                setSyncPassword(
-                  String(value || "")
-                    .replace(/\D/g, "")
-                    .slice(0, 8),
-                )
-              }
-              placeholder={t("كلمة سر قفل التطبيق")}
-              secureTextEntry
-              keyboardType="number-pad"
-              editable={!busy}
+            <Btn
+              t={openPanel === "sync" ? t("إغلاق") : t("المزامنة")}
+              c={openPanel === "sync" ? C.pri : C.mut}
+              on={() => togglePanel("sync")}
+              disabled={!!busy}
+              s={{ flex: 1 }}
             />
-            {!selectedBackup.proof && (
+          </Row>
+
+          {openPanel === "backup" && (
+            <View style={panelStyle}>
+              <Text style={{ fontWeight: "700", color: C.tx }}>
+                {t("النسخ والاستعادة")}
+              </Text>
               <M
                 t={t(
-                  "هذه النسخة قديمة ولا تحتوي قفلًا مضمّنًا. ستُتحقق كلمة السر مقابل قفل التطبيق الحالي.",
+                  "كل زر يرفع ملفًا منفصلًا: قاعدة البيانات الكاملة، أو الإحصائيات المجمعة فقط. الاستعادة تستخدم آخر ملف من النوع المحدد.",
                 )}
-                s={{ marginTop: 4, fontSize: 10, color: C.danger }}
+                s={{ fontSize: 10, marginTop: 6, color: C.mut }}
               />
-            )}
-          </>
-        )}
-      </View>
-      <View
-        style={{
-          marginTop: 10,
-          padding: 10,
-          borderRadius: 10,
-          borderWidth: 1,
-          borderColor: C.bd,
-          backgroundColor: C.bg,
-        }}
-      >
-        <Text style={{ fontWeight: "700", color: C.tx }}>
-          {t("المزامنة التلقائية")}
-        </Text>
-        <M
-          t={t(
-            "عند تفعيلها تُرفع قاعدة البيانات والإحصائيات مرة واحدة يوميًا كحد أقصى. المزامنة اليدوية متاحة في أي وقت.",
+              <Row s={{ gap: 8, marginTop: 8 }}>
+                <Btn
+                  t={busy === "upload-db" ? t("جارٍ…") : t("نسخ قاعدة البيانات")}
+                  c={G}
+                  on={() => run("upload-db")}
+                  disabled={!!busy || !lockConfig}
+                  s={{ flex: 1 }}
+                />
+                <Btn
+                  t={busy === "upload-stats" ? t("جارٍ…") : t("نسخ الإحصائيات")}
+                  c={G}
+                  on={() => run("upload-stats")}
+                  disabled={!!busy || !lockConfig}
+                  s={{ flex: 1 }}
+                />
+              </Row>
+              <Row s={{ gap: 8, marginTop: 8 }}>
+                <Btn
+                  t={busy === "share" ? t("جارٍ…") : t("مشاركة نسخة")}
+                  c={C.mut}
+                  on={() => run("share")}
+                  disabled={!!busy}
+                  s={{ flex: 1 }}
+                />
+                <Btn
+                  t={busy === "discover" ? t("جارٍ…") : t("اكتشاف النسخ")}
+                  c={C.mut}
+                  on={() => run("discover")}
+                  disabled={!!busy}
+                  s={{ flex: 1 }}
+                />
+              </Row>
+              <View style={{ ...panelStyle, marginTop: 10 }}>
+                <Text style={{ fontWeight: "700", color: C.tx }}>
+                  {t("النسخ السحابية المكتشفة")}
+                </Text>
+                <M
+                  t={t(
+                    "اختر النسخة التي تريد مزامنتها. ستظهر كلمة السر المطلوبة قبل الاستعادة.",
+                  )}
+                  s={{ marginVertical: 6, fontSize: 11 }}
+                />
+                {databaseBackups.length ? (
+                  databaseBackups.map((entry) => {
+                    const active =
+                      String(selectedBackup?.messageId || "") ===
+                      String(entry.messageId);
+                    return (
+                      <T
+                        key={entry.messageId}
+                        onPress={() =>
+                          setSelectedBackupId(String(entry.messageId))
+                        }
+                        disabled={!!busy}
+                        style={{
+                          marginTop: 6,
+                          padding: 8,
+                          borderRadius: 10,
+                          borderWidth: 1,
+                          borderColor: active ? C.pri : C.bd,
+                          backgroundColor: active ? C.soft : C.card,
+                        }}
+                      >
+                        <Row s={{ gap: 8, alignItems: "center" }}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                color: C.tx,
+                                fontWeight: "700",
+                                fontSize: 12,
+                              }}
+                            >
+                              {entry.fileName || t("نسخة احتياطية")}
+                            </Text>
+                            <M
+                              t={
+                                backupTimestamp(entry.date)
+                                  ? new Date(
+                                      backupTimestamp(entry.date),
+                                    ).toLocaleString(
+                                      lang === "en" ? "en" : "ar",
+                                    )
+                                  : t("بدون تاريخ")
+                              }
+                              s={{ fontSize: 10, marginTop: 2 }}
+                            />
+                          </View>
+                          <Text style={{ color: active ? C.pri : C.mut }}>
+                            {active ? "✓" : "○"}
+                          </Text>
+                        </Row>
+                      </T>
+                    );
+                  })
+                ) : (
+                  <M
+                    t={t("لم يتم اكتشاف نسخ بعد. اضغط «اكتشاف النسخ».")}
+                    s={{ fontSize: 11, color: C.mut }}
+                  />
+                )}
+                {!!selectedBackup && (
+                  <>
+                    <M
+                      t={t("كلمة سر قفل التطبيق لهذه النسخة")}
+                      s={{ marginTop: 8, fontSize: 11, fontWeight: "700" }}
+                    />
+                    <In
+                      value={syncPassword}
+                      onChangeText={(value) =>
+                        setSyncPassword(
+                          String(value || "")
+                            .replace(/\D/g, "")
+                            .slice(0, 8),
+                        )
+                      }
+                      placeholder={t("كلمة سر قفل التطبيق")}
+                      secureTextEntry
+                      keyboardType="number-pad"
+                      editable={!busy}
+                    />
+                    {!selectedBackup.proof && (
+                      <M
+                        t={t(
+                          "هذه النسخة قديمة ولا تحتوي قفلًا مضمّنًا. ستُتحقق كلمة السر مقابل قفل التطبيق الحالي.",
+                        )}
+                        s={{ marginTop: 4, fontSize: 10, color: C.danger }}
+                      />
+                    )}
+                  </>
+                )}
+              </View>
+              <Row s={{ gap: 8, marginTop: 8 }}>
+                <Btn
+                  t={
+                    busy === "restore-db"
+                      ? t("جارٍ…")
+                      : t("مزامنة واستعادة النسخة المختارة")
+                  }
+                  c={C.pri}
+                  on={() => run("restore-db")}
+                  disabled={!!busy || !lockConfig || !selectedBackup}
+                  s={{ flex: 1 }}
+                />
+                <Btn
+                  t={
+                    busy === "restore-stats"
+                      ? t("جارٍ…")
+                      : t("استعادة الإحصائيات")
+                  }
+                  c={C.pri}
+                  on={() => run("restore-stats")}
+                  disabled={!!busy || !lockConfig}
+                  s={{ flex: 1 }}
+                />
+              </Row>
+              {!!(stats && stats.totals && stats.counts) && (
+                <View style={{ ...panelStyle, marginTop: 10 }}>
+                  <Text
+                    style={{ fontWeight: "700", color: C.tx, fontSize: 12 }}
+                  >
+                    {t("ملخص الإحصائيات")}
+                  </Text>
+                  <M
+                    t={statsSummary(stats, t)}
+                    s={{ marginTop: 4, fontSize: 11 }}
+                  />
+                </View>
+              )}
+            </View>
           )}
-          s={{ marginVertical: 6, fontSize: 11 }}
-        />
-        <Row s={{ gap: 8 }}>
+
+          {openPanel === "sync" && (
+            <View style={panelStyle}>
+              <Text style={{ fontWeight: "700", color: C.tx }}>
+                {t("المزامنة التلقائية")}
+              </Text>
+              <M
+                t={t(
+                  "عند تفعيلها تُرفع قاعدة البيانات والإحصائيات مرة واحدة يوميًا كحد أقصى. المزامنة اليدوية متاحة في أي وقت.",
+                )}
+                s={{ marginVertical: 6, fontSize: 11 }}
+              />
+              <Row s={{ gap: 8 }}>
+                <Btn
+                  t={
+                    autoSync
+                      ? t("المزامنة التلقائية: مفعّلة")
+                      : t("المزامنة التلقائية: معطّلة")
+                  }
+                  c={autoSync ? G : C.mut}
+                  on={() => {
+                    const next = !autoSync;
+                    if (next && !lockConfig) {
+                      showAlert(
+                        t("قفل التطبيق مطلوب"),
+                        t(
+                          "فعّل قفل التطبيق أولًا من الأمان والقفل قبل المزامنة السحابية.",
+                        ),
+                      );
+                      return;
+                    }
+                    setAutoSync(next);
+                    onSave({ ...values(), telegramAutoSync: next });
+                  }}
+                  disabled={!!busy}
+                  s={{ flex: 1 }}
+                />
+                <Btn
+                  t={
+                    deleteOld ? t("حذف القديم: مفعّل") : t("حذف القديم: معطّل")
+                  }
+                  c={deleteOld ? C.pri : C.mut}
+                  on={() => {
+                    const next = !deleteOld;
+                    setDeleteOld(next);
+                    onSave({ ...values(), telegramDeleteOld: next });
+                  }}
+                  disabled={!!busy}
+                  s={{ flex: 1 }}
+                />
+              </Row>
+              <Row s={{ gap: 8, marginTop: 8 }}>
+                <Btn
+                  t={busy === "sync-now" ? t("جارٍ…") : t("مزامنة تيليجرام الآن")}
+                  c={C.pri}
+                  on={() => run("sync-now")}
+                  disabled={!!busy || !lockConfig}
+                  s={{ flex: 1 }}
+                />
+                <Btn
+                  t={busy === "cleanup" ? t("جارٍ…") : t("حذف الملفات القديمة")}
+                  c={C.mut}
+                  on={() => run("cleanup")}
+                  disabled={!!busy || !lockConfig}
+                  s={{ flex: 1 }}
+                />
+              </Row>
+              {!!lastAutoSyncAt && (
+                <M
+                  t={t("آخر مزامنة: {date}", {
+                    date: new Date(lastAutoSyncAt).toLocaleString(
+                      lang === "en" ? "en" : "ar",
+                    ),
+                  })}
+                  s={{ marginTop: 6, fontSize: 10, color: C.mut }}
+                />
+              )}
+              {!!autoSync &&
+                !!lastAutoSyncAt &&
+                !canAutoSync(lastAutoSyncAt) && (
+                  <M
+                    t={t("تمت مزامنة اليوم. التالية بعد نحو {hours} ساعة.", {
+                      hours: Math.max(
+                        1,
+                        Math.ceil(
+                          autoSyncRemainingMs(lastAutoSyncAt) / 3600000,
+                        ),
+                      ),
+                    })}
+                    s={{ marginTop: 4, fontSize: 10, color: C.mut }}
+                  />
+                )}
+            </View>
+          )}
+
           <Btn
-            t={
-              autoSync
-                ? t("المزامنة التلقائية: مفعّلة")
-                : t("المزامنة التلقائية: معطّلة")
-            }
-            c={autoSync ? G : C.mut}
-            on={() => {
-              const next = !autoSync;
-              if (next && !lockConfig) {
-                showAlert(
-                  t("قفل التطبيق مطلوب"),
-                  t(
-                    "فعّل قفل التطبيق أولًا من الأمان والقفل قبل المزامنة السحابية.",
-                  ),
-                );
-                return;
-              }
-              setAutoSync(next);
-              onSave({ ...values(), telegramAutoSync: next });
-            }}
-            disabled={!!busy}
-            s={{ flex: 1 }}
-          />
-          <Btn
-            t={
-              deleteOld
-                ? t("حذف القديم: مفعّل")
-                : t("حذف القديم: معطّل")
-            }
-            c={deleteOld ? C.pri : C.mut}
-            on={() => {
-              const next = !deleteOld;
-              setDeleteOld(next);
-              onSave({ ...values(), telegramDeleteOld: next });
-            }}
-            disabled={!!busy}
-            s={{ flex: 1 }}
-          />
-        </Row>
-        <Row s={{ gap: 8, marginTop: 8 }}>
-          <Btn
-            t={busy === "sync-now" ? t("جارٍ…") : t("مزامنة تيليجرام الآن")}
-            c={C.pri}
-            on={() => run("sync-now")}
-            disabled={!!busy || !lockConfig}
-            s={{ flex: 1 }}
-          />
-          <Btn
-            t={busy === "cleanup" ? t("جارٍ…") : t("حذف الملفات القديمة")}
+            t={openPanel === "account" ? t("إغلاق") : t("إدارة الحساب")}
             c={C.mut}
-            on={() => run("cleanup")}
-            disabled={!!busy || !lockConfig}
-            s={{ flex: 1 }}
+            on={() => togglePanel("account")}
+            disabled={!!busy}
+            s={{ marginTop: 8 }}
           />
-        </Row>
-        {!!lastAutoSyncAt && (
-          <M
-            t={t("آخر مزامنة: {date}", {
-              date: new Date(lastAutoSyncAt).toLocaleString(
-                lang === "en" ? "en" : "ar",
-              ),
-            })}
-            s={{ marginTop: 6, fontSize: 10, color: C.mut }}
-          />
-        )}
-        {!!autoSync &&
-          !!lastAutoSyncAt &&
-          !canAutoSync(lastAutoSyncAt) && (
-            <M
-              t={t("تمت مزامنة اليوم. التالية بعد نحو {hours} ساعة.", {
-                hours: Math.max(
-                  1,
-                  Math.ceil(autoSyncRemainingMs(lastAutoSyncAt) / 3600000),
-                ),
-              })}
-              s={{ marginTop: 4, fontSize: 10, color: C.mut }}
-            />
+          {openPanel === "account" && (
+            <View style={panelStyle}>
+              <M
+                t={t(
+                  "إلغاء الربط يوقف النسخ والمزامنة لهذه المحادثة، ولا يحذف الملفات الموجودة في تيليجرام.",
+                )}
+                s={{ fontSize: 11 }}
+              />
+              <Btn
+                t={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
+                c={C.mut}
+                on={() => run("unlink")}
+                disabled={!!busy || !lockConfig}
+                s={{ marginTop: 8 }}
+              />
+            </View>
           )}
-      </View>
-      <M
-        t={t("يبقى رمز ربط الجهاز على جهازك ويُستبعد من ملف النسخة المشترك.")}
-        s={{ fontSize: 10, marginTop: 4, marginBottom: 8, color: C.mut }}
-      />
-      <Row s={{ gap: 8 }}>
-        <Btn t={t("حفظ")} on={save} disabled={!!busy} s={{ flex: 1 }} />
-        <Btn
-          t={busy === "share" ? t("جارٍ…") : t("مشاركة نسخة")}
-          c={C.mut}
-          on={() => run("share")}
-          disabled={!!busy}
-          s={{ flex: 1 }}
-        />
-      </Row>
-      <Row s={{ gap: 8, marginTop: 8 }}>
-        <Btn
-          t={busy === "upload-db" ? t("جارٍ…") : t("نسخ قاعدة البيانات")}
-          c={G}
-          on={() => run("upload-db")}
-          disabled={!!busy || !lockConfig}
-          s={{ flex: 1 }}
-        />
-        <Btn
-          t={busy === "upload-stats" ? t("جارٍ…") : t("نسخ الإحصائيات")}
-          c={G}
-          on={() => run("upload-stats")}
-          disabled={!!busy || !lockConfig}
-          s={{ flex: 1 }}
-        />
-      </Row>
-      <Row s={{ gap: 8, marginTop: 8 }}>
-        <Btn
-          t={
-            busy === "restore-db"
-              ? t("جارٍ…")
-              : t("مزامنة واستعادة النسخة المختارة")
-          }
-          c={C.pri}
-          on={() => run("restore-db")}
-          disabled={!!busy || !lockConfig || !selectedBackup}
-          s={{ flex: 1 }}
-        />
-        <Btn
-          t={busy === "restore-stats" ? t("جارٍ…") : t("استعادة الإحصائيات")}
-          c={C.pri}
-          on={() => run("restore-stats")}
-          disabled={!!busy || !lockConfig}
-          s={{ flex: 1 }}
-        />
-      </Row>
-      {!!deviceToken && (
-        <Btn
-          t={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
-          c={C.mut}
-          on={() => run("unlink")}
-          disabled={!!busy || !lockConfig}
-          s={{ marginTop: 8 }}
-        />
+        </>
       )}
+
+      <Row s={{ gap: 8, marginTop: 10 }}>
+        <Btn t={t("حفظ")} on={save} disabled={!!busy} s={{ flex: 1 }} />
+      </Row>
       {!!status && (
         <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />
       )}
-      </View>
-      </Card>
-    </>
+    </Card>
   );
 };

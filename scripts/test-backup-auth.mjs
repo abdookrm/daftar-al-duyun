@@ -49,13 +49,18 @@ const redacted = redactBackupState(
   {
     settings: {
       lang: "ar",
-      cloud: { telegramToken: "secret", telegramChatId: "42" },
+      cloud: {
+        telegramToken: "secret",
+        telegramChatId: "42",
+        telegramChatAvatar: "data:image/jpeg;base64,AA==",
+      },
     },
     debts: [{ id: 1 }],
   },
   proof,
 );
 assert.equal(redacted.settings.cloud.telegramToken, "");
+assert.equal(redacted.settings.cloud.telegramChatAvatar, "");
 assert.deepEqual(redacted.settings.cloud.telegramBackupProof, proof);
 
 const history = mergeTelegramFileHistory([], [

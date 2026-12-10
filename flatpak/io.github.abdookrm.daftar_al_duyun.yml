@@ -1,11 +1,11 @@
 app-id: io.github.abdookrm.daftar_al_duyun
 runtime: org.freedesktop.Platform
-runtime-version: '25.08'
+runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.node22
 base: org.electronjs.Electron2.BaseApp
-base-version: '25.08'
+base-version: '26.08'
 command: daftar-al-duyun
 finish-args:
   - --share=ipc
@@ -15,6 +15,7 @@ finish-args:
   - --share=network
   - --filesystem=xdg-download
   - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
 modules:
   - name: daftar-al-duyun
     buildsystem: simple

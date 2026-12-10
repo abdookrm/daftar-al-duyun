@@ -96,6 +96,46 @@ const chatTitle = (message) =>
   message.chat.username ||
   String(message.chat.id);
 
+const base64FromBytes = (bytes) => {
+  let binary = "";
+  const chunk = 0x2000;
+  for (let index = 0; index < bytes.length; index += chunk)
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
+  return btoa(binary);
+};
+
+const userProfile = async (env, message) => {
+  const user = message.from || {};
+  const profile = {
+    userId: String(user.id || message.chat.id),
+    firstName: String(user.first_name || ""),
+    lastName: String(user.last_name || ""),
+    username: String(user.username || ""),
+    avatar: "",
+  };
+  try {
+    const photos = await tg(env, "getUserProfilePhotos", {
+      user_id: Number(profile.userId),
+      limit: 1,
+    });
+    const sizes = photos?.photos?.[0] || [];
+    const fileId = sizes[sizes.length - 1]?.file_id;
+    if (!fileId) return profile;
+    const file = await tg(env, "getFile", { file_id: fileId });
+    if (!file?.file_path) return profile;
+    const response = await fetch(
+      `https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,
+    );
+    if (!response.ok) return profile;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const type = String(
+      response.headers.get("content-type") || "image/jpeg",
+    ).split(";")[0];
+    profile.avatar = `data:${type};base64,${base64FromBytes(bytes)}`;
+  } catch (error) {}
+  return profile;
+};
+
 const isStatsFile = (name) => /(^|[-_])stats([-_.]|$)/i.test(name);
 const isDatabaseFile = (name) =>
   /^daftar-al-duyun-(db-)?\d{4}-\d{2}-\d{2}\.json$/i.test(name);
@@ -264,6 +304,7 @@ const handleWebhook = async (request, env) => {
         );
       } else {
         const link = JSON.parse(raw);
+        const profile = await userProfile(env, message);
         await env.KV.put(
           `link:${code}`,
           JSON.stringify({
@@ -271,6 +312,7 @@ const handleWebhook = async (request, env) => {
             chatId: String(message.chat.id),
             title: chatTitle(message),
             username: message.from?.username || "",
+            ...profile,
             at: Date.now(),
           }),
           { expirationTtl: 600 },
@@ -356,8 +398,12 @@ const linkStatus = async (url, env) => {
   const deviceToken = randomToken();
   const device = {
     chatId: String(link.chatId),
+    userId: String(link.userId || link.chatId),
     title: link.title || "",
+    firstName: link.firstName || "",
+    lastName: link.lastName || "",
     username: link.username || "",
+    avatar: link.avatar || "",
     linkedAt: Date.now(),
   };
   await env.KV.put(`device:${deviceToken}`, JSON.stringify(device));
@@ -368,21 +414,27 @@ const linkStatus = async (url, env) => {
     device.chatId,
     "✅ تم ربط دفتر الديون بهذه المحادثة بنجاح. يمكنك الآن رفع النسخ الاحتياطية واستعادتها من التطبيق.",
   );
-  return ok({ linked: true, deviceToken, chat: device }, env);
+  return ok({ linked: true, deviceToken, chat: chatPayload(device) }, env);
 };
+
+const chatPayload = (device) => ({
+  chatId: device.chatId,
+  userId: device.userId || device.chatId,
+  name:
+    [device.firstName, device.lastName].filter(Boolean).join(" ") ||
+    device.title ||
+    device.username ||
+    device.chatId,
+  title: device.title || "",
+  firstName: device.firstName || "",
+  lastName: device.lastName || "",
+  username: device.username || "",
+  avatar: device.avatar || "",
+});
 
 const me = async (request, env) => {
   const device = await deviceFromRequest(request, env);
-  return ok(
-    {
-      chat: {
-        chatId: device.chatId,
-        title: device.title,
-        username: device.username,
-      },
-    },
-    env,
-  );
+  return ok({ chat: chatPayload(device) }, env);
 };
 
 const uploadBackup = async (request, env) => {

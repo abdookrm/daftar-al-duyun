@@ -518,11 +518,16 @@ function AppContent() {
       n: Math.ceil(remaining / 1000),
     });
   const acceptPin = async (pin) => {
-    let next = await clearPinFailures(lockConfig);
-    await yieldToUi();
-    next = await upgradeLockConfig(pin, next);
-    if (next !== lockConfig) setLockConfig(next);
-    return next;
+    try {
+      let next = await clearPinFailures(lockConfig);
+      await yieldToUi();
+      next = await upgradeLockConfig(pin, next);
+      if (next !== lockConfig) setLockConfig(next);
+      return next;
+    } catch (error) {
+      // A storage failure after a correct PIN must not keep the app locked.
+      return lockConfig;
+    }
   };
   const rejectPin = async () => {
     const next = await registerPinFailure(lockConfig);
@@ -542,8 +547,8 @@ function AppContent() {
     await yieldToUi();
     try {
       if (await verifyLockPin(pin, lockConfig)) {
-        await acceptPin(pin);
         setLocked(false);
+        acceptPin(pin).catch(() => {});
       } else setUnlockError(await rejectPin());
     } catch (error) {
       setUnlockError(t("تعذّر التحقق."));
@@ -606,10 +611,10 @@ function AppContent() {
     await yieldToUi();
     try {
       if (await verifyLockPin(pin, lockConfig)) {
-        await acceptPin(pin);
         const pending = pinPrompt;
         setPinPrompt(null);
         pending?.resolve(true);
+        acceptPin(pin).catch(() => {});
       } else {
         setPinError(await rejectPin());
       }
@@ -4139,9 +4144,19 @@ function AppContent() {
   const cloud = S?.settings?.cloud || {};
   const cloudProfile = cloud.telegramDeviceToken
     ? {
-        name: cloud.telegramChatTitle || cloud.telegram || t("حساب تيليجرام"),
-        subtitle: t("تيليجرام · متصل"),
-        avatarUri: "",
+        name:
+          cloud.telegramChatTitle ||
+          cloud.telegram ||
+          t("حساب تيليجرام"),
+        subtitle: [
+          cloud.telegram ? `@${cloud.telegram}` : "",
+          cloud.telegramChatUserId || cloud.telegramChatId
+            ? `ID ${cloud.telegramChatUserId || cloud.telegramChatId}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        avatarUri: cloud.telegramChatAvatar || "",
       }
     : null;
   const Settings = settingsSectionInfo ? (
