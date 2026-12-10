@@ -22,7 +22,7 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         all: "الكل",
         newDebts: "ديون جديدة",
         payments: "مدفوعات",
-        netChange: "صافي التغير",
+        netChange: "تغير الفترة",
         overdue: "المتأخرات",
         writtenOff: "ديون معدومة",
         zeroDebts: "ديون بمبلغ صفر",
@@ -64,7 +64,7 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         all: "All",
         newDebts: "New debts",
         payments: "Payments",
-        netChange: "Net change",
+        netChange: "Period change",
         overdue: "Overdue",
         writtenOff: "Written-off debts",
         zeroDebts: "Zero-amount debts",
@@ -276,7 +276,7 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
       : ""
   }</div>
   <div class="box">${escapeHtml(labels.payments)}<strong>${escapeHtml(money(report.payments.total))}</strong><span class="muted">${escapeHtml(labels.count)}: ${report.payments.count}</span></div>
-  <div class="box">${escapeHtml(labels.netChange)}<strong class="${report.netChange >= 0 ? "good" : "bad"}">${escapeHtml(money(report.netChange))}</strong></div>
+  <div class="box">${escapeHtml(labels.netChange)}<strong>${escapeHtml(money(report.netChange))}</strong></div>
   <div class="box">${escapeHtml(labels.overdue)}<strong class="bad">${escapeHtml(money(report.overdue.total))}</strong><span class="muted">${escapeHtml(labels.count)}: ${report.overdue.count}</span></div>
 </div>
 ${monthlyTable}

@@ -1,14 +1,35 @@
 import React from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { Btn, M, Panel, Row } from "../components";
-import { C, G, R, Text } from "../theme";
+import { C, G, R, Text, withAlpha } from "../theme";
 import { showAlert } from "../dialogs";
 
 export const round = (value) => Math.round((Number(value) || 0) * 10) / 10;
 export const pctText = (value) => `${round(value)}%`;
 export const colorOf = (value) => (value > 0.005 ? G : value < -0.005 ? R : C.mut);
+export const ltrText = (value) => `\u202A${value}\u202C`;
+export const rateText = (value) =>
+  Number(value) > 999 ? ltrText("+999%") : ltrText(pctText(value));
 
-export const StatBox = ({ label, value, hint, color = C.tx, info, t }) => (
+const comparisonBadge = (compare, t) => {
+  if (!compare) return null;
+  if (compare.pct == null) {
+    return compare.delta > 0.005
+      ? { text: t("جديد"), color: C.info }
+      : null;
+  }
+  const arrow =
+    compare.delta > 0.005 ? "▲" : compare.delta < -0.005 ? "▼" : "•";
+  const sign = compare.delta > 0.005 ? "+" : "";
+  return {
+    text: ltrText(`${arrow} ${sign}${pctText(compare.pct)}`),
+    color: colorOf(compare.delta),
+  };
+};
+
+export const StatBox = ({ label, value, hint, color = C.tx, info, badge, t }) => {
+  const badgeInfo = comparisonBadge(badge, t);
+  return (
   <View
     style={{
       flexGrow: 1,
@@ -50,22 +71,55 @@ export const StatBox = ({ label, value, hint, color = C.tx, info, t }) => (
         </T>
       )}
     </Row>
-    <Text
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      style={{
-        color,
-        fontWeight: "800",
-        fontSize: 16,
+    <Row
+      s={{
+        justifyContent: "flex-start",
+        gap: 6,
         marginTop: 3,
-        fontVariant: ["tabular-nums"],
+        flexWrap: "wrap",
       }}
     >
-      {value}
-    </Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={{
+          color,
+          fontWeight: "800",
+          fontSize: 16,
+          fontVariant: ["tabular-nums"],
+          flexShrink: 0,
+          maxWidth: "100%",
+        }}
+      >
+        {value}
+      </Text>
+      {!!badgeInfo && (
+        <View
+          style={{
+            paddingHorizontal: 5,
+            paddingVertical: 2,
+            borderRadius: 999,
+            backgroundColor: withAlpha(badgeInfo.color, 0.12),
+            flexShrink: 0,
+          }}
+        >
+          <Text
+            style={{
+              color: badgeInfo.color,
+              fontSize: 9,
+              fontWeight: "800",
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {badgeInfo.text}
+          </Text>
+        </View>
+      )}
+    </Row>
     {!!hint && <M t={hint} s={{ fontSize: 10, marginTop: 2 }} />}
   </View>
-);
+  );
+};
 
 export const Chip = ({ label, active, color = C.pri, on, style }) => (
   <T

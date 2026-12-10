@@ -10,6 +10,17 @@ export {
   rangeForPeriod,
   previousRangeFor,
 } from "./dates.js";
+export {
+  buildWaterfall,
+  buildConcentration,
+  buildHeatmap,
+  buildClosure,
+  buildCoverage,
+  buildExecutiveBrief,
+  buildContactBehavior,
+  emptyConcentration,
+  emptyHeatmap,
+} from "./insights.js";
 
 import { localDateKey } from "../format.js";
 import {
@@ -22,6 +33,7 @@ import {
   round,
 } from "./dates.js";
 import { buildSeries } from "./breakdowns.js";
+import { buildHeatmap } from "./insights.js";
 import { sideStats } from "./stats.js";
 
 export const buildAnalytics = (
@@ -73,6 +85,9 @@ export const buildAnalytics = (
   const dailyWindowBy = includeWindows
     ? buildSeries(state, "by", addDaysKey(range.end, -29), range.end, "day")
     : [];
+  const heatmapAll = include.heatmap
+    ? buildHeatmap(state, "all", range.end, 84)
+    : null;
   return {
     period: safePeriod,
     anchor: safeAnchor,
@@ -98,5 +113,6 @@ export const buildAnalytics = (
     },
     dailyWindow,
     dailyWindowBy,
+    heatmapAll,
   };
 };

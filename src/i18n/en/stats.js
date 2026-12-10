@@ -2,8 +2,6 @@ export default {
   // Statistics center
   "الإحصائيات": "Statistics",
   "مركز الإحصائيات": "Statistics center",
-  "الرصيد التراكمي منفصل عن حركة الفترة. «لي» و«عليّ» لا يُدجان إلا في صافي المركز الاختياري.":
-    "Running balance is separate from period movement. Owed-to-me and I-owe are only combined in the optional net position.",
   "صافي المركز": "Net position",
   "لي {to} · عليّ {by} · حركة {volume}": "Owed to me {to} · I owe {by} · movement {volume}",
   "توزيع الأرصدة": "Balance distribution",
@@ -164,4 +162,116 @@ export default {
   "ديون معدومة من الرصيد السابق": "Written off from the previous balance",
   "معدوم: {n} · لي {to} · عليّ {by}": "Written off: {n} · owed to me {to} · I owe {by}",
   "الداخل والخارج من الديون والدفعات، بما فيها المسددة والمصفرة، دون الديون المعدومة.": "Inflows and outflows from debts and payments, including settled and zeroed ones, excluding written-off debts.",
+  "استخدم الأسهم للتنقل بين الفترات، واسحب على الرسم لعرض القيم والتغير اليومي.":
+    "Use the arrows to move between periods, and drag on the chart to inspect values and the daily change.",
+  "اسحب على الرسم لعرض القيم": "Drag on the chart to inspect values",
+  "صافي التدفق التراكمي مع أعمدة حجم العمليات اليومية.":
+    "Cumulative net flow with daily operation-volume bars.",
+  "مقياس جذري لأعمدة الحجم يقلل تأثير القيم الشاذة؛ اسحب على الرسم لعرض القيم الحقيقية.":
+    "A square-root scale for volume bars reduces the effect of outliers; drag on the chart to see actual values.",
+  "شلال التغير في الرصيد": "Balance waterfall",
+  "رصيد البداية + الإضافات − الخصومات = رصيد النهاية.":
+    "Opening balance + additions − deductions = closing balance.",
+  "حركة الرصيد خلال الفترة المختارة، بالقيم الحقيقية.":
+    "Balance movement during the selected period, using actual values.",
+  "رصيد البداية": "Opening balance",
+  "إضافات الفترة": "Period additions",
+  "رصيد النهاية": "Closing balance",
+  "القيم بالـ {currency}": "Values in {currency}",
+  "مؤشر التركّز والمخاطر": "Concentration risk",
+  "توزيع الأرصدة النشطة بين أكبر الزبائن وبقية المحفظة.":
+    "Active balance distribution across the largest customers and the rest of the portfolio.",
+  "لا توجد أرصدة نشطة لتحليل التركّز.":
+    "No active balances to analyze concentration.",
+  "أكبر زبون": "Largest customer",
+  "الثاني والثالث": "Second and third",
+  "{n} زبون · {pct}": "{n} customers · {pct}",
+  "تركّز مرتفع: أكثر من نصف الرصيد لدى زبون واحد":
+    "High concentration: more than half of the balance is with one customer",
+  "تركّز متوسط: يُنصح بمتابعة كبار العملاء بانتظام":
+    "Medium concentration: monitor major customers regularly",
+  "توزيع متوازن ومخاطر منخفضة": "Balanced distribution with low risk",
+  "خريطة الالتزام والنشاط": "Activity and collection heatmap",
+  "كثافة العمليات اليومية خلال آخر 12 أسبوعاً.":
+    "Daily operation intensity over the last 12 weeks.",
+  "كثافة العمليات اليومية خلال آخر 12 أسبوعاً (84 يوماً).":
+    "Daily operation intensity over the last 12 weeks (84 days).",
+  "اضغط على أي يوم لعرض عدد العمليات وإجمالي المبلغ.":
+    "Tap any day to see its operation count and total amount.",
+  "أقل": "Less",
+  "أكثر": "More",
+  "الفرق بين السجلين": "Difference between ledgers",
+  "الفرق بين السجلين: {value}": "Difference between ledgers: {value}",
+  "فرق محاسبي بين المتبقي لي والمتبقي عليّ، وليس عجزاً.":
+    "An accounting difference between owed to me and I owe, not a deficit.",
+  "فرق محاسبي بين السجلين، وليس عجزاً مالياً.":
+    "An accounting difference between the two ledgers, not a cash deficit.",
+  "فرق السيولة المتداولة خلال كامل السجل — لا يمثل صافي المركز الحالي":
+    "Difference in circulating liquidity across the full ledger — not the current net position",
+  "السيولة والتغطية (البنك / النقد)": "Liquidity and coverage (bank / cash)",
+  "السيولة والتغطية": "Liquidity and coverage",
+  "اختياري · تُحفظ محلياً لحساب التغطية":
+    "Optional · stored locally to calculate coverage",
+  "إجمالي الرصيد البنكي والنقدي": "Total bank and cash balance",
+  "لا توجد مطالبات عليّ حالياً.": "There are no current I-owe claims.",
+  "سيولتك تغطي {pct}% من مطالبات عليّ":
+    "Your liquidity covers {pct}% of I-owe claims",
+  "المركز الشامل": "Comprehensive position",
+  "السيولة + المتبقي لي − المتبقي عليّ": "Liquidity + owed to me − I owe",
+  "أدخل رصيدك البنكي والنقدي لحساب نسبة التغطية.":
+    "Enter your bank and cash balance to calculate coverage.",
+  "الملخص التنفيذي": "Executive brief",
+  "قراءة سريعة لحركة السجل المختار ونقاط تحتاج متابعة.":
+    "A quick read of the selected ledger and items that need follow-up.",
+  "ارتفعت": "increased",
+  "انخفضت": "decreased",
+  "استقرت": "held steady",
+  "ديون الزبائن {direction} بمقدار {value} خلال الفترة.":
+    "Customer debts {direction} by {value} during the period.",
+  "لا توجد دفعات كافية لحساب سرعة دوران التحصيل.":
+    "There are not enough payments to calculate collection turnover.",
+  "سرعة دوران التحصيل: {days} يوماً لتصفير الرصيد النشط.":
+    "Collection turnover: {days} days to clear the active balance.",
+  "حسابات راكدة: {n} حساب بإجمالي {amount} دون حركة منذ أكثر من 30 يوماً.":
+    "Stagnant accounts: {n} accounts totaling {amount} with no activity for over 30 days.",
+  "لا توجد حسابات راكدة منذ أكثر من 30 يوماً.":
+    "No accounts have been stagnant for over 30 days.",
+  "سدّدت {paid} مقابل التزامات جديدة {new} خلال الفترة.":
+    "You paid {paid} against {new} in new obligations during the period.",
+  "تركّز المطالبات: أكبر {n} حسابات تمثل {pct} من الرصيد النشط.":
+    "Claim concentration: the largest {n} accounts represent {pct} of the active balance.",
+  "أرصدة مدفوعة مقدماً لصالحك: {n} حساب بإجمالي {amount}.":
+    "Prepaid balances in your favor: {n} accounts totaling {amount}.",
+  "لا توجد أرصدة مدفوعة مقدماً لصالحك.":
+    "There are no prepaid balances in your favor.",
+  "عرض الحسابات الراكدة ({n})": "Show stagnant accounts ({n})",
+  "إغلاق الحسابات التاريخي": "Historical account closure",
+  "{closed} من {total}": "{closed} of {total}",
+  "مسددة {n} ({pct})": "Settled {n} ({pct})",
+  "معدومة {n} ({pct})": "Written off {n} ({pct})",
+  "مفتوحة {n} ({pct})": "Open {n} ({pct})",
+  "الحسابات الراكدة": "Stagnant accounts",
+  "{n} حساب · {amount} دون حركة منذ أكثر من 30 يوماً.":
+    "{n} accounts · {amount} with no activity for over 30 days.",
+  "آخر حركة: {date} · الرصيد: {balance}":
+    "Last activity: {date} · Balance: {balance}",
+  "غير متاح": "Not available",
+  "أعلى سقف رصيد": "Peak balance",
+  "متوسط الفترة بين الدفعات": "Average payment interval",
+  "{n} يوم": "{n} days",
+  "إجمالي العمليات": "Total operations",
+  "الفرق": "Difference",
+  "تغير الفترة": "Period change",
+  "الاستحقاق: {date}": "Due: {date}",
+  "الرصيد التراكمي منفصل عن حركة الفترة. «لي» و«عليّ» سجلان مستقلان ولا يُدجان في أي بطاقة.":
+    "Running balance is separate from period movement. Owed-to-me and I-owe are independent ledgers and are never combined in any card.",
+  "الفرق بين السجلين: {amount}": "Difference between ledgers: {amount}",
+  "فرق التدفق": "Flow difference",
+  "التدفق التراكمي مع أعمدة حجم العمليات اليومية.":
+    "Cumulative flow with daily operation-volume columns.",
+  "زبون": "Customer",
+  "النسبة الدقيقة": "Exact rate",
+  "النسبة الدقيقة: {value}": "Exact rate: {value}",
+  "{period} · {indicator}": "{period} · {indicator}",
+
 };

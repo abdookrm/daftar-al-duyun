@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { DebtsScreen } from "./src/screens/DebtsScreen";
 import { DebtScreen } from "./src/screens/DebtScreen";
@@ -10,9 +10,6 @@ import { settingsSummaryFor as buildSettingsSummary } from "./src/screens/settin
 import Constants from "expo-constants";
 import {
   View,
-  TouchableOpacity as T,
-  FlatList,
-  ScrollView,
   AppState,
   StatusBar,
   BackHandler,
@@ -35,13 +32,13 @@ import {
   listAutoBackups,
   restoreAutoBackup,
 } from "./src/store";
-import { assertStateIntegrity, inspectState } from "./src/state";
+import { assertStateIntegrity } from "./src/state";
 import {
   hydrateTelegramDeviceToken,
   persistTelegramDeviceToken,
 } from "./src/secret-store";
 import { startDailyStats } from "./src/daily-stats";
-import { importDb, exportDb } from "./src/dbfile";
+import { importDb } from "./src/dbfile";
 import { checkForUpdate } from "./src/update";
 import {
   downloadAndInstallUpdate,
@@ -59,9 +56,8 @@ import {
   completeDropboxAuth,
   completeDropboxAuthFromCurrentUrl,
 } from "./src/dropbox";
-import { countText, translate, translateError } from "./src/i18n";
+import { translate, translateError } from "./src/i18n";
 import { currencyOf, dateLabel, formatAmount } from "./src/format";
-import { shareContactStatement } from "./src/statement";
 import { fetchExtensionCatalog, fetchExtensionData } from "./src/extensions";
 import {
   DEFAULT_CATALOG,
@@ -85,22 +81,12 @@ import {
   C,
   DirContext,
   FontScaleContext,
-  G,
-  R,
   Text,
   applyTheme,
   nativeRTL,
 } from "./src/ui/theme";
-import { ThemePicker } from "./src/ui/ThemePicker";
-import { BlurBackdrop } from "./src/ui/BlurBackdrop";
+import { applyDeviceWebMetadata } from "./src/web-metadata";
 import { showAlert } from "./src/ui/dialogs";
-import {
-  Card,
-  Panel,
-  Row,
-  In,
-  Dropdown,
-} from "./src/ui/components";
 import {
   MONTHS_AR,
   MONTHS_EN,
@@ -108,15 +94,12 @@ import {
   WEEKDAYS_AR,
   WEEKDAYS_EN,
   f,
-  col,
   today,
-  nowIso,
   txStamp,
   phoneDigits,
   telNumber,
   localDateKey,
 } from "./src/ui/helpers";
-import { ChartPager } from "./src/ui/Charts";
 import { Segmented } from "./src/ui/Segmented";
 import { GlassBackdrop } from "./src/ui/GlassBackdrop";
 import { ContactDebtCard } from "./src/ui/ContactDebtCard";
@@ -125,26 +108,17 @@ import { UndoBanner } from "./src/ui/UndoBanner";
 import { DragOverlay } from "./src/ui/DragOverlay";
 import { SettingsOverlay } from "./src/ui/SettingsOverlay";
 import { AppModals } from "./src/ui/AppModals";
-import { ReportsCard } from "./src/ui/ReportsCard";
 import { StatsCenter } from "./src/ui/StatsCenter";
-import {
-  AUDIT_LIMIT,
-  TRASH_LIMIT,
-  addTrashEntry,
-  appendAudit,
-} from "./src/trash-core";
+import { addTrashEntry, appendAudit } from "./src/trash-core";
 import { createLedgerActions } from "./src/ledger-actions.js";
 import { createSettingsActions } from "./src/settings-actions.js";
+import { buildContactBehavior } from "./src/analytics-core.js";
 import { createBackupActions } from "./src/backup-actions.js";
-import { CloudCard } from "./src/ui/CloudCard";
-import { DropboxCard } from "./src/ui/DropboxCard";
-import { SyncCard } from "./src/ui/SyncCard";
 import {
   AUTO_SYNC_DELAY_MS,
   BACKGROUND_LOCK_GRACE_MS,
   canAutoSync,
 } from "./src/cloud-config";
-import { ExtensionsCard } from "./src/ui/ExtensionsCard";
 import { AdditionsCenter } from "./src/ui/AdditionsCenter";
 import { SideDrawer } from "./src/ui/SideDrawer";
 import {
@@ -155,10 +129,8 @@ import {
   setExtensionConfig,
   unifiedCatalog,
 } from "./src/extensions-unified.js";
-import { SettingsOverview } from "./src/ui/SettingsOverview";
-import { labelOf, sectionById } from "./src/settings-registry";
+import { sectionById } from "./src/settings-registry";
 import { LockScreen } from "./src/ui/LockScreen";
-import { SecurityCard } from "./src/ui/SecurityCard";
 import {
   authenticateBiometric,
   clearPinFailures,
@@ -265,6 +237,9 @@ function AppContent() {
     0.85,
     Math.min(1.5, Number(S?.settings?.fontScale) || 1),
   );
+  useEffect(() => {
+    applyDeviceWebMetadata();
+  }, []);
   useEffect(() => {
     setAuditNameDraft(String(S?.settings?.auditName || ""));
   }, [S?.settings?.auditName]);
@@ -1541,6 +1516,10 @@ function AppContent() {
     }
     return { to, by };
   }, [cds, PB]);
+  const contactBehavior = useMemo(
+    () => (ct ? buildContactBehavior(S, ct.id) : null),
+    [S, ct],
+  );
   const debtPays = useMemo(
     () =>
       dbt
@@ -1878,6 +1857,7 @@ function AppContent() {
         contactDebtCard,
         contactSummary,
         contactTotal,
+        contactBehavior,
         ct,
         lang,
         money,
@@ -1895,6 +1875,7 @@ function AppContent() {
   const {
     toggleLanguage,
     setCurrency,
+    setLiquidity,
     setTheme,
     setThemeStyle,
     setFontScale,
@@ -2174,6 +2155,9 @@ function AppContent() {
               lang={lang}
               money={money}
               dataSignature={dataSignature}
+              liquidity={Number(S?.settings?.liquidity) || 0}
+              onLiquidityChange={setLiquidity}
+              openWhatsApp={openWhatsApp}
               onOpenContact={(id) => {
                 setSummaryOpen(false);
                 setSummaryView("summary");

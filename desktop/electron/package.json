@@ -1,8 +1,8 @@
 {
   "name": "daftar-al-duyun-desktop",
-  "version": "1.3.4",
+  "version": "1.3.5",
   "private": true,
-  "description": "دفتر الديون — نسخة سطح المكتب (Linux / Windows)",
+  "description": "Debt Ledger — desktop edition (Linux / Windows)",
   "author": {
     "name": "abdookrm",
     "email": "abdookrm@users.noreply.github.com"
@@ -46,8 +46,20 @@
       "category": "Office",
       "icon": "build/icons",
       "executableName": "daftar-al-duyun",
-      "synopsis": "دفتر الديون — إدارة الديون والعملاء",
-      "description": "تطبيق دفتر الديون لإدارة الحسابات والديون والدفعات، نسخة سطح المكتب.",
+      "synopsis": "Debt Ledger — debt and customer management",
+      "description": "A local-first debt ledger for managing accounts, debts, payments, reports, and backups.",
+      "desktop": {
+        "entry": {
+          "Name": "Debt Ledger",
+          "Name[ar]": "دفتر الديون",
+          "GenericName": "Debt Ledger",
+          "GenericName[ar]": "دفتر ديون",
+          "Comment": "Debt ledger and client management",
+          "Comment[ar]": "تطبيق دفتر الديون لإدارة الحسابات والديون والدفعات",
+          "Keywords": "debt;ledger;finance;invoice;customer;",
+          "Keywords[ar]": "ديون;حسابات;عملاء;فواتير;دفتر;"
+        }
+      },
       "maintainer": "abdookrm <abdookrm@users.noreply.github.com>",
       "syncDesktopName": true
     },
@@ -72,7 +84,12 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "دفتر الديون",
+      "shortcutName": "$(appName)",
+      "uninstallDisplayName": "$(appName) ${version}",
+      "include": "installer.nsh",
+      "installerLanguages": [
+        "en_US"
+      ],
       "artifactName": "daftar-al-duyun-${version}-windows-${arch}-setup.${ext}"
     },
     "portable": {

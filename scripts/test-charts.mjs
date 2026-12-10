@@ -7,6 +7,12 @@ import {
   buildYearSeries,
   chartDataRange,
 } from '../src/charts.js';
+import {
+  areaPath,
+  compactNumber,
+  percentChange,
+  smoothPath,
+} from '../src/ui/chartMath.js';
 
 const debts = [
   { id: 1, debtor: 1, ao: 1000, di: '2026-12-01' },
@@ -244,6 +250,30 @@ test('written-off debts stop contributing to balances and new debt totals', () =
   );
   assert.equal(series[11].to, 10);
   assert.equal(series[11].newTo, 10);
+});
+
+test('stock chart paths stay inside the supplied points', () => {
+  const points = [
+    { x: 0, y: 20 },
+    { x: 10, y: 8 },
+    { x: 20, y: 14 },
+  ];
+  const line = smoothPath(points);
+  assert.match(line, /^M 0 20 C /);
+  assert.ok(line.endsWith('20 14'));
+  const area = areaPath(points, 30);
+  assert.ok(area.startsWith(line));
+  assert.ok(area.endsWith('L 0 30 Z'));
+  assert.equal(areaPath([{ x: 0, y: 1 }], 30), '');
+});
+
+test('stock chart helpers format changes and compact axis values', () => {
+  assert.equal(percentChange(110, 100), 10);
+  assert.equal(percentChange(90, 100), -10);
+  assert.equal(percentChange(10, 0), null);
+  assert.equal(compactNumber(9500), '9,500');
+  assert.equal(compactNumber(12500), '13K');
+  assert.equal(compactNumber(-1200000), '-1.2M');
 });
 
 let failed = 0;

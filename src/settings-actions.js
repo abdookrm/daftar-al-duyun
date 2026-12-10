@@ -19,6 +19,13 @@ export function createSettingsActions({
     commit((x) => {
       x.settings = { ...(x.settings || {}), currency: code };
     });
+  const setLiquidity = (value) =>
+    commit((x) => {
+      x.settings = {
+        ...(x.settings || {}),
+        liquidity: Math.max(0, Number(value) || 0),
+      };
+    });
   const setTheme = (theme) =>
     commit(
       (x) => {
@@ -164,6 +171,7 @@ export function createSettingsActions({
   return {
     toggleLanguage,
     setCurrency,
+    setLiquidity,
     setTheme,
     setThemeStyle,
     setFontScale,

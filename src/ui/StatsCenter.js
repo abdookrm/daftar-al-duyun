@@ -1,4 +1,4 @@
-import React, {
+import {
   useCallback,
   useContext,
   useEffect,
@@ -8,7 +8,7 @@ import React, {
 } from "react";
 import { ScrollView, Share, TouchableOpacity as T, View } from "react-native";
 import { Btn, H, M, Panel, Row, Sheet } from "./components";
-import { C, DirContext, G, R, Text, dataColor } from "./theme";
+import { C, DirContext, G, R, Text } from "./theme";
 import { Segmented } from "./Segmented";
 import {
   addDaysKey,
@@ -25,9 +25,7 @@ import {
   StatBox,
   Chip,
   Section,
-  MiniBar,
   Money,
-  colorOf,
   pctText,
   round,
 } from "./stats/primitives.js";
@@ -41,6 +39,14 @@ import {
   CustomerRows,
   TransactionRows,
 } from "./stats/cards.js";
+import {
+  WaterfallCard,
+  ConcentrationCard,
+  HeatmapCard,
+  ExecutiveBriefCard,
+  ClosureCard,
+  LiquidityCard,
+} from "./AnalyticsCard.js";
 import { DetailSheet } from "./stats/DetailSheet.js";
 import { showAlert } from "./dialogs";
 import {
@@ -54,6 +60,7 @@ const STAGES = [
   "period",
   "rates",
   "series",
+  "insights",
   "matrix",
   "customers",
   "buckets",
@@ -62,7 +69,7 @@ const STAGES = [
 ];
 const BASE_INCLUDE = {
   series: true,
-  customers: false,
+  customers: true,
   buckets: false,
   aging: false,
   transactions: false,
@@ -95,6 +102,14 @@ const TRANSACTION_INCLUDE = {
   aging: false,
   transactions: true,
 };
+const INSIGHT_INCLUDE = {
+  series: false,
+  customers: true,
+  buckets: false,
+  aging: false,
+  transactions: false,
+  heatmap: true,
+};
 const WINDOW_INCLUDE = {
   series: false,
   customers: false,
@@ -105,7 +120,17 @@ const WINDOW_INCLUDE = {
 const MATRIX_INCLUDE = WINDOW_INCLUDE;
 const WINDOW_DETAILS = ["daily", "weekly", "monthly", "yearly"];
 
-export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenContact }) => {
+export const StatsCenter = ({
+  state,
+  t,
+  lang,
+  money,
+  dataSignature = "",
+  onOpenContact,
+  liquidity = 0,
+  onLiquidityChange,
+  openWhatsApp,
+}) => {
   const today = localDateKey();
   const [side, setSide] = useState("to");
   const [period, setPeriod] = useState("month");
@@ -113,6 +138,8 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
   const [topLimit, setTopLimit] = useState(7);
   const [detail, setDetail] = useState(null);
   const [agingBucket, setAgingBucket] = useState(null);
+  const [stagnantOpen, setStagnantOpen] = useState(false);
+  const [liquidityOpen, setLiquidityOpen] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const [lastRefresh, setLastRefresh] = useState(() => Date.now());
   const signature = useMemo(
@@ -122,6 +149,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
 
   const [report, setReport] = useState(null);
   const [sections, setSections] = useState({});
+  const [insights, setInsights] = useState(null);
   const [matrix, setMatrix] = useState(null);
   const [windows, setWindows] = useState({});
   const pending = useRef({});
@@ -130,6 +158,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
     (index) => {
       const key = STAGES[index];
       if (!report || !key) return false;
+      if (key === "insights") return !!insights;
       if (key === "matrix")
         return !!matrix?.values && matrix.side === side;
       if (key === "customers") return !!sections.customers;
@@ -138,7 +167,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
       if (key === "transactions") return !!sections.transactions;
       return true;
     },
-    [report, matrix, sections, side],
+    [report, insights, matrix, sections, side],
   );
   const visible = useProgressiveReveal(STAGES.length, {
     resetKey: buildKey,
@@ -176,6 +205,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
   useEffect(() => {
     setReport(null);
     setSections({});
+    setInsights(null);
     setMatrix(null);
     setWindows({});
     pending.current = {};
@@ -183,6 +213,26 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
       setReport(readStage("base", BASE_INCLUDE, false));
     });
   }, [buildKey]);
+
+  useEffect(() => {
+    if (
+      !report ||
+      nextKey !== "insights" ||
+      insights ||
+      pending.current.insights
+    )
+      return undefined;
+    pending.current.insights = true;
+    return scheduleIdle(() => {
+      const next = readStage("insights", INSIGHT_INCLUDE, false);
+      setInsights({ to: next.to, by: next.by, all: next.heatmapAll });
+      setSections((value) => ({
+        ...value,
+        customers: { to: next.to.customers, by: next.by.customers },
+      }));
+      pending.current.insights = false;
+    });
+  }, [report, nextKey, insights, buildKey]);
 
   useEffect(() => {
     setMatrix((value) => (value && value.side !== side ? null : value));
@@ -332,7 +382,9 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
       t("ملخص دفتر الديون"),
       t("لي: {value}", { value: money(report.combined.to) }),
       t("عليّ: {value}", { value: money(report.combined.by) }),
-      t("صافي المركز: {value}", { value: money(report.combined.net) }),
+      t("الفرق بين السجلين: {value}", {
+        value: money(report.combined.net),
+      }),
       t("الفترة: {label}", { label: report.range.label }),
       t("ديون جديدة: {value} ({n})", {
         value: money(current.movement.newDebts),
@@ -370,6 +422,13 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
       merged = { ...merged, aging: sections.aging[value.side] };
     if (sections.transactions?.[value.side])
       merged = { ...merged, transactions: sections.transactions[value.side] };
+    if (insights?.[value.side]) {
+      merged = {
+        ...merged,
+        concentration: insights[value.side].concentration,
+        heatmap: insights[value.side].heatmap,
+      };
+    }
     if (windows[value.side])
       merged = { ...merged, windows: windows[value.side] };
     return merged;
@@ -379,11 +438,12 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
     : null;
   const stats = reportView?.[side] || null;
   const rtl = useContext(DirContext) === "rtl";
+  const currency = String(state?.settings?.currency || "").toUpperCase();
   const balanceTotal = report ? report.combined.to + report.combined.by : 0;
   const toShare = balanceTotal
-    ? Math.round((report.combined.to / balanceTotal) * 100)
+    ? round((report.combined.to / balanceTotal) * 100)
     : 0;
-  const byShare = balanceTotal ? 100 - toShare : 0;
+  const byShare = balanceTotal ? round(100 - toShare) : 0;
   const shift = (delta) => {
     if (period === "day") setAnchor((value) => addDaysKey(value, delta));
     else if (period === "week") setAnchor((value) => addDaysKey(value, delta * 7));
@@ -441,7 +501,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
         />
         <M
           t={t(
-            "الرصيد التراكمي منفصل عن حركة الفترة. «لي» و«عليّ» لا يُدجان إلا في صافي المركز الاختياري.",
+            "الرصيد التراكمي منفصل عن حركة الفترة. «لي» و«عليّ» سجلان مستقلان ولا يُدجان في أي بطاقة.",
           )}
           s={{ marginTop: -4, marginBottom: 12 }}
         />
@@ -475,12 +535,30 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
           />
         </View>
 
+        <LiquidityCard
+          combined={report.combined}
+          liquidity={liquidity}
+          onChange={onLiquidityChange}
+          money={money}
+          t={t}
+          open={liquidityOpen}
+          onToggle={() => setLiquidityOpen((value) => !value)}
+        />
+        <ExecutiveBriefCard
+          brief={stats?.brief}
+          side={side}
+          money={money}
+          t={t}
+          onOpenStagnant={() => setStagnantOpen(true)}
+        />
+        <ClosureCard closure={stats?.closure} t={t} />
+
         <Panel s={{ padding: 10 }}>
           <Row>
-            <M t={t("صافي المركز")} s={{ fontWeight: "700" }} />
+            <M t={t("الفرق بين السجلين")} s={{ fontWeight: "700" }} />
             <Money
               value={report.combined.net}
-              color={colorOf(report.combined.net)}
+              color={C.tx}
               money={money}
               style={{ fontSize: 16 }}
             />
@@ -492,6 +570,10 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
               volume: money(report.combined.movement),
             })}
             s={{ fontSize: 10, marginTop: 3 }}
+          />
+          <M
+            t={t("فرق محاسبي بين السجلين، وليس عجزاً مالياً.")}
+            s={{ fontSize: 9, marginTop: 2 }}
           />
         </Panel>
 
@@ -656,6 +738,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
               label={t("متوسط اليوم")}
               value={money(stats.rates.avgPerCalendarDay)}
               hint={t("{n} يوم تقويمي", { n: stats.rates.calendarDays })}
+              badge={stats.compare?.rates?.avgPerCalendarDay}
             />
             <StatBox
               t={t}
@@ -674,6 +757,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
               label={t("معدل التحصيل")}
               value={pctText(stats.rates.collectionRate)}
               hint={t("من إجمالي المستحق خلال الفترة.")}
+              badge={stats.compare?.rates?.collectionRate}
               color={C.info}
               info={{
                 title: t("معدل التحصيل"),
@@ -714,6 +798,32 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
             )
           }
         />
+        )}
+
+        {report && reached.insights && !insights && (
+          <ProgressivePlaceholder t={t} />
+        )}
+        {report && reached.insights && insights && (
+          <>
+            <WaterfallCard
+              stats={stats}
+              money={money}
+              t={t}
+              currency={currency}
+            />
+            <ConcentrationCard stats={stats} money={money} t={t} />
+            <HeatmapCard
+              heatmap={{
+                to: insights.to.heatmap,
+                by: insights.by.heatmap,
+                all: insights.all,
+              }}
+              side={side}
+              money={money}
+              t={t}
+              lang={lang}
+            />
+          </>
         )}
 
         {report && reached.matrix &&
@@ -988,6 +1098,62 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "", onOpenC
             />
           </ScrollView>
           <Btn t={t("إغلاق")} c={C.mut} on={() => setDetail(null)} s={{ marginTop: 10 }} />
+        </Sheet>
+      )}
+      {!!stats?.brief && stagnantOpen && (
+        <Sheet onClose={() => setStagnantOpen(false)}>
+          <H t={t("الحسابات الراكدة")} />
+          <M
+            t={t("{n} حساب · {amount} دون حركة منذ أكثر من 30 يوماً.", {
+              n: stats.brief.stagnantCount,
+              amount: money(stats.brief.stagnantAmount),
+            })}
+            s={{ marginBottom: 8 }}
+          />
+          <ScrollView style={{ maxHeight: 420 }}>
+            {stats.brief.stagnantCustomers.map((row) => (
+              <Row
+                key={`stagnant-${row.id}`}
+                s={{
+                  paddingVertical: 9,
+                  borderTopWidth: 1,
+                  borderColor: C.bd,
+                  alignItems: "center",
+                }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+                  >
+                    {row.name || t("زبون محذوف")}
+                  </Text>
+                  <M
+                    t={t("آخر حركة: {date} · الرصيد: {balance}", {
+                      date: row.lastActivity
+                        ? dateLabel(row.lastActivity)
+                        : t("غير متاح"),
+                      balance: money(row.balance),
+                    })}
+                    s={{ fontSize: 10 }}
+                  />
+                </View>
+                <Btn
+                  t={t("واتساب")}
+                  c="#25D366"
+                  on={() => openWhatsApp?.(row.phone)}
+                  disabled={!row.phone || !openWhatsApp}
+                  s={{ paddingVertical: 7, paddingHorizontal: 10, minHeight: 34 }}
+                />
+              </Row>
+            ))}
+          </ScrollView>
+          <Btn
+            t={t("إغلاق")}
+            c={C.mut}
+            on={() => setStagnantOpen(false)}
+            s={{ marginTop: 10 }}
+          />
         </Sheet>
       )}
     </View>

@@ -20,6 +20,11 @@ const { startSyncServer } = require("./sync-server");
 
 const APP_ORIGIN = "app://bundle";
 const WEB_DIR = path.join(__dirname, "web");
+const APP_NAMES = { ar: "دفتر الديون", en: "Debt Ledger" };
+const desktopAppName = () =>
+  String(app.getLocale()).toLowerCase().startsWith("ar")
+    ? APP_NAMES.ar
+    : APP_NAMES.en;
 const LOCK_KEY = "daftar-al-duyun.app-lock";
 const SYNC_PAIRING_KEY = "daftar-al-duyun.sync-pairing";
 const TELEGRAM_TOKEN_KEY = "daftar-al-duyun.telegram-token";
@@ -501,7 +506,7 @@ const createWindow = () => {
     show: false,
     autoHideMenuBar: true,
     backgroundColor: "#f6f7f9",
-    title: "دفتر الديون",
+    title: desktopAppName(),
     icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -513,6 +518,10 @@ const createWindow = () => {
   });
 
   mainWindow.once("ready-to-show", () => mainWindow?.show());
+  mainWindow.webContents.on("page-title-updated", (event) => {
+    event.preventDefault();
+    mainWindow?.setTitle(desktopAppName());
+  });
   mainWindow.on("closed", () => {
     syncController?.stop().catch(() => {});
     syncController = null;
@@ -565,9 +574,9 @@ if (!gotLock) {
       app.setAsDefaultProtocolClient(DROPBOX_PROTOCOL);
     nativeTheme.themeSource = "light";
     app.setAboutPanelOptions({
-      applicationName: "دفتر الديون",
+      applicationName: desktopAppName(),
       applicationVersion: app.getVersion(),
-      copyright: "دفتر الديون",
+      copyright: desktopAppName(),
     });
     session.defaultSession.setPermissionRequestHandler(
       (_contents, permission, callback) => {

@@ -1,9 +1,9 @@
-%global commit 1.3.4
+%global commit 1.3.5
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.3.4
+Version:        1.3.5
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later
@@ -121,7 +121,7 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor &>/dev/null || :
 %license %{_licensedir}/%{name}/LICENSES.chromium.html
 
 %changelog
-* Thu Dec 10 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.4-1
+* Thu Dec 10 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.5-1
 - Accurate written-off and zero-debt analytics, report side filters, dynamic amount brackets, summary sharing, and README install updates.
 
 * Thu Dec 10 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.3-1

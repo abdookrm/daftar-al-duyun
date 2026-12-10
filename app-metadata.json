@@ -1,0 +1,14 @@
+{
+  "name": {
+    "ar": "دفتر الديون",
+    "en": "Debt Ledger"
+  },
+  "shortDescription": {
+    "ar": "إدارة ديون العملاء والدفعات والتقارير",
+    "en": "Manage customer debts, payments, and reports"
+  },
+  "description": {
+    "ar": "تطبيق محلي لإدارة حسابات العملاء والديون والدفعات والتقارير والنسخ الاحتياطي، مع دعم العربية والإنجليزية.",
+    "en": "A local-first app for customer accounts, debts, payments, reports, and backups, with Arabic and English support."
+  }
+}

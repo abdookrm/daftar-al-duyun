@@ -42,14 +42,14 @@ homeActive ? (
               paddingHorizontal: 10,
             }}
           >
-            <M t={t("الرصيد الصافي")} s={{ textAlign: "center" }} />
+            <M t={t("الفرق بين السجلين")} s={{ textAlign: "center" }} />
             <Text
               numberOfLines={1}
               style={{
                 textAlign: "center",
                 fontSize: windowWidth < 480 ? 18 : windowWidth < 700 ? 24 : 28,
                 fontWeight: "800",
-                color: col(to - by),
+                color: C.tx,
                 marginVertical: 4,
                 fontVariant: ["tabular-nums"],
               }}
@@ -57,7 +57,7 @@ homeActive ? (
               {money(to - by)}
             </Text>
             <M
-              t={t("صافي كل الأرصدة الحالية")}
+              t={t("فرق محاسبي بين المتبقي لي والمتبقي عليّ، وليس عجزاً.")}
               s={{ textAlign: "center", fontSize: 11 }}
             />
           </Card>
@@ -187,7 +187,7 @@ homeActive ? (
           />
           <M
             t={t(
-              "استخدم الأسهم للتنقل بين الفترات، واضغط على أي عمود لعرض التفاصيل.",
+              "استخدم الأسهم للتنقل بين الفترات، واسحب على الرسم لعرض القيم والتغير اليومي.",
             )}
             s={{ marginBottom: 6, fontSize: 11 }}
           />
@@ -319,10 +319,10 @@ homeActive ? (
             />
           </View>
           <Row s={{ marginTop: 8 }}>
-            <M t={t("صافي التدفق")} />
+            <M t={t("فرق التدفق")} />
             <Text
               style={{
-                color: col(ledgerTotals.net),
+                color: C.tx,
                 fontWeight: "700",
                 fontSize: 14,
               }}
@@ -332,7 +332,7 @@ homeActive ? (
           </Row>
           <M
             t={t(
-              "فرق السيولة المتداولة خلال كامل السجل (لا يمثل صافي المركز الحالي)",
+              "فرق السيولة المتداولة خلال كامل السجل — لا يمثل صافي المركز الحالي",
             )}
             s={{ fontSize: 10, marginTop: 2 }}
           />

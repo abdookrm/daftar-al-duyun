@@ -385,7 +385,6 @@ export const SETTINGS_SECTIONS = [
   },
 ];
 
-const ALLOWED_GROUPS = new Set(SETTINGS_GROUPS.map((group) => group.id));
 const ALLOWED_SCOPES = new Set(["device", "cloud", "data", "account"]);
 
 export const labelOf = (value, lang) => {
@@ -404,7 +403,6 @@ export const sectionLabel = (section, lang) => labelOf(section?.title, lang);
 
 export const itemLabel = (item, lang) => labelOf(item?.title, lang);
 
-export const itemDescription = (item, lang) => labelOf(item?.description, lang);
 
 const normalize = (value) =>
   String(value || "")

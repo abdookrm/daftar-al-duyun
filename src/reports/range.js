@@ -1,4 +1,4 @@
-import { currencyOf, formatAmount, localDateKey } from "../format.js";
+import { currencyOf, localDateKey } from "../format.js";
 
 const num = (value) => {
   const parsed = Number(value);

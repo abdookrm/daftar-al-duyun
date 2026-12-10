@@ -270,6 +270,7 @@ export const buildCustomers = (state, side, start, end, limit) => {
         activity: 0,
         operations: 0,
         balance: 0,
+        lastActivity: "",
       });
     }
     return rows.get(key);
@@ -287,6 +288,10 @@ export const buildCustomers = (state, side, start, end, limit) => {
     );
     const created = dateKeyOf(debt.di);
     const writeOff = debtWriteOffDate(debt);
+    if (created && created <= end && (!writeOff || writeOff > end)) {
+      if (!row.lastActivity || created > row.lastActivity)
+        row.lastActivity = created;
+    }
     if (
       created &&
       created >= start &&
@@ -304,8 +309,11 @@ export const buildCustomers = (state, side, start, end, limit) => {
     const debt = debtById.get(String(payment?.d));
     if (!debt || debtSide(debt) !== side) continue;
     const date = paymentDate(payment);
-    if (!date || date < start || date > end) continue;
+    if (!date || date > end) continue;
     const row = rowFor(debt);
+    if (!row.lastActivity || date > row.lastActivity)
+      row.lastActivity = date;
+    if (date < start) continue;
     const amount = Math.abs(num(payment.a));
     row.payments += amount;
     row.activity += amount;

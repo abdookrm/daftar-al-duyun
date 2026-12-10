@@ -1,5 +1,4 @@
 import { File, Paths } from "expo-file-system";
-import * as FS from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { backup } from "./store";
 import {

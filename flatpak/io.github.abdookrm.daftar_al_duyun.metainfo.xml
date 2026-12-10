@@ -29,23 +29,28 @@
 
   <screenshots>
     <screenshot type="default">
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.4/docs/screenshots/linux/linux-summary.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.5/docs/screenshots/linux/linux-summary.png</image>
       <caption>Summary and balances</caption>
       <caption xml:lang="ar">الملخص والأرصدة</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.4/docs/screenshots/linux/linux-debts.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.5/docs/screenshots/linux/linux-debts.png</image>
       <caption>Debt cards</caption>
       <caption xml:lang="ar">بطاقات الديون</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.4/docs/screenshots/linux/linux-settings.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.5/docs/screenshots/linux/linux-settings.png</image>
       <caption>Settings and themes</caption>
       <caption xml:lang="ar">الإعدادات والثيمات</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="1.3.5" date="2026-12-10">
+      <description>
+        <p>Makes the app name and short description follow the device language on Android, Linux, Windows, and the web, and adds new analytics and liquidity insights.</p>
+      </description>
+    </release>
     <release version="1.3.4" date="2026-12-10">
       <description>
         <p>Improves written-off and zero-debt analytics, adds report side filters and dynamic amount brackets, adds summary sharing, and updates installation docs for Fedora Copr, Flatpak, and desktop packages.</p>

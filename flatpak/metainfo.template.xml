@@ -48,7 +48,7 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>Improves written-off and zero-debt analytics, adds report side filters and dynamic amount brackets, adds summary sharing, and updates installation docs for Fedora Copr, Flatpak, and desktop packages.</p>
+        <p>Makes the app name and short description follow the device language on Android, Linux, Windows, and the web, and adds new analytics and liquidity insights.</p>
       </description>
     </release>
   </releases>

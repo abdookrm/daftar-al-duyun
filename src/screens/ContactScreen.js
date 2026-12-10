@@ -2,13 +2,12 @@ import React from "react";
 import { Btn, M, Row } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
 import { FlatList, View } from "react-native";
-import { col } from "../ui/helpers";
 import { countText, translateError } from "../i18n";
 import { shareContactStatement } from "../statement";
 import { showAlert } from "../ui/dialogs";
 
 export const ContactScreen = ({ ctx }) => {
-  const { S, callPhone, cds, contactDebtCard, contactSummary, contactTotal, ct, lang, money, newDebt, openWhatsApp, removeContact, setM, setSub, settleContact, t } = ctx;
+  const { S, callPhone, cds, contactDebtCard, contactBehavior, contactSummary, contactTotal, ct, lang, money, newDebt, openWhatsApp, removeContact, setM, setSub, settleContact, t } = ctx;
   return (
 ct && (
     <View style={{ flex: 1 }}>
@@ -92,10 +91,10 @@ ct && (
           </View>
           <View style={{ width: 1, backgroundColor: C.bd }} />
           <View style={{ flex: 1, alignItems: "center" }}>
-            <M t={t("الصافي")} />
+            <M t={t("الفرق")} />
             <Text
               style={{
-                color: col(contactTotal),
+                color: C.tx,
                 fontWeight: "700",
                 fontSize: 15,
               }}
@@ -104,6 +103,47 @@ ct && (
             </Text>
           </View>
         </Row>
+        {!!contactBehavior && (
+          <Row
+            s={{
+              backgroundColor: C.soft,
+              borderRadius: 10,
+              paddingVertical: 9,
+              marginBottom: 10,
+            }}
+          >
+            <View style={{ flex: 1, alignItems: "center" }}>
+              <M t={t("أعلى سقف رصيد")} s={{ fontSize: 10 }} />
+              <Text
+                style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+                numberOfLines={1}
+              >
+                {money(contactBehavior.peakBalance)}
+              </Text>
+            </View>
+            <View style={{ width: 1, backgroundColor: C.bd }} />
+            <View style={{ flex: 1, alignItems: "center" }}>
+              <M t={t("متوسط الفترة بين الدفعات")} s={{ fontSize: 10 }} />
+              <Text
+                style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+                numberOfLines={1}
+              >
+                {contactBehavior.averagePaymentInterval == null
+                  ? "—"
+                  : t("{n} يوم", {
+                      n: contactBehavior.averagePaymentInterval,
+                    })}
+              </Text>
+            </View>
+            <View style={{ width: 1, backgroundColor: C.bd }} />
+            <View style={{ flex: 1, alignItems: "center" }}>
+              <M t={t("إجمالي العمليات")} s={{ fontSize: 10 }} />
+              <Text style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}>
+                {contactBehavior.operations}
+              </Text>
+            </View>
+          </Row>
+        )}
       </View>
       <FlatList
         style={{ flex: 1 }}

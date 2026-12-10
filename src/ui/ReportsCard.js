@@ -209,9 +209,9 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         />
         <MetricBox
           t={t}
-          label={t("صافي التغير")}
+          label={t("تغير الفترة")}
           value={money(report.netChange)}
-          color={report.netChange >= 0 ? G : R}
+          color={C.tx}
         />
         <MetricBox
           t={t}

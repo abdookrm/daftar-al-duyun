@@ -31,14 +31,14 @@ const appVersion = () => String(Constants.expoConfig?.version || "");
 
 const statsSummary = (stats, t) =>
   [
-    t("الرصيد الصافي: {amount}", {
-      amount: formatAmount(stats.totals.net, stats.currency),
-    }),
     t("المتبقي لي: {amount}", {
       amount: formatAmount(stats.totals.owedToMe, stats.currency),
     }),
     t("المتبقي عليّ: {amount}", {
       amount: formatAmount(stats.totals.owedByMe, stats.currency),
+    }),
+    t("الفرق بين السجلين: {amount}", {
+      amount: formatAmount(stats.totals.net, stats.currency),
     }),
     t("الزبائن: {n} · الديون: {d} · الدفعات: {p}", {
       n: stats.counts.contacts,

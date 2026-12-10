@@ -9,7 +9,6 @@ const DebtOverviewCard = ({ summary, t }) => {
   if (!summary) return null;
   const total = Number(summary.total) || 0;
   const toPct = total > 0 ? (Number(summary.to) / total) * 100 : 0;
-  const netColor = Number(summary.net) >= 0 ? G : R;
   return (
     <Card>
       <Row>
@@ -37,13 +36,17 @@ const DebtOverviewCard = ({ summary, t }) => {
           t={t}
         />
         <Metric
-          label={t("الصافي")}
+          label={t("الفرق")}
           value={formatAmount(summary.net, summary.currency)}
-          color={netColor}
+          color={C.tx}
           highlight
           t={t}
         />
       </Row>
+      <M
+        t={t("فرق محاسبي بين المتبقي لي والمتبقي عليّ، وليس عجزاً.")}
+        s={{ fontSize: 10, marginTop: 6 }}
+      />
       {total > 0 && (
         <View
           style={{
