@@ -45,8 +45,8 @@ modules:
       - install -Dm644 LICENSE "${FLATPAK_DEST}/share/licenses/io.github.abdookrm.daftar_al_duyun/LICENSE"
     sources:
       - type: archive
-        url: https://github.com/abdookrm/daftar-al-duyun/archive/420aad595c77fa1d4a295b6aeaf5478471be09a7.tar.gz
-        sha256: 90cf4defcf6ad21a6db6a91067138c070d4a6b79981d6377e17205048e9bf337
+        url: https://github.com/abdookrm/daftar-al-duyun/archive/023f9fdb9938374cf287317e2c06b2174fdf2e3d.tar.gz
+        sha256: ecf7ac0c5950b8147fe88b5ed248cbaec670ec227cb95bcda3635b5dd6a7a234
         strip-components: 1
       - type: archive
         url: https://github.com/electron/electron/releases/download/v45.6.1/electron-v45.6.1-linux-x64.zip
