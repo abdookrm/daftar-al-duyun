@@ -56,6 +56,7 @@ export const analyticsCacheKey = (signature, options = {}) =>
     options.topLimit || 7,
     options.today || "",
     options.includeWindows === false ? 0 : 1,
+    options.scope || "full",
   ].join(":");
 
 export function getCachedAnalytics(signature, options, compute) {

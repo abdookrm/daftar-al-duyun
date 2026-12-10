@@ -47,7 +47,18 @@ export default {
   "رمز PIN": "PIN",
   "جارٍ التحقق…": "Verifying…",
   "فتح بالبصمة أو الوجه": "Unlock with biometrics",
+  "إعادة المحاولة بالبصمة": "Try biometrics again",
+  "يمكنك إعادة المحاولة بالبصمة أو إدخال رمز PIN.":
+    "You can try biometrics again or enter your PIN.",
   "تم إلغاء التحقق.": "Verification was cancelled.",
+  "تم إلغاء التحقق. يمكنك إعادة المحاولة بالبصمة.":
+    "Verification was cancelled. You can try biometrics again.",
+  "تم إيقاف التحقق بالبصمة مؤقتًا. استخدم رمز PIN أو حاول لاحقًا.":
+    "Biometric verification is temporarily locked. Use your PIN or try again later.",
+  "البصمة أو الوجه غير متاحة الآن. استخدم رمز PIN.":
+    "Biometrics are not available now. Use your PIN.",
+  "تعذّر التحقق من البصمة. يمكنك إعادة المحاولة بالزر أدناه.":
+    "Could not verify biometrics. You can try again with the button below.",
   "رمز PIN غير صحيح": "Incorrect PIN",
   "تعذّر التحقق من البصمة.": "Could not verify biometrics.",
   "تعذّر التحقق.": "Verification failed.",

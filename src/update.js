@@ -196,11 +196,17 @@ export async function checkForUpdate() {
     if (state.lastNotifiedTag === tag) return null;
     await writeState({ ...state, lastNotifiedTag: tag });
 
+    const device = await getDeviceInfo();
+    const selected = selectReleaseAssets(release, device);
     return {
       tag,
       name: release.name || tag,
       notes: release.notes || "",
       url: release.url,
+      recommended: selected.recommended || null,
+      platform: selected.platform || "",
+      flatpak: Boolean(device.flatpak),
+      portable: Boolean(device.portable),
     };
   } catch (e) {
     return null;

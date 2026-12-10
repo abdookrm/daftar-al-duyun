@@ -6,9 +6,25 @@ import { ReportsCard } from "../ui/ReportsCard";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import { col } from "../ui/helpers";
 import { dateLabel } from "../format";
+import {
+  ProgressivePlaceholder,
+  useProgressiveReveal,
+} from "../ui/progressive";
 
 export const HomeScreen = ({ ctx }) => {
   const { S, ShareBar, by, chartPages, chartWidth, cn, currency, dueAlerts, dueText, homeActive, lang, ledgerTotals, money, outstandingBy, outstandingTo, rowDirection, setSub, setSummaryOpen, setSummaryView, sg, t, to, windowWidth } = ctx;
+  const stages = [
+    "balance",
+    ...(dueAlerts.length ? ["alerts"] : []),
+    "chart",
+    "volume",
+    "reports",
+  ];
+  const visible = useProgressiveReveal(stages.length, {
+    initial: 1,
+    resetKey: `${S?.ts || 0}:${S?.nid || 0}:${homeActive}`,
+  });
+  const show = (key) => visible > stages.indexOf(key);
   return (
 homeActive ? (
     <View style={{ flex: 1 }}>
@@ -102,7 +118,7 @@ homeActive ? (
           </View>
         </Row>
 
-        {dueAlerts.length > 0 && (
+        {show("alerts") && dueAlerts.length > 0 && (
           <Panel s={{ marginTop: 12, borderColor: C.bd }}>
             <Row>
               <Text style={{ fontWeight: "700", color: C.tx }}>
@@ -160,6 +176,7 @@ homeActive ? (
           </Panel>
         )}
 
+        {show("chart") && (
         <Panel s={{ marginTop: 12, padding: 10 }}>
           <Text style={{ fontWeight: "700", color: C.tx }}>
             {t("حركة الأرصدة")}
@@ -174,7 +191,7 @@ homeActive ? (
             )}
             s={{ marginBottom: 6, fontSize: 11 }}
           />
-          {chartPages.length > 0 && (
+          {chartPages.length > 0 ? (
             <ChartPager
               pages={chartPages}
               width={chartWidth}
@@ -182,8 +199,15 @@ homeActive ? (
               currency={currency}
               money={money}
             />
+          ) : (
+            <M
+              t={t("لا توجد بيانات كافية لرسم الحركة بعد.")}
+              s={{ textAlign: "center", marginVertical: 18 }}
+            />
           )}
         </Panel>
+        )}
+        {show("volume") && (
         <Panel>
           <Row>
             <Text style={{ fontWeight: "700", color: C.tx }}>
@@ -315,8 +339,11 @@ homeActive ? (
             s={{ marginTop: 4, fontSize: 11 }}
           />
         </Panel>
-
-        <ReportsCard state={S} t={t} lang={lang} money={money} />
+        )}
+        {show("reports") && (
+          <ReportsCard state={S} t={t} lang={lang} money={money} />
+        )}
+        {visible < stages.length && <ProgressivePlaceholder t={t} />}
 
       </ScrollView>
     </View>

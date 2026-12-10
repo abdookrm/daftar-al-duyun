@@ -8,13 +8,18 @@ contextBridge.exposeInMainWorld("daftarDesktop", {
   arch: process.arch,
   flatpak: Boolean(process.env.FLATPAK_ID),
   portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
-  packageType: process.env.FLATPAK_ID ? "flatpak" : "",
+  packageType: process.env.FLATPAK_ID
+    ? "flatpak"
+    : process.env.APPIMAGE
+      ? "appimage"
+      : "",
   versions: {
     electron: process.versions.electron,
     chrome: process.versions.chrome,
   },
   appInfo: () => invoke("desktop:app-info"),
   openExternal: (url) => invoke("desktop:open-external", url),
+  installUpdate: (payload) => invoke("desktop:install-update", payload),
   notify: (title, body) => invoke("desktop:notify", { title, body }),
   pickDatabase: () => invoke("desktop:pick-database"),
   readDatabase: (filePath) => invoke("desktop:read-database", filePath),

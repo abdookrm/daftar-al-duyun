@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>تحميل بيانات المتجر التجريبية</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: #f7f9fc;
+        color: #1b1b1f;
+        display: grid;
+        min-height: 100vh;
+        place-items: center;
+        margin: 0;
+      }
+      main {
+        background: #fff;
+        border-radius: 24px;
+        padding: 32px 40px;
+        box-shadow: 0 12px 40px #1b1b1f18;
+        text-align: center;
+      }
+      p { margin: 8px 0 0; color: #5b5d72; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>تحميل بيانات المتجر التجريبية</h1>
+      <p id="status">جارٍ التحميل…</p>
+    </main>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const theme = params.get("theme") === "dark" ? "dark" : "light";
+      const themeStyle = params.get("style") || "material";
+      const status = document.getElementById("status");
+
+      fetch("./demo-store.json")
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        })
+        .then((state) => {
+          state.settings = {
+            ...(state.settings || {}),
+            theme,
+            themeStyle,
+            lang: "ar",
+          };
+          localStorage.setItem("daftar-al-duyun:data", JSON.stringify(state));
+          localStorage.removeItem("daftar-al-duyun:analytics-cache:v1");
+          status.textContent = "تم التحميل. جارٍ فتح التطبيق…";
+          location.replace(`./?demo=${Date.now()}`);
+        })
+        .catch((error) => {
+          status.textContent = `تعذّر تحميل البيانات: ${error.message}`;
+        });
+    </script>
+  </body>
+</html>

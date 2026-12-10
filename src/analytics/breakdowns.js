@@ -15,11 +15,9 @@ import {
 import {
   debtBalanceAt,
   debtSide,
-  operationsForSide,
   paymentDate,
   paymentsByDebtAt,
   pct,
-  sideBalanceAt,
 } from "./operations.js";
 
 export const agingBuckets = (state, side, asOf, todayKey) => {
@@ -43,6 +41,7 @@ export const agingBuckets = (state, side, asOf, todayKey) => {
   let overdueCount = 0;
   let openAmount = 0;
   let openCount = 0;
+  const asOfDate = dateOf(asOf);
   for (const debt of debts) {
     if (debtSide(debt) !== side) continue;
     const balance = debtBalanceAt(
@@ -55,7 +54,7 @@ export const agingBuckets = (state, side, asOf, todayKey) => {
     const reference = dateKeyOf(debt.due) || created;
     const age = Math.max(
       0,
-      Math.round((dateOf(asOf) - dateOf(reference)) / 86400000),
+      Math.round((asOfDate - dateOf(reference)) / 86400000),
     );
     const bucket = rows.find(
       (row) => age >= row.label.min &&
@@ -113,23 +112,110 @@ export const buildSeries = (state, side, start, end, unit) => {
     const clippedStart = pointStart < start ? start : pointStart;
     const clippedEnd = pointEnd > end ? end : pointEnd;
     if (clippedStart > clippedEnd) continue;
-    const ops = operationsForSide(state, side, clippedStart, clippedEnd);
     points.push({
       start: clippedStart,
       end: clippedEnd,
       key: pointStart,
       label: pointStart,
       unit,
-      additions: round(ops.newDebtTotal + ops.paymentIncreaseTotal),
-      reductions: round(ops.paymentReductionTotal),
-      newDebts: round(ops.newDebtTotal),
-      payments: round(ops.paymentReductionTotal),
-      operations: ops.newDebtCount + ops.paymentCount,
-      closing: sideBalanceAt(state, side, clippedEnd),
-      active: ops.activeDates.size,
+      newDebtTotal: 0,
+      newDebtCount: 0,
+      paymentReductionTotal: 0,
+      paymentIncreaseTotal: 0,
+      paymentCount: 0,
+      closing: 0,
+      activeDates: new Set(),
     });
   }
-  return points;
+  if (!points.length) return [];
+
+  const pointIndexFor = (date) => {
+    let low = 0;
+    let high = points.length - 1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      const point = points[middle];
+      if (date < point.start) high = middle - 1;
+      else if (date > point.end) low = middle + 1;
+      else return middle;
+    }
+    return -1;
+  };
+
+  const debts = Array.isArray(state?.debts) ? state.debts : [];
+  const pays = Array.isArray(state?.pays) ? state.pays : [];
+  const debtById = new Map(debts.map((debt) => [String(debt?.id), debt]));
+  const paymentsByDebt = new Map();
+  for (const payment of pays) {
+    const date = paymentDate(payment);
+    if (!date) continue;
+    const key = String(payment?.d);
+    const list = paymentsByDebt.get(key);
+    if (list) list.push({ date, amount: num(payment.a) });
+    else paymentsByDebt.set(key, [{ date, amount: num(payment.a) }]);
+  }
+  for (const list of paymentsByDebt.values())
+    list.sort((left, right) => left.date.localeCompare(right.date));
+
+  for (const debt of debts) {
+    if (debtSide(debt) !== side) continue;
+    const created = dateKeyOf(debt.di);
+    if (!created) continue;
+    if (created >= start && created <= end) {
+      const index = pointIndexFor(created);
+      if (index >= 0) {
+        const point = points[index];
+        point.newDebtTotal += Math.abs(num(debt.ao));
+        point.newDebtCount += 1;
+        point.activeDates.add(created);
+      }
+    }
+    const payments = paymentsByDebt.get(String(debt?.id)) || [];
+    const amount = num(debt.ao);
+    let paid = 0;
+    let paymentIndex = 0;
+    for (const point of points) {
+      if (created > point.end) continue;
+      while (
+        paymentIndex < payments.length &&
+        payments[paymentIndex].date <= point.end
+      ) {
+        paid += payments[paymentIndex].amount;
+        paymentIndex += 1;
+      }
+      point.closing += Math.max(0, amount + paid);
+    }
+  }
+
+  for (const payment of pays) {
+    const debt = debtById.get(String(payment?.d));
+    if (!debt || debtSide(debt) !== side) continue;
+    const date = paymentDate(payment);
+    if (!date || date < start || date > end) continue;
+    const index = pointIndexFor(date);
+    if (index < 0) continue;
+    const point = points[index];
+    const amount = num(payment.a);
+    point.paymentReductionTotal += Math.max(0, -amount);
+    point.paymentIncreaseTotal += Math.max(0, amount);
+    point.paymentCount += 1;
+    point.activeDates.add(date);
+  }
+
+  return points.map((point) => ({
+    start: point.start,
+    end: point.end,
+    key: point.key,
+    label: point.label,
+    unit: point.unit,
+    additions: round(point.newDebtTotal + point.paymentIncreaseTotal),
+    reductions: round(point.paymentReductionTotal),
+    newDebts: round(point.newDebtTotal),
+    payments: round(point.paymentReductionTotal),
+    operations: point.newDebtCount + point.paymentCount,
+    closing: round(point.closing),
+    active: point.activeDates.size,
+  }));
 };
 
 export const buildCustomers = (state, side, start, end, limit) => {

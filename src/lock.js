@@ -220,15 +220,23 @@ export async function authenticateBiometric({
   promptMessage = "فتح التطبيق",
   cancelLabel = "إلغاء",
 } = {}) {
-  if (Platform.OS === "web" || isDesktopApp()) return false;
+  if (Platform.OS === "web" || isDesktopApp())
+    return { success: false, error: "not_available" };
   try {
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage,
       cancelLabel,
       disableDeviceFallback: true,
     });
-    return Boolean(result?.success);
+    return {
+      success: Boolean(result?.success),
+      error: String(result?.error || ""),
+      warning: String(result?.warning || ""),
+    };
   } catch (error) {
-    return false;
+    return {
+      success: false,
+      error: String(error?.message || error || "unknown"),
+    };
   }
 }

@@ -25,6 +25,15 @@ export const DetailSheet = ({ kind, stats, money, t, onClose }) => {
         : kind === "monthly"
           ? t("آخر 12 شهرًا")
           : t("آخر 5 سنوات");
+  if (!stats.windows || !stats.windows[kind]) {
+    return (
+      <Sheet onClose={onClose}>
+        <H t={title} />
+        <M t={t("جارٍ التحميل…")} />
+        <Btn t={t("إغلاق")} c={C.mut} on={onClose} />
+      </Sheet>
+    );
+  }
   if (!data.length) {
     return (
       <Sheet onClose={onClose}>

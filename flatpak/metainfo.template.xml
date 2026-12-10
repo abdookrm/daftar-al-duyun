@@ -48,7 +48,7 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>Fixes a Statistics Center crash and a manual Dropbox linking crash, audits imports, and refreshes screenshots.</p>
+        <p>Adds in-app update download and installation, fixes cash-flow calculation, improves app lock and biometrics, and speeds up Summary and Statistics without changing the data format.</p>
       </description>
     </release>
   </releases>

@@ -1,9 +1,9 @@
-%global commit 1.3.2
+%global commit 1.3.3
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.3.2
+Version:        1.3.3
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later
@@ -121,5 +121,6 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor &>/dev/null || :
 %license %{_licensedir}/%{name}/LICENSES.chromium.html
 
 %changelog
-* Thu Dec 10 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.2-1
+* Thu Dec 10 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.3-1
+- In-app update installer, cash-flow fix, lock/biometric UX, and analytics performance.
 - Initial Copr package

@@ -82,6 +82,51 @@ export default {
   "تاريخ النشر: {date}": "Published: {date}",
   "النسخة المطابقة لجهازك:": "The build that matches your device:",
   "تنزيل النسخة المناسبة": "Download the matching build",
+  "تنزيل وتثبيت التحديث": "Download and install update",
+  "تنزيل التحديث": "Download update",
+  "فتح صفحة التحديث": "Open the update page",
+  "تم تنزيل التحديث وتشغيل النسخة الجديدة. استبدل ملف AppImage القديم بالجديد عند الحاجة.":
+    "The update was downloaded and the new version started. Replace the old AppImage file with the new one if needed.",
+  "تم تنزيل التحديث إلى {path}. افتح الملف من المجلد لبدء التحديث.":
+    "The update was downloaded to {path}. Open the file from the folder to start the update.",
+  "تم فتح صفحة الإصدار. نزّل حزمة Flatpak ثم ثبّتها من مدير البرامج أو بالأمر flatpak install.":
+    "The release page was opened. Download the Flatpak bundle, then install it from your software manager or with the flatpak install command.",
+  "تم فتح صفحة الإصدار": "The release page was opened",
+  "بدأ تنزيل التحديث": "Update download started",
+  "لا يمكن لتطبيق Flatpak تثبيت نفسه. ستُفتح صفحة الإصدار؛ نزّل الحزمة ثم ثبّتها عبر Flatpak.":
+    "A Flatpak app cannot install itself. The release page will open; download the bundle and install it through Flatpak.",
+  "سيطلب Android تأكيد التثبيت. اسمح بالتثبيت من هذا المصدر إذا لزم.":
+    "Android will ask you to confirm the installation. Allow installing from this source if prompted.",
+  "سيُعرض ملف التحديث في المجلد. استبدل نسخة Windows المحمولة يدويًا.":
+    "The update file will be shown in its folder. Replace the portable Windows build manually.",
+  "سيُفتح مثبّت Windows بعد التنزيل. قد يظهر تحذير SmartScreen.":
+    "The Windows installer will open after download. A SmartScreen warning may appear.",
+  "سيُفتح الملف أو مثبّت الحزمة بعد التنزيل. قد تحتاج إلى تأكيد التثبيت.":
+    "The file or package installer will open after download. You may need to confirm the installation.",
+  "سيبدأ التنزيل في المتصفح. افتح الملف بعد اكتماله.":
+    "The download will start in the browser. Open the file when it finishes.",
+  "سيُفتح ملف التحديث بعد التنزيل.":
+    "The update file will open after download.",
+  "جارٍ تنزيل التحديث…": "Downloading update…",
+  "سيُفتح مثبّت النظام تلقائيًا بعد التنزيل.":
+    "The system installer will open automatically after download.",
+  "تم تنزيل التحديث وفتح المثبّت. أكمل التثبيت من نافذة النظام.":
+    "The update was downloaded and the installer opened. Complete the installation from the system window.",
+  "تم تنزيل التحديث": "Update downloaded",
+  "تم تنزيل التحديث إلى {path}.": "The update was downloaded to {path}.",
+  "بدأ تنزيل التحديث في المتصفح. افتح الملف بعد اكتمال التنزيل.":
+    "The update download started in the browser. Open the file after it finishes.",
+  "أنت تشغّل نسخة الويب. سيبدأ تنزيل النسخة المطابقة في المتصفح، ثم افتح الملف لتثبيته.":
+    "You are running the web version. The matching build will download in the browser; open the file to install it.",
+  "رابط التحديث غير صالح.": "The update link is not valid.",
+  "تعذّر تجهيز مجلد التنزيل.": "Could not prepare the download folder.",
+  "تعذّر تنزيل التحديث.": "Could not download the update.",
+  "تعذّر فتح مثبّت التطبيق. اسمح بتثبيت التطبيقات من هذا المصدر ثم أعد المحاولة.":
+    "Could not open the app installer. Allow installing apps from this source, then try again.",
+  "هل تريد تنزيل التحديث وتثبيته الآن؟":
+    "Do you want to download and install the update now?",
+  "تحديث الآن": "Update now",
+  "تعذّر تثبيت التحديث": "Could not install the update",
   "لم نجد ملفًا مطابقًا لجهازك تلقائيًا. افتح صفحة الإصدار لاختيار النسخة المناسبة.":
     "No matching file was found automatically. Open the release page to choose the right build.",
   "فتح صفحة الإصدار": "Open the release page",

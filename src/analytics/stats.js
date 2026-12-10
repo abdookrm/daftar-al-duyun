@@ -24,6 +24,33 @@ import {
   buildTransactions,
 } from "./breakdowns.js";
 
+const emptyCustomers = () => ({
+  top: [],
+  rest: {
+    count: 0,
+    newDebts: 0,
+    payments: 0,
+    activity: 0,
+    balance: 0,
+    operations: 0,
+  },
+  all: [],
+});
+
+const emptyTransactions = () => ({
+  top: [],
+  rest: { count: 0, amount: 0, average: 0 },
+  all: [],
+});
+
+const emptyAging = () => ({
+  rows: [],
+  openAmount: 0,
+  openCount: 0,
+  overdueAmount: 0,
+  overdueCount: 0,
+});
+
 export const sideStats = (
   state,
   side,
@@ -32,7 +59,14 @@ export const sideStats = (
   limit,
   todayKey,
   includeWindows = true,
+  include = {},
 ) => {
+  const includeCustomers = include.customers !== false;
+  const includeBuckets = include.buckets !== false;
+  const includeAging = include.aging !== false;
+  const includeTransactions = include.transactions !== false;
+  const includeSeries = include.series !== false;
+  const needCustomers = includeCustomers || includeBuckets;
   const { operations, newDebtTotal, newDebtCount, paymentReductionTotal, paymentIncreaseTotal, paymentCount, activeDates, customers } =
     operationsForSide(state, side, range.start, range.end);
   const opening = sideBalanceAt(state, side, addDaysKey(range.start, -1));
@@ -63,8 +97,12 @@ export const sideStats = (
           previousOps.paymentReductionTotal,
       )
     : 0;
-  const customersRows = buildCustomers(state, side, range.start, range.end, limit);
-  const aging = agingBuckets(state, side, range.end, todayKey);
+  const customersRows = needCustomers
+    ? buildCustomers(state, side, range.start, range.end, limit)
+    : emptyCustomers();
+  const aging = includeAging
+    ? agingBuckets(state, side, range.end, todayKey)
+    : emptyAging();
   return {
     side,
     range: { ...range, calendarDays, activeDays },
@@ -103,12 +141,16 @@ export const sideStats = (
         : compare(closing, 0),
       volume: previousOps ? compare(volume, previousVolume) : compare(volume, 0),
     },
-    customers: customersRows,
-    transactions: buildTransactions(operations, limit),
-    buckets: amountBuckets(operations),
-    frequency: frequencyBuckets(customersRows.all),
+    customers: includeCustomers ? customersRows : emptyCustomers(),
+    transactions: includeTransactions
+      ? buildTransactions(operations, limit)
+      : emptyTransactions(),
+    buckets: includeBuckets ? amountBuckets(operations) : [],
+    frequency: includeBuckets ? frequencyBuckets(customersRows.all) : [],
     aging,
-    series: buildSeries(state, side, range.start, range.end, range.unit),
+    series: includeSeries
+      ? buildSeries(state, side, range.start, range.end, range.unit)
+      : [],
     windows: includeWindows
       ? {
           daily: buildSeries(

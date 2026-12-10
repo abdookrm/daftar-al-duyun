@@ -29,23 +29,28 @@
 
   <screenshots>
     <screenshot type="default">
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.2/docs/screenshots/linux/linux-summary.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.3/docs/screenshots/linux/linux-summary.png</image>
       <caption>Summary and balances</caption>
       <caption xml:lang="ar">الملخص والأرصدة</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.2/docs/screenshots/linux/linux-debts.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.3/docs/screenshots/linux/linux-debts.png</image>
       <caption>Debt cards</caption>
       <caption xml:lang="ar">بطاقات الديون</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.2/docs/screenshots/linux/linux-settings.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.3/docs/screenshots/linux/linux-settings.png</image>
       <caption>Settings and themes</caption>
       <caption xml:lang="ar">الإعدادات والثيمات</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="1.3.3" date="2026-12-10">
+      <description>
+        <p>Adds in-app update download and installation, fixes cash-flow calculation, improves app lock and biometrics, and speeds up Summary and Statistics without changing the data format.</p>
+      </description>
+    </release>
     <release version="1.3.2" date="2026-12-10">
       <description>
         <p>Fixes a Statistics Center crash and a manual Dropbox linking crash, audits imports, and refreshes screenshots.</p>

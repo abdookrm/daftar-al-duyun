@@ -8,6 +8,11 @@ import {
   getDeviceInfo,
   listReleases,
 } from "../update";
+import {
+  downloadAndInstallUpdate,
+  getUpdateInstallTarget,
+  updateInstallNotice,
+} from "../update-install";
 
 const formatReleaseDate = (value, lang) => {
   if (!value) return "";
@@ -30,8 +35,12 @@ export const AboutSheet = ({ onClose, t, lang }) => {
     update: null,
     checking: false,
     updateError: "",
+    installing: false,
+    installError: "",
+    installNotice: "",
   });
   const aliveRef = useRef(true);
+  const installTarget = getUpdateInstallTarget(about.device || {});
 
   useEffect(() => {
     aliveRef.current = true;
@@ -58,7 +67,13 @@ export const AboutSheet = ({ onClose, t, lang }) => {
 
   const checkUpdates = async () => {
     if (!aliveRef.current) return;
-    setAbout((prev) => ({ ...prev, checking: true, updateError: "" }));
+    setAbout((prev) => ({
+      ...prev,
+      checking: true,
+      updateError: "",
+      installError: "",
+      installNotice: "",
+    }));
     try {
       const update = await checkForUpdateDetails();
       if (!aliveRef.current) return;
@@ -78,6 +93,48 @@ export const AboutSheet = ({ onClose, t, lang }) => {
     }
   };
 
+  const installUpdate = async () => {
+    const asset = about.update?.recommended;
+    if (!asset || about.installing) return;
+    const releaseUrl = about.update?.release?.url || about.update?.url;
+    if (installTarget === "flatpak") {
+      openDownload(releaseUrl || asset.url);
+      setAbout((prev) => ({
+        ...prev,
+        installNotice: t(
+          "تم فتح صفحة الإصدار. نزّل حزمة Flatpak ثم ثبّتها من مدير البرامج أو بالأمر flatpak install.",
+        ),
+      }));
+      return;
+    }
+    setAbout((prev) => ({
+      ...prev,
+      installing: true,
+      installError: "",
+      installNotice: "",
+    }));
+    try {
+      const result = await downloadAndInstallUpdate({
+        url: asset.url,
+        name: asset.name,
+        t,
+      });
+      if (!aliveRef.current) return;
+      setAbout((prev) => ({
+        ...prev,
+        installing: false,
+        installNotice: updateInstallNotice(result, asset, t),
+      }));
+    } catch (error) {
+      if (!aliveRef.current) return;
+      setAbout((prev) => ({
+        ...prev,
+        installing: false,
+        installError: t(error?.message || error || ""),
+      }));
+    }
+  };
+
   const aboutDevice = about.device;
   const updateInfo = about.update;
   const updateRelease = updateInfo?.release;
@@ -89,6 +146,37 @@ export const AboutSheet = ({ onClose, t, lang }) => {
     .filter(Boolean)
     .filter((value, index, all) => all.indexOf(value) === index)
     .join(" / ");
+  const installLabel = about.installing
+    ? t("جارٍ تنزيل التحديث…")
+    : installTarget === "flatpak"
+      ? t("فتح صفحة التحديث")
+      : installTarget === "android" || installTarget === "windows"
+        ? t("تنزيل وتثبيت التحديث")
+        : t("تنزيل التحديث");
+  const installHint =
+    installTarget === "flatpak"
+      ? t(
+          "لا يمكن لتطبيق Flatpak تثبيت نفسه. ستُفتح صفحة الإصدار؛ نزّل الحزمة ثم ثبّتها عبر Flatpak.",
+        )
+      : installTarget === "android"
+        ? t(
+            "سيطلب Android تأكيد التثبيت. اسمح بالتثبيت من هذا المصدر إذا لزم.",
+          )
+        : installTarget === "windows"
+          ? aboutDevice?.portable
+            ? t(
+                "سيُعرض ملف التحديث في المجلد. استبدل نسخة Windows المحمولة يدويًا.",
+              )
+            : t(
+                "سيُفتح مثبّت Windows بعد التنزيل. قد يظهر تحذير SmartScreen.",
+              )
+          : installTarget === "linux"
+            ? t(
+                "سيُفتح الملف أو مثبّت الحزمة بعد التنزيل. قد تحتاج إلى تأكيد التثبيت.",
+              )
+            : installTarget === "web"
+              ? t("سيبدأ التنزيل في المتصفح. افتح الملف بعد اكتماله.")
+              : t("سيُفتح ملف التحديث بعد التنزيل.");
 
   return (
     <Sheet onClose={onClose} showClose closeLabel={t("إغلاق")}>
@@ -143,7 +231,7 @@ export const AboutSheet = ({ onClose, t, lang }) => {
         {aboutDevice?.web && (
           <M
             t={t(
-              "أنت تشغّل نسخة الويب. يمكنك معرفة أحدث إصدار، لكن التنزيل يتم من صفحة الإصدار.",
+              "أنت تشغّل نسخة الويب. سيبدأ تنزيل النسخة المطابقة في المتصفح، ثم افتح الملف لتثبيته.",
             )}
             s={{ fontSize: 10, marginTop: 8 }}
           />
@@ -188,11 +276,25 @@ export const AboutSheet = ({ onClose, t, lang }) => {
                 {updateInfo.recommended.name}
               </Text>
               <Btn
-                t={t("تنزيل النسخة المناسبة")}
+                t={installLabel}
                 c={G}
-                on={() => openDownload(updateInfo.recommended.url)}
-                s={{ marginTop: 8 }}
+                on={about.installing ? undefined : installUpdate}
+                disabled={about.installing}
+                s={{ marginTop: 8, opacity: about.installing ? 0.65 : 1 }}
               />
+              <M t={installHint} s={{ fontSize: 10, marginTop: 6 }} />
+              {!!about.installError && (
+                <M
+                  t={about.installError}
+                  s={{ color: R, marginTop: 6, fontSize: 11 }}
+                />
+              )}
+              {!!about.installNotice && (
+                <M
+                  t={about.installNotice}
+                  s={{ color: G, marginTop: 6, fontSize: 11 }}
+                />
+              )}
             </>
           ) : (
             <>
@@ -231,14 +333,16 @@ export const AboutSheet = ({ onClose, t, lang }) => {
               s={{ marginTop: 8 }}
             />
           )}
-          {!!updateRelease?.url && updateInfo.recommended && (
-            <Btn
-              t={t("فتح صفحة الإصدار")}
-              c={C.mut}
-              on={() => openDownload(updateRelease.url)}
-              s={{ marginTop: 8 }}
-            />
-          )}
+          {!!updateRelease?.url &&
+            updateInfo.recommended &&
+            installTarget !== "flatpak" && (
+              <Btn
+                t={t("فتح صفحة الإصدار")}
+                c={C.mut}
+                on={() => openDownload(updateRelease.url)}
+                s={{ marginTop: 8 }}
+              />
+            )}
         </Card>
       )}
 

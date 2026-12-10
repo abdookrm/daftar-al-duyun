@@ -22,9 +22,8 @@ export const SideCard = ({ side, stats, active, onPress, money, t }) => {
     <T
       onPress={onPress}
       style={{
-        flexGrow: 1,
-        flexBasis: "47%",
-        minWidth: 150,
+        flex: 1,
+        minWidth: 0,
         backgroundColor: active ? C.soft : C.card,
         borderWidth: 2,
         borderColor: active ? color : C.bd,
@@ -139,6 +138,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
     ...data.map((point) => Math.max(point.additions, point.reductions)),
   );
   const step = data.length > 20 ? 5 : data.length > 12 ? 3 : 1;
+  const barWidth = data.length > 24 ? 3 : data.length > 14 ? 4 : 5;
   const labelOf = (point) => {
     const key = String(point.label || "");
     if (point.unit === "year") return key.slice(0, 4);
@@ -163,7 +163,12 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
         {data.map((point, index) => (
           <View
             key={`${point.key}-${index}`}
-            style={{ flex: 1, alignItems: "center", justifyContent: "flex-end" }}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              alignItems: "center",
+              justifyContent: "flex-end",
+            }}
           >
             <View
               style={{
@@ -175,7 +180,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
             >
               <View
                 style={{
-                  width: 5,
+                  width: barWidth,
                   height: Math.max(
                     1,
                     (point.additions / max) * 110,
@@ -186,7 +191,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
               />
               <View
                 style={{
-                  width: 5,
+                  width: barWidth,
                   height: Math.max(
                     1,
                     (point.reductions / max) * 110,

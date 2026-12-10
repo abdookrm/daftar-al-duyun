@@ -33,6 +33,7 @@ export const buildAnalytics = (
     topLimit = 7,
     today = localDateKey(),
     includeWindows = true,
+    include = {},
   } = {},
 ) => {
   const safePeriod = ["day", "week", "month", "year"].includes(period)
@@ -54,6 +55,7 @@ export const buildAnalytics = (
     safeLimit,
     today,
     includeWindows,
+    include,
   );
   const by = sideStats(
     state,
@@ -63,6 +65,7 @@ export const buildAnalytics = (
     safeLimit,
     today,
     includeWindows,
+    include,
   );
   const dailyWindow = includeWindows
     ? buildSeries(state, "to", addDaysKey(range.end, -29), range.end, "day")

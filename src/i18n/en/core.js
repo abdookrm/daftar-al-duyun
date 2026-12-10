@@ -21,6 +21,7 @@ export default {
   "عرض كبلاطات": "Tile view",
   "→ رجوع": "← Back",
   "جارٍ التحميل…": "Loading…",
+  "جارٍ تجهيز البطاقة التالية…": "Preparing the next card…",
   "خطأ": "Error",
 
   // App load and save errors
@@ -57,6 +58,8 @@ export default {
   "آخر شهر": "Last month",
   "آخر سنة": "Last year",
   "حركة الأرصدة": "Balance movement",
+  "لا توجد بيانات كافية لرسم الحركة بعد.":
+    "There is not enough data to draw movement yet.",
   "اسحب يمينًا أو يسارًا لعرض الأسبوع والشهر والسنة":
     "Swipe left or right to view the week, month, and year",
   "اسحب يمينًا أو يسارًا لعرض آخر أسبوع وآخر شهر وآخر سنة":

@@ -35,6 +35,9 @@ const aggregate = (debts, pays, points, options = {}) => {
     debtCount: 0,
     payCount: 0,
   }));
+  const debtById = new Map(
+    (debts || []).map((debt) => [String(debt?.id), debt]),
+  );
   const paymentsByDebt = new Map();
   for (const pay of pays || []) {
     const date = parseDate(pay.dt);
@@ -81,11 +84,19 @@ const aggregate = (debts, pays, points, options = {}) => {
   for (const pay of pays || []) {
     const date = parseDate(pay.dt);
     const amount = Number(pay.a) || 0;
-    if (!date || !amount) continue;
+    const debt = debtById.get(String(pay?.d));
+    if (!date || !amount || !debt) continue;
+    const toSide = Boolean(debt.debtor);
     for (const point of result) {
       if (point.future || date < point.start || date > point.end) continue;
-      if (amount > 0) point.payIn += amount;
-      else point.payOut += Math.abs(amount);
+      if (toSide) {
+        if (amount > 0) point.payOut += amount;
+        else point.payIn += Math.abs(amount);
+      } else if (amount > 0) {
+        point.payIn += amount;
+      } else {
+        point.payOut += Math.abs(amount);
+      }
       point.payCount += 1;
     }
   }

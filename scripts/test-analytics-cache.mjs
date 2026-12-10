@@ -38,6 +38,18 @@ const otherPeriod = getCachedAnalytics(
 assert.equal(calls, 2, "different period must recompute");
 assert.notEqual(otherPeriod, first);
 
+const baseStage = getCachedAnalytics(
+  signature,
+  { ...options, scope: "base" },
+  compute,
+);
+assert.equal(calls, 3, "different stage scope must recompute");
+assert.notEqual(baseStage, first);
+assert.notEqual(
+  analyticsCacheKey(signature, options),
+  analyticsCacheKey(signature, { ...options, scope: "base" }),
+);
+
 const persisted = memory.get("daftar-al-duyun:analytics-cache:v1");
 assert.ok(persisted && persisted.includes(analyticsCacheKey(signature, options)));
 

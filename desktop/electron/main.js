@@ -6,6 +6,7 @@ const {
   dialog,
   ipcMain,
   nativeTheme,
+  net,
   protocol,
   safeStorage,
   session,
@@ -14,6 +15,7 @@ const {
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
+const { spawn } = require("node:child_process");
 const { startSyncServer } = require("./sync-server");
 
 const APP_ORIGIN = "app://bundle";
@@ -38,6 +40,9 @@ const SECURE_KEYS = new Set(Object.keys(SECURE_FILES));
 const secureFile = (key) =>
   path.join(app.getPath("userData"), SECURE_FILES[key]);
 const MAX_DATABASE_BYTES = 50 * 1024 * 1024;
+const UPDATE_URL_PREFIX =
+  "https://github.com/abdookrm/daftar-al-duyun/releases/download/";
+const MAX_UPDATE_BYTES = 300 * 1024 * 1024;
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -205,6 +210,55 @@ const writeSecureValue = async (key, value) => {
   await fs.chmod(file, 0o600).catch(() => {});
 };
 
+const isAllowedUpdateUrl = (url) =>
+  String(url || "").startsWith(UPDATE_URL_PREFIX);
+
+const safeUpdateName = (name, fallback) => {
+  const base = path
+    .basename(String(name || fallback))
+    .replace(/[^\w.\-]+/g, "-");
+  return base || fallback;
+};
+
+const downloadUpdateAsset = async (url, name) => {
+  if (!isAllowedUpdateUrl(url)) throw new Error("رابط التحديث غير صالح");
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "daftar-update-"));
+  const file = path.join(directory, safeUpdateName(name, "update"));
+  const response = await net.fetch(url, { redirect: "follow" });
+  if (!response.ok) throw new Error("تعذّر تنزيل التحديث");
+  const size = Number(response.headers.get("content-length")) || 0;
+  if (size > MAX_UPDATE_BYTES) throw new Error("حجم التحديث غير مناسب");
+  const data = Buffer.from(await response.arrayBuffer());
+  if (data.length > MAX_UPDATE_BYTES) throw new Error("حجم التحديث غير مناسب");
+  await fs.writeFile(file, data, { mode: 0o700 });
+  return file;
+};
+
+const launchUpdateInstaller = async (file, name) => {
+  const extension = path.extname(file).toLowerCase();
+  const portable =
+    Boolean(process.env.PORTABLE_EXECUTABLE_FILE) && /portable/i.test(name);
+  if (portable) {
+    shell.showItemInFolder(file);
+    return { status: "downloaded", file, mode: "portable" };
+  }
+  if (process.platform === "win32" && extension === ".exe") {
+    const child = spawn(file, [], { detached: true, stdio: "ignore" });
+    child.unref();
+    return { status: "installer-opened", file, mode: "installer" };
+  }
+  if (process.platform === "linux" && extension === ".appimage") {
+    await fs.chmod(file, 0o755);
+    const child = spawn(file, [], { detached: true, stdio: "ignore" });
+    child.unref();
+    return { status: "installer-opened", file, mode: "appimage" };
+  }
+  const error = await shell.openPath(file);
+  if (!error) return { status: "installer-opened", file, mode: "file" };
+  shell.showItemInFolder(file);
+  return { status: "downloaded", file, mode: "file" };
+};
+
 const registerIpc = () => {
   ipcMain.handle("desktop:app-info", (event) => {
     assertTrusted(event);
@@ -216,7 +270,11 @@ const registerIpc = () => {
       packaged: app.isPackaged,
       flatpak: Boolean(process.env.FLATPAK_ID),
       portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
-      packageType: process.env.FLATPAK_ID ? "flatpak" : "",
+      packageType: process.env.FLATPAK_ID
+        ? "flatpak"
+        : process.env.APPIMAGE
+          ? "appimage"
+          : "",
       encryptionAvailable: encryptionAvailable(),
     };
   });
@@ -224,6 +282,18 @@ const registerIpc = () => {
   ipcMain.handle("desktop:open-external", async (event, url) => {
     assertTrusted(event);
     return openExternal(url);
+  });
+
+  ipcMain.handle("desktop:install-update", async (event, payload) => {
+    assertTrusted(event);
+    const url = String(payload?.url || "");
+    const name = String(payload?.name || "update");
+    if (process.env.FLATPAK_ID) {
+      await openExternal(url);
+      return { status: "flatpak-release" };
+    }
+    const file = await downloadUpdateAsset(url, name);
+    return launchUpdateInstaller(file, name);
   });
 
   ipcMain.handle("desktop:notify", (event, payload) => {

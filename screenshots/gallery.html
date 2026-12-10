@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>لقطات دفتر الديون — ثيم ماتريال</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #eef2f8;
+        --card: #ffffff;
+        --text: #1b1b1f;
+        --muted: #5b5d72;
+        --line: #dbe2ee;
+        --pri: #1a56c4;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Noto Kufi Arabic", system-ui, sans-serif;
+      }
+      header { max-width: 1500px; margin: 0 auto 28px; }
+      h1 { margin: 0 0 8px; font-size: 28px; }
+      h2 { margin: 36px 0 14px; font-size: 20px; color: var(--pri); }
+      p { margin: 0; color: var(--muted); }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 20px;
+        max-width: 1500px;
+        margin: 0 auto;
+      }
+      figure {
+        margin: 0;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 12px;
+        box-shadow: 0 8px 24px #1b1b1f10;
+      }
+      figure img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+      }
+      figcaption {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 4px 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      figcaption a { color: var(--pri); text-decoration: none; }
+      .dark { background: #101722; border-color: #263245; color: #e7ecf5; }
+      .dark figcaption { color: #9aa8bf; }
+      .dark figcaption a { color: #8ab4ff; }
+      @media (max-width: 640px) {
+        body { padding: 16px; }
+        .grid { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>لقطات دفتر الديون — ثيم ماتريال</h1>
+      <p>بيانات تجريبية: 70 زبونًا، 232 دينًا، 346 دفعة على مدى 6 أشهر.</p>
+    </header>
+
+    <h2>الوضع الفاتح</h2>
+    <section class="grid">
+      <figure><a href="material-light/home.png"><img src="material-light/home.png" alt="الرئيسية" /></a><figcaption><span>الرئيسية والإضافات</span><a href="material-light/home.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/summary.png"><img src="material-light/summary.png" alt="ملخص الديون" /></a><figcaption><span>ملخص الديون</span><a href="material-light/summary.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/summary-chart.png"><img src="material-light/summary-chart.png" alt="حركة الأرصدة والتقارير" /></a><figcaption><span>حركة الأرصدة والتقارير</span><a href="material-light/summary-chart.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/debts.png"><img src="material-light/debts.png" alt="قائمة الديون" /></a><figcaption><span>قائمة الديون</span><a href="material-light/debts.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/contact.png"><img src="material-light/contact.png" alt="حساب زبون" /></a><figcaption><span>حساب زبون</span><a href="material-light/contact.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/stats.png"><img src="material-light/stats.png" alt="الإحصائيات" /></a><figcaption><span>الإحصائيات — أعلى</span><a href="material-light/stats.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/stats-800.png"><img src="material-light/stats-800.png" alt="مؤشرات الفترة" /></a><figcaption><span>مؤشرات الفترة</span><a href="material-light/stats-800.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/stats-1600.png"><img src="material-light/stats-1600.png" alt="أعلى الزبائن" /></a><figcaption><span>أعلى الزبائن والفئات</span><a href="material-light/stats-1600.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/stats-2400.png"><img src="material-light/stats-2400.png" alt="أعمار الديون" /></a><figcaption><span>أعمار الديون والعمليات</span><a href="material-light/stats-2400.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/settings.png"><img src="material-light/settings.png" alt="الإعدادات" /></a><figcaption><span>الإعدادات</span><a href="material-light/settings.png">فتح</a></figcaption></figure>
+      <figure><a href="material-light/theme-picker.png"><img src="material-light/theme-picker.png" alt="اختيار المظهر" /></a><figcaption><span>اختيار المظهر — ماتريال</span><a href="material-light/theme-picker.png">فتح</a></figcaption></figure>
+    </section>
+
+    <h2>الوضع الداكن</h2>
+    <section class="grid">
+      <figure class="dark"><a href="material-dark/home.png"><img src="material-dark/home.png" alt="الرئيسية الداكنة" /></a><figcaption><span>الرئيسية</span><a href="material-dark/home.png">فتح</a></figcaption></figure>
+      <figure class="dark"><a href="material-dark/summary.png"><img src="material-dark/summary.png" alt="الملخص الداكن" /></a><figcaption><span>ملخص الديون</span><a href="material-dark/summary.png">فتح</a></figcaption></figure>
+      <figure class="dark"><a href="material-dark/debts.png"><img src="material-dark/debts.png" alt="الديون الداكنة" /></a><figcaption><span>قائمة الديون</span><a href="material-dark/debts.png">فتح</a></figcaption></figure>
+      <figure class="dark"><a href="material-dark/contact.png"><img src="material-dark/contact.png" alt="حساب زبون داكن" /></a><figcaption><span>حساب زبون</span><a href="material-dark/contact.png">فتح</a></figcaption></figure>
+      <figure class="dark"><a href="material-dark/stats.png"><img src="material-dark/stats.png" alt="الإحصائيات الداكنة" /></a><figcaption><span>الإحصائيات — أعلى</span><a href="material-dark/stats.png">فتح</a></figcaption></figure>
+      <figure class="dark"><a href="material-dark/stats-1600.png"><img src="material-dark/stats-1600.png" alt="أعلى الزبائن داكن" /></a><figcaption><span>أعلى الزبائن والفئات</span><a href="material-dark/stats-1600.png">فتح</a></figcaption></figure>
+      <figure class="dark"><a href="material-dark/theme-picker.png"><img src="material-dark/theme-picker.png" alt="اختيار المظهر الداكن" /></a><figcaption><span>اختيار المظهر — ماتريال</span><a href="material-dark/theme-picker.png">فتح</a></figcaption></figure>
+    </section>
+  </body>
+</html>

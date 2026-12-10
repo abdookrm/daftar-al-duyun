@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -12,6 +12,7 @@
     "export:android": "expo export --platform android --clear",
     "test:state": "node scripts/test-state.mjs",
     "test:charts": "node scripts/test-charts.mjs",
+    "test:imports": "node scripts/test-imports.mjs",
     "test:legacy": "node scripts/test-legacy-adapter.mjs",
     "test:statement": "node scripts/test-statement.mjs",
     "test:backup": "node scripts/test-backup.mjs",
@@ -44,7 +45,8 @@
     "test:secret-sanitize": "node scripts/test-secret-sanitize.mjs",
     "test:telegram-worker": "node scripts/test-telegram-worker.mjs",
     "test:cloud-config": "node scripts/test-cloud-config.mjs",
-    "test:telegram-bot": "node scripts/test-telegram-bot.mjs"
+    "test:telegram-bot": "node scripts/test-telegram-bot.mjs",
+    "demo:store": "node scripts/generate-demo-store.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",
@@ -58,6 +60,7 @@
     "expo-device": "~58.0.5",
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.16",
+    "expo-intent-launcher": "~58.0.3",
     "expo-local-authentication": "~58.0.3",
     "expo-network": "~58.0.6",
     "expo-notifications": "~58.1.11",
@@ -74,6 +77,8 @@
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {
+    "@babel/parser": "^8.1.6",
+    "@babel/traverse": "^8.1.6",
     "expo-dev-client": "~58.0.22",
     "expo-doctor": "^1.21.9"
   }

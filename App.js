@@ -44,6 +44,10 @@ import { startDailyStats } from "./src/daily-stats";
 import { importDb, exportDb } from "./src/dbfile";
 import { checkForUpdate } from "./src/update";
 import {
+  downloadAndInstallUpdate,
+  updateInstallNotice,
+} from "./src/update-install";
+import {
   deleteTelegramMessage,
   uploadTelegramBackup,
   uploadTelegramStats,
@@ -478,16 +482,52 @@ function AppContent() {
         .slice(0, 1200);
       const title = t("يتوفر إصدار جديد {tag}", { tag: update.tag });
       desktop?.notify?.(title, notes.slice(0, 400));
+      const canInstall = Boolean(update.recommended?.url) && !update.flatpak;
+      const openRelease = () =>
+        desktop?.openExternal?.(update.url) || Linking.openURL(update.url);
       showAlert(
         title,
-        `${notes}\n\n${t("هل تريد فتح صفحة التحميل؟")}`,
+        `${notes}\n\n${t(
+          canInstall
+            ? "هل تريد تنزيل التحديث وتثبيته الآن؟"
+            : "هل تريد فتح صفحة التحميل؟",
+        )}`,
         [
           { text: t("لاحقًا"), style: "cancel" },
-          {
-            text: t("فتح"),
-            onPress: () =>
-              desktop?.openExternal?.(update.url) || Linking.openURL(update.url),
-          },
+          canInstall
+            ? {
+                text: t("تحديث الآن"),
+                onPress: async () => {
+                  try {
+                    const result = await downloadAndInstallUpdate({
+                      url: update.recommended.url,
+                      name: update.recommended.name,
+                      t,
+                    });
+                    if (result?.status === "flatpak-release")
+                      showAlert(
+                        t("تم فتح صفحة الإصدار"),
+                        updateInstallNotice(result, update.recommended, t),
+                      );
+                    else if (result?.status === "browser-download")
+                      showAlert(
+                        t("بدأ تنزيل التحديث"),
+                        updateInstallNotice(result, update.recommended, t),
+                      );
+                    else
+                      showAlert(
+                        t("تم تنزيل التحديث"),
+                        updateInstallNotice(result, update.recommended, t),
+                      );
+                  } catch (error) {
+                    showAlert(
+                      t("تعذّر تثبيت التحديث"),
+                      t(error?.message || error || ""),
+                    );
+                  }
+                },
+              }
+            : { text: t("فتح"), onPress: openRelease },
         ],
       );
     });
@@ -585,14 +625,31 @@ function AppContent() {
     setUnlockBusy(true);
     setUnlockError("");
     try {
-      const ok = await authenticateBiometric({
+      const result = await authenticateBiometric({
         promptMessage: t("فتح التطبيق"),
         cancelLabel: t("إلغاء"),
       });
-      if (ok) setLocked(false);
-      else setUnlockError(t("تم إلغاء التحقق."));
+      if (result.success) {
+        setLocked(false);
+        return;
+      }
+      const reason = String(result.error || "");
+      if (["user_cancel", "system_cancel", "app_cancel"].includes(reason))
+        setUnlockError(t("تم إلغاء التحقق. يمكنك إعادة المحاولة بالبصمة."));
+      else if (reason === "lockout")
+        setUnlockError(
+          t("تم إيقاف التحقق بالبصمة مؤقتًا. استخدم رمز PIN أو حاول لاحقًا."),
+        );
+      else if (["not_enrolled", "not_available", "passcode_not_set"].includes(reason))
+        setUnlockError(t("البصمة أو الوجه غير متاحة الآن. استخدم رمز PIN."));
+      else
+        setUnlockError(
+          t("تعذّر التحقق من البصمة. يمكنك إعادة المحاولة بالزر أدناه."),
+        );
     } catch (error) {
-      setUnlockError(t("تعذّر التحقق من البصمة."));
+      setUnlockError(
+        t("تعذّر التحقق من البصمة. يمكنك إعادة المحاولة بالزر أدناه."),
+      );
     } finally {
       setUnlockBusy(false);
     }
@@ -1272,6 +1329,9 @@ function AppContent() {
     let newBy = 0;
     let payIn = 0;
     let payOut = 0;
+    const debtSideById = new Map(
+      allDebts.map((debt) => [String(debt.id), Boolean(debt.debtor)]),
+    );
     for (const debt of allDebts) {
       const amount = Math.abs(Number(debt.ao) || 0);
       if (debt.debtor) newTo += amount;
@@ -1279,8 +1339,16 @@ function AppContent() {
     }
     for (const payment of S?.pays || []) {
       const amount = Number(payment.a) || 0;
-      if (amount > 0) payIn += amount;
-      else if (amount < 0) payOut += Math.abs(amount);
+      const toSide = debtSideById.get(String(payment.d));
+      if (!amount || toSide === undefined) continue;
+      if (toSide) {
+        if (amount > 0) payOut += amount;
+        else payIn += Math.abs(amount);
+      } else if (amount > 0) {
+        payIn += amount;
+      } else {
+        payOut += Math.abs(amount);
+      }
     }
     const cashIn = newBy + payIn;
     const cashOut = newTo + payOut;

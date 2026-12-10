@@ -82,7 +82,7 @@ test('cash flow includes new debts, payments, and settled accounts', () => {
   ];
   const flowPays = [
     { id: 20, d: 10, a: 200, dt: '2026-12-05' },
-    { id: 21, d: 11, a: -200, dt: '2026-12-06' },
+    { id: 21, d: 11, a: 200, dt: '2026-12-06' },
   ];
   const series = buildDailySeries(
     flowDebts,
@@ -94,11 +94,32 @@ test('cash flow includes new debts, payments, and settled accounts', () => {
   assert.equal(series[0].cashOut, 1000);
   assert.equal(series[1].newBy, 500);
   assert.equal(series[1].cashIn, 500);
-  assert.equal(series[4].payIn, 200);
-  assert.equal(series[4].cashIn, 200);
-  assert.equal(series[5].payOut, 200);
-  assert.equal(series[5].cashOut, 200);
+  assert.equal(series[4].payOut, 200);
+  assert.equal(series[4].cashOut, 200);
+  assert.equal(series[5].payIn, 200);
+  assert.equal(series[5].cashIn, 200);
   assert.equal(series[5].txCount, 1);
+});
+
+test('negative payments follow the debt side', () => {
+  const series = buildDailySeries(
+    [
+      { id: 12, debtor: 1, ao: 1000, di: '2026-11-01' },
+      { id: 13, debtor: 0, ao: 500, di: '2026-11-01' },
+    ],
+    [
+      { id: 22, d: 12, a: -200, dt: '2026-12-01' },
+      { id: 23, d: 13, a: -200, dt: '2026-12-02' },
+    ],
+    2,
+    new Date(2026, 11, 2),
+  );
+  assert.equal(series[0].payIn, 200);
+  assert.equal(series[0].cashIn, 200);
+  assert.equal(series[0].payOut, 0);
+  assert.equal(series[1].payOut, 200);
+  assert.equal(series[1].cashOut, 200);
+  assert.equal(series[1].payIn, 0);
 });
 
 test('chart data range follows debts and payments', () => {

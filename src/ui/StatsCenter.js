@@ -1,7 +1,14 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ScrollView, View } from "react-native";
 import { Btn, H, M, Panel, Row, Sheet } from "./components";
-import { C, G, R, Text, dataColor } from "./theme";
+import { C, DirContext, G, R, Text, dataColor } from "./theme";
 import { Segmented } from "./Segmented";
 import {
   addDaysKey,
@@ -35,6 +42,67 @@ import {
   TransactionRows,
 } from "./stats/cards.js";
 import { DetailSheet } from "./stats/DetailSheet.js";
+import {
+  ProgressivePlaceholder,
+  scheduleIdle,
+  useProgressiveReveal,
+} from "./progressive.js";
+
+const STAGES = [
+  "side",
+  "period",
+  "rates",
+  "series",
+  "matrix",
+  "customers",
+  "buckets",
+  "aging",
+  "transactions",
+];
+const BASE_INCLUDE = {
+  series: true,
+  customers: false,
+  buckets: false,
+  aging: false,
+  transactions: false,
+};
+const CUSTOMER_INCLUDE = {
+  series: false,
+  customers: true,
+  buckets: false,
+  aging: false,
+  transactions: false,
+};
+const BUCKET_INCLUDE = {
+  series: false,
+  customers: false,
+  buckets: true,
+  aging: false,
+  transactions: false,
+};
+const AGING_INCLUDE = {
+  series: false,
+  customers: false,
+  buckets: false,
+  aging: true,
+  transactions: false,
+};
+const TRANSACTION_INCLUDE = {
+  series: false,
+  customers: false,
+  buckets: false,
+  aging: false,
+  transactions: true,
+};
+const WINDOW_INCLUDE = {
+  series: false,
+  customers: false,
+  buckets: false,
+  aging: false,
+  transactions: false,
+};
+const MATRIX_INCLUDE = WINDOW_INCLUDE;
+const WINDOW_DETAILS = ["daily", "weekly", "monthly", "yearly"];
 
 export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
   const today = localDateKey();
@@ -50,60 +118,195 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
     [dataSignature, state?.ts, state?.nid],
   );
 
-  const report = useMemo(
-    () =>
-      getCachedAnalytics(
-        signature,
-        { period, anchor, lang, topLimit, today },
-        () =>
-          buildAnalytics(state, {
-            period,
-            anchor,
-            lang,
-            topLimit,
-            today,
-          }),
-      ),
-    [
-      state,
-      signature,
-      period,
-      anchor,
-      lang,
-      topLimit,
-      today,
-      refreshToken,
-    ],
+  const [report, setReport] = useState(null);
+  const [sections, setSections] = useState({});
+  const [matrix, setMatrix] = useState(null);
+  const [windows, setWindows] = useState({});
+  const pending = useRef({});
+  const buildKey = `${signature}:${period}:${anchor}:${lang}:${topLimit}:${today}:${refreshToken}`;
+  const stageReady = useCallback(
+    (index) => {
+      const key = STAGES[index];
+      if (!report || !key) return false;
+      if (key === "matrix")
+        return !!matrix?.values && matrix.side === side;
+      if (key === "customers") return !!sections.customers;
+      if (key === "buckets") return !!sections.buckets;
+      if (key === "aging") return !!sections.aging;
+      if (key === "transactions") return !!sections.transactions;
+      return true;
+    },
+    [report, matrix, sections, side],
   );
-  const matrix = useMemo(() => {
-    const forPeriod = (value) =>
-      getCachedAnalytics(
-        signature,
-        {
-          period: value,
+  const visible = useProgressiveReveal(STAGES.length, {
+    resetKey: buildKey,
+    canAdvance: stageReady,
+  });
+  const reached = Object.fromEntries(
+    STAGES.map((key, index) => [key, visible > index]),
+  );
+  const nextKey = STAGES[visible];
+
+  const readStage = (scope, include, includeWindows = false, periodValue = period) =>
+    getCachedAnalytics(
+      signature,
+      {
+        period: periodValue,
+        anchor,
+        lang,
+        topLimit,
+        today,
+        includeWindows,
+        scope,
+      },
+      () =>
+        buildAnalytics(state, {
+          period: periodValue,
           anchor,
           lang,
           topLimit,
           today,
-          includeWindows: false,
+          includeWindows,
+          include,
+        }),
+    );
+
+  useEffect(() => {
+    setReport(null);
+    setSections({});
+    setMatrix(null);
+    setWindows({});
+    pending.current = {};
+    return scheduleIdle(() => {
+      setReport(readStage("base", BASE_INCLUDE, false));
+    });
+  }, [buildKey]);
+
+  useEffect(() => {
+    setMatrix((value) => (value && value.side !== side ? null : value));
+  }, [side]);
+
+  useEffect(() => {
+    if (
+      !report ||
+      (nextKey !== "matrix" && !reached.matrix) ||
+      matrix?.side === side ||
+      pending.current.matrix
+    )
+      return undefined;
+    pending.current.matrix = true;
+    const requestedSide = side;
+    return scheduleIdle(() => {
+      const values = {};
+      for (const value of ["day", "week", "month", "year"])
+        values[value] = readStage(
+          `matrix-${value}`,
+          MATRIX_INCLUDE,
+          false,
+          value,
+        )[requestedSide];
+      setMatrix({ side: requestedSide, values });
+      pending.current.matrix = false;
+    });
+  }, [report, nextKey, reached.matrix, matrix?.side, side, buildKey]);
+
+  useEffect(() => {
+    if (
+      !report ||
+      nextKey !== "customers" ||
+      sections.customers ||
+      pending.current.customers
+    )
+      return undefined;
+    pending.current.customers = true;
+    return scheduleIdle(() => {
+      const next = readStage("customers", CUSTOMER_INCLUDE, false);
+      setSections((value) => ({
+        ...value,
+        customers: { to: next.to.customers, by: next.by.customers },
+      }));
+      pending.current.customers = false;
+    });
+  }, [report, nextKey, sections.customers, buildKey]);
+
+  useEffect(() => {
+    if (
+      !report ||
+      nextKey !== "buckets" ||
+      sections.buckets ||
+      pending.current.buckets
+    )
+      return undefined;
+    pending.current.buckets = true;
+    return scheduleIdle(() => {
+      const next = readStage("buckets", BUCKET_INCLUDE, false);
+      setSections((value) => ({
+        ...value,
+        buckets: {
+          to: { buckets: next.to.buckets, frequency: next.to.frequency },
+          by: { buckets: next.by.buckets, frequency: next.by.frequency },
         },
-        () =>
-          buildAnalytics(state, {
-            period: value,
-            anchor,
-            lang,
-            topLimit,
-            today,
-            includeWindows: false,
-          }),
-      )[side];
-    return {
-      day: forPeriod("day"),
-      week: forPeriod("week"),
-      month: forPeriod("month"),
-      year: forPeriod("year"),
-    };
-  }, [state, signature, anchor, lang, topLimit, today, side, refreshToken]);
+      }));
+      pending.current.buckets = false;
+    });
+  }, [report, nextKey, sections.buckets, buildKey]);
+
+  useEffect(() => {
+    if (
+      !report ||
+      nextKey !== "aging" ||
+      sections.aging ||
+      pending.current.aging
+    )
+      return undefined;
+    pending.current.aging = true;
+    return scheduleIdle(() => {
+      const next = readStage("aging", AGING_INCLUDE, false);
+      setSections((value) => ({
+        ...value,
+        aging: { to: next.to.aging, by: next.by.aging },
+      }));
+      pending.current.aging = false;
+    });
+  }, [report, nextKey, sections.aging, buildKey]);
+
+  useEffect(() => {
+    if (
+      !report ||
+      nextKey !== "transactions" ||
+      sections.transactions ||
+      pending.current.transactions
+    )
+      return undefined;
+    pending.current.transactions = true;
+    return scheduleIdle(() => {
+      const next = readStage("transactions", TRANSACTION_INCLUDE, false);
+      setSections((value) => ({
+        ...value,
+        transactions: {
+          to: next.to.transactions,
+          by: next.by.transactions,
+        },
+      }));
+      pending.current.transactions = false;
+    });
+  }, [report, nextKey, sections.transactions, buildKey]);
+
+  const windowDetail = WINDOW_DETAILS.includes(detail);
+  useEffect(() => {
+    if (!report || !windowDetail || windows[side] || pending.current.windows)
+      return undefined;
+    pending.current.windows = true;
+    const requestedSide = side;
+    return scheduleIdle(() => {
+      const next = readStage("windows", WINDOW_INCLUDE, true);
+      setWindows((value) => ({
+        ...value,
+        [requestedSide]: next[requestedSide].windows,
+      }));
+      pending.current.windows = false;
+    });
+  }, [report, windowDetail, side, windows, buildKey]);
 
   useEffect(() => {
     const next = new Date();
@@ -120,7 +323,31 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
     setRefreshToken((value) => value + 1);
     setLastRefresh(Date.now());
   };
-  const stats = report[side];
+  const mergeSide = (value) => {
+    if (!value) return null;
+    let merged = value;
+    if (sections.customers?.[value.side])
+      merged = { ...merged, customers: sections.customers[value.side] };
+    if (sections.buckets?.[value.side])
+      merged = { ...merged, ...sections.buckets[value.side] };
+    if (sections.aging?.[value.side])
+      merged = { ...merged, aging: sections.aging[value.side] };
+    if (sections.transactions?.[value.side])
+      merged = { ...merged, transactions: sections.transactions[value.side] };
+    if (windows[value.side])
+      merged = { ...merged, windows: windows[value.side] };
+    return merged;
+  };
+  const reportView = report
+    ? { ...report, to: mergeSide(report.to), by: mergeSide(report.by) }
+    : null;
+  const stats = reportView?.[side] || null;
+  const rtl = useContext(DirContext) === "rtl";
+  const balanceTotal = report ? report.combined.to + report.combined.by : 0;
+  const toShare = balanceTotal
+    ? Math.round((report.combined.to / balanceTotal) * 100)
+    : 0;
+  const byShare = balanceTotal ? 100 - toShare : 0;
   const shift = (delta) => {
     if (period === "day") setAnchor((value) => addDaysKey(value, delta));
     else if (period === "week") setAnchor((value) => addDaysKey(value, delta * 7));
@@ -131,7 +358,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
   const canNext = anchor < today;
   const maxAmount = Math.max(
     1,
-    ...stats.buckets.map((bucket) => bucket.total),
+    ...(stats?.buckets || []).map((bucket) => bucket.total),
   );
   return (
     <View style={{ flex: 1 }}>
@@ -169,7 +396,17 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           s={{ marginTop: -4, marginBottom: 12 }}
         />
 
-        <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
+        {!report && <ProgressivePlaceholder t={t} />}
+
+        {report && reached.side && (
+        <>
+        <View
+          style={{
+            flexDirection: rtl ? "row-reverse" : "row",
+            gap: 8,
+            marginBottom: 10,
+          }}
+        >
           <SideCard
             side="to"
             stats={report.to}
@@ -208,6 +445,46 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           />
         </Panel>
 
+        <Panel s={{ padding: 10, marginBottom: 10 }}>
+          <Row>
+            <M t={t("توزيع الأرصدة")} s={{ fontWeight: "700" }} />
+            <M
+              t={t("لي {to}% · عليّ {by}%", {
+                to: toShare,
+                by: byShare,
+              })}
+              s={{ fontSize: 10 }}
+            />
+          </Row>
+          <View
+            style={{
+              height: 9,
+              borderRadius: 5,
+              overflow: "hidden",
+              backgroundColor: C.soft,
+              marginTop: 8,
+              flexDirection: rtl ? "row-reverse" : "row",
+            }}
+          >
+            <View style={{ width: `${toShare}%`, backgroundColor: G }} />
+            <View style={{ flex: 1, backgroundColor: R }} />
+          </View>
+          <Row s={{ marginTop: 6 }}>
+            <M
+              t={t("لي {value}", { value: money(report.combined.to) })}
+              s={{ fontSize: 10, color: G }}
+            />
+            <M
+              t={t("عليّ {value}", { value: money(report.combined.by) })}
+              s={{ fontSize: 10, color: R }}
+            />
+          </Row>
+        </Panel>
+        </>
+        )}
+
+        {report && reached.period && (
+        <>
         <Segmented
           items={[
             { key: "day", label: t("يومي") },
@@ -267,7 +544,10 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
             )
           }
         />
+        </>
+        )}
 
+        {report && reached.rates && (
         <Section
           title={t("مؤشرات الفترة")}
           subtitle={t("المعدلات محسوبة على حركة الفترة، والرصيد محسوب حتى نهايتها.")}
@@ -327,7 +607,9 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
             />
           </View>
         </Section>
+        )}
 
+        {report && reached.series && (
         <SeriesChart
           stats={stats}
           money={money}
@@ -344,9 +626,19 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
             )
           }
         />
+        )}
 
-        <Matrix matrix={matrix} t={t} money={money} />
+        {report && reached.matrix &&
+          (matrix?.values ? (
+            <Matrix matrix={matrix.values} t={t} money={money} />
+          ) : (
+            <ProgressivePlaceholder t={t} />
+          ))}
 
+        {report && reached.customers && !sections.customers && (
+          <ProgressivePlaceholder t={t} />
+        )}
+        {report && reached.customers && sections.customers && (
         <Section
           title={t("أعلى الزبائن")}
           subtitle={t("افتراضي 7، ويمكن اختيار حتى 30. يظهر صف «بقية الزبائن» دائماً.")}
@@ -369,7 +661,12 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           </Row>
           <CustomerRows customers={stats.customers} money={money} t={t} />
         </Section>
+        )}
 
+        {report && reached.buckets && !sections.buckets && (
+          <ProgressivePlaceholder t={t} />
+        )}
+        {report && reached.buckets && sections.buckets && (
         <Section
           title={t("فئات المبالغ والتكرار")}
           subtitle={t("توزيع العمليات على شرائح المبلغ، وتكرار التعامل لكل زبون.")}
@@ -400,7 +697,12 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
             />
           </View>
         </Section>
+        )}
 
+        {report && reached.aging && !sections.aging && (
+          <ProgressivePlaceholder t={t} />
+        )}
+        {report && reached.aging && sections.aging && (
         <Section
           title={t("أعمار الديون والمتأخرات")}
           subtitle={t("الفئات 0–30 و31–60 و61–90 وأكثر من 90 يوماً، للرصيد المفتوح.")}
@@ -409,7 +711,12 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
         >
           <AgingRows aging={stats.aging} money={money} t={t} />
         </Section>
+        )}
 
+        {report && reached.transactions && !sections.transactions && (
+          <ProgressivePlaceholder t={t} />
+        )}
+        {report && reached.transactions && sections.transactions && (
         <Section
           title={t("أعلى العمليات")}
           subtitle={t("مرتبة حسب المبلغ، مع صف تجميعي لبقية العمليات.")}
@@ -423,13 +730,18 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
             lang={lang}
           />
         </Section>
-
-        <M
-          t={t("آخر تحديث: {date}", { date: dateLabel(today) })}
-          s={{ textAlign: "center", fontSize: 10, marginTop: 4, marginBottom: 20 }}
-        />
+        )}
+        {report && visible < STAGES.length && (
+          <ProgressivePlaceholder t={t} />
+        )}
+        {report && (
+          <M
+            t={t("آخر تحديث: {date}", { date: dateLabel(today) })}
+            s={{ textAlign: "center", fontSize: 10, marginTop: 4, marginBottom: 20 }}
+          />
+        )}
       </ScrollView>
-      {!!detail && detail !== "customers" && detail !== "buckets" && detail !== "aging" && detail !== "transactions" && (
+      {!!stats && !!detail && detail !== "customers" && detail !== "buckets" && detail !== "aging" && detail !== "transactions" && (
         <DetailSheet
           kind={detail}
           stats={stats}
@@ -438,7 +750,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           onClose={() => setDetail(null)}
         />
       )}
-      {detail === "customers" && (
+      {!!stats && detail === "customers" && (
         <Sheet onClose={() => setDetail(null)}>
           <H t={t("كل الزبائن")} />
           <ScrollView style={{ maxHeight: 420 }}>
@@ -455,7 +767,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           <Btn t={t("إغلاق")} c={C.mut} on={() => setDetail(null)} s={{ marginTop: 10 }} />
         </Sheet>
       )}
-      {detail === "buckets" && (
+      {!!stats && detail === "buckets" && (
         <Sheet onClose={() => setDetail(null)}>
           <H t={t("فئات المبالغ والتكرار")} />
           <ScrollView style={{ maxHeight: 420 }}>
@@ -474,7 +786,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           <Btn t={t("إغلاق")} c={C.mut} on={() => setDetail(null)} s={{ marginTop: 10 }} />
         </Sheet>
       )}
-      {detail === "aging" && (
+      {!!stats && detail === "aging" && (
         <Sheet onClose={() => setDetail(null)}>
           <H t={t("أعمار الديون والمتأخرات")} />
           <ScrollView style={{ maxHeight: 420 }}>
@@ -483,7 +795,7 @@ export const StatsCenter = ({ state, t, lang, money, dataSignature = "" }) => {
           <Btn t={t("إغلاق")} c={C.mut} on={() => setDetail(null)} s={{ marginTop: 10 }} />
         </Sheet>
       )}
-      {detail === "transactions" && (
+      {!!stats && detail === "transactions" && (
         <Sheet onClose={() => setDetail(null)}>
           <H t={t("كل العمليات")} />
           <ScrollView style={{ maxHeight: 420 }}>

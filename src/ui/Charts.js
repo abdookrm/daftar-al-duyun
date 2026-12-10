@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import Svg, {
   Defs,
@@ -10,7 +10,7 @@ import Svg, {
 } from "react-native-svg";
 import { M, Row } from "./components";
 import { Segmented } from "./Segmented";
-import { C, G, R, Text, nativeRTL } from "./theme";
+import { C, DirContext, G, R, Text, nativeRTL } from "./theme";
 import { col, f, localDateKey } from "./helpers";
 
 export const BarChart = ({
@@ -26,8 +26,9 @@ export const BarChart = ({
   canPrev = true,
   canNext = true,
 }) => {
-  const prevGlyph = "←";
-  const nextGlyph = "→";
+  const rtl = useContext(DirContext) === "rtl";
+  const prevGlyph = rtl ? "→" : "←";
+  const nextGlyph = rtl ? "←" : "→";
   const [selected, setSelected] = useState(null);
   useEffect(() => setSelected(null), [data]);
   const top = heading ? 30 : 12;
