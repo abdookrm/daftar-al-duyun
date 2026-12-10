@@ -55,7 +55,7 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 
 ## Flathub
 
-انسخ هذه الملفات إلى جذر مستودع إرسال Flathub:
+انسخ هذه الملفات إلى **جذر** مستودع إرسال Flathub (وليس داخل مجلد فرعي):
 
 - `io.github.abdookrm.daftar_al_duyun.yml`
 - `io.github.abdookrm.daftar_al_duyun.metainfo.xml`
@@ -63,4 +63,4 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 - `io.github.abdookrm.daftar_al_duyun.png`
 - `node-sources.json`
 
-ملف `LICENSE` يأتي من أرشيف المصدر. لا تنسخ ملفات القوالب. افتح Pull Request في `flathub/flathub` بعد إنشاء حساب Flathub عبر GitHub.
+ملف `LICENSE` يأتي من أرشيف المصدر. لا تنسخ ملفات القوالب. افتح Pull Request في `flathub/flathub` مقابل فرع `new-pr` بعد إنشاء حساب Flathub عبر GitHub. لا تفتح الـPR أو تكتب وصفه بأدوات آلية؛ سياسة Flathub تمنع ذلك.
