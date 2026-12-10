@@ -31,6 +31,8 @@ cd /tmp/daftar-src
 flatpak-node-generator npm package-lock.json -o node-sources.json --no-devel
 ```
 
+لا تعدّل `node-sources.json` يدويًا عند تغيير الحزم؛ workflow يولد نسخة جديدة من `package-lock.json` عند كل بناء.
+
 ## بناء محلي
 
 ```bash
@@ -52,6 +54,8 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 ## البناء الآلي
 
 `.github/workflows/flatpak-build.yml` يُشغّل يدويًا عبر `workflow_dispatch` بعد دفع الالتزام المطلوب. يبني الحزمة من ذلك الالتزام ويرفع الملف إلى نفس GitHub Release إن كان موجودًا، وإلا يبقى كـArtifact.
+
+قبل البناء يولد workflow ملف `node-sources.json` من `package-lock.json` في مهمة نظيفة بلا `node_modules`، ثم ينسخ تثبيت Flatpak من طبقة صورة الحاوية إلى الطبقة القابلة للكتابة عند اكتشاف خطأ `Invalid cross-device link`. هذا يمنع فشل `ENOTCACHED` بعد تغيير الحزم وفشل تحديث SDK على بعض خوادم GitHub.
 
 ## Flathub
 

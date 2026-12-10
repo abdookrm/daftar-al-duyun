@@ -8,6 +8,8 @@ const flatpakDir = path.join(root, "flatpak");
 const manifest = fs.readFileSync(path.join(flatpakDir, "io.github.abdookrm.daftar_al_duyun.yml"), "utf8");
 const metainfo = fs.readFileSync(path.join(flatpakDir, "io.github.abdookrm.daftar_al_duyun.metainfo.xml"), "utf8");
 const desktop = fs.readFileSync(path.join(flatpakDir, "io.github.abdookrm.daftar_al_duyun.desktop"), "utf8");
+const workflow = fs.readFileSync(path.join(root, ".github/workflows/flatpak-build.yml"), "utf8");
+const copyUpScript = path.join(root, "scripts/flatpak-copy-up.sh");
 
 assert.match(manifest, /^app-id: io\.github\.abdookrm\.daftar_al_duyun$/m);
 assert.match(manifest, /^runtime-version: '26\.08'$/m);
@@ -46,4 +48,15 @@ assert.equal(icon.readUInt32BE(16), 512);
 assert.equal(icon.readUInt32BE(20), 512);
 assert.ok(fs.existsSync(path.join(root, "LICENSE")));
 
-console.log("ok - flatpak manifest, appstream metadata, desktop entry, icon, and license");
+assert.match(workflow, /name: Generate npm sources/);
+assert.match(workflow, /flatpak-node-generator==0\.1\.1/);
+assert.match(workflow, /flatpak_node_generator npm package-lock\.json -o node-sources\.json --no-devel/);
+assert.match(workflow, /name: Download npm sources/);
+assert.match(workflow, /name: flatpak-node-sources/);
+assert.match(workflow, /name: Make Flatpak runtimes updatable/);
+assert.match(workflow, /bash scripts\/flatpak-copy-up\.sh/);
+assert.ok(fs.existsSync(copyUpScript));
+assert.match(fs.readFileSync(copyUpScript, "utf8"), /errno\.EXDEV/);
+assert.match(fs.readFileSync(copyUpScript, "utf8"), /cp -a "\$dir" "\$dir\.copy-up"/);
+
+console.log("ok - flatpak manifest, appstream metadata, desktop entry, icon, license, and CI source/runtime fixes");
