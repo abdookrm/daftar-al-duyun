@@ -61,6 +61,8 @@ export function LockScreen({
         secureTextEntry
         maxLength={8}
         autoFocus={!canBiometric}
+        returnKeyType="done"
+        blurOnSubmit
         onSubmitEditing={() => pin && onPin(pin)}
         editable={!busy}
       />

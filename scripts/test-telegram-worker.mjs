@@ -78,12 +78,12 @@ globalThis.fetch = async (url, options = {}) => {
       ok: true,
       linked: true,
       deviceToken: TOKEN,
-      chat: { chatId: "77", title: "Test", username: "tester" },
+      chat: { chatId: "77", userId: "77", name: "Test User", title: "Test", firstName: "Test", lastName: "User", username: "tester", avatar: "data:image/jpeg;base64,AA==" },
     });
   if (target === `${WORKER}/api/me`)
     return json({
       ok: true,
-      chat: { chatId: "77", title: "Test", username: "tester" },
+      chat: { chatId: "77", userId: "77", name: "Test User", title: "Test", firstName: "Test", lastName: "User", username: "tester", avatar: "data:image/jpeg;base64,AA==" },
     });
   if (target === `${WORKER}/api/backups?kind=database`)
     return json({ ok: true, backups: backups.slice(0, 2) });
@@ -133,10 +133,16 @@ const linked = await pollTelegramLink(WORKER, "abcd2345");
 assert.equal(linked.linked, true);
 assert.equal(linked.deviceToken, TOKEN);
 assert.equal(linked.chat.title, "Test");
+assert.equal(linked.chat.userId, "77");
+assert.equal(linked.chat.name, "Test User");
+assert.equal(linked.chat.avatar, "data:image/jpeg;base64,AA==");
 
 const me = await validateTelegramWorker(WORKER, TOKEN);
 assert.equal(me.chatId, "77");
 assert.equal(me.username, "tester");
+assert.equal(me.userId, "77");
+assert.equal(me.name, "Test User");
+assert.equal(me.avatar, "data:image/jpeg;base64,AA==");
 
 const uploaded = await uploadWorkerFile({
   workerUrl: WORKER,

@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
       options: --privileged
     outputs:
       tag: ${{ steps.release.outputs.tag }}
@@ -76,7 +76,6 @@ jobs:
           bundle: daftar-al-duyun-${{ steps.release.outputs.version }}.flatpak
           manifest-path: flatpak/io.github.abdookrm.daftar_al_duyun.yml
           cache-key: flatpak-${{ steps.release.outputs.version }}-${{ github.sha }}
-          runtime-repo: https://flathub.org/repo/flathub.flatpakrepo
 
       - name: Upload Flatpak artifact
         uses: actions/upload-artifact@v4

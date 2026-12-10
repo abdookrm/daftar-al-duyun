@@ -27,6 +27,7 @@ class MemoryKV {
 const sent = [];
 const files = new Map([
   ["stats-file", { file_path: "stats.json" }],
+  ["avatar-file", { file_path: "avatar.jpg" }],
 ]);
 const stats = {
   format: "daftar-al-duyun-stats",
@@ -44,12 +45,23 @@ globalThis.fetch = async (url, options = {}) => {
     sent.push({ chatId: String(body.chat_id), text: String(body.text) });
     return new Response(JSON.stringify({ ok: true, result: {} }));
   }
+  if (target.includes("/getUserProfilePhotos"))
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        result: { photos: [[{ file_id: "avatar-file" }]] },
+      }),
+    );
   if (target.includes("/getFile")) {
     const body = JSON.parse(options.body || "{}");
     return new Response(
       JSON.stringify({ ok: true, result: files.get(body.file_id) }),
     );
   }
+  if (target.endsWith("/avatar.jpg"))
+    return new Response(new Uint8Array([1, 2, 3]), {
+      headers: { "content-type": "image/jpeg" },
+    });
   if (target.endsWith("/stats.json"))
     return new Response(JSON.stringify(stats));
   return new Response(JSON.stringify({ ok: false, description: target }), {
@@ -118,8 +130,13 @@ assert.match(sent[0].text, /\/stats/);
 
 await env.KV.put(
   "link:ABCD2345",
-  JSON.stringify({ createdAt: Date.now(), chatId: "77", title: "Test" }),
+  JSON.stringify({ createdAt: Date.now() }),
 );
+sent.length = 0;
+response = await worker.fetch(webhook("/start ABCD2345"), env);
+assert.equal(response.status, 200);
+assert.ok(sent.some((message) => /تم استلام كود الربط/.test(message.text)));
+assert.ok(env.KV.map.get("link:ABCD2345"));
 sent.length = 0;
 response = await worker.fetch(
   new Request("https://worker.test/api/link/status?code=abcd2345"),
@@ -128,6 +145,10 @@ response = await worker.fetch(
 const linked = await response.json();
 assert.equal(linked.linked, true);
 assert.ok(linked.deviceToken);
+assert.equal(linked.chat.name, "Test");
+assert.equal(linked.chat.userId, "77");
+assert.equal(linked.chat.username, "");
+assert.match(linked.chat.avatar, /^data:image\/jpeg;base64,/);
 assert.equal(env.KV.map.get(`chat:77:${linked.deviceToken}`), "1");
 assert.ok(sent.some((message) => /تم ربط دفتر الديون/.test(message.text)));
 

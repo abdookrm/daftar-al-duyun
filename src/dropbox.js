@@ -69,13 +69,13 @@ export const dropboxRedirectUri = () => {
 };
 
 const openUrl = async (url) => {
-  if (Platform.OS === "web" && typeof location !== "undefined") {
-    location.assign(url);
-    return;
-  }
   const bridge = globalThis.daftarDesktop;
   if (bridge?.openExternal) {
     await bridge.openExternal(url);
+    return;
+  }
+  if (Platform.OS === "web" && typeof location !== "undefined") {
+    location.assign(url);
     return;
   }
   await Linking.openURL(url);

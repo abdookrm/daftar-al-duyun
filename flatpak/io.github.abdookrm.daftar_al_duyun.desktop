@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Daftar Al-Duyun
+Name=Debt Ledger
 Name[ar]=دفتر الديون
 GenericName=Debt Ledger
 GenericName[ar]=دفتر ديون
-Comment=Arabic debt and client management
+Comment=Debt ledger and client management
 Comment[ar]=تطبيق دفتر الديون لإدارة الحسابات والديون والدفعات
 Exec=daftar-al-duyun %U
 Icon=io.github.abdookrm.daftar_al_duyun
@@ -14,3 +14,4 @@ MimeType=x-scheme-handler/daftaralduyun;
 Keywords=debt;ledger;finance;invoice;customer;
 Keywords[ar]=ديون;حسابات;عملاء;فواتير;دفتر;
 StartupWMClass=daftar-al-duyun
+X-GNOME-UsesNotifications=true

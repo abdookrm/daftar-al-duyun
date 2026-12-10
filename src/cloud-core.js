@@ -124,6 +124,7 @@ export const redactBackupState = (state, proof) => ({
       ...(state?.settings?.cloud || {}),
       telegramToken: "",
       telegramDeviceToken: "",
+      telegramChatAvatar: "",
       ...(proof ? { telegramBackupProof: proof } : null),
     },
   },

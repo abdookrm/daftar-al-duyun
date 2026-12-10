@@ -6,6 +6,7 @@ import { showAlert } from "./dialogs";
 import { translateError } from "../i18n";
 import {
   beginDropboxAuth,
+  completeDropboxAuth,
   disconnectDropbox,
   downloadDropboxBackup,
   dropboxEnvAppKey,
@@ -27,6 +28,9 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
   const [backups, setBackups] = useState([]);
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualUrl, setManualUrl] = useState("");
+  const desktop = Boolean(globalThis.daftarDesktop?.isDesktop);
 
   const loadBackups = async () => {
     setBusy("list");
@@ -69,6 +73,27 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
     setStatus("");
     try {
       await beginDropboxAuth();
+    } catch (error) {
+      showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const completeManual = async () => {
+    if (!String(manualUrl || "").trim()) return;
+    setBusy("manual");
+    setStatus("");
+    try {
+      const next = await completeDropboxAuth(manualUrl.trim());
+      if (next) {
+        setSession(next);
+        setManualOpen(false);
+        setManualUrl("");
+        setStatus(t("تم ربط Dropbox."));
+      } else {
+        setStatus(t("لم يكتمل الربط. تحقق من الرابط وحاول مرة أخرى."));
+      }
     } catch (error) {
       showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error));
     } finally {
@@ -199,12 +224,41 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
               />
             </>
           ) : (
-            <Btn
-              t={t("ربط Dropbox")}
-              on={connect}
-              disabled={busy === "connect"}
-              s={{ marginTop: 8 }}
-            />
+            <>
+              <Btn
+                t={t("ربط Dropbox")}
+                on={connect}
+                disabled={busy === "connect"}
+                s={{ marginTop: 8 }}
+              />
+              {desktop && (
+                <Btn
+                  t={t("إكمال الربط يدويًا")}
+                  c={C.mut}
+                  on={() => setManualOpen((value) => !value)}
+                  disabled={!!busy}
+                  s={{ marginTop: 6 }}
+                />
+              )}
+              {desktop && manualOpen && (
+                <>
+                  <In
+                    value={manualUrl}
+                    onChangeText={setManualUrl}
+                    placeholder={t("الصق رابط التحويل من المتصفح هنا")}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <Btn
+                    t={busy === "manual" ? t("جارٍ…") : t("إكمال الربط")}
+                    c={C.pri}
+                    on={completeManual}
+                    disabled={!!busy || !manualUrl.trim()}
+                    s={{ marginTop: 6 }}
+                  />
+                </>
+              )}
+            </>
           )}
         </>
       )}
