@@ -7,6 +7,11 @@ import {
   isIsoDate,
 } from "../src/format.js";
 import { buildContactStatementCsv } from "../src/statement-core.js";
+import {
+  buildContactStatementHtml,
+  buildContactStatementReport,
+  contactNet,
+} from "../src/statement-report.js";
 
 const state = {
   settings: { currency: "usd" },
@@ -73,6 +78,67 @@ const missing = (() => {
 })();
 assert.equal(missing, true);
 
-console.log("ok - statement CSV includes contact, debts, payments, currency, and summary");
+const report = buildContactStatementReport(state, 1, {
+  lang: "ar",
+  today: "2026-12-11",
+});
+assert.equal(report.contact.name, "أحمد");
+assert.equal(report.summary.to, 800);
+assert.equal(report.summary.by, 600);
+assert.equal(report.summary.net, 200);
+assert.equal(report.summary.paymentCount, 2);
+assert.equal(report.summary.debtCount, 2);
+assert.equal(report.summary.collectionRate, 20);
+assert.equal(report.debts.length, 2);
+assert.equal(report.payments.length, 2);
+assert.equal(contactNet(state, 1), 200);
+assert.equal(report.waterfall.opening, 1000);
+assert.equal(report.waterfall.closing, 200);
+assert.equal(report.waterfall.steps[0].kind, "opening");
+assert.equal(report.waterfall.steps.at(-1).kind, "closing");
+
+const html = buildContactStatementHtml(report, { lang: "ar" });
+assert.ok(html.startsWith("<!doctype html>"));
+assert.ok(html.includes('dir="rtl"'));
+assert.ok(html.includes("كشف حساب"));
+assert.ok(html.includes("أحمد"));
+assert.ok(html.includes("تفاصيل الدفعات"));
+assert.ok(html.includes("1,000 USD"));
+assert.ok(html.includes("<svg"));
+assert.ok(html.includes("الرصيد في البداية"));
+assert.ok(html.includes("الرصيد النهائي"));
+assert.ok(!html.includes("<script"));
+
+const htmlEn = buildContactStatementHtml(
+  buildContactStatementReport(state, 1, { lang: "en", today: "2026-12-11" }),
+  { lang: "en" },
+);
+assert.ok(htmlEn.includes('dir="ltr"'));
+assert.ok(htmlEn.includes("Account statement"));
+assert.ok(htmlEn.includes("Payment details"));
+
+const settledReport = buildContactStatementReport(
+  {
+    settings: { currency: "usd" },
+    contacts: [{ id: 2, n: "سارة" }],
+    debts: [
+      { id: 30, c: 2, debtor: 0, desc: "سلفة", ao: 500, di: "2026-12-01" },
+    ],
+    pays: [{ id: 31, d: 30, a: -500, dt: "2026-12-05", n: "سداد" }],
+  },
+  2,
+  { lang: "ar", today: "2026-12-11" },
+);
+assert.equal(settledReport.summary.net, 0);
+assert.equal(settledReport.waterfall.opening, -500);
+assert.equal(settledReport.waterfall.closing, 0);
+assert.equal(settledReport.waterfall.steps.at(-1).value, 0);
+
+console.log(
+  "ok - statement CSV includes contact, debts, payments, currency, and summary",
+);
+console.log(
+  "ok - statement report includes summary, debts, payments, and HTML",
+);
 console.log("ok - formatting and date validation reject invalid values");
-console.log("3/3 passed");
+console.log("4/4 passed");

@@ -10,7 +10,7 @@ import { col } from "../ui/helpers";
 import { countText } from "../i18n";
 
 export const DebtsScreen = ({ ctx }) => {
-  const { Tabs, adjustDensity, clearContactSelection, debtColumns, densityScale, densitySpec, dir, filter, filterLabel, filterOptions, lang, mergeSelectedContacts, money, newDebt, onSettings, onTools, q, removeSelectedContacts, rowDirection, rows, selectAllContacts, selectMode, selectedContactSet, selectedContacts, setContactAction, setFilter, setQ, setSelectMode, setSelectedContacts, setShowDisplay, setSortKey, setSub, setTiles, setView, settleSelectedContacts, showDisplay, sortKey, sortLabel, sortOptions, t, tileMode, toggleContactSelection, view, viewOptions } = ctx;
+  const { Tabs, adjustDensity, clearContactSelection, debtColumns, densityScale, densitySpec, dir, filter, filterLabel, filterOptions, lang, mergeSelectedContacts, money, newDebt, onSettings, onTools, q, removeSelectedContacts, rowDirection, rows, selectAllContacts, selectMode, selectedContactSet, selectedContacts, setContactAction, setFilter, setQ, setSelectMode, setSelectedContacts, setShowDisplay, setSortKey, setSub, setTiles, setView, settleSelectedContacts, statementReady = [], showDisplay, sortKey, sortLabel, sortOptions, t, tileMode, toggleContactSelection, view, viewOptions } = ctx;
   const insets = useSafeAreaInsets();
   return (
 <View style={{ flex: 1, paddingBottom: Math.max(insets.bottom, 8) }}>
@@ -466,6 +466,63 @@ export const DebtsScreen = ({ ctx }) => {
                 s={{ flex: 1, padding: 8 }}
               />
             </Row>
+          </View>
+        )}
+        {!selectMode && statementReady.length > 0 && (
+          <View
+            style={{
+              backgroundColor: C.posSoft,
+              borderWidth: 1,
+              borderColor: C.success,
+              borderRadius: 12,
+              padding: 10,
+              marginBottom: 8,
+            }}
+          >
+            <Row s={{ alignItems: "center", gap: 8 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: C.tx, fontWeight: "800", fontSize: 13 }}>
+                  {t("حسابات جاهزة لكشف الحساب")}
+                </Text>
+                <M
+                  t={t(
+                    "رصيدها صفر. افتح الحساب لإنشاء كشف PDF ومشاركته مع الزبون.",
+                  )}
+                  s={{ fontSize: 11, marginTop: 2 }}
+                />
+              </View>
+              <Text style={{ color: C.success, fontWeight: "800" }}>
+                {statementReady.length}
+              </Text>
+            </Row>
+            {statementReady.map((item) => (
+              <T
+                key={item.id}
+                onPress={() => setSub({ k: "contact", id: item.id })}
+                accessibilityRole="button"
+                accessibilityLabel={t("فتح حساب {name} لإنشاء كشف حساب", {
+                  name: item.name,
+                })}
+                style={{
+                  marginTop: 7,
+                  paddingTop: 7,
+                  borderTopWidth: 1,
+                  borderColor: C.bd,
+                }}
+              >
+                <Row>
+                  <Text
+                    numberOfLines={1}
+                    style={{ flex: 1, color: C.tx, fontWeight: "700" }}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text style={{ color: C.success, fontWeight: "700" }}>
+                    {t("إنشاء كشف حساب")} ›
+                  </Text>
+                </Row>
+              </T>
+            ))}
           </View>
         )}
         {(q || filter !== "all") && (

@@ -3,11 +3,44 @@ import { Btn, M, Row } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
 import { FlatList, View } from "react-native";
 import { countText, translateError } from "../i18n";
-import { shareContactStatement } from "../statement";
+import {
+  shareContactStatement,
+  shareContactStatementPdf,
+} from "../statement";
 import { showAlert } from "../ui/dialogs";
 
 export const ContactScreen = ({ ctx }) => {
   const { S, callPhone, cds, contactDebtCard, contactBehavior, contactSummary, contactTotal, ct, lang, money, newDebt, openWhatsApp, removeContact, setM, setSub, settleContact, t } = ctx;
+  const [statementBusy, setStatementBusy] = React.useState(false);
+  const isSettled =
+    cds.length > 0 && Math.abs(Number(contactTotal) || 0) < 0.005;
+  const runStatement = async (task) => {
+    if (statementBusy) return;
+    setStatementBusy(true);
+    try {
+      await task();
+    } catch (error) {
+      showAlert(t("تعذّر إنشاء كشف الحساب"), translateError(lang, error));
+    } finally {
+      setStatementBusy(false);
+    }
+  };
+  const exportPdf = () =>
+    runStatement(() =>
+      shareContactStatementPdf(S, ct.id, {
+        lang,
+        dialogTitle: t("كشف حساب"),
+        t,
+      }),
+    );
+  const exportCsv = () =>
+    runStatement(() =>
+      shareContactStatement(S, ct.id, {
+        lang,
+        dialogTitle: t("كشف حساب"),
+        t,
+      }),
+    );
   return (
 ct && (
     <View style={{ flex: 1 }}>
@@ -105,6 +138,37 @@ ct && (
             </Text>
           </View>
         </Row>
+        {isSettled && (
+          <View
+            style={{
+              backgroundColor: C.posSoft,
+              borderWidth: 1,
+              borderColor: C.success,
+              borderRadius: 12,
+              padding: 12,
+              marginBottom: 10,
+            }}
+          >
+            <Text style={{ color: C.tx, fontWeight: "800", fontSize: 14 }}>
+              {t("اكتمل حساب هذا الزبون")}
+            </Text>
+            <M
+              t={t("الرصيد صفر. أنشئ كشف حساب PDF وشاركه مع الزبون.")}
+              s={{ marginTop: 3 }}
+            />
+            <Btn
+              t={
+                statementBusy
+                  ? t("جارٍ تجهيز الكشف…")
+                  : t("إنشاء كشف حساب PDF")
+              }
+              c={C.success}
+              disabled={statementBusy}
+              on={exportPdf}
+              s={{ marginTop: 9 }}
+            />
+          </View>
+        )}
         {!!contactBehavior && (
           <Row
             s={{
@@ -184,25 +248,26 @@ ct && (
             s={{ flex: 1, marginHorizontal: 3 }}
           />
         </Row>
-        <Btn
-          t={t("كشف حساب CSV")}
-          c={C.pri}
-          on={async () => {
-            try {
-              await shareContactStatement(S, ct.id, {
-                lang,
-                dialogTitle: t("كشف حساب"),
-                t,
-              });
-            } catch (e) {
-              showAlert(
-                t("تعذّر إنشاء كشف الحساب"),
-                translateError(lang, e),
-              );
+        <Row s={{ marginTop: 8 }}>
+          <Btn
+            t={
+              statementBusy
+                ? t("جارٍ تجهيز الكشف…")
+                : t("كشف حساب PDF")
             }
-          }}
-          s={{ marginTop: 8 }}
-        />
+            c={C.pri}
+            disabled={statementBusy}
+            on={exportPdf}
+            s={{ flex: 2, marginHorizontal: 3 }}
+          />
+          <Btn
+            t={t("CSV")}
+            c={C.mut}
+            disabled={statementBusy}
+            on={exportCsv}
+            s={{ flex: 1, marginHorizontal: 3 }}
+          />
+        </Row>
         <Row s={{ marginTop: 8 }}>
           <Btn
             t={t("تعديل البيانات")}

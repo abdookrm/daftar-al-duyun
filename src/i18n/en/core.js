@@ -216,7 +216,20 @@ export default {
   "لا توجد نسخ احتياطية تلقائية بعد.": "No automatic backups yet.",
   "كشف حساب": "Account statement",
   "كشف حساب CSV": "CSV statement",
+  "كشف حساب PDF": "PDF statement",
+  "CSV": "CSV",
   "تعذّر إنشاء كشف الحساب": "Could not create the statement",
+  "اكتمل حساب هذا الزبون": "This customer account is settled",
+  "الرصيد صفر. أنشئ كشف حساب PDF وشاركه مع الزبون.":
+    "The balance is zero. Create a PDF statement and share it with the customer.",
+  "جارٍ تجهيز الكشف…": "Preparing the statement…",
+  "إنشاء كشف حساب PDF": "Create PDF statement",
+  "حسابات جاهزة لكشف الحساب": "Accounts ready for a statement",
+  "رصيدها صفر. افتح الحساب لإنشاء كشف PDF ومشاركته مع الزبون.":
+    "Their balance is zero. Open the account to create and share a PDF statement.",
+  "فتح حساب {name} لإنشاء كشف حساب":
+    "Open {name}'s account to create a statement",
+  "إنشاء كشف حساب": "Create statement",
   "تذكير قبل الاستحقاق": "Upcoming due reminder",
   "الدين «{desc}» للزبون {name} مستحق بعد {n} يوم ({date}).":
     'The debt "{desc}" for {name} is due in {n} days ({date}).',

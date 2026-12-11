@@ -1424,6 +1424,53 @@ function AppContent() {
     () => (ct ? buildContactBehavior(S, ct.id) : null),
     [S, ct],
   );
+  const statementReady = useMemo(() => {
+    if (!S) return [];
+    const debtById = new Map(S.debts.map((debt) => [String(debt.id), debt]));
+    const contacts = new Map();
+    const ensure = (contactId) => {
+      const key = String(contactId);
+      let item = contacts.get(key);
+      if (!item) {
+        item = {
+          id: contactId,
+          name: String(CM[contactId]?.n || ""),
+          net: 0,
+          debtCount: 0,
+          last: "",
+        };
+        contacts.set(key, item);
+      }
+      return item;
+    };
+    for (const debt of S.debts) {
+      const item = ensure(debt.c);
+      item.net += debt.debtor ? bal(debt) : -bal(debt);
+      item.debtCount += 1;
+      const date = String(debt.closed || debt.di || "").slice(0, 10);
+      if (date > item.last) item.last = date;
+    }
+    for (const payment of S.pays || []) {
+      const debt = debtById.get(String(payment.d));
+      if (!debt) continue;
+      const item = ensure(debt.c);
+      const date = String(payment.dt || payment.at || "").slice(0, 10);
+      if (date > item.last) item.last = date;
+    }
+    const cutoff = new Date(Date.now() - 30 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    return [...contacts.values()]
+      .filter(
+        (item) =>
+          item.debtCount > 0 &&
+          item.last &&
+          item.last >= cutoff &&
+          Math.abs(item.net) < 0.005,
+      )
+      .sort((left, right) => String(right.last).localeCompare(String(left.last)))
+      .slice(0, 5);
+  }, [S, PB, CM]);
   const debtPays = useMemo(
     () =>
       dbt
@@ -1711,6 +1758,7 @@ function AppContent() {
         setTiles,
         setView,
         settleSelectedContacts,
+        statementReady,
         showDisplay,
         sortButtonLabel,
         sortKey,
