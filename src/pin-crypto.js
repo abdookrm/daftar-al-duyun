@@ -8,7 +8,8 @@ export const PBKDF2_ITERATIONS = 30000;
 export const MAX_PBKDF2_ITERATIONS = 1000000;
 export const PBKDF2_KEY_BYTES = 32;
 export const MAX_FAILED_ATTEMPTS = 5;
-const ASYNC_TICK_MS = 16;
+// Android timers are expensive; yield less often while keeping each slice short.
+const ASYNC_TICK_MS = 250;
 const LOCKOUT_BASE_MS = 30000;
 const LOCKOUT_MAX_MS = 15 * 60 * 1000;
 
@@ -41,6 +42,10 @@ export const equalHashes = (left, right) => {
     diff |= a.charCodeAt(index) ^ b.charCodeAt(index);
   return diff === 0;
 };
+
+export const pinHashNeedsUpgrade = (config) =>
+  Number(config?.v) < 2 ||
+  Number(config?.iterations) !== PBKDF2_ITERATIONS;
 
 export const verifyPinHash = async (pin, config) => {
   if (!config?.salt || !config?.hash) return false;

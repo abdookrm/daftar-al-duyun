@@ -9,6 +9,7 @@ import {
   hashPin,
   lockoutRemaining,
   nextFailureState,
+  pinHashNeedsUpgrade,
   verifyPinHash,
 } from "./pin-crypto.js";
 
@@ -202,9 +203,7 @@ export async function clearPinFailures(config) {
 
 export async function upgradeLockConfig(pin, config) {
   if (!config) return config;
-  const currentIterations = Number(config.iterations) || 0;
-  if (Number(config.v) >= 2 && currentIterations >= PBKDF2_ITERATIONS)
-    return config;
+  if (!pinHashNeedsUpgrade(config)) return config;
   const next = await createLockConfig(pin, config.biometric);
   await saveLockConfig(next);
   return next;

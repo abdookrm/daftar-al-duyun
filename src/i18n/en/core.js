@@ -73,6 +73,8 @@ export default {
     "There is not enough data to draw movement yet.",
   "اسحب يمينًا أو يسارًا لعرض الأسبوع والشهر والسنة":
     "Swipe left or right to view the week, month, and year",
+  "اختر الأسبوع أو الشهر أو السنة، واسحب المخطط أفقيًا عند الحاجة.":
+    "Choose the week, month, or year, then scroll the chart horizontally when needed.",
   "اسحب يمينًا أو يسارًا لعرض آخر أسبوع وآخر شهر وآخر سنة":
     "Swipe left or right to view the last week, last month, and last year",
   "تنبيهات الاستحقاق": "Due reminders",

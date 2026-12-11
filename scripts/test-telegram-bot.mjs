@@ -121,6 +121,20 @@ let response = await worker.fetch(
 assert.equal(response.status, 200);
 assert.equal((await response.json()).version, appVersion);
 
+response = await worker.fetch(
+  new Request("https://worker.test/api/backup/11", {
+    headers: { authorization: "Bearer device-token" },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal(response.headers.get("access-control-allow-origin"), "*");
+assert.equal(
+  response.headers.get("access-control-expose-headers"),
+  "content-disposition",
+);
+await response.arrayBuffer();
+
 const webhook = (text, chatId = 77) =>
   new Request("https://worker.test/telegram/webhook", {
     method: "POST",

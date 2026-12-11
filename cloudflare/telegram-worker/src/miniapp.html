@@ -959,7 +959,9 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
   }
 
   function csvCell(value) {
-    return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+    const text = String(value == null ? "" : value);
+    const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return '"' + safe.replace(/"/g, '""') + '"';
   }
 
   function downloadCsv(name, rows) {

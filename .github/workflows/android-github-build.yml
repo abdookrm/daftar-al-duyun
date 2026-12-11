@@ -232,11 +232,11 @@ jobs:
           test -n "$SDK_PATH"
           printf 'sdk.dir=%s\n' "$SDK_PATH" > android/local.properties
 
-      - name: Build APKs with Gradle
+      - name: Build APKs and AAB with Gradle
         working-directory: android
         env:
           EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        run: ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
 
       - name: Rename APKs
         shell: bash
@@ -271,15 +271,31 @@ jobs:
           done
           ls -lh daftar-al-duyun-"${VERSION}"-*.apk
 
-      - name: Upload APK artifacts
+      - name: Rename AAB
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          aab="android/app/build/outputs/bundle/release/app-release.aab"
+          test -f "$aab"
+          out="daftar-al-duyun-${VERSION}-${VERSION_CODE}.aab"
+          cp "$aab" "$out"
+          echo "Created $out ($(du -h "$out" | cut -f1))"
+          ls -lh "$out"
+
+      - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
         with:
           name: daftar-al-duyun-${{ steps.version.outputs.version }}
-          path: daftar-al-duyun-${{ steps.version.outputs.version }}-*.apk
+          path: |
+            daftar-al-duyun-${{ steps.version.outputs.version }}-*.apk
+            daftar-al-duyun-${{ steps.version.outputs.version }}-*.aab
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create GitHub Release and upload APKs
+      - name: Create GitHub Release and upload APKs/AAB
         if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip release]')) || inputs.publish == true
         shell: bash
         env:
@@ -291,10 +307,12 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           apks=(daftar-al-duyun-"${RELEASE_VERSION}"-*.apk)
-          if [ ${#apks[@]} -eq 0 ]; then
-            echo "No APK files found for release ${RELEASE_VERSION}."
+          aabs=(daftar-al-duyun-"${RELEASE_VERSION}"-*.aab)
+          if [ ${#apks[@]} -eq 0 ] || [ ${#aabs[@]} -eq 0 ]; then
+            echo "Both APK and AAB files are required for release ${RELEASE_VERSION}."
             exit 1
           fi
+          assets=("${apks[@]}" "${aabs[@]}")
           release_flags=(--prerelease=false --latest)
           title="دفتر الديون ${RELEASE_VERSION}"
           if [ "${PRERELEASE:-false}" = "true" ]; then
@@ -308,7 +326,7 @@ jobs:
             NOTES_FILE=/tmp/release-notes.md
           fi
           if gh release view "$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_VERSION" "${apks[@]}" \
+            gh release upload "$RELEASE_VERSION" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
             gh release edit "$RELEASE_VERSION" \
@@ -317,7 +335,7 @@ jobs:
               --notes-file "$NOTES_FILE" \
               "${release_flags[@]}"
           else
-            gh release create "$RELEASE_VERSION" "${apks[@]}" \
+            gh release create "$RELEASE_VERSION" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "$title" \

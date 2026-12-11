@@ -1472,9 +1472,11 @@ const downloadBackup = async (request, env, messageId) => {
     "_",
   );
   const headers = new Headers({
+    ...cors(env),
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
     "content-disposition": `attachment; filename="${safeName}"`,
+    "access-control-expose-headers": "content-disposition",
   });
   return new Response(upstream.body, { status: 200, headers });
 };

@@ -13,6 +13,13 @@ import {
   percentChange,
   smoothPath,
 } from '../src/ui/chartMath.js';
+import {
+  chartIndexAt,
+  chartLabelLeft,
+  chartLabelSlot,
+  chartPlotMetrics,
+  chartPointX,
+} from '../src/ui/chartLayout.js';
 
 const debts = [
   { id: 1, debtor: 1, ao: 1000, di: '2026-12-01' },
@@ -274,6 +281,51 @@ test('stock chart helpers format changes and compact axis values', () => {
   assert.equal(compactNumber(9500), '9,500');
   assert.equal(compactNumber(12500), '13K');
   assert.equal(compactNumber(-1200000), '-1.2M');
+});
+
+test('chart layout keeps every day point inside its virtual column', () => {
+  const layout = chartPlotMetrics({
+    width: 320,
+    count: 31,
+    left: 8,
+    right: 44,
+    minGap: 26,
+  });
+  assert.equal(layout.contentWidth, 832);
+  assert.equal(layout.plotWidth, 780);
+  const slot = chartLabelSlot({ count: 31, plotWidth: layout.plotWidth });
+  assert.equal(slot, 26);
+  for (let index = 0; index < 31; index += 1) {
+    const x = chartPointX({
+      index,
+      count: 31,
+      left: 8,
+      plotWidth: layout.plotWidth,
+    });
+    const left = chartLabelLeft({ x, slot, contentWidth: layout.contentWidth });
+    assert.ok(left >= 0 && left + slot <= layout.contentWidth);
+    assert.equal(
+      chartIndexAt({
+        x: x - 8,
+        count: 31,
+        left: 0,
+        plotWidth: layout.plotWidth,
+      }),
+      index,
+    );
+  }
+});
+
+test('chart layout does not shrink below the card width for short series', () => {
+  const layout = chartPlotMetrics({
+    width: 320,
+    count: 7,
+    left: 8,
+    right: 44,
+    minGap: 38,
+  });
+  assert.equal(layout.contentWidth, 320);
+  assert.equal(layout.plotWidth, 268);
 });
 
 let failed = 0;

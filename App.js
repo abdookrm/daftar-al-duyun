@@ -58,7 +58,7 @@ import {
   completeDropboxAuthFromCurrentUrl,
 } from "./src/dropbox";
 import { translate, translateError } from "./src/i18n";
-import { currencyOf, dateLabel, formatAmount } from "./src/format";
+import { currencyOf, formatAmount } from "./src/format";
 import { fetchExtensionCatalog, fetchExtensionData } from "./src/extensions";
 import {
   DEFAULT_CATALOG,
@@ -66,13 +66,7 @@ import {
   setInstalled,
 } from "./src/extensions-core.js";
 import ErrorBoundary from "./src/ErrorBoundary";
-import {
-  buildChartPeriods,
-  buildMonthSeries,
-  buildWeekSeries,
-  buildYearSeries,
-  daysUntil,
-} from "./src/charts";
+import { daysUntil } from "./src/charts";
 import {
   setupNotifications,
   subscribeNotificationResponses,
@@ -89,20 +83,15 @@ import {
 import { applyDeviceWebMetadata } from "./src/web-metadata";
 import { showAlert } from "./src/ui/dialogs";
 import {
-  MONTHS_AR,
-  MONTHS_EN,
-  MONTHS_AR_SHORT,
-  WEEKDAYS_AR,
-  WEEKDAYS_EN,
   f,
   today,
   txStamp,
   phoneDigits,
   telNumber,
-  localDateKey,
 } from "./src/ui/helpers";
 import { Segmented } from "./src/ui/Segmented";
 import { GlassBackdrop } from "./src/ui/GlassBackdrop";
+import { useChartPages } from "./src/ui/useChartPages";
 import { ContactDebtCard } from "./src/ui/ContactDebtCard";
 import { UndoBanner } from "./src/ui/UndoBanner";
 import { DragOverlay } from "./src/ui/DragOverlay";
@@ -183,11 +172,6 @@ function AppContent() {
     [settingsQuery, setSettingsQuery] = useState(""),
     [settingsOpen, setSettingsOpen] = useState(false),
     [dragActive, setDragActive] = useState(false),
-    [chartIndex, setChartIndex] = useState({
-      week: null,
-      month: null,
-      year: null,
-    }),
     [showDisplay, setShowDisplay] = useState(false),
     [undo, setUndo] = useState(null),
     [auditNameDraft, setAuditNameDraft] = useState(""),
@@ -585,7 +569,8 @@ function AppContent() {
     try {
       if (await verifyLockPin(pin, lockConfig)) {
         setLocked(false);
-        acceptPin(pin).catch(() => {});
+        // Let the lock screen paint before rehashing an older, slower config.
+        setTimeout(() => acceptPin(pin).catch(() => {}), 0);
       } else setUnlockError(await rejectPin());
     } catch (error) {
       setUnlockError(t("تعذّر التحقق."));
@@ -1382,102 +1367,11 @@ function AppContent() {
   const chartWidth = Math.max(200, summaryPanelWidth - 52);
   const homeActive =
     summaryOpen && summaryView === "summary" && !sub;
-  const chartPeriodSets = useMemo(() => {
-    if (!S || !homeActive) return { week: [], month: [], year: [] };
-    const now = new Date();
-    return {
-      week: buildChartPeriods(S.debts, S.pays, "week", now),
-      month: buildChartPeriods(S.debts, S.pays, "month", now),
-      year: buildChartPeriods(S.debts, S.pays, "year", now),
-    };
-  }, [S, homeActive]);
-  const moveChart = (kind, delta) => {
-    const list = chartPeriodSets[kind] || [];
-    if (!list.length) return;
-    setChartIndex((previous) => {
-      const current = Math.min(
-        list.length - 1,
-        Math.max(0, previous[kind] ?? list.length - 1),
-      );
-      return {
-        ...previous,
-        [kind]: Math.max(0, Math.min(list.length - 1, current + delta)),
-      };
-    });
-  };
-  const chartPages = useMemo(() => {
-    if (!S || !homeActive) return [];
-    const weekdays = lang === "ar" ? WEEKDAYS_AR : WEEKDAYS_EN;
-    const months = lang === "ar" ? MONTHS_AR : MONTHS_EN;
-    const shortMonths = lang === "ar" ? MONTHS_AR_SHORT : MONTHS_EN;
-    const page = (kind, title, heading, buildData) => {
-      const list = chartPeriodSets[kind] || [];
-      if (!list.length) return null;
-      const index = Math.min(
-        list.length - 1,
-        Math.max(0, chartIndex[kind] ?? list.length - 1),
-      );
-      const period = list[index];
-      const data = buildData(period).map((point) => ({ ...point }));
-      return {
-        key: kind,
-        title,
-        heading: typeof heading === "function" ? heading(period) : heading,
-        data: lang === "ar" ? data.reverse() : data,
-        canPrev: index > 0,
-        canNext: index < list.length - 1,
-        onPrev: () => moveChart(kind, -1),
-        onNext: () => moveChart(kind, 1),
-      };
-    };
-    return [
-      page(
-        "week",
-        translate(lang, "أسبوع"),
-        (period) =>
-          `${dateLabel(localDateKey(period.start))} — ${dateLabel(localDateKey(period.end))}`,
-        (period) =>
-          buildWeekSeries(S.debts, S.pays, period.anchor).map((point) => ({
-            ...point,
-            label: weekdays[point.weekday],
-            tooltipLabel: `${weekdays[point.weekday]} · ${dateLabel(point.date)}`,
-          })),
-      ),
-      page(
-        "month",
-        translate(lang, "شهر"),
-        (period) =>
-          `${months[period.start.getMonth()]} ${period.start.getFullYear()}`,
-        (period) => {
-          const month = period.start.getMonth();
-          return buildMonthSeries(S.debts, S.pays, period.anchor).map(
-            (point) => ({
-              ...point,
-              label: String(point.label),
-              tooltipLabel: `${months[month]} · ${point.label}`,
-            }),
-          );
-        },
-      ),
-      page(
-        "year",
-        translate(lang, "سنة"),
-        (period) => String(period.start.getFullYear()),
-        (period) => {
-          const year = period.start.getFullYear();
-          return buildYearSeries(
-            S.debts,
-            S.pays,
-            period.anchor,
-            shortMonths,
-          ).map((point) => ({
-            ...point,
-            tooltipLabel: `${point.label} ${year}`,
-          }));
-        },
-      ),
-    ].filter(Boolean);
-  }, [S, lang, chartWidth, chartPeriodSets, chartIndex, homeActive]);
+  const { pages: chartPages } = useChartPages({
+    state: S,
+    lang,
+    active: homeActive,
+  });
   const dueAlerts = useMemo(() => {
     if (!summaryOpen) return [];
     const alerts = [];

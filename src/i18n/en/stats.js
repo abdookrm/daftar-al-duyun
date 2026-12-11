@@ -165,6 +165,8 @@ export default {
   "استخدم الأسهم للتنقل بين الفترات، واسحب على الرسم لعرض القيم والتغير اليومي.":
     "Use the arrows to move between periods, and drag on the chart to inspect values and the daily change.",
   "اسحب على الرسم لعرض القيم": "Drag on the chart to inspect values",
+  "اضغط على يوم لعرض قيمه، واسحب المخطط أفقيًا عند الحاجة.":
+    "Tap a day to inspect its values, and swipe the chart horizontally when needed.",
   "صافي التدفق التراكمي مع أعمدة حجم العمليات اليومية.":
     "Cumulative net flow with daily operation-volume bars.",
   "مقياس جذري لأعمدة الحجم يقلل تأثير القيم الشاذة؛ اسحب على الرسم لعرض القيم الحقيقية.":

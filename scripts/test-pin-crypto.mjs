@@ -4,6 +4,7 @@ import {
   hashPin,
   lockoutRemaining,
   nextFailureState,
+  pinHashNeedsUpgrade,
   verifyPinHash,
 } from "../src/pin-crypto.js";
 
@@ -13,6 +14,9 @@ assert.match(hash, /^[0-9a-f]{64}$/);
 assert.equal(await verifyPinHash("1234", { salt, hash, iterations: 10000 }), true);
 assert.equal(await verifyPinHash("4321", { salt, hash, iterations: 10000 }), false);
 assert.equal(await verifyPinHash("1234", { salt, hash: "00" }), false);
+assert.equal(pinHashNeedsUpgrade({ v: 2, iterations: 30000 }), false);
+assert.equal(pinHashNeedsUpgrade({ v: 2, iterations: 120000 }), true);
+assert.equal(pinHashNeedsUpgrade({ v: 1 }), true);
 
 let config = { failedAttempts: 0, lockedUntil: 0 };
 for (let attempt = 1; attempt <= MAX_FAILED_ATTEMPTS; attempt += 1)
