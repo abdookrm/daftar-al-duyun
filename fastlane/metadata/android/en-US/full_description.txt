@@ -1,0 +1,9 @@
+Debt Ledger is a local-first app for managing customer accounts, debts, payments, reports, and backups, with Arabic and English support.
+
+Features:
+- Track debts, payments, and balances for every customer.
+- Summary, statistics, and interactive charts.
+- Exportable reports and account statements.
+- Local and optional encrypted cloud backups.
+- Device sync over the local network.
+- Optional extensions and currency rates.
