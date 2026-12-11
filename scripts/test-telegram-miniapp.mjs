@@ -186,7 +186,7 @@ const env = {
   BOT_TOKEN,
   TELEGRAM_WEBHOOK_SECRET: "hook-secret",
   SETUP_KEY: "setup-key",
-  BOT_USERNAME: "DaftarAlDuyunBot",
+  BOT_USERNAME: "abdooledgerbot",
   APP_ORIGIN: "*",
   KV: new MemoryKV([
     ["chat:77:token-77", "1"],

@@ -72,7 +72,7 @@ globalThis.fetch = async (url, options = {}) => {
 const env = {
   BOT_TOKEN: "bot-token",
   TELEGRAM_WEBHOOK_SECRET: "hook-secret",
-  BOT_USERNAME: "DaftarAlDuyunBot",
+  BOT_USERNAME: "abdooledgerbot",
   KV: new MemoryKV([
     ["chat:77:device-token", "1"],
     [

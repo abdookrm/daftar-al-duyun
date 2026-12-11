@@ -23,7 +23,7 @@
 اختر اسمًا ومعرّفًا، واحفظ:
 
 - التوكن: `123456:ABC...`
-- اسم البوت بدون `@`: مثال `DaftarAlDuyunBot`
+- اسم البوت بدون `@`: مثال `abdooledgerbot`
 
 لا تضع التوكن في `wrangler.toml` ولا في التطبيق.
 
@@ -50,7 +50,7 @@ id = "PUT_KV_NAMESPACE_ID_HERE"
 عدّل أيضًا:
 
 ```toml
-BOT_USERNAME = "DaftarAlDuyunBot"
+BOT_USERNAME = "abdooledgerbot"
 APP_ORIGIN = "*"
 ```
 
@@ -135,7 +135,7 @@ curl -X POST https://daftar-telegram-worker.<account>.workers.dev/api/link/start
 {
   "ok": true,
   "code": "AB12CD34",
-  "url": "https://t.me/DaftarAlDuyunBot?start=AB12CD34",
+  "url": "https://t.me/abdooledgerbot?start=AB12CD34",
   "expiresIn": 600
 }
 ```

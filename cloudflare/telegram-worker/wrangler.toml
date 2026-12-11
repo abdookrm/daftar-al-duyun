@@ -4,7 +4,7 @@ compatibility_date = "2025-01-01"
 workers_dev = true
 
 [vars]
-BOT_USERNAME = "DaftarAlDuyunBot"
+BOT_USERNAME = "abdooledgerbot"
 APP_ORIGIN = "*"
 
 [[kv_namespaces]]
