@@ -30,7 +30,7 @@ on:
 
 jobs:
   build:
-    name: Build Android APK on GitHub
+    name: Build Android APK and AAB on GitHub
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -232,11 +232,11 @@ jobs:
           test -n "$SDK_PATH"
           printf 'sdk.dir=%s\n' "$SDK_PATH" > android/local.properties
 
-      - name: Build APKs and AAB with Gradle
+      - name: Build APKs with Gradle
         working-directory: android
         env:
           EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
-        run: ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Rename APKs
         shell: bash
@@ -270,6 +270,15 @@ jobs:
             echo "Created $out ($(du -h "$out" | cut -f1))"
           done
           ls -lh daftar-al-duyun-"${VERSION}"-*.apk
+
+      - name: Build AAB with Gradle
+        working-directory: android
+        env:
+          EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
+        run: |
+          set -euo pipefail
+          ./gradlew clean --no-daemon --stacktrace
+          ./gradlew bundleRelease -PdisableAbiSplits=true --no-daemon --stacktrace
 
       - name: Rename AAB
         shell: bash

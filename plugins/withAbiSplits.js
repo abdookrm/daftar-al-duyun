@@ -1,7 +1,7 @@
 const ABI_SPLITS = `    splits {
         abi {
             reset()
-            enable true
+            enable !project.hasProperty("disableAbiSplits")
             universalApk false
             include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
         }
@@ -11,7 +11,10 @@ const ABI_SPLITS = `    splits {
 function applyAbiSplits(contents) {
   if (/splits\s*\{/.test(contents)) {
     return contents
-      .replace(/(splits\s*\{[\s\S]*?abi\s*\{[\s\S]*?)enable\s+[^\n]+/, '$1enable true')
+      .replace(
+        /(splits\s*\{[\s\S]*?abi\s*\{[\s\S]*?)enable\s+[^\n]+/,
+        '$1enable !project.hasProperty("disableAbiSplits")',
+      )
       .replace(/(splits\s*\{[\s\S]*?abi\s*\{[\s\S]*?)universalApk\s+[^\n]+/, '$1universalApk false');
   }
   const marker = '    buildTypes {';
