@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import worker from "../cloudflare/telegram-worker/src/index.js";
+import { APP_VERSION } from "../cloudflare/telegram-worker/src/version.js";
+
+const appVersion = JSON.parse(
+  readFileSync(new URL("../app.json", import.meta.url), "utf8"),
+).expo.version;
+assert.equal(APP_VERSION, appVersion);
+assert.match(APP_VERSION, /^\d+\.\d+\.\d+$/);
 
 class MemoryKV {
   constructor(entries = []) {
@@ -25,6 +33,7 @@ class MemoryKV {
 }
 
 const sent = [];
+const edits = [];
 const files = new Map([
   ["stats-file", { file_path: "stats.json" }],
   ["avatar-file", { file_path: "avatar.jpg" }],
@@ -42,7 +51,18 @@ globalThis.fetch = async (url, options = {}) => {
   const target = String(url);
   if (target.includes("/sendMessage")) {
     const body = JSON.parse(options.body || "{}");
-    sent.push({ chatId: String(body.chat_id), text: String(body.text) });
+    sent.push({
+      chatId: String(body.chat_id),
+      text: String(body.text),
+      reply_markup: body.reply_markup || null,
+    });
+    return new Response(JSON.stringify({ ok: true, result: {} }));
+  }
+  if (target.includes("/answerCallbackQuery"))
+    return new Response(JSON.stringify({ ok: true, result: true }));
+  if (target.includes("/editMessageText")) {
+    const body = JSON.parse(options.body || "{}");
+    edits.push({ chatId: String(body.chat_id), text: String(body.text) });
     return new Response(JSON.stringify({ ok: true, result: {} }));
   }
   if (target.includes("/getUserProfilePhotos"))
@@ -76,6 +96,10 @@ const env = {
   KV: new MemoryKV([
     ["chat:77:device-token", "1"],
     [
+      "device:device-token",
+      JSON.stringify({ chatId: "77", userId: "77", title: "Test User" }),
+    ],
+    [
       "msg:77:11",
       JSON.stringify({
         messageId: "11",
@@ -88,6 +112,13 @@ const env = {
     ],
   ]),
 };
+
+let response = await worker.fetch(
+  new Request("https://worker.test/api/health"),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal((await response.json()).version, appVersion);
 
 const webhook = (text, chatId = 77) =>
   new Request("https://worker.test/telegram/webhook", {
@@ -107,8 +138,28 @@ const webhook = (text, chatId = 77) =>
     }),
   });
 
+const callbackRequest = (data, chatId = 77) =>
+  new Request("https://worker.test/telegram/webhook", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-telegram-bot-api-secret-token": "hook-secret",
+    },
+    body: JSON.stringify({
+      callback_query: {
+        id: "callback-1",
+        data,
+        from: { id: chatId, first_name: "Test" },
+        message: {
+          message_id: 9,
+          chat: { id: chatId, type: "private" },
+        },
+      },
+    }),
+  });
+
 sent.length = 0;
-let response = await worker.fetch(webhook("/stats"), env);
+response = await worker.fetch(webhook("/stats"), env);
 assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
 assert.equal(sent[0].chatId, "77");
@@ -127,6 +178,33 @@ response = await worker.fetch(webhook("/help"), env);
 assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
 assert.match(sent[0].text, /\/stats/);
+assert.match(sent[0].text, /\/status/);
+assert.match(sent[0].text, /\/privacy/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/status"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /حالة دفتر الديون/);
+assert.match(sent[0].text, /لا توجد نسخة مرفوعة/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/backup"), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /رفع نسخة احتياطية/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/privacy"), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /telegra\.ph/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/unlink"), env);
+assert.equal(response.status, 200);
+assert.equal(
+  sent[0].reply_markup.inline_keyboard[0][0].callback_data,
+  "unlink:confirm",
+);
 
 await env.KV.put(
   "link:ABCD2345",
@@ -135,9 +213,31 @@ await env.KV.put(
 sent.length = 0;
 response = await worker.fetch(webhook("/start ABCD2345"), env);
 assert.equal(response.status, 200);
-assert.ok(sent.some((message) => /تم استلام كود الربط/.test(message.text)));
-assert.ok(env.KV.map.get("link:ABCD2345"));
-sent.length = 0;
+const confirmation = sent.find((message) => /طلب ربط/.test(message.text));
+assert.ok(confirmation);
+assert.equal(
+  confirmation.reply_markup.inline_keyboard[0][0].callback_data,
+  "link:approve:ABCD2345",
+);
+assert.equal(
+  confirmation.reply_markup.inline_keyboard[0][1].callback_data,
+  "link:reject:ABCD2345",
+);
+assert.ok(JSON.parse(env.KV.map.get("link:ABCD2345")).pending);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/link/status?code=abcd2345"),
+  env,
+);
+const pending = await response.json();
+assert.equal(pending.linked, false);
+assert.equal(pending.pending, true);
+
+response = await worker.fetch(callbackRequest("link:approve:ABCD2345"), env);
+assert.equal(response.status, 200);
+assert.equal(JSON.parse(env.KV.map.get("link:ABCD2345")).chatId, "77");
+assert.ok(edits.some((message) => /تم تأكيد ربط/.test(message.text)));
+
 response = await worker.fetch(
   new Request("https://worker.test/api/link/status?code=abcd2345"),
   env,
@@ -150,6 +250,25 @@ assert.equal(linked.chat.userId, "77");
 assert.equal(linked.chat.username, "");
 assert.match(linked.chat.avatar, /^data:image\/jpeg;base64,/);
 assert.equal(env.KV.map.get(`chat:77:${linked.deviceToken}`), "1");
-assert.ok(sent.some((message) => /تم ربط دفتر الديون/.test(message.text)));
+
+await env.KV.put("link:REJECT01", JSON.stringify({ createdAt: Date.now() }));
+await worker.fetch(webhook("/start REJECT01"), env);
+edits.length = 0;
+response = await worker.fetch(callbackRequest("link:reject:REJECT01"), env);
+assert.equal(response.status, 200);
+assert.equal(JSON.parse(env.KV.map.get("link:REJECT01")).rejected, true);
+assert.ok(edits.some((message) => /تم رفض/.test(message.text)));
+response = await worker.fetch(
+  new Request("https://worker.test/api/link/status?code=REJECT01"),
+  env,
+);
+assert.equal((await response.json()).rejected, true);
+
+sent.length = 0;
+response = await worker.fetch(callbackRequest("unlink:confirm"), env);
+assert.equal(response.status, 200);
+assert.equal(env.KV.map.has(`chat:77:${linked.deviceToken}`), false);
+assert.equal(env.KV.map.has(`device:${linked.deviceToken}`), false);
+assert.ok(sent.some((message) => /تم فك ربط هذه المحادثة/.test(message.text)));
 
 console.log("ok - Telegram bot stats are restricted to the linked private chat");

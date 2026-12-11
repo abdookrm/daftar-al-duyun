@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import worker from "../cloudflare/telegram-worker/src/index.js";
 import { buildMiniAppDataset } from "../cloudflare/telegram-worker/src/miniapp-data.js";
+import { APP_VERSION } from "../cloudflare/telegram-worker/src/version.js";
+
+const appVersion = JSON.parse(
+  readFileSync(new URL("../app.json", import.meta.url), "utf8"),
+).expo.version;
+assert.equal(APP_VERSION, appVersion);
 
 const BOT_TOKEN = "123456:test-bot-token";
 
@@ -168,6 +175,11 @@ globalThis.fetch = async (url, options = {}) => {
     return new Response(JSON.stringify(backup77));
   if (target.endsWith("/backup-88.json"))
     return new Response(JSON.stringify(backup88));
+  if (target.includes("/getUserProfilePhotos"))
+    return new Response(
+      JSON.stringify({ ok: true, result: { photos: [] } }),
+      { headers: { "content-type": "application/json" } },
+    );
   if (target.includes("/sendMessage")) {
     const body = JSON.parse(options.body || "{}");
     sent.push(body);
@@ -243,6 +255,7 @@ assert.match(response.headers.get("content-type"), /text\/html/);
 const page = await response.text();
 assert.match(page, /لوحة دفتر الديون/);
 assert.match(page, /\/api\/miniapp\/summary/);
+assert.match(page, new RegExp(`v${appVersion.replaceAll(".", "\\.")}`));
 
 response = await worker.fetch(summaryRequest(""), env);
 assert.equal(response.status, 401);
@@ -300,6 +313,113 @@ response = await worker.fetch(summaryRequest(init99), env);
 assert.equal(response.status, 403);
 assert.equal((await response.json()).code, "not_linked");
 
+const linkRequest = (code, initData, confirmed = true) =>
+  new Request("https://worker.test/api/link/miniapp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-telegram-init-data": initData,
+    },
+    body: JSON.stringify({ code, confirmed }),
+  });
+
+await env.KV.put("link:MINI1234", JSON.stringify({ createdAt: Date.now() }));
+response = await worker.fetch(linkRequest("mini1234", init99, false), env);
+assert.equal(response.status, 400);
+assert.equal((await response.json()).code, "confirmation_required");
+response = await worker.fetch(linkRequest("mini1234", init99), env);
+assert.equal(response.status, 200);
+const miniLinked = await response.json();
+assert.equal(miniLinked.linked, true);
+assert.equal(JSON.parse(env.KV.map.get("link:MINI1234")).chatId, "99");
+
+response = await worker.fetch(linkRequest("MINI1234", init88), env);
+assert.equal(response.status, 409);
+assert.equal((await response.json()).code, "code_used");
+
+response = await worker.fetch(linkRequest("NOPE9999", init99), env);
+assert.equal(response.status, 404);
+assert.equal((await response.json()).code, "invalid_code");
+
+const rejectRequest = (code, initData) =>
+  new Request("https://worker.test/api/link/reject", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-telegram-init-data": initData,
+    },
+    body: JSON.stringify({ code }),
+  });
+await env.KV.put(
+  "link:REJECT01",
+  JSON.stringify({
+    createdAt: Date.now(),
+    pending: { chatId: "99", title: "Test" },
+  }),
+);
+response = await worker.fetch(rejectRequest("REJECT01", init88), env);
+assert.equal(response.status, 403);
+assert.equal((await response.json()).code, "not_pending");
+response = await worker.fetch(rejectRequest("REJECT01", init99), env);
+assert.equal(response.status, 200);
+assert.equal((await response.json()).rejected, true);
+response = await worker.fetch(
+  new Request("https://worker.test/api/link/status?code=REJECT01"),
+  env,
+);
+assert.equal((await response.json()).rejected, true);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/link/status?code=MINI1234"),
+  env,
+);
+assert.equal(response.status, 200);
+const miniStatus = await response.json();
+assert.equal(miniStatus.linked, true);
+assert.ok(miniStatus.deviceToken);
+assert.equal(miniStatus.chat.chatId, "99");
+const firstMiniToken = miniStatus.deviceToken;
+response = await worker.fetch(
+  new Request("https://worker.test/api/link/status?code=MINI1234"),
+  env,
+);
+assert.equal((await response.json()).deviceToken, firstMiniToken);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/status", {
+    headers: { Authorization: "Bearer token-77" },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const statusPayload = await response.json();
+assert.equal(statusPayload.database.messageId, "1");
+assert.equal(statusPayload.stats.messageId, "2");
+
+await env.KV.put(
+  "device:expired-token",
+  JSON.stringify({ chatId: "77", expiresAt: Date.now() - 1000 }),
+);
+response = await worker.fetch(
+  new Request("https://worker.test/api/me", {
+    headers: { Authorization: "Bearer expired-token" },
+  }),
+  env,
+);
+assert.equal(response.status, 401);
+assert.equal(env.KV.map.has("device:expired-token"), false);
+
+await env.KV.put(
+  "device:expired-mini",
+  JSON.stringify({ chatId: "100", userId: "100", expiresAt: Date.now() - 1000 }),
+);
+await env.KV.put("chat:100:expired-mini", "1");
+response = await worker.fetch(summaryRequest(await signInitData(100)), env);
+assert.equal(response.status, 403);
+assert.equal((await response.json()).code, "not_linked");
+assert.equal(env.KV.map.has("device:expired-mini"), false);
+assert.equal(env.KV.map.has("chat:100:expired-mini"), false);
+
 const webhook = (text, chatId = 77) =>
   new Request("https://worker.test/telegram/webhook", {
     method: "POST",
@@ -328,7 +448,7 @@ assert.equal(
 );
 
 sent.length = 0;
-response = await worker.fetch(webhook("/app", 99), env);
+response = await worker.fetch(webhook("/app", 100), env);
 assert.equal(response.status, 200);
 assert.match(sent[0].text, /غير مرتبطة/);
 

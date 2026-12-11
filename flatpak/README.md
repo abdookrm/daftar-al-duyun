@@ -16,10 +16,10 @@
 
 ```bash
 node scripts/update-flatpak.mjs \
-  --version 1.3.5 \
+  --version 1.3.6 \
   --source-rev <commit-sha-or-tag> \
   --sha256 <sha256-of-source-tarball> \
-  --date 2026-12-10
+  --date 2026-12-11
 ```
 
 مصادر npm مولّدة بـ `flatpak-node-generator` من نسخة نظيفة بلا `node_modules`:

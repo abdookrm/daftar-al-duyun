@@ -2,19 +2,14 @@ import React from "react";
 import { AUDIT_LIMIT, TRASH_LIMIT } from "../trash-core";
 import { Btn, Card, In, M, Row } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
-import { CloudCard } from "../ui/CloudCard";
-import { DropboxCard } from "../ui/DropboxCard";
+import { BackupSettings } from "../ui/BackupSettings";
 import { ExtensionsCard } from "../ui/ExtensionsCard";
 import { NotificationsCard } from "../ui/NotificationsCard";
 import { SecurityCard } from "../ui/SecurityCard";
-import { SyncCard } from "../ui/SyncCard";
 import { ThemePicker } from "../ui/ThemePicker";
 import { View } from "react-native";
-import { dateLabel } from "../format";
-import { exportDb } from "../dbfile";
 import { inspectState } from "../state";
 import { showAlert } from "../ui/dialogs";
-import { translateError } from "../i18n";
 
 export const SettingsContent = ({ ctx }) => {
   const { S, activeThemeMode, activeThemeStyle, adjustDensity, auditActionLabel, auditNameDraft, auditStamp, backups, catalogForUi, clearAudit, currency, densityScale, emptyTrash, extBusy, extData, extError, importDatabase, integrityIssueText, lang, lockConfig, notificationsEnabled, onNotificationPermissionChange, onOpenDebts, onOpenSummary, ref, refreshBackups, refreshSelectedExtensions, restoreBackup, restoreDropboxBackup, restoreFromTrash, restoreLanSync, restoreTelegramBackup, saveAuditName, saveCloud, selectedExtensionIds, setAboutOpen, setAuditEnabled, setAuditNameDraft, setCurrency, setFontScale, setNotificationsEnabled, setTheme, setThemeStyle, setTiles, settingsSectionInfo, syncTelegramNow, t, tileMode, toggleExtension, toggleLanguage, updateExtensionConfig, updateLockConfig, webImport } = ctx;
@@ -196,110 +191,22 @@ const renderNotificationsSettings = () => (
   );
 
 const renderBackupSettings = () => (
-    <>
-      <SettingsSubheading>{t("النسخ السحابي")}</SettingsSubheading>
-      <DropboxCard
-        state={S}
-        onRestore={restoreDropboxBackup}
-        t={t}
-        lang={lang}
-      />
-      <CloudCard
-        state={S}
-        settings={S.settings}
-        lockConfig={lockConfig}
-        onSave={saveCloud}
-        onRestore={restoreTelegramBackup}
-        onSyncNow={syncTelegramNow}
-        t={t}
-        lang={lang}
-      />
-      <SettingsSubheading>{t("مزامنة الأجهزة")}</SettingsSubheading>
-      <SyncCard state={S} onRestore={restoreLanSync} t={t} lang={lang} />
-      <SettingsSubheading>{t("النسخ التلقائية")}</SettingsSubheading>
-      <Card>
-        <M
-          t={t(
-            "تُحفظ نسخة يومية تلقائيًا، ويُحتفظ بآخر 7 نسخ. الاستعادة تستبدل البيانات الحالية بعد أخذ نسخة أمان.",
-          )}
-          s={{ marginVertical: 6 }}
-        />
-        <Btn
-          t={t("عرض النسخ الاحتياطية")}
-          c={C.mut}
-          on={refreshBackups}
-        />
-        {backups &&
-          (backups.length ? (
-            backups.map((item) => (
-              <Row key={item.id} s={{ marginTop: 8 }}>
-                <M t={dateLabel(item.date)} />
-                <Btn
-                  t={t("استعادة")}
-                  c={G}
-                  on={() => restoreBackup(item)}
-                />
-              </Row>
-            ))
-          ) : (
-            <M
-              t={t("لا توجد نسخ احتياطية تلقائية بعد.")}
-              s={{ marginTop: 8 }}
-            />
-          ))}
-      </Card>
-      <SettingsSubheading>{t("الاستيراد والتصدير")}</SettingsSubheading>
-      <Card>
-        <Text style={{ fontWeight: "700" }}>
-          {webImport
-            ? t("استعادة نسخة احتياطية JSON")
-            : t("استيراد قاعدة بيانات SQLite")}
-        </Text>
-        <M
-          t={
-            webImport
-              ? t(
-                  "اختر ملف JSON من الكمبيوتر، أو اسحبه وأفلته داخل نافذة التطبيق. استعادة SQLite متاحة على Android فقط.",
-                )
-              : t(
-                  "يدعم .db و.sqlite و.sqlite3 وأي ملف SQLite صالح من مدير ملفات Android.",
-                )
-          }
-          s={{ marginVertical: 6 }}
-        />
-        <Btn
-          t={
-            webImport
-              ? t("اختيار ملف JSON")
-              : t("اختيار ملف قاعدة البيانات")
-          }
-          s={{ marginTop: 8 }}
-          on={() => importDatabase()}
-        />
-        <Btn
-          t={webImport ? t("تصدير JSON") : t("تصدير .db")}
-          c={C.mut}
-          s={{ marginTop: 8 }}
-          on={async () => {
-            try {
-              const result = await exportDb(
-                S,
-                t("تصدير قاعدة بيانات دفتر الديون"),
-              );
-              showAlert(
-                t("تم تصدير قاعدة البيانات"),
-                t("اسم الملف: {name}\nالموقع: {location}", {
-                  name: result.name,
-                  location: translateError(lang, result.location),
-                }),
-              );
-            } catch (e) {
-              showAlert(t("فشل التصدير"), translateError(lang, e));
-            }
-          }}
-        />
-      </Card>
-    </>
+    <BackupSettings
+      state={S}
+      backups={backups}
+      lockConfig={lockConfig}
+      lang={lang}
+      t={t}
+      webImport={webImport}
+      onRefreshBackups={refreshBackups}
+      onRestoreBackup={restoreBackup}
+      onRestoreDropboxBackup={restoreDropboxBackup}
+      onRestoreLanSync={restoreLanSync}
+      onRestoreTelegramBackup={restoreTelegramBackup}
+      onSaveCloud={saveCloud}
+      onSyncTelegramNow={syncTelegramNow}
+      onImportDatabase={importDatabase}
+    />
   );
 
 const renderDataSettings = () => (

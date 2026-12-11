@@ -169,4 +169,15 @@ export default {
   "لم يتم تأكيد حذف إعدادات القفل.": "The app lock settings could not be confirmed as deleted.",
   "تعذّر حذف إعدادات القفل.": "Could not delete the app lock settings.",
 
+  "امسح رمز الاقتران من الجهاز الآخر. لا تعرضه لجهاز غير موثوق؛ فهو يحتوي مفتاح التشفير.":
+    "Scan the pairing code from the other device. Do not expose it to an untrusted device; it contains the encryption key.",
+  "مسح رمز الاقتران بالكاميرا": "Scan pairing code with camera",
+  "تم مسح رمز الاقتران. اضغط «اختبار الاتصال» للمتابعة.":
+    "Pairing code scanned. Tap Test connection to continue.",
+  "رمز اقتران غير صالح": "Invalid pairing code",
+  "تأكيد الاقتران المحلي": "Confirm local pairing",
+  "هل توافق على الاقتران بالجهاز {host}:{port}؟ سيُستخدم رمز الاقتران لمزامنة نسخة مشفرة فقط.":
+    "Do you agree to pair with {host}:{port}? The pairing code will be used only to sync an encrypted copy.",
+  "موافقة": "Approve",
+  "رفض": "Reject",
 };

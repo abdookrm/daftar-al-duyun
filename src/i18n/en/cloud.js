@@ -224,4 +224,53 @@ export default {
   "تعذّر قراءة الملف.": "Could not read the file.",
   "استيراد SQLite غير متاح على سطح المكتب أو الويب. استخدم ملف JSON، أو استورد قاعدة البيانات على Android.":
     "SQLite import is not available on desktop or web. Use a JSON file, or import the database on Android.",
+
+  "اضغط «ربط المحادثة» ليُفتح البوت أو الميني أب. بعد ضغط Start يكتمل الربط تلقائيًا، ولا تحتاج إلى إنشاء بوت أو نسخ أي توكن.":
+    "Tap Link chat to open the bot or Mini App. After you press Start, linking completes automatically; you do not need to create a bot or copy a token.",
+  "بانتظار تأكيد الربط من تيليجرام…":
+    "Waiting for Telegram to confirm the link…",
+  "إن لم يكتمل الربط تلقائيًا استخدم الخطة البديلة أدناه.":
+    "If linking does not complete automatically, use the fallback below.",
+  "امسح الرمز بكاميرا تيليجرام من جهاز آخر.":
+    "Scan the code with Telegram's camera from another device.",
+  "أمر الربط الاحتياطي (اضغط للنسخ):":
+    "Fallback link command (tap to copy):",
+  "رابط الربط السريع (اضغط للنسخ):":
+    "Quick link URL (tap to copy):",
+  "فتح تيليجرام": "Open Telegram",
+  "افتح تيليجرام واضغط Start. سيكتمل الربط تلقائيًا خلال ثوانٍ، أو استخدم /start {code} كخطة بديلة.":
+    "Open Telegram and press Start. Linking completes automatically in a few seconds, or use /start {code} as a fallback.",
+  "انتهت مهلة الربط التلقائي. أرسل /start {code} للبوت ثم اضغط «تأكيد الربط».":
+    "Automatic linking timed out. Send /start {code} to the bot, then tap Confirm link.",
+  "تم ربط المحادثة بالفعل.": "The chat is already linked.",
+  "صحة النسخة الاحتياطية": "Backup health",
+  "آخر نسخة قاعدة بيانات: {name} · {date}":
+    "Last database backup: {name} · {date}",
+  "لم تُرفع نسخة قاعدة بيانات بعد.":
+    "No database backup has been uploaded yet.",
+  "السجلات المحلية: {contacts} عميل · {debts} دين · {pays} دفعة":
+    "Local records: {contacts} customers · {debts} debts · {pays} payments",
+  "لا توجد نسخة سحابية بعد. ارفع نسخة الآن.":
+    "There is no cloud backup yet. Upload one now.",
+  "النسخة أقدم من 7 أيام ({days} يوم). ارفع نسخة جديدة لتحديث الميني أب.":
+    "The backup is older than 7 days ({days} days). Upload a new one to refresh the Mini App.",
+  "مسح رمز QR": "Scan QR code",
+  "وجّه الكاميرا نحو رمز QR. لا تشارك رمز QR مع جهاز أو شخص غير موثوق.":
+    "Point the camera at a QR code. Do not share a QR code with an untrusted device or person.",
+  "تعذّر تشغيل الكاميرا على هذا الجهاز.":
+    "Could not start the camera on this device.",
+  "تم رفض إذن الكاميرا. فعّل الكاميرا من إعدادات الجهاز ثم أعد المحاولة.":
+    "Camera permission was denied. Enable the camera in device settings, then try again.",
+  "يحتاج التطبيق إلى إذن الكاميرا لمسح الرمز.":
+    "The app needs camera permission to scan the code.",
+  "السماح بالكاميرا": "Allow camera",
+  "مسح رمز QR بالكاميرا": "Scan QR with camera",
+  "رمز QR لا يحتوي رابط تيليجرام صالحًا.":
+    "The QR code does not contain a valid Telegram link.",
+  "تم فتح رابط الربط من الرمز. أكمل الموافقة داخل تيليجرام.":
+    "Opened the link from the QR code. Complete the approval inside Telegram.",
+  "تعذّر فتح رابط تيليجرام من الرمز.":
+    "Could not open the Telegram link from the QR code.",
+  "تم رفض ربط المحادثة من تيليجرام.":
+    "Chat linking was rejected from Telegram.",
 };

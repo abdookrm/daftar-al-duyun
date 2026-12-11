@@ -105,7 +105,7 @@ curl -X POST "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook" \
   -d "{
     \"url\": \"https://daftar-telegram-worker.<account>.workers.dev/telegram/webhook\",
     \"secret_token\": \"${TELEGRAM_WEBHOOK_SECRET}\",
-    \"allowed_updates\": [\"message\"]
+    \"allowed_updates\": [\"message\", \"callback_query\"]
   }"
 ```
 
@@ -174,9 +174,13 @@ curl -X DELETE "https://daftar-telegram-worker.<account>.workers.dev/api/backup/
 
 ## أوامر البوت
 
-- `/start CODE`: يربط المحادثة الخاصة بالتطبيق. لا يعمل في المجموعات أو القنوات.
+- `/start CODE`: يربط المحادثة الخاصة بالتطبيق بعد موافقة داخل تيليجرام. لا يعمل في المجموعات أو القنوات.
 - `/stats`: يعرض ملخصًا سريعًا لإحصائيات دفتر الديون من آخر ملف إحصائيات رفعه التطبيق. يعمل فقط في المحادثة المرتبطة؛ أي محادثة أخرى يحصل لها على رسالة رفض.
 - `/app`: يرسل زرًا يفتح **لوحة الإحصائيات التفصيلية** داخل تيليجرام.
+- `/status`: يعرض حالة الربط وآخر نسخة قاعدة بيانات وآخر إحصائيات.
+- `/backup`: يعرض خطوات رفع نسخة احتياطية من التطبيق.
+- `/privacy`: يعرض رابط سياسة الخصوصية.
+- `/unlink`: يطلب تأكيدًا ثم يفك ربط المحادثة الحالية.
 - `/help`: يعرض قائمة الأوامر.
 
 عند تفعيل المزامنة التلقائية في التطبيق، يرفع التطبيق قاعدة البيانات والإحصائيات **مرة واحدة كل 24 ساعة كحد أقصى**. المزامنة اليدوية متاحة في أي وقت.
@@ -266,8 +270,17 @@ cloudflare/telegram-worker/src/miniapp-page.js
 بعد تعديل `miniapp.html` أعد التوليد من جذر المشروع:
 
 ```bash
-npm run build:miniapp
+npm run sync:bot
 ```
+
+`sync:bot` يقرأ الإصدار من `app.json`، ويولّد:
+
+- `cloudflare/telegram-worker/src/version.js`
+- `cloudflare/telegram-worker/src/miniapp-page.js`
+- إصدار `cloudflare/telegram-worker/package.json`
+
+كما يضيف رقم الإصدار إلى تذييل لوحة Mini App وإلى `/api/health` و`/api/status`.
+يشغّل `.github/workflows/telegram-worker-sync.yml` هذه المزامنة تلقائيًا عند تغيير الإصدار أو ملفات الـ Worker على `main`، ثم ينشر الـ Worker إذا كان `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID` مضبوطين في أسرار المستودع.
 
 ## واجهات الـ Worker
 
@@ -275,11 +288,14 @@ npm run build:miniapp
 |---|---|---|---|
 | GET | `/app` | Telegram Mini App | صفحة لوحة الإحصائيات |
 | GET | `/api/miniapp/summary` | Telegram `initData` | بيانات المحادثة المرتبطة فقط |
-| GET | `/api/health` | لا | فحص الخدمة |
+| GET | `/api/health` | لا | فحص الخدمة وإصدار الـ Worker |
 | POST/GET | `/api/link/start` | لا | إنشاء كود و رابط البوت |
 | GET | `/api/link/status?code=...` | لا | انتظار ربط المحادثة وإصدار `deviceToken` |
+| POST | `/api/link/miniapp` | Telegram `initData` | تأكيد الربط من داخل Mini App |
+| POST | `/api/link/reject` | Telegram `initData` | رفض طلب الربط من داخل Mini App |
 | GET | `/api/setup?key=...` | `SETUP_KEY` | ربط webhook تلقائيًا من المتصفح |
 | GET | `/api/me` | Bearer | بيانات المحادثة المرتبطة |
+| GET | `/api/status` | Bearer | حالة الربط وآخر نسخة قاعدة بيانات وآخر إحصائيات |
 | POST | `/api/backup` | Bearer | رفع ملف `file` مع `kind` و`caption` |
 | GET | `/api/backups?kind=database` | Bearer | قائمة النسخ |
 | GET | `/api/backup/:messageId` | Bearer | تنزيل نسخة |

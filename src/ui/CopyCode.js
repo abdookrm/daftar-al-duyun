@@ -3,20 +3,46 @@ import { Platform, TouchableOpacity as T, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { C, G, Text } from "./theme";
 
+const legacyCopy = (text) => {
+  if (typeof document === "undefined") return false;
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "-1000px";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.focus();
+  area.select();
+  area.setSelectionRange(0, area.value.length);
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch (error) {}
+  document.body.removeChild(area);
+  return ok;
+};
+
 const writeClipboard = async (value) => {
   const text = String(value || "");
-  try {
-    if (Platform.OS !== "web" || !globalThis.navigator?.clipboard?.writeText) {
-      await Clipboard.setStringAsync(text);
-      return true;
-    }
-  } catch (error) {}
-  try {
-    await globalThis.navigator.clipboard.writeText(text);
-    return true;
-  } catch (error) {
-    return false;
+  if (Platform.OS !== "web") {
+    try {
+      if ((await Clipboard.setStringAsync(text)) !== false) return true;
+    } catch (error) {}
   }
+  if (globalThis.navigator?.clipboard?.writeText) {
+    try {
+      await globalThis.navigator.clipboard.writeText(text);
+      return true;
+    } catch (error) {}
+  }
+  if (Platform.OS === "web") {
+    try {
+      if ((await Clipboard.setStringAsync(text)) !== false) return true;
+    } catch (error) {}
+    return legacyCopy(text);
+  }
+  return false;
 };
 
 export const CopyCode = ({

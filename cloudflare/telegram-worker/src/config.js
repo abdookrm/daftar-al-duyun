@@ -2,7 +2,12 @@ export const COMMANDS = {
   start: "ربط التطبيق بمحادثة تيليجرام",
   app: "فتح لوحة الإحصائيات التفصيلية",
   stats: "عرض ملخص سريع لإحصائيات دفتر الديون",
+  status: "حالة الربط وآخر نسخة احتياطية",
+  backup: "تعليمات رفع نسخة احتياطية",
+  privacy: "سياسة الخصوصية",
+  unlink: "فك ربط المحادثة الحالية",
   help: "عرض الأوامر المتاحة",
 };
 
-export const STATS_MESSAGE_LIMIT = 1000;
+export const PRIVACY_URL =
+  "https://telegra.ph/%D8%B3%D9%8A%D8%A7%D8%B3%D8%A9-%D8%A7%D9%84%D8%AE%D8%B5%D9%88%D8%B5%D9%8A%D8%A9--%D8%AF%D9%81%D8%AA%D8%B1-%D8%A7%D9%84%D8%AF%D9%8A%D9%88%D9%86-12-11";

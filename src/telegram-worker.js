@@ -64,6 +64,7 @@ export async function startTelegramLink(workerUrl) {
   return {
     code: String(payload.code || ""),
     url: String(payload.url || ""),
+    appUrl: String(payload.appUrl || payload.url || ""),
     expiresIn: Number(payload.expiresIn) || 600,
   };
 }
@@ -96,7 +97,12 @@ export async function pollTelegramLink(workerUrl, code) {
     workerUrl,
     `/api/link/status?code=${encodeURIComponent(value)}`,
   );
-  if (!payload.linked) return { linked: false };
+  if (!payload.linked)
+    return {
+      linked: false,
+      pending: Boolean(payload.pending),
+      rejected: Boolean(payload.rejected),
+    };
   return {
     linked: true,
     deviceToken: String(payload.deviceToken || ""),
@@ -109,6 +115,17 @@ export async function validateTelegramWorker(workerUrl, deviceToken) {
     throw new Error("اربط محادثة تيليجرام أولًا.");
   const payload = await request(workerUrl, "/api/me", { deviceToken });
   return chatProfile(payload.chat);
+}
+
+export async function getTelegramStatus(workerUrl, deviceToken) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  const payload = await request(workerUrl, "/api/status", { deviceToken });
+  return {
+    chat: chatProfile(payload.chat),
+    database: payload.database || null,
+    stats: payload.stats || null,
+  };
 }
 
 export async function uploadWorkerFile({

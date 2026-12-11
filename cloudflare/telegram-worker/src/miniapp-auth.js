@@ -135,6 +135,8 @@ export async function validateTelegramInitData(initData, botToken, {
 
 export async function linkedDeviceForChat(env, chatId) {
   const id = String(chatId || "");
+  const expired = (device) =>
+    device.expiresAt && Number(device.expiresAt) < Date.now();
   const page = await env.KV.list({ prefix: `chat:${id}:`, limit: 10 });
   for (const key of page.keys) {
     const token = key.name.slice(`chat:${id}:`.length);
@@ -145,6 +147,11 @@ export async function linkedDeviceForChat(env, chatId) {
       const device = JSON.parse(raw);
       if (String(device.chatId) !== id) continue;
       if (device.userId != null && String(device.userId) !== id) continue;
+      if (expired(device)) {
+        await env.KV.delete(`device:${token}`);
+        await env.KV.delete(key.name);
+        continue;
+      }
       return { token, device };
     } catch (error) {}
   }
@@ -157,7 +164,13 @@ export async function linkedDeviceForChat(env, chatId) {
       const device = JSON.parse(raw);
       if (String(device.chatId) !== id) continue;
       if (device.userId != null && String(device.userId) !== id) continue;
-      return { token: key.name.slice("device:".length), device };
+      const token = key.name.slice("device:".length);
+      if (expired(device)) {
+        await env.KV.delete(key.name);
+        await env.KV.delete(`chat:${id}:${token}`);
+        continue;
+      }
+      return { token, device };
     } catch (error) {}
   }
   return null;

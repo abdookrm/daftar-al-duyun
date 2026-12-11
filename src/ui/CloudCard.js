@@ -1,11 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Linking, TouchableOpacity as T, View } from "react-native";
+import {
+  AppState,
+  Linking,
+  TouchableOpacity as T,
+  View,
+} from "react-native";
 import Constants from "expo-constants";
 import { showAlert } from "./dialogs";
 import { Btn, Card, In, M, Row } from "./components";
 import { C, G, Text } from "./theme";
 import { CloudProfile } from "./CloudProfile";
 import { CopyCode } from "./CopyCode";
+import { QrCode } from "./QrCode";
+import { QrScanner } from "./QrScanner";
 import { canAutoSync, autoSyncRemainingMs } from "../cloud-config";
 import {
   shareBackupFile,
@@ -21,7 +28,7 @@ import {
   unlinkTelegramWorker,
   validateTelegramWorker,
 } from "../cloud";
-import { telegramWorkerUrl } from "../telegram-worker";
+import { getTelegramStatus, telegramWorkerUrl } from "../telegram-worker";
 import { translateError } from "../i18n";
 import { formatAmount } from "../format";
 import { backupTimestamp, mergeTelegramFileHistory } from "../cloud-core";
@@ -72,6 +79,12 @@ export const CloudCard = ({
   const [openPanel, setOpenPanel] = useState("");
   const [linkCode, setLinkCode] = useState("");
   const [botLink, setBotLink] = useState("");
+  const [miniAppLink, setMiniAppLink] = useState("");
+  const [linkWaiting, setLinkWaiting] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const linkPollRef = useRef(null);
+  const linkAppliedRef = useRef(false);
+  const applyLinkedChatRef = useRef(null);
   const [chatTitle, setChatTitle] = useState(
     String(cloud.telegramChatTitle || ""),
   );
@@ -227,6 +240,22 @@ export const CloudCard = ({
     databaseBackups.find(
       (entry) => String(entry.messageId) === String(selectedBackupId),
     ) || databaseBackups[databaseBackups.length - 1];
+  const backupHealth = useMemo(() => {
+    const uploaded = backupTimestamp(dbUploadedAt);
+    const ageDays = uploaded
+      ? Math.max(0, Math.floor((Date.now() - uploaded) / 86400000))
+      : null;
+    return {
+      uploaded,
+      ageDays,
+      stale: ageDays == null || ageDays > 7,
+      counts: {
+        contacts: Array.isArray(state?.contacts) ? state.contacts.length : 0,
+        debts: Array.isArray(state?.debts) ? state.debts.length : 0,
+        pays: Array.isArray(state?.pays) ? state.pays.length : 0,
+      },
+    };
+  }, [dbUploadedAt, state]);
   const workerUrl = telegramWorkerUrl(cloud.telegramWorkerUrl);
   const profileName =
     chatTitle || (telegram ? `@${telegram}` : "") || t("حساب تيليجرام");
@@ -276,15 +305,191 @@ export const CloudCard = ({
       throw new Error(t("اربط محادثة تيليجرام أولًا."));
     return chatId.trim();
   };
+  const stopLinkPoll = () => {
+    const poll = linkPollRef.current;
+    if (!poll) return;
+    if (poll.timer) clearInterval(poll.timer);
+    if (poll.subscription?.remove) poll.subscription.remove();
+    linkPollRef.current = null;
+  };
+  const applyLinkedChat = async (linked) => {
+    if (!linked?.linked || linkAppliedRef.current) return false;
+    linkAppliedRef.current = true;
+    const chat = linked.chat || {};
+    const nextToken = linked.deviceToken;
+    const nextName = chat.name || chat.title || "";
+    const nextUsername = chat.username || "";
+    const nextUserId = chat.userId || chat.chatId || "";
+    const nextAvatar = chat.avatar || "";
+    setDeviceToken(nextToken);
+    setChatId(chat.chatId);
+    updateChatTitle(nextName);
+    setChatPhotoPath("");
+    setChatUserId(nextUserId);
+    setChatAvatar(nextAvatar);
+    if (nextUsername) setTelegram(nextUsername);
+    setBotName(nextUsername ? `@${nextUsername}` : nextName);
+    setDbFileId("");
+    setDbFileName("");
+    setDbUploadedAt("");
+    setStatsFileId("");
+    setStatsFileName("");
+    setStatsUploadedAt("");
+    setDbMessageId("");
+    setStatsMessageId("");
+    setFileHistory([]);
+    setRemoteBackups([]);
+    setSelectedBackupId("");
+    setSyncPassword("");
+    setStats(null);
+    setLastAutoSyncAt("");
+    setLinkCode("");
+    setBotLink("");
+    setMiniAppLink("");
+    setLinkWaiting(false);
+    const linkedValues = {
+      telegram: nextUsername,
+      telegramDeviceToken: nextToken,
+      telegramChatId: chat.chatId,
+      telegramChatTitle: nextName,
+      telegramChatUserId: nextUserId,
+      telegramChatAvatar: nextAvatar,
+      telegramChatPhotoPath: "",
+      telegramLastFileId: "",
+      telegramLastFileName: "",
+      telegramLastUploadedAt: "",
+      telegramLastDbFileId: "",
+      telegramLastDbFileName: "",
+      telegramLastDbUploadedAt: "",
+      telegramLastDbMessageId: "",
+      telegramLastStatsFileId: "",
+      telegramLastStatsFileName: "",
+      telegramLastStatsUploadedAt: "",
+      telegramLastStatsMessageId: "",
+      telegramLastAutoSyncAt: "",
+      telegramFileHistory: [],
+      telegramStats: null,
+    };
+    onSave({ ...values(), ...linkedValues });
+    const found = await listTelegramBackups({
+      workerUrl,
+      deviceToken: nextToken,
+      kind: "database",
+    }).catch(() => []);
+    setRemoteBackups(found);
+    const latest = found[found.length - 1];
+    if (latest) {
+      setSelectedBackupId(String(latest.messageId));
+      setDbFileId(latest.fileId || "");
+      setDbFileName(latest.fileName || "");
+      setDbUploadedAt(latest.date || "");
+      setDbMessageId(latest.messageId || "");
+      onSave({
+        ...values(),
+        ...linkedValues,
+        telegramLastFileId: latest.fileId || "",
+        telegramLastFileName: latest.fileName || "",
+        telegramLastUploadedAt: latest.date || "",
+        telegramLastDbFileId: latest.fileId || "",
+        telegramLastDbFileName: latest.fileName || "",
+        telegramLastDbUploadedAt: latest.date || "",
+        telegramLastDbMessageId: latest.messageId || "",
+      });
+    }
+    setStatus(t("تم ربط محادثة تيليجرام: {title}", { title: nextName }));
+    return true;
+  };
+  applyLinkedChatRef.current = applyLinkedChat;
+  const startLinkPoll = (code) => {
+    stopLinkPoll();
+    const poll = {
+      timer: null,
+      subscription: null,
+      deadline: Date.now() + 120000,
+      busy: false,
+    };
+    linkPollRef.current = poll;
+    setLinkWaiting(true);
+    const tick = async () => {
+      if (
+        linkPollRef.current !== poll ||
+        linkAppliedRef.current ||
+        poll.busy
+      )
+        return;
+      if (Date.now() > poll.deadline) {
+        stopLinkPoll();
+        setLinkWaiting(false);
+        setStatus(
+          t(
+            "انتهت مهلة الربط التلقائي. أرسل /start {code} للبوت ثم اضغط «تأكيد الربط».",
+            { code },
+          ),
+        );
+        return;
+      }
+      if (AppState.currentState !== "active") return;
+      poll.busy = true;
+      try {
+        const linked = await pollTelegramLink(workerUrl, code);
+        if (linked?.linked) await applyLinkedChatRef.current?.(linked);
+        else if (linked?.rejected) {
+          stopLinkPoll();
+          setLinkWaiting(false);
+          setLinkCode("");
+          setBotLink("");
+          setMiniAppLink("");
+          setStatus(t("تم رفض ربط المحادثة من تيليجرام."));
+        } else if (linked?.pending)
+          setStatus(t("بانتظار تأكيد الربط من تيليجرام…"));
+      } catch (error) {
+        // Keep waiting while Telegram delivers the /start update.
+      } finally {
+        poll.busy = false;
+      }
+    };
+    poll.timer = setInterval(tick, 2000);
+    poll.subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") tick();
+    });
+    tick();
+  };
+  useEffect(() => {
+    if (!linkCode) return undefined;
+    startLinkPoll(linkCode);
+    return () => stopLinkPoll();
+  }, [linkCode, workerUrl]);
+  const useScannedLink = async (value) => {
+    setScannerOpen(false);
+    const target = String(value || "").trim();
+    if (!/^https:\/\/t\.me\//i.test(target)) {
+      setStatus(t("رمز QR لا يحتوي رابط تيليجرام صالحًا."));
+      return;
+    }
+    try {
+      await Linking.openURL(target);
+      setStatus(
+        t("تم فتح رابط الربط من الرمز. أكمل الموافقة داخل تيليجرام."),
+      );
+    } catch (error) {
+      setStatus(t("تعذّر فتح رابط تيليجرام من الرمز."));
+    }
+  };
   const beginLink = async () => {
     const started = await startTelegramLink(workerUrl);
+    linkAppliedRef.current = false;
     setLinkCode(started.code);
     setBotLink(started.url);
+    setMiniAppLink(started.appUrl || started.url);
     setBotName("");
-    await Linking.openURL(started.url).catch(() => {});
+    const opened = await Linking.openURL(started.appUrl || started.url)
+      .then(() => true)
+      .catch(() => false);
+    if (!opened && started.appUrl && started.url)
+      await Linking.openURL(started.url).catch(() => {});
     setStatus(
       t(
-        "افتح البوت من حسابك الخاص وأرسل: /start {code} ثم اضغط «تأكيد الربط».",
+        "افتح تيليجرام واضغط Start. سيكتمل الربط تلقائيًا خلال ثوانٍ، أو استخدم /start {code} كخطة بديلة.",
         { code: started.code },
       ),
     );
@@ -310,6 +515,10 @@ export const CloudCard = ({
         );
       } else if (kind === "test") {
         const chat = await validateTelegramWorker(workerUrl, deviceToken);
+        const remoteStatus = await getTelegramStatus(
+          workerUrl,
+          deviceToken,
+        ).catch(() => null);
         const nextName = chat.name || chat.title || chatTitle;
         const nextUsername = chat.username || telegram;
         const nextUserId = chat.userId || chat.chatId || chatId;
@@ -319,12 +528,36 @@ export const CloudCard = ({
         if (nextUsername) setTelegram(nextUsername);
         setChatUserId(nextUserId);
         setChatAvatar(nextAvatar);
+        const nextDb = remoteStatus?.database;
+        const nextStats = remoteStatus?.stats;
+        if (remoteStatus) {
+          setDbFileId(nextDb?.fileId || "");
+          setDbFileName(nextDb?.fileName || "");
+          setDbUploadedAt(nextDb?.date || "");
+          setDbMessageId(nextDb?.messageId || "");
+          setStatsFileId(nextStats?.fileId || "");
+          setStatsFileName(nextStats?.fileName || "");
+          setStatsUploadedAt(nextStats?.date || "");
+          setStatsMessageId(nextStats?.messageId || "");
+        }
         onSave({
           ...values(),
           telegram: nextUsername,
           telegramChatTitle: nextName,
           telegramChatUserId: nextUserId,
           telegramChatAvatar: nextAvatar,
+          ...(remoteStatus
+            ? {
+                telegramLastDbFileId: nextDb?.fileId || "",
+                telegramLastDbFileName: nextDb?.fileName || "",
+                telegramLastDbUploadedAt: nextDb?.date || "",
+                telegramLastDbMessageId: nextDb?.messageId || "",
+                telegramLastStatsFileId: nextStats?.fileId || "",
+                telegramLastStatsFileName: nextStats?.fileName || "",
+                telegramLastStatsUploadedAt: nextStats?.date || "",
+                telegramLastStatsMessageId: nextStats?.messageId || "",
+              }
+            : null),
         });
         setStatus(
           t("تم التحقق من الاتصال: {name}", {
@@ -349,69 +582,8 @@ export const CloudCard = ({
           );
           return;
         }
-        const chat = linked.chat;
-        const nextToken = linked.deviceToken;
-        const nextName = chat.name || chat.title || "";
-        const nextUsername = chat.username || "";
-        const nextUserId = chat.userId || chat.chatId || "";
-        const nextAvatar = chat.avatar || "";
-        setDeviceToken(nextToken);
-        setChatId(chat.chatId);
-        updateChatTitle(nextName);
-        setChatPhotoPath("");
-        setChatUserId(nextUserId);
-        setChatAvatar(nextAvatar);
-        if (nextUsername) setTelegram(nextUsername);
-        setBotName(nextUsername ? `@${nextUsername}` : nextName);
-        setDbFileId("");
-        setDbFileName("");
-        setDbUploadedAt("");
-        setStatsFileId("");
-        setStatsFileName("");
-        setStatsUploadedAt("");
-        setDbMessageId("");
-        setStatsMessageId("");
-        setFileHistory([]);
-        setRemoteBackups([]);
-        setSelectedBackupId("");
-        setSyncPassword("");
-        setStats(null);
-        setLastAutoSyncAt("");
-        setLinkCode("");
-        setBotLink("");
-        onSave({
-          ...values(),
-          telegram: nextUsername,
-          telegramDeviceToken: nextToken,
-          telegramChatId: chat.chatId,
-          telegramChatTitle: nextName,
-          telegramChatUserId: nextUserId,
-          telegramChatAvatar: nextAvatar,
-          telegramChatPhotoPath: "",
-          telegramLastFileId: "",
-          telegramLastFileName: "",
-          telegramLastUploadedAt: "",
-          telegramLastDbFileId: "",
-          telegramLastDbFileName: "",
-          telegramLastDbUploadedAt: "",
-          telegramLastDbMessageId: "",
-          telegramLastStatsFileId: "",
-          telegramLastStatsFileName: "",
-          telegramLastStatsUploadedAt: "",
-          telegramLastStatsMessageId: "",
-          telegramLastAutoSyncAt: "",
-          telegramFileHistory: [],
-          telegramStats: null,
-        });
-        const found = await listTelegramBackups({
-          workerUrl,
-          deviceToken: nextToken,
-          kind: "database",
-        }).catch(() => []);
-        setRemoteBackups(found);
-        if (found.length)
-          setSelectedBackupId(String(found[found.length - 1].messageId));
-        setStatus(t("تم ربط محادثة تيليجرام: {title}", { title: chat.title }));
+        const applied = await applyLinkedChat(linked);
+        if (!applied) setStatus(t("تم ربط المحادثة بالفعل."));
       } else if (kind === "discover") {
         await ensureChat();
         const found = await listTelegramBackups({
@@ -420,8 +592,24 @@ export const CloudCard = ({
           kind: "database",
         });
         setRemoteBackups(found);
-        if (found.length)
-          setSelectedBackupId(String(found[found.length - 1].messageId));
+        const latest = found[found.length - 1];
+        if (latest) {
+          setSelectedBackupId(String(latest.messageId));
+          setDbFileId(latest.fileId || "");
+          setDbFileName(latest.fileName || "");
+          setDbUploadedAt(latest.date || "");
+          setDbMessageId(latest.messageId || "");
+          onSave({
+            ...values(),
+            telegramLastFileId: latest.fileId || "",
+            telegramLastFileName: latest.fileName || "",
+            telegramLastUploadedAt: latest.date || "",
+            telegramLastDbFileId: latest.fileId || "",
+            telegramLastDbFileName: latest.fileName || "",
+            telegramLastDbUploadedAt: latest.date || "",
+            telegramLastDbMessageId: latest.messageId || "",
+          });
+        }
         setStatus(
           found.length
             ? t("تم اكتشاف {n} نسخة احتياطية.", { n: found.length })
@@ -865,14 +1053,58 @@ export const CloudCard = ({
       </Row>
 
       {!!deviceToken && (
-        <View style={panelStyle}>
-          <CloudProfile
-            name={profileName}
-            subtitle={profileSubtitle || t("تيليجرام · متصل")}
-            avatarUri={profileAvatar}
-            size={44}
-          />
-        </View>
+        <>
+          <View style={panelStyle}>
+            <CloudProfile
+              name={profileName}
+              subtitle={profileSubtitle || t("تيليجرام · متصل")}
+              avatarUri={profileAvatar}
+              size={44}
+            />
+          </View>
+          <View style={panelStyle}>
+            <Text style={{ fontWeight: "700", color: C.tx, fontSize: 12 }}>
+              {t("صحة النسخة الاحتياطية")}
+            </Text>
+            <M
+              t={
+                backupHealth.uploaded
+                  ? t("آخر نسخة قاعدة بيانات: {name} · {date}", {
+                      name: dbFileName || t("نسخة احتياطية"),
+                      date: new Date(backupHealth.uploaded).toLocaleString(
+                        lang === "en" ? "en" : "ar",
+                      ),
+                    })
+                  : t("لم تُرفع نسخة قاعدة بيانات بعد.")
+              }
+              s={{ marginTop: 5, fontSize: 11 }}
+            />
+            <M
+              t={t(
+                "السجلات المحلية: {contacts} عميل · {debts} دين · {pays} دفعة",
+                {
+                  contacts: backupHealth.counts.contacts,
+                  debts: backupHealth.counts.debts,
+                  pays: backupHealth.counts.pays,
+                },
+              )}
+              s={{ marginTop: 4, fontSize: 10, color: C.mut }}
+            />
+            {!!backupHealth.stale && (
+              <M
+                t={
+                  backupHealth.ageDays == null
+                    ? t("لا توجد نسخة سحابية بعد. ارفع نسخة الآن.")
+                    : t(
+                        "النسخة أقدم من 7 أيام ({days} يوم). ارفع نسخة جديدة لتحديث الميني أب.",
+                        { days: backupHealth.ageDays },
+                      )
+                }
+                s={{ marginTop: 5, fontSize: 10, color: C.danger, fontWeight: "700" }}
+              />
+            )}
+          </View>
+        </>
       )}
       {!lockConfig && (
         <M
@@ -907,26 +1139,51 @@ export const CloudCard = ({
         <View style={panelStyle}>
           <M
             t={t(
-              "اضغط «ربط المحادثة» ليُفتح البوت من حسابك الخاص، ثم أرسل إليه كود الربط. لا تحتاج إلى إنشاء بوت أو نسخ أي توكن.",
+              "اضغط «ربط المحادثة» ليُفتح البوت أو الميني أب. بعد ضغط Start يكتمل الربط تلقائيًا، ولا تحتاج إلى إنشاء بوت أو نسخ أي توكن.",
             )}
             s={{ fontSize: 11 }}
           />
           {!!linkCode && (
             <>
+              <M
+                t={
+                  linkWaiting
+                    ? t("بانتظار تأكيد الربط من تيليجرام…")
+                    : t("إن لم يكتمل الربط تلقائيًا استخدم الخطة البديلة أدناه.")
+                }
+                s={{
+                  marginTop: 8,
+                  fontSize: 11,
+                  color: linkWaiting ? C.pri : C.mut,
+                  fontWeight: linkWaiting ? "700" : "400",
+                }}
+              />
+              <QrCode value={miniAppLink || botLink} size={176} />
+              <M
+                t={t("امسح الرمز بكاميرا تيليجرام من جهاز آخر.")}
+                s={{ fontSize: 10, textAlign: "center", marginTop: 4 }}
+              />
+              <Btn
+                t={t("مسح رمز QR بالكاميرا")}
+                c={C.pri}
+                on={() => setScannerOpen(true)}
+                disabled={!!busy}
+                s={{ marginTop: 8 }}
+              />
               <CopyCode
                 value={`/start ${linkCode}`}
                 t={t}
-                label={t("أمر الربط (اضغط للنسخ):")}
+                label={t("أمر الربط الاحتياطي (اضغط للنسخ):")}
                 hint={t(
                   "افتح البوت من حسابك الخاص وأرسل الأمر ثم اضغط «تأكيد الربط».",
                 )}
                 style={{ marginTop: 8 }}
               />
-              {!!botLink && (
+              {!!miniAppLink && (
                 <CopyCode
-                  value={botLink}
+                  value={miniAppLink}
                   t={t}
-                  label={t("رابط البوت (اضغط للنسخ):")}
+                  label={t("رابط الربط السريع (اضغط للنسخ):")}
                   style={{ marginTop: 8 }}
                   compact
                 />
@@ -935,12 +1192,23 @@ export const CloudCard = ({
           )}
           <Row s={{ gap: 8, marginTop: 8 }}>
             <Btn
+              t={t("فتح تيليجرام")}
+              c={G}
+              on={() =>
+                Linking.openURL(miniAppLink || botLink || "").catch(() => {})
+              }
+              disabled={!!busy || !(miniAppLink || botLink)}
+              s={{ flex: 1 }}
+            />
+            <Btn
               t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
               c={C.pri}
               on={() => run("test")}
               disabled={!!busy || !deviceToken.trim()}
               s={{ flex: 1 }}
             />
+          </Row>
+          <Row s={{ gap: 8, marginTop: 8 }}>
             <Btn
               t={busy === "new-link" ? t("جارٍ…") : t("كود جديد")}
               c={C.mut}
@@ -1284,6 +1552,12 @@ export const CloudCard = ({
       {!!status && (
         <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />
       )}
+      <QrScanner
+        visible={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanned={useScannedLink}
+        t={t}
+      />
     </Card>
   );
 };

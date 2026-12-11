@@ -1,9 +1,9 @@
-%global commit 1.3.5
+%global commit 1.3.6
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.3.5
+Version:        1.3.6
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later
@@ -121,6 +121,9 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor &>/dev/null || :
 %license %{_licensedir}/%{name}/LICENSES.chromium.html
 
 %changelog
+* Fri Dec 11 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.6-1
+- Telegram Mini App dashboard, in-dashboard link approval, theme-aware connection cards, and automatic Worker version sync.
+
 * Thu Dec 10 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.5-1
 - Accurate written-off and zero-debt analytics, report side filters, dynamic amount brackets, summary sharing, and README install updates.
 

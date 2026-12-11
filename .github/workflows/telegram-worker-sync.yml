@@ -1,0 +1,94 @@
+name: Telegram Worker Sync
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - app.json
+      - package.json
+      - scripts/build-miniapp-page.mjs
+      - scripts/sync-bot-version.mjs
+      - cloudflare/telegram-worker/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-worker-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync worker version and Mini App
+        run: npm run sync:bot
+
+      - name: Test Telegram worker and bot
+        run: |
+          npm run test:telegram-bot
+          npm run test:telegram-worker
+          npm run test:telegram-miniapp
+
+      - name: Commit generated worker files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add \
+            cloudflare/telegram-worker/package.json \
+            cloudflare/telegram-worker/src/version.js \
+            cloudflare/telegram-worker/src/miniapp-page.js
+          if git diff --cached --quiet; then
+            echo "Telegram worker is already in sync"
+            exit 0
+          fi
+          VERSION=$(node -p "require('./app.json').expo.version")
+          git config user.name "openhands"
+          git config user.email "openhands@all-hands.dev"
+          git commit -m "Sync Telegram worker with app v$VERSION" -m "Co-authored-by: openhands <openhands@all-hands.dev>"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 5
+            git pull --rebase origin main
+          done
+          exit 1
+
+      - name: Install worker dependencies
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: npm --prefix cloudflare/telegram-worker install --no-audit --no-fund
+
+      - name: Deploy Telegram worker
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare/telegram-worker
+          command: deploy
+
+      - name: Skip deployment notice
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: echo "::notice::Telegram worker not deployed because CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not configured."

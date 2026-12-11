@@ -240,6 +240,21 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
       openBot: "افتح التطبيق واربط المحادثة أولًا، ثم أعد فتح اللوحة.",
       backupFirst: "ارفع نسخة احتياطية من التطبيق ثم أعد فتح اللوحة.",
       openInTelegram: "افتح هذه اللوحة من داخل تيليجرام.",
+      linking: "جارٍ ربط المحادثة…",
+      linkedTitle: "تم ربط المحادثة",
+      linkedBody: "ارجع إلى تطبيق دفتر الديون؛ سيكتمل الربط تلقائيًا خلال ثوانٍ.",
+      linkConfirmTitle: "تأكيد ربط المحادثة",
+      linkConfirmBody: "هل توافق على ربط دفتر الديون بهذا الحساب؟ سيتمكن هذا الحساب من قراءة النسخة الاحتياطية المرفوعة في هذه المحادثة فقط.",
+      linkConfirmCode: "كود الربط: {code}",
+      linkConfirmAccount: "الحساب: {name} {username}",
+      linkApprove: "✅ موافقة وربط",
+      linkReject: "❌ رفض",
+      linkRejectedTitle: "تم رفض الربط",
+      linkRejectedBody: "لم يتم ربط دفتر الديون بهذا الحساب. يمكنك إغلاق النافذة بأمان.",
+      linkFailed: "تعذّر ربط المحادثة",
+      linkInvalid: "كود الربط غير صالح أو منتهي. أنشئ كودًا جديدًا من التطبيق.",
+      linkOpenApp: "افتح التطبيق وأنشئ كود ربط جديدًا.",
+      closeMiniApp: "إغلاق",
       records: "سجل",
       total: "الإجمالي",
       average: "المتوسط",
@@ -355,6 +370,21 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
       openBot: "Open the app and link this chat first, then reopen the dashboard.",
       backupFirst: "Upload a backup from the app, then reopen the dashboard.",
       openInTelegram: "Open this dashboard inside Telegram.",
+      linking: "Linking this chat…",
+      linkedTitle: "Chat linked",
+      linkedBody: "Return to the Daftar Al-Duyun app; linking will finish automatically in a few seconds.",
+      linkConfirmTitle: "Confirm chat linking",
+      linkConfirmBody: "Do you agree to link Daftar Al-Duyun to this account? This account will be able to read only the backup uploaded in this chat.",
+      linkConfirmCode: "Link code: {code}",
+      linkConfirmAccount: "Account: {name} {username}",
+      linkApprove: "✅ Approve and link",
+      linkReject: "❌ Reject",
+      linkRejectedTitle: "Linking rejected",
+      linkRejectedBody: "Daftar Al-Duyun was not linked to this account. You can safely close this window.",
+      linkFailed: "Could not link this chat",
+      linkInvalid: "The link code is invalid or expired. Create a new code from the app.",
+      linkOpenApp: "Open the app and create a new link code.",
+      closeMiniApp: "Close",
       records: "records",
       total: "Total",
       average: "Average",
@@ -401,20 +431,31 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const initData = tg && tg.initData ? tg.initData : "";
+  const telegramLanguage = String(
+    (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || ""
+  ).toLowerCase();
   const state = {
     data: null,
     viewer: null,
     error: null,
     loading: true,
-    lang: "ar",
+    lang: telegramLanguage.split("-")[0] === "en" ? "en" : "ar",
     tab: "overview",
     query: "",
     side: "all",
     status: "all",
     sort: "balance",
     limit: 100,
-    privacy: false
+    privacy: false,
+    linkDone: false,
+    linkConfirm: false,
+    linkRejected: false,
+    linkError: null
   };
+  const startParam = tg && tg.initDataUnsafe ? String(tg.initDataUnsafe.start_param || "") : "";
+  const linkUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
+  const linkAccountName = [linkUser.first_name, linkUser.last_name].filter(Boolean).join(" ") || String(linkUser.id || "");
+  const linkAccountUsername = linkUser.username ? `@${linkUser.username}` : "";
 
   const t = (key) => (STR[state.lang] && STR[state.lang][key]) || STR.ar[key] || key;
   const esc = (value) => String(value == null ? "" : value)
@@ -466,8 +507,18 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
     if (error.code === "no_backup") return t("noBackup") + " " + t("backupFirst");
     return error.message || t("error");
   };
+  const linkErrorText = (error) => {
+    if (error?.code === "invalid_code" || error?.code === "code_used")
+      return t("linkInvalid");
+    return error?.message || t("linkFailed");
+  };
 
   async function load() {
+    if (state.linkDone) {
+      state.loading = false;
+      render();
+      return;
+    }
     state.loading = true;
     state.error = null;
     render();
@@ -476,6 +527,14 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
         const error = new Error("missing_init_data");
         error.code = "missing_init_data";
         throw error;
+      }
+      if (startParam && !state.linkDone) {
+        state.linkConfirm = true;
+        state.linkRejected = false;
+        state.linkError = null;
+        state.loading = false;
+        render();
+        return;
       }
       const response = await fetch("/api/miniapp/summary", {
         headers: { "x-telegram-init-data": initData },
@@ -490,7 +549,9 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
       }
       state.data = payload.data;
       state.viewer = payload.viewer;
-      if (payload.viewer && payload.viewer.languageCode === "en") state.lang = "en";
+      state.linkError = null;
+      const viewerLanguage = String((payload.viewer && payload.viewer.languageCode) || "").toLowerCase().split("-")[0];
+      if (viewerLanguage === "en") state.lang = "en";
       state.loading = false;
       render();
     } catch (error) {
@@ -548,7 +609,7 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
         ${tabs.map(([key, label]) => `<button class="tab ${state.tab === key ? "active" : ""}" data-action="tab" data-tab="${key}" role="tab">${esc(label)}</button>`).join("")}
       </div>
       <div id="tab-content">${renderTab()}</div>
-      <p class="footer-note">${esc(t("dataIsolated"))}<br>${esc(t("source"))}: ${esc(data.source.fileName || "—")} · ${esc(fmtDateTime(data.source.uploadedAt || data.generatedAt))}</p>`;
+      <p class="footer-note">${esc(t("dataIsolated"))}<br>${esc(t("source"))}: ${esc(data.source.fileName || "—")} · ${esc(fmtDateTime(data.source.uploadedAt || data.generatedAt))}<br>دفتر الديون v__APP_VERSION__</p>`;
   }
 
   function renderTab() {
@@ -934,6 +995,89 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
     }
   }
 
+  async function confirmLink() {
+    state.linkConfirm = false;
+    state.linkRejected = false;
+    state.linkError = null;
+    state.loading = true;
+    render();
+    try {
+      const linkResponse = await fetch("/api/link/miniapp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-telegram-init-data": initData
+        },
+        body: JSON.stringify({ code: startParam, confirmed: true })
+      });
+      const linkPayload = await linkResponse.json().catch(() => ({}));
+      if (!linkResponse.ok || !linkPayload.ok) {
+        const error = new Error(linkPayload.error || "link_failed");
+        error.code = linkPayload.code || "link_failed";
+        error.status = linkResponse.status;
+        throw error;
+      }
+      state.linkDone = true;
+      state.linkError = null;
+    } catch (error) {
+      state.linkError = error;
+    }
+    state.loading = false;
+    render();
+  }
+
+  async function rejectLink() {
+    state.linkConfirm = false;
+    state.linkRejected = true;
+    state.linkError = null;
+    state.loading = true;
+    render();
+    try {
+      await fetch("/api/link/reject", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-telegram-init-data": initData
+        },
+        body: JSON.stringify({ code: startParam })
+      });
+    } catch (error) {}
+    state.loading = false;
+    render();
+  }
+
+  function linkConfirmView() {
+    return `${topbar()}<div class="card" style="margin-top:24px;text-align:center;padding:28px 18px">
+      <div style="font-size:38px;margin-bottom:10px">🔐</div>
+      <h2 style="font-size:16px;margin:0 0 8px">${esc(t("linkConfirmTitle"))}</h2>
+      <p class="meta" style="margin:0 auto 16px;max-width:560px">${esc(t("linkConfirmBody"))}</p>
+      <p class="meta" style="margin:0 auto 8px;max-width:560px">${esc(t("linkConfirmAccount").replace("{name}", linkAccountName).replace("{username}", linkAccountUsername).trim())}</p>
+      <p class="meta" style="margin:0 auto 16px;max-width:560px"><bdi dir="ltr">${esc(t("linkConfirmCode").replace("{code}", startParam))}</bdi></p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button class="chip active" data-action="link-approve">${esc(t("linkApprove"))}</button>
+        <button class="chip" data-action="link-reject">${esc(t("linkReject"))}</button>
+      </div>
+    </div>`;
+  }
+
+  function linkRejectedView() {
+    return `${topbar()}<div class="card" style="margin-top:24px;text-align:center;padding:28px 18px">
+      <div style="font-size:38px;margin-bottom:10px">🚫</div>
+      <h2 style="font-size:16px;margin:0 0 8px">${esc(t("linkRejectedTitle"))}</h2>
+      <p class="meta" style="margin:0 auto 16px;max-width:520px">${esc(t("linkRejectedBody"))}</p>
+      <button class="chip active" data-action="close">${esc(t("closeMiniApp"))}</button>
+    </div>`;
+  }
+
+  function linkSuccess() {
+    return `${topbar()}<div class="card" style="margin-top:24px;text-align:center;padding:28px 18px">
+      <div style="font-size:38px;margin-bottom:10px">✅</div>
+      <h2 style="font-size:16px;margin:0 0 8px">${esc(t("linkedTitle"))}</h2>
+      <p class="meta" style="margin:0 auto 16px;max-width:520px">${esc(t("linkedBody"))}</p>
+      <button class="chip active" data-action="close">${esc(t("closeMiniApp"))}</button>
+    </div>`;
+  }
+
   function render() {
     document.documentElement.lang = state.lang;
     document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
@@ -943,11 +1087,25 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
       root.innerHTML = `<div class="boot"><div><div class="spinner"></div><div>${esc(t("loading"))}</div></div></div>`;
       return;
     }
+    if (state.linkDone) {
+      root.innerHTML = linkSuccess();
+      return;
+    }
+    if (state.linkRejected) {
+      root.innerHTML = linkRejectedView();
+      return;
+    }
+    if (state.linkConfirm) {
+      root.innerHTML = linkConfirmView();
+      return;
+    }
     if (state.error) {
+      const message = state.linkError ? linkErrorText(state.linkError) : errorText(state.error);
       root.innerHTML = `${topbar()}<div class="card" style="margin-top:24px;text-align:center;padding:28px 18px">
         <div style="font-size:38px;margin-bottom:10px">🔒</div>
-        <h2 style="font-size:16px;margin:0 0 8px">${esc(t("error"))}</h2>
-        <p class="meta" style="margin:0 auto 16px;max-width:520px">${esc(errorText(state.error))}</p>
+        <h2 style="font-size:16px;margin:0 0 8px">${esc(state.linkError ? t("linkFailed") : t("error"))}</h2>
+        <p class="meta" style="margin:0 auto 16px;max-width:520px">${esc(message)}</p>
+        ${state.linkError ? `<p class="meta" style="margin:0 auto 16px;max-width:520px">${esc(t("linkOpenApp"))}</p>` : ""}
         <button class="chip active" data-action="refresh">${esc(t("retry"))}</button>
       </div>`;
       return;
@@ -975,6 +1133,9 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
     if (!target) return;
     const action = target.dataset.action;
     if (action === "refresh") return load();
+    if (action === "link-approve") return confirmLink();
+    if (action === "link-reject") return rejectLink();
+    if (action === "close") { if (tg) { try { tg.close(); } catch (error) {} } return; }
     if (action === "privacy") { state.privacy = !state.privacy; return render(); }
     if (action === "lang") { state.lang = state.lang === "ar" ? "en" : "ar"; return render(); }
     if (action === "tab") { state.tab = target.dataset.tab; state.query = ""; state.limit = 100; return render(); }

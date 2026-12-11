@@ -111,7 +111,7 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 
 الخطة التفصيلية مرتبة حسب سهولة التنفيذ في [`TODO.md`](TODO.md). أبرز المحطات:
 
-- **1.3.5:** تثبيت الجودة، CI، واختبارات توافق v8.
+- **1.3.6:** لوحة تيليجرام التفصيلية، بطاقات الارتباطات، ومزامنة إصدار البوت.
 - **1.4.x:** ترحيل v9، إشعارات أذكى، تقارير ووعود سداد.
 - **1.5.0:** عملات متعددة وأسعار رسمية/موازية.
 - **1.6.0:** فواتير متكررة بعملة أصلية وعملة دفع.
@@ -184,7 +184,7 @@ npm run test:settings
 لتشغيل كل الاختبارات معًا:
 
 ```bash
-npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize && npm run test:telegram-worker && npm run test:cloud-config && npm run test:telegram-bot
+npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize && npm run test:telegram-worker && npm run test:telegram-bot && npm run test:telegram-miniapp && npm run test:cloud-config
 ```
 
 ## البناء السحابي والإصدارات

@@ -4,6 +4,8 @@ import * as Crypto from "expo-crypto";
 import { showAlert } from "./dialogs";
 import { Btn, Card, In, M, Row } from "./components";
 import { CopyCode } from "./CopyCode";
+import { QrCode } from "./QrCode";
+import { QrScanner } from "./QrScanner";
 import { C, G, Text } from "./theme";
 import { translateError } from "../i18n";
 import { buildPairingSettingsPackage } from "../pairing-core";
@@ -44,6 +46,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState("");
   const [includeTelegram, setIncludeTelegram] = useState(true);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const keyRef = useRef(null);
   const serverRef = useRef(null);
 
@@ -213,6 +216,35 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       pairedAt: savedPairing?.pairedAt || Date.now(),
     });
     setSavedPairing(saved);
+  };
+
+  const useScannedPairing = (value) => {
+    setScannerOpen(false);
+    const text = String(value || "").trim();
+    try {
+      const info = parsePairingString(text);
+      showAlert(
+        t("تأكيد الاقتران المحلي"),
+        t(
+          "هل توافق على الاقتران بالجهاز {host}:{port}؟ سيُستخدم رمز الاقتران لمزامنة نسخة مشفرة فقط.",
+          { host: info.host, port: info.port },
+        ),
+        [
+          { text: t("رفض"), style: "cancel" },
+          {
+            text: t("موافقة"),
+            onPress: () => {
+              setPairingInput(text);
+              setStatus(
+                t("تم مسح رمز الاقتران. اضغط «اختبار الاتصال» للمتابعة."),
+              );
+            },
+          },
+        ],
+      );
+    } catch (error) {
+      showAlert(t("رمز اقتران غير صالح"), translateError(lang, error));
+    }
   };
 
   const testConnection = async () => {
@@ -470,6 +502,13 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                   style={{ marginTop: 8 }}
                   compact
                 />
+                <QrCode value={pairing} size={168} />
+                <M
+                  t={t(
+                    "امسح رمز الاقتران من الجهاز الآخر. لا تعرضه لجهاز غير موثوق؛ فهو يحتوي مفتاح التشفير.",
+                  )}
+                  s={{ fontSize: 10, textAlign: "center", marginTop: 4, color: C.mut }}
+                />
                 <Row s={{ gap: 8, marginTop: 8 }}>
                   <Btn
                     t={busy === "stop" ? t("جارٍ…") : t("إيقاف مؤقت")}
@@ -530,6 +569,13 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
           autoCorrect={false}
           editable={!busy}
         />
+        <Btn
+          t={t("مسح رمز الاقتران بالكاميرا")}
+          c={C.pri}
+          on={() => setScannerOpen(true)}
+          disabled={!!busy}
+          s={{ marginTop: 8 }}
+        />
         <Row s={{ gap: 8, flexWrap: "wrap" }}>
           <Btn
             t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
@@ -577,6 +623,12 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
           "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، ولا يُنقل رمز ربط الجهاز.",
         )}
         s={{ fontSize: 10, marginTop: 4, color: C.mut }}
+      />
+      <QrScanner
+        visible={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanned={useScannedPairing}
+        t={t}
       />
     </Card>
   );

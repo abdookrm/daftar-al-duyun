@@ -4,6 +4,7 @@ import {
   deleteTelegramMessage,
   downloadTelegramBackup,
   downloadTelegramStats,
+  getTelegramStatus,
   listTelegramBackups,
   pollTelegramLink,
   startTelegramLink,
@@ -71,6 +72,7 @@ globalThis.fetch = async (url, options = {}) => {
       ok: true,
       code: "ABCD2345",
       url: "https://t.me/abdooledgerbot?start=ABCD2345",
+      appUrl: "https://t.me/abdooledgerbot?startapp=ABCD2345",
       expiresIn: 600,
     });
   if (target === `${WORKER}/api/link/status?code=ABCD2345`)
@@ -84,6 +86,26 @@ globalThis.fetch = async (url, options = {}) => {
     return json({
       ok: true,
       chat: { chatId: "77", userId: "77", name: "Test User", title: "Test", firstName: "Test", lastName: "User", username: "tester", avatar: "data:image/jpeg;base64,AA==" },
+    });
+  if (target === `${WORKER}/api/status`)
+    return json({
+      ok: true,
+      linked: true,
+      chat: { chatId: "77", userId: "77", name: "Test User", title: "Test", firstName: "Test", lastName: "User", username: "tester", avatar: "" },
+      database: {
+        messageId: "19",
+        fileId: "new-db",
+        fileName: "daftar-al-duyun-db-2026-12-06.json",
+        date: "1765100000",
+        ageDays: 1,
+      },
+      stats: {
+        messageId: "21",
+        fileId: "stats-file",
+        fileName: "daftar-al-duyun-stats-2026-12-07.json",
+        date: "1765200000",
+        ageDays: 0,
+      },
     });
   if (target === `${WORKER}/api/backups?kind=database`)
     return json({ ok: true, backups: backups.slice(0, 2) });
@@ -128,6 +150,7 @@ globalThis.fetch = async (url, options = {}) => {
 const started = await startTelegramLink(WORKER);
 assert.equal(started.code, "ABCD2345");
 assert.match(started.url, /abdooledgerbot/);
+assert.match(started.appUrl, /startapp=ABCD2345/);
 
 const linked = await pollTelegramLink(WORKER, "abcd2345");
 assert.equal(linked.linked, true);
@@ -143,6 +166,11 @@ assert.equal(me.username, "tester");
 assert.equal(me.userId, "77");
 assert.equal(me.name, "Test User");
 assert.equal(me.avatar, "data:image/jpeg;base64,AA==");
+
+const status = await getTelegramStatus(WORKER, TOKEN);
+assert.equal(status.database.messageId, "19");
+assert.equal(status.database.ageDays, 1);
+assert.equal(status.stats.fileName, "daftar-al-duyun-stats-2026-12-07.json");
 
 const uploaded = await uploadWorkerFile({
   workerUrl: WORKER,

@@ -580,11 +580,11 @@ if (!gotLock) {
     });
     session.defaultSession.setPermissionRequestHandler(
       (_contents, permission, callback) => {
-        callback(permission === "printing");
+        callback(permission === "printing" || permission === "media");
       },
     );
     session.defaultSession.setPermissionCheckHandler(
-      (_contents, permission) => permission === "printing",
+      (_contents, permission) => permission === "printing" || permission === "media",
     );
     registerAppProtocol();
     registerIpc();
