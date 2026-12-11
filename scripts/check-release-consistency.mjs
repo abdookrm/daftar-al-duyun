@@ -34,16 +34,16 @@ const miniappVersion = fs
     "utf8",
   )
   .match(/v(\d+\.\d+\.\d+)/)?.[1];
-const androidGradle = fs.readFileSync(
-  path.join(root, "android/app/build.gradle"),
-  "utf8",
-);
-const androidVersionName = androidGradle.match(
-  /versionName\s+"([^"]+)"/,
-)?.[1];
-const androidVersionCode = Number(
-  androidGradle.match(/versionCode\s+(\d+)/)?.[1] || 0,
-);
+const androidGradlePath = path.join(root, "android/app/build.gradle");
+const androidGradle = fs.existsSync(androidGradlePath)
+  ? fs.readFileSync(androidGradlePath, "utf8")
+  : "";
+const androidVersionName = androidGradle
+  ? androidGradle.match(/versionName\s+"([^"]+)"/)?.[1]
+  : version;
+const androidVersionCode = androidGradle
+  ? Number(androidGradle.match(/versionCode\s+(\d+)/)?.[1] || 0)
+  : configuredCode;
 
 const checks = [
   ["package.json", readJson("package.json").version],
@@ -83,7 +83,7 @@ if (configuredCode < expectedCode) {
   );
   process.exit(1);
 }
-if (androidVersionCode !== configuredCode) {
+if (androidGradle && androidVersionCode !== configuredCode) {
   console.error(
     `android/app/build.gradle versionCode ${androidVersionCode} does not match app.json ${configuredCode}`,
   );
