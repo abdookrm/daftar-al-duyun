@@ -20,6 +20,7 @@
     "test:backup-auth": "node scripts/test-backup-auth.mjs",
     "test:ledger": "node scripts/test-ledger-core.mjs",
     "test:stats": "node scripts/test-stats.mjs",
+    "test:live-stats": "node scripts/test-live-stats.mjs",
     "test:pairing": "node scripts/test-pairing.mjs",
     "test:sync": "node scripts/test-sync.mjs",
     "test:sync-server": "node scripts/test-sync-server.mjs",

@@ -1,34 +1,67 @@
-import React from "react";
+import React, { useContext } from "react";
 import { View } from "react-native";
 import { dateLabel } from "../format";
 import { Card, M, Row } from "./components";
 import { col } from "./helpers";
-import { C, Text } from "./theme";
+import { C, DirContext, Text } from "./theme";
+import { LiveShareBar, ParallelAmount } from "./LiveStats";
 
-export const ContactDebtCard = ({ d, bal, sg, money, t, onPress }) => (
-  <Card on={onPress} s={{ marginBottom: 8 }}>
-    <Row>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: "700", color: C.tx }}>
-          {d.desc || t("حساب بدون وصف")}
-        </Text>
-        <M
-          t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${dateLabel(d.di)} · ${dateLabel(d.due)}`}
+export const ContactDebtCard = ({
+  d,
+  bal,
+  sg,
+  money,
+  t,
+  liveStats,
+  share,
+  parallelMoney,
+  onPress,
+}) => {
+  const dir = useContext(DirContext);
+  return (
+    <Card on={onPress} s={{ marginBottom: 8 }}>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: "700", color: C.tx }}>
+            {d.desc || t("حساب بدون وصف")}
+          </Text>
+          <M
+            t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${dateLabel(d.di)} · ${dateLabel(d.due)}`}
+          />
+          {d.writeOff ? (
+            <M t={t("معدوم · {reason}", { reason: d.writeOff.reason || "" })} />
+          ) : d.settled ? (
+            <M t={t("✔ مسدّد")} />
+          ) : Math.abs(bal(d)) < 0.005 ? (
+            <M t={t("مصفرة")} />
+          ) : null}
+        </View>
+        <View
+          style={{
+            alignItems: dir === "rtl" ? "flex-start" : "flex-end",
+            maxWidth: "55%",
+          }}
+        >
+          <Text style={{ color: col(sg(d)), fontWeight: "700" }}>
+            {money(sg(d))}
+          </Text>
+          {liveStats?.enabled && (
+            <ParallelAmount
+              text={parallelMoney(sg(d))}
+              style={{ textAlign: dir === "rtl" ? "left" : "right" }}
+            />
+          )}
+          <M t={t("اضغط لعرض العمليات")} />
+        </View>
+      </Row>
+      {liveStats?.enabled && !!share && (
+        <LiveShareBar
+          ratio={share.ratio}
+          color={col(sg(d))}
+          dir={dir}
+          label={t("{pct}% من إجمالي الزبون", { pct: share.pct })}
         />
-        {d.writeOff ? (
-          <M t={t("معدوم · {reason}", { reason: d.writeOff.reason || "" })} />
-        ) : d.settled ? (
-          <M t={t("✔ مسدّد")} />
-        ) : Math.abs(bal(d)) < 0.005 ? (
-          <M t={t("مصفرة")} />
-        ) : null}
-      </View>
-      <View style={{ alignItems: "flex-end" }}>
-        <Text style={{ color: col(sg(d)), fontWeight: "700" }}>
-          {money(sg(d))}
-        </Text>
-        <M t={t("اضغط لعرض العمليات")} />
-      </View>
-    </Row>
-  </Card>
-);
+      )}
+    </Card>
+  );
+};

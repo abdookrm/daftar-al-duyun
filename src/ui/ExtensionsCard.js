@@ -4,6 +4,7 @@ import { Btn, Card, Dropdown, M, Row } from "./components";
 import { C, R, Text, nativeRTL } from "./theme";
 import { ExtensionQuoteRows } from "./ExtensionQuotes";
 import { effectiveConfig } from "../extensions-unified.js";
+import { currencyLabel, currencyOptions } from "../currencies.js";
 
 const formatUpdated = (value, lang) => {
   const date = new Date(value);
@@ -17,7 +18,14 @@ const formatUpdated = (value, lang) => {
   });
 };
 
-const CATEGORY_ORDER = ["all", "currency", "crypto", "stocks", "commodities", "indices"];
+const CATEGORY_ORDER = [
+  "all",
+  "currency",
+  "crypto",
+  "stocks",
+  "commodities",
+  "indices",
+];
 const CATEGORY_LABELS = {
   all: "الكل",
   currency: "عملات",
@@ -32,27 +40,40 @@ const ExtensionConfigControls = ({
   settings,
   onConfigChange,
   t,
+  lang,
 }) => {
   if (!item?.configOptions || !onConfigChange) return null;
   const config = effectiveConfig(item, settings);
   return (
     <Row s={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-      {Object.entries(item.configOptions).map(([key, option]) => (
-        <View key={key} style={{ flex: 1, minWidth: 130 }}>
-          <M t={t(option.label)} s={{ fontSize: 10, marginBottom: 3 }} />
-          <Dropdown
-            label={String(config[key] || option.options?.[0]?.[0] || "")}
-            options={(option.options || []).map(([value, label]) => [
-              value,
-              t(label),
-            ])}
-            value={config[key]}
-            onSelect={(value) => onConfigChange(item.id, { [key]: value })}
-            accessibilityLabel={t(option.label)}
-            s={{ width: "100%" }}
-          />
-        </View>
-      ))}
+      {Object.entries(item.configOptions).map(([key, option]) => {
+        const isCurrency =
+          item.type === "currency" && ["base", "quote", "fiat"].includes(key);
+        const choices = isCurrency
+          ? currencyOptions(lang)
+          : (option.options || []).map(([value, label]) => [value, t(label)]);
+        const selected = String(config[key] || option.options?.[0]?.[0] || "");
+        return (
+          <View key={key} style={{ flex: 1, minWidth: 130 }}>
+            <M t={t(option.label)} s={{ fontSize: 10, marginBottom: 3 }} />
+            <Dropdown
+              label={
+                isCurrency
+                  ? currencyLabel(selected, lang, { compact: true })
+                  : selected
+              }
+              options={choices}
+              value={config[key]}
+              onSelect={(value) => onConfigChange(item.id, { [key]: value })}
+              accessibilityLabel={t(option.label)}
+              searchable={choices.length > 12}
+              searchPlaceholder={t("ابحث عن عملة…")}
+              emptyLabel={t("لا توجد نتائج.")}
+              s={{ width: "100%" }}
+            />
+          </View>
+        );
+      })}
     </Row>
   );
 };
@@ -75,16 +96,13 @@ export const ExtensionsCard = ({
 }) => {
   const [category, setCategory] = useState("all");
   const dir = lang === "en" ? "ltr" : "rtl";
-  const chipsDirection =
-    (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  const chipsDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
   const categories = useMemo(() => {
     if (installedOnly) return [];
     const present = new Set(
       (catalog || []).map((item) => item.category || item.type),
     );
-    return CATEGORY_ORDER.filter(
-      (key) => key === "all" || present.has(key),
-    );
+    return CATEGORY_ORDER.filter((key) => key === "all" || present.has(key));
   }, [catalog, installedOnly]);
   const filtered = useMemo(() => {
     const enabled = new Set(installed || []);
@@ -117,7 +135,9 @@ export const ExtensionsCard = ({
         <M
           t={
             installedOnly
-              ? t("إضافات اخترتها من الإعدادات. استخدم زر التحديث العائم لجلب أحدث الأسعار.")
+              ? t(
+                  "إضافات اخترتها من الإعدادات. استخدم زر التحديث العائم لجلب أحدث الأسعار.",
+                )
               : t(
                   "اختر الإضافات التي تريد عرضها، ويمكنك تغيير عملتها أو مصدرها في أي وقت. الإضافات بيانات فقط ولا تنفذ كودًا داخل التطبيق.",
                 )
@@ -246,6 +266,7 @@ export const ExtensionsCard = ({
                     settings={settings}
                     onConfigChange={onConfigChange}
                     t={t}
+                    lang={lang}
                   />
                 )}
                 {manage && (

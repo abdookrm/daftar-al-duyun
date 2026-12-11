@@ -25,6 +25,8 @@ export const settingsSummaryFor = ({
       lang,
     )} · ${modeLabel} · ${Math.round(fontScale * 100)}%`;
   }
+  if (id === "statistics")
+    return S?.settings?.liveStats?.enabled ? t("مفعّلة") : t("متوقفة");
   if (id === "security") return lockConfig ? t("مفعّل") : t("غير مفعّل");
   if (id === "notifications")
     return S?.settings?.notificationsEnabled === false

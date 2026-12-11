@@ -19,6 +19,7 @@ const scripts = [
   "test:backup-auth",
   "test:ledger",
   "test:stats",
+  "test:live-stats",
   "test:pairing",
   "test:sync",
   "test:sync-server",

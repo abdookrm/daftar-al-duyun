@@ -25,10 +25,30 @@ export const SETTINGS_SECTIONS = [
         scope: "device",
         title: text("العملة", "Currency"),
         description: text(
-          "العملة الظاهرة بجانب المبالغ في الشاشات والتقارير.",
-          "The currency shown next to amounts across screens and reports.",
+          "العملة الرئيسية والثانوية، مع الدول والأعلام وعرض إجماليات السوق الموازي.",
+          "Main and secondary currencies with countries, flags, and parallel-market totals.",
         ),
-        keywords: ["عملة", "currency", "sdg", "usd", "sar", "aed", "egp", "eur"],
+        keywords: [
+          "عملة",
+          "عملات",
+          "currency",
+          "currencies",
+          "flag",
+          "country",
+          "دولة",
+          "علم",
+          "ثانوية",
+          "secondary",
+          "موازي",
+          "parallel",
+          "p2p",
+          "sdg",
+          "usd",
+          "sar",
+          "aed",
+          "egp",
+          "eur",
+        ],
       },
       {
         id: "language",
@@ -36,7 +56,10 @@ export const SETTINGS_SECTIONS = [
         control: "toggle",
         scope: "device",
         title: text("اللغة", "Language"),
-        description: text("لغة واجهة التطبيق واتجاه النصوص.", "App language and text direction."),
+        description: text(
+          "لغة واجهة التطبيق واتجاه النصوص.",
+          "App language and text direction.",
+        ),
         keywords: ["لغة", "language", "عربي", "english", "rtl"],
       },
       {
@@ -78,7 +101,10 @@ export const SETTINGS_SECTIONS = [
         control: "choice",
         scope: "device",
         title: text("حجم الخط", "Text size"),
-        description: text("تكبير النص لقراءة أوضح.", "Scale text for easier reading."),
+        description: text(
+          "تكبير النص لقراءة أوضح.",
+          "Scale text for easier reading.",
+        ),
         keywords: ["خط", "حجم", "font", "text", "size", "قراءة"],
       },
       {
@@ -103,6 +129,43 @@ export const SETTINGS_SECTIONS = [
           "tiles",
           "layout",
           "rows",
+        ],
+      },
+    ],
+  },
+  {
+    id: "statistics",
+    group: "preferences",
+    order: 15,
+    badge: "analytics",
+    title: text("الإحصائيات الحية", "Live infographics"),
+    subtitle: text(
+      "مؤشرات فورية على بطاقات الزبائن والحسابات الفرعية",
+      "Live indicators on customer cards and sub-accounts",
+    ),
+    items: [
+      {
+        id: "liveStats",
+        order: 10,
+        control: "toggle",
+        scope: "device",
+        title: text("الإحصائيات الحية", "Live infographics"),
+        description: text(
+          "إظهار أشرطة النسب والمقابل بالسوق الموازي على بطاقات الزبائن. تُحسب هذه المؤشرات فقط ولا تُضاف إلى قاعدة بيانات الديون.",
+          "Show share bars and parallel-market equivalents on customer cards. These indicators are computed only and are not added to the debt database.",
+        ),
+        keywords: [
+          "احصائيات",
+          "إحصائيات",
+          "حية",
+          "مباشر",
+          "لايف",
+          "live",
+          "infographics",
+          "نسب",
+          "بطاقات",
+          "موازي",
+          "parallel",
         ],
       },
     ],
@@ -161,7 +224,10 @@ export const SETTINGS_SECTIONS = [
     order: 20,
     badge: "lock",
     title: text("الأمان والقفل", "Security & lock"),
-    subtitle: text("قفل التطبيق ورمز PIN والبصمة", "App lock, PIN and biometrics"),
+    subtitle: text(
+      "قفل التطبيق ورمز PIN والبصمة",
+      "App lock, PIN and biometrics",
+    ),
     items: [
       {
         id: "appLock",
@@ -174,7 +240,16 @@ export const SETTINGS_SECTIONS = [
           "حماية التطبيق برمز PIN أو بصمة الجهاز.",
           "Protect the app with a PIN or device biometrics.",
         ),
-        keywords: ["قفل", "أمان", "pin", "بصمة", "وجه", "lock", "security", "biometric"],
+        keywords: [
+          "قفل",
+          "أمان",
+          "pin",
+          "بصمة",
+          "وجه",
+          "lock",
+          "security",
+          "biometric",
+        ],
       },
     ],
   },
@@ -199,7 +274,15 @@ export const SETTINGS_SECTIONS = [
           "النسخ اليومية التلقائية واستعادة نسخة محفوظة.",
           "Automatic daily copies and restore from a saved backup.",
         ),
-        keywords: ["نسخ", "احتياطي", "محلي", "backup", "local", "restore", "استعادة"],
+        keywords: [
+          "نسخ",
+          "احتياطي",
+          "محلي",
+          "backup",
+          "local",
+          "restore",
+          "استعادة",
+        ],
       },
       {
         id: "cloudBackup",
@@ -235,7 +318,16 @@ export const SETTINGS_SECTIONS = [
           "تبادل نسخة مشفرة بين جهازين على الشبكة المحلية.",
           "Exchange an encrypted snapshot between two devices on the LAN.",
         ),
-        keywords: ["مزامنة", "أجهزة", "شبكة", "sync", "lan", "wi-fi", "pairing", "اقتران"],
+        keywords: [
+          "مزامنة",
+          "أجهزة",
+          "شبكة",
+          "sync",
+          "lan",
+          "wi-fi",
+          "pairing",
+          "اقتران",
+        ],
       },
       {
         id: "autoBackup",
@@ -260,7 +352,15 @@ export const SETTINGS_SECTIONS = [
           "استيراد قاعدة بيانات أو نسخة JSON وتصدير بياناتك.",
           "Import a database or JSON backup and export your data.",
         ),
-        keywords: ["استيراد", "تصدير", "json", "sqlite", "db", "import", "export"],
+        keywords: [
+          "استيراد",
+          "تصدير",
+          "json",
+          "sqlite",
+          "db",
+          "import",
+          "export",
+        ],
       },
     ],
   },
@@ -285,7 +385,15 @@ export const SETTINGS_SECTIONS = [
           "فحص المراجع المفقودة أو التواريخ غير الصالحة دون تعديل.",
           "Check for missing references or invalid dates without changing data.",
         ),
-        keywords: ["سلامة", "فحص", "بيانات", "integrity", "check", "orphan", "duplicate"],
+        keywords: [
+          "سلامة",
+          "فحص",
+          "بيانات",
+          "integrity",
+          "check",
+          "orphan",
+          "duplicate",
+        ],
       },
       {
         id: "audit",
@@ -310,7 +418,15 @@ export const SETTINGS_SECTIONS = [
           "استعادة العناصر المحذوفة أو إفراغ السلة نهائيًا.",
           "Restore deleted items or empty the trash permanently.",
         ),
-        keywords: ["سلة", "محذوفات", "استعادة", "حذف", "trash", "restore", "delete"],
+        keywords: [
+          "سلة",
+          "محذوفات",
+          "استعادة",
+          "حذف",
+          "trash",
+          "restore",
+          "delete",
+        ],
       },
       {
         id: "reports",
@@ -357,7 +473,17 @@ export const SETTINGS_SECTIONS = [
           "تثبيت الإضافات وإدارة مصادر الأسعار.",
           "Install extensions and manage price sources.",
         ),
-        keywords: ["إضافات", "أسعار", "عملات", "مشفرة", "أسهم", "extensions", "prices", "crypto", "stocks"],
+        keywords: [
+          "إضافات",
+          "أسعار",
+          "عملات",
+          "مشفرة",
+          "أسهم",
+          "extensions",
+          "prices",
+          "crypto",
+          "stocks",
+        ],
       },
     ],
   },
@@ -367,7 +493,10 @@ export const SETTINGS_SECTIONS = [
     order: 60,
     badge: "info",
     title: text("حول التطبيق", "About"),
-    subtitle: text("الإصدار الحالي والإصدارات السابقة", "Current and previous releases"),
+    subtitle: text(
+      "الإصدار الحالي والإصدارات السابقة",
+      "Current and previous releases",
+    ),
     items: [
       {
         id: "appInfo",
@@ -379,7 +508,16 @@ export const SETTINGS_SECTIONS = [
           "رقم الإصدار الحالي وسجل الإصدارات السابقة.",
           "Current version and release history.",
         ),
-        keywords: ["حول", "إصدار", "نسخة", "تحديث", "about", "version", "release", "update"],
+        keywords: [
+          "حول",
+          "إصدار",
+          "نسخة",
+          "تحديث",
+          "about",
+          "version",
+          "release",
+          "update",
+        ],
       },
     ],
   },
@@ -402,7 +540,6 @@ export const sectionItems = (section) =>
 export const sectionLabel = (section, lang) => labelOf(section?.title, lang);
 
 export const itemLabel = (item, lang) => labelOf(item?.title, lang);
-
 
 const normalize = (value) =>
   String(value || "")
@@ -458,7 +595,8 @@ export function searchSettings(query, lang = "ar") {
       const haystack = itemHaystack(item, lang);
       return terms.every((term) => haystack.includes(term));
     });
-    if (sectionMatch) results.push({ section, items: sectionItems(section), matched: true });
+    if (sectionMatch)
+      results.push({ section, items: sectionItems(section), matched: true });
     else if (items.length) results.push({ section, items, matched: true });
   }
   return results;
@@ -482,7 +620,8 @@ export function validateSettingsRegistry(
     if (sectionIds.has(section.id)) errors.push(`${prefix}: duplicate id`);
     sectionIds.add(section.id);
     if (!groupIds.has(section.group)) errors.push(`${prefix}: group`);
-    if (!Number.isFinite(Number(section.order))) errors.push(`${prefix}: order`);
+    if (!Number.isFinite(Number(section.order)))
+      errors.push(`${prefix}: order`);
     if (!labelOf(section.title, "ar") || !labelOf(section.title, "en"))
       errors.push(`${prefix}: title`);
     if (!labelOf(section.subtitle, "ar") || !labelOf(section.subtitle, "en"))
@@ -494,7 +633,8 @@ export function validateSettingsRegistry(
       if (!item.id) errors.push(`${itemPrefix}: id`);
       if (itemIds.has(item.id)) errors.push(`${itemPrefix}: duplicate id`);
       itemIds.add(item.id);
-      if (!Number.isFinite(Number(item.order))) errors.push(`${itemPrefix}: order`);
+      if (!Number.isFinite(Number(item.order)))
+        errors.push(`${itemPrefix}: order`);
       if (!labelOf(item.title, "ar") || !labelOf(item.title, "en"))
         errors.push(`${itemPrefix}: title`);
       if (!labelOf(item.description, "ar") || !labelOf(item.description, "en"))

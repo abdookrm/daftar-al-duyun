@@ -1,5 +1,9 @@
 import { restoreTrashEntry } from "./trash-core";
 import { themeFamilyLabel } from "./ui/themes";
+import {
+  defaultSecondaryCurrency,
+  normalizeCurrencyCode,
+} from "./currencies.js";
 
 export function createSettingsActions({
   commit,
@@ -17,8 +21,69 @@ export function createSettingsActions({
     });
   const setCurrency = (code) =>
     commit((x) => {
-      x.settings = { ...(x.settings || {}), currency: code };
+      const currency = normalizeCurrencyCode(code);
+      const liveStats = x.settings?.liveStats || {};
+      const secondary = normalizeCurrencyCode(liveStats.secondaryCurrency, "");
+      x.settings = {
+        ...(x.settings || {}),
+        currency,
+        liveStats: {
+          ...liveStats,
+          ...(secondary && secondary !== currency
+            ? {}
+            : { secondaryCurrency: defaultSecondaryCurrency(currency) }),
+        },
+      };
     });
+  const setLiveStatsEnabled = (enabled) =>
+    commit(
+      (x) => {
+        x.settings = {
+          ...(x.settings || {}),
+          liveStats: {
+            ...(x.settings?.liveStats || {}),
+            enabled: Boolean(enabled),
+          },
+        };
+      },
+      {
+        action: "settings",
+        details: enabled
+          ? t("تفعيل الإحصائيات الحية")
+          : t("تعطيل الإحصائيات الحية"),
+      },
+    );
+  const setSecondaryCurrency = (code) =>
+    commit((x) => {
+      const currency = normalizeCurrencyCode(code, "");
+      if (!currency || currency === normalizeCurrencyCode(x.settings?.currency))
+        return;
+      x.settings = {
+        ...(x.settings || {}),
+        liveStats: {
+          ...(x.settings?.liveStats || {}),
+          secondaryCurrency: currency,
+        },
+      };
+    });
+  const setShowParallelTotals = (enabled) =>
+    commit(
+      (x) => {
+        x.settings = {
+          ...(x.settings || {}),
+          liveStats: {
+            ...(x.settings?.liveStats || {}),
+            showParallelTotals: Boolean(enabled),
+          },
+        };
+      },
+      {
+        action: "settings",
+        details: enabled
+          ? t("إظهار الإجماليات بالسوق الموازي")
+          : t("إخفاء الإجماليات بالسوق الموازي"),
+      },
+    );
   const setLiquidity = (value) =>
     commit((x) => {
       x.settings = {
@@ -119,7 +184,10 @@ export function createSettingsActions({
       (x) => {
         result = restoreTrashEntry(x, entry.id);
       },
-      { action: "restore", details: t("استعادة {label}", { label: entry.label }) },
+      {
+        action: "restore",
+        details: t("استعادة {label}", { label: entry.label }),
+      },
     );
     showAlert(
       t("استعادة من سلة المحذوفات"),
@@ -171,6 +239,9 @@ export function createSettingsActions({
   return {
     toggleLanguage,
     setCurrency,
+    setLiveStatsEnabled,
+    setSecondaryCurrency,
+    setShowParallelTotals,
     setLiquidity,
     setTheme,
     setThemeStyle,

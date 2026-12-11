@@ -1,9 +1,9 @@
 export default {
   // Settings
-  "الإعدادات": "Settings",
+  الإعدادات: "Settings",
   "اللغة / Language": "Language",
-  "العربية": "Arabic",
-  "English": "English",
+  العربية: "Arabic",
+  English: "English",
   "سلامة البيانات": "Data integrity",
   "فحص سلامة البيانات": "Check data integrity",
   "افحص البيانات دون تعديلها لاكتشاف المراجع المفقودة أو التواريخ غير الصالحة.":
@@ -13,7 +13,8 @@ export default {
   "معرفات مكررة: {n}": "Duplicate IDs: {n}",
   "دفعات مرتبطة بدين غير موجود: {n}": "Payments linked to a missing debt: {n}",
   "ديون مرتبطة بزبون غير موجود: {n}": "Debts linked to a missing customer: {n}",
-  "ديون مسددة برصيد غير صفري: {n}": "Settled debts with a non-zero balance: {n}",
+  "ديون مسددة برصيد غير صفري: {n}":
+    "Settled debts with a non-zero balance: {n}",
   "تواريخ غير صالحة: {n}": "Invalid dates: {n}",
   "قاعدة بيانات التطبيق الآخر (.db)": "Other app database (.db)",
   "استيراد .db": "Import .db",
@@ -24,18 +25,17 @@ export default {
   "عرض معلومات الإصدار": "View version info",
 
   // Import and export
-  "استيراد": "Import",
+  استيراد: "Import",
   "{c} زبون و{d} دين و{p} معاملة. استبدال البيانات الحالية؟":
     "Customers: {c}, debts: {d}, transactions: {p}. Replace the current data?",
-  "استبدال": "Replace",
+  استبدال: "Replace",
   "تم الاستيراد": "Import complete",
   "تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n{uri}":
     "Data replaced. A backup of your previous data was saved to:\n{uri}",
   "تنبيهات الاستيراد": "Import warnings",
   "جهات اتصال تم تجاهلها: {n}": "Skipped contacts: {n}",
   "جهات اتصال مكررة: {n}": "Duplicate contacts: {n}",
-  "جهات اتصال أُنشئت من الديون: {n}":
-    "Contacts created from debts: {n}",
+  "جهات اتصال أُنشئت من الديون: {n}": "Contacts created from debts: {n}",
   "ديون مرتبطة بزبون مفقود: {n}": "Debts linked to a missing customer: {n}",
   "ديون مكررة: {n}": "Duplicate debts: {n}",
   "ديون تم تجاهلها: {n}": "Skipped debts: {n}",
@@ -66,9 +66,9 @@ export default {
   "جارٍ تحميل سجل الإصدارات…": "Loading release history…",
   "الإصدار الحالي": "Current version",
   "إصدار سابق": "Previous release",
-  "النظام": "System",
-  "المعمارية": "Architecture",
-  "الجهاز": "Device",
+  النظام: "System",
+  المعمارية: "Architecture",
+  الجهاز: "Device",
   "رقم البناء": "Build number",
   "غير معروف": "Unknown",
   "سطح المكتب": "Desktop",
@@ -105,8 +105,7 @@ export default {
     "The file or package installer will open after download. You may need to confirm the installation.",
   "سيبدأ التنزيل في المتصفح. افتح الملف بعد اكتماله.":
     "The download will start in the browser. Open the file when it finishes.",
-  "سيُفتح ملف التحديث بعد التنزيل.":
-    "The update file will open after download.",
+  "سيُفتح ملف التحديث بعد التنزيل.": "The update file will open after download.",
   "جارٍ تنزيل التحديث…": "Downloading update…",
   "سيُفتح مثبّت النظام تلقائيًا بعد التنزيل.":
     "The system installer will open automatically after download.",
@@ -137,7 +136,7 @@ export default {
   "سجل الإصدارات": "Release history",
 
   // Notifications
-  "التنبيهات": "Notifications",
+  التنبيهات: "Notifications",
   "تذكيرات الاستحقاق والإشعارات المحلية":
     "Due reminders and local notifications",
   "تذكيرات الاستحقاق": "Due reminders",
@@ -153,13 +152,13 @@ export default {
   "تعذّر إرسال الإشعار التجريبي": "Could not send the test notification",
   "ستظهر تذكيرات الاستحقاق هنا.": "Due reminders will appear here.",
   "حالة الصلاحية: {status}": "Permission status: {status}",
-  "ممنوحة": "Granted",
-  "مرفوضة": "Denied",
+  ممنوحة: "Granted",
+  مرفوضة: "Denied",
   "غير محددة": "Not determined",
   "غير متاحة على هذا الجهاز": "Not available on this device",
   "جارٍ الفحص…": "Checking…",
-  "تفعيل": "Enable",
-  "تعطيل": "Disable",
+  تفعيل: "Enable",
+  تعطيل: "Disable",
   "طلب الصلاحية": "Request permission",
   "فتح إعدادات النظام": "Open system settings",
   "صلاحية الإشعارات مرفوضة": "Notification permission denied",
@@ -170,7 +169,7 @@ export default {
     "Notifications are not available on this device.",
   "تفعيل الإشعارات": "Enable notifications",
   "تعطيل الإشعارات": "Disable notifications",
-  "معطّلة": "disabled",
+  معطّلة: "disabled",
 
   // Display density and reports
   "كثافة العرض والبلاطات": "Display density & tiles",
@@ -200,8 +199,52 @@ export default {
   "تاريخ الاستحقاق": "Due date",
   "تاريخ الإغلاق": "Closed date",
   "تاريخ الدفعة": "Payment date",
-  "فارغ": "empty",
+  فارغ: "empty",
   "المعرّف مكرر": "Duplicate ID",
   "… و{n} حالة أخرى": "… and {n} more",
 
+  // Live infographics, world currencies, and parallel market
+  "الإحصائيات الحية": "Live infographics",
+  "مؤشرات فورية على بطاقات الزبائن والحسابات الفرعية":
+    "Live indicators on customer cards and sub-accounts",
+  "إظهار أشرطة النسب والمقابل بالسوق الموازي على بطاقات الزبائن. تُحسب هذه المؤشرات فقط ولا تُضاف إلى قاعدة بيانات الديون.":
+    "Show share bars and parallel-market equivalents on customer cards. These indicators are computed only and are not added to the debt database.",
+  متوقفة: "Stopped",
+  "تفعيل الإحصائيات الحية": "Enable live infographics",
+  "تعطيل الإحصائيات الحية": "Disable live infographics",
+  "إظهار الإجماليات بالسوق الموازي": "Show parallel-market totals",
+  "إخفاء الإجماليات بالسوق الموازي": "Hide parallel-market totals",
+  "اختر العملة الرئيسية والعملة الثانوية. تظهر أسماء الدول والأعلام داخل القائمة.":
+    "Choose the main and secondary currencies. Country names and flags appear in the list.",
+  "العملة الرئيسية": "Main currency",
+  "العملة الثانوية": "Secondary currency",
+  "ابحث عن عملة…": "Search currencies…",
+  "لا توجد نتائج.": "No results.",
+  "متوسط السوق الموازي: {rate}": "Parallel-market average: {rate}",
+  "شغّل الإحصائيات الحية لعرض المقابل على بطاقات الزبائن.":
+    "Turn on live infographics to show equivalents on customer cards.",
+  "ثبّت إضافة سعر USDT في السوق الموازي لعرض المقابل.":
+    "Install the USDT parallel-market price extension to show equivalents.",
+  "جارٍ جلب متوسط السوق الموازي…": "Fetching the parallel-market average…",
+  "تعذّر جلب سعر السوق الموازي الآن.":
+    "Could not fetch the parallel-market price right now.",
+  "فتح الإضافات": "Open extensions",
+  "عند التفعيل تظهر الإجماليات في الإحصائيات بسعر السوق الموازي بخط أصغر.":
+    "When enabled, statistics totals show a smaller parallel-market equivalent.",
+  "تعرض بطاقات الزبائن أشرطة نسب مئوية، وتعرض الحسابات الفرعية نسبة كل حساب من إجمالي الزبون. تظهر أيضًا قيمة السوق الموازي تحت المبلغ عند توفر سعر P2P.":
+    "Customer cards show percentage bars, and sub-accounts show each account's share of the customer total. A parallel-market equivalent appears under the amount when a P2P price is available.",
+  "إيقاف الإحصائيات الحية": "Turn off live infographics",
+  "تشغيل الإحصائيات الحية": "Turn on live infographics",
+  "هذه المؤشرات تُحسب من بيانات الديون الحالية ولا تُضاف إلى قاعدة البيانات. زر «مباشر» العائم في شاشة الديون يتحكم بها أيضًا.":
+    "These indicators are computed from current debt data and are not added to the database. The floating Live button on the Debts screen controls them too.",
+  مباشر: "Live",
+  لايف: "Live stats",
+  "{pct}% من {side}": "{pct}% of {side}",
+  "{pct}% من إجمالي الزبون": "{pct}% of the customer total",
+  "رصيد النهاية بالسوق الموازي: {value}":
+    "Closing balance at the parallel rate: {value}",
+  "العملة الرئيسية والثانوية، مع الدول والأعلام وعرض إجماليات السوق الموازي.":
+    "Main and secondary currencies with countries, flags, and parallel-market totals.",
+  "إظهار إجماليات السوق الموازي": "Show parallel-market totals",
+  "إخفاء إجماليات السوق الموازي": "Hide parallel-market totals",
 };

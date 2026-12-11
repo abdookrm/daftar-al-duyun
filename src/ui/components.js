@@ -253,7 +253,9 @@ export const M = ({ t, s, ...rest }) => (
 );
 export const Metric = ({ label, value, color, highlight, compact, t }) => {
   const dir = useContext(DirContext);
-  const clean = String(value || "").replace(/\u200E/g, "").trim();
+  const clean = String(value || "")
+    .replace(/\u200E/g, "")
+    .trim();
   const [amount, ...currency] = clean.split(" ");
   return (
     <View
@@ -267,14 +269,10 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
         alignItems: "center",
       }}
     >
-      <M
-        t={label}
-        s={{ textAlign: "center", fontSize: compact ? 9 : 11 }}
-      />
+      <M t={label} s={{ textAlign: "center", fontSize: compact ? 9 : 11 }} />
       <View
         style={{
-          flexDirection:
-            (dir === "rtl") === nativeRTL ? "row" : "row-reverse",
+          flexDirection: (dir === "rtl") === nativeRTL ? "row" : "row-reverse",
           alignItems: "baseline",
           justifyContent: "center",
           marginTop: 2,
@@ -551,9 +549,7 @@ export const Tog = ({ v, set, o }) => (
 export const Acts = ({ ok, del, close, t }) => (
   <ButtonRow>
     <ActionButton label={t("حفظ")} onPress={ok} variant="primary" />
-    {del && (
-      <ActionButton label={t("حذف")} onPress={del} variant="danger" />
-    )}
+    {del && <ActionButton label={t("حذف")} onPress={del} variant="danger" />}
     <ActionButton label={t("إلغاء")} onPress={close} variant="secondary" />
   </ButtonRow>
 );
@@ -568,19 +564,37 @@ export const Dropdown = ({
   icon,
   showChevron = false,
   closeLabel = "إغلاق",
+  searchable = false,
+  searchPlaceholder = "بحث…",
+  emptyLabel = "",
 }) => {
   const { width: screenWidth } = useWindowDimensions();
   const anchorRef = useRef(null);
   const [anchor, setAnchor] = useState(null);
+  const [query, setQuery] = useState("");
   const open = () => {
     const node = anchorRef.current;
     if (!node?.measureInWindow) return;
+    setQuery("");
     node.measureInWindow((x, y, width, height) =>
       setAnchor({ x, y: y + height, width, height }),
     );
   };
-  const close = () => setAnchor(null);
-  const menuWidth = Math.min(300, Math.max(180, screenWidth - 16));
+  const close = () => {
+    setAnchor(null);
+    setQuery("");
+  };
+  const menuWidth = Math.min(
+    searchable ? 420 : 300,
+    Math.max(180, screenWidth - 16),
+  );
+  const term = query.trim().toLowerCase();
+  const visibleOptions =
+    searchable && term
+      ? options.filter(([key, text]) =>
+          `${key} ${text}`.toLowerCase().includes(term),
+        )
+      : options;
   const left = Math.max(
     8,
     Math.min(anchor?.x || 8, screenWidth - menuWidth - 8),
@@ -681,38 +695,67 @@ export const Dropdown = ({
                 glassStyle(),
               ]}
             >
-              {options.map(([key, text]) => (
-                <T
-                  key={key}
-                  onPress={() => {
-                    onSelect(key);
-                    close();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={text}
-                  accessibilityState={{ selected: value === key }}
+              {searchable && (
+                <In
+                  placeholder={searchPlaceholder}
+                  value={query}
+                  onChangeText={setQuery}
+                  autoCapitalize="none"
+                  autoCorrect={false}
                   style={{
-                    paddingVertical: 10,
-                    paddingHorizontal: 14,
-                    backgroundColor: value === key ? C.soft : "transparent",
+                    marginHorizontal: 8,
+                    marginVertical: 6,
+                    minHeight: 36,
+                    paddingVertical: 6,
                   }}
-                >
-                  <View
+                />
+              )}
+              <ScrollView
+                style={{ maxHeight: 340 }}
+                keyboardShouldPersistTaps="handled"
+              >
+                {visibleOptions.map(([key, text]) => (
+                  <T
+                    key={key}
+                    onPress={() => {
+                      onSelect(key);
+                      close();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={text}
+                    accessibilityState={{ selected: value === key }}
                     style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      backgroundColor: value === key ? C.soft : "transparent",
                     }}
                   >
-                    <Text style={{ color: C.tx, fontSize: 13, flex: 1 }}>
-                      {text}
-                    </Text>
-                    {value === key ? (
-                      <Icon name="check" size={14} color={C.pri} />
-                    ) : null}
-                  </View>
-                </T>
-              ))}
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <Text
+                        numberOfLines={2}
+                        style={{ color: C.tx, fontSize: 13, flex: 1 }}
+                      >
+                        {text}
+                      </Text>
+                      {value === key ? (
+                        <Icon name="check" size={14} color={C.pri} />
+                      ) : null}
+                    </View>
+                  </T>
+                ))}
+                {searchable && !visibleOptions.length && !!emptyLabel && (
+                  <M
+                    t={emptyLabel}
+                    s={{ paddingHorizontal: 14, paddingVertical: 10 }}
+                  />
+                )}
+              </ScrollView>
             </View>
           )}
         </View>

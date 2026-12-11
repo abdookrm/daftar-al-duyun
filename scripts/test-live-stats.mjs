@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import {
+  CURRENCY_CODES,
+  CURRENCY_DATA,
+  DEFAULT_SECONDARY_ORDER,
+  countryName,
+  currencyLabel,
+  currencyOptions,
+  normalizeCurrencyCode,
+  secondaryCurrencyOf,
+} from "../src/currencies.js";
+import {
+  buildParallelRate,
+  convertAtParallel,
+  customerShare,
+  formatParallelAmount,
+  formatParallelRate,
+  liveStatsSettings,
+  subAccountShares,
+} from "../src/live-stats-core.js";
+
+assert.equal(CURRENCY_DATA.length, 160);
+assert.equal(new Set(CURRENCY_CODES).size, CURRENCY_CODES.length);
+assert.ok(
+  CURRENCY_DATA.every(
+    (currency) =>
+      currency.code &&
+      (currency.multi || currency.countryCode) &&
+      currency.nameAr &&
+      currency.nameEn &&
+      currency.countryAr &&
+      currency.countryEn,
+  ),
+);
+
+assert.equal(normalizeCurrencyCode("usd"), "USD");
+assert.equal(normalizeCurrencyCode("not-a-code"), "SDG");
+assert.equal(normalizeCurrencyCode("", "EUR"), "EUR");
+assert.ok(CURRENCY_CODES.includes("SSP"));
+assert.ok(currencyOptions("ar").length > 100);
+assert.ok(currencyOptions("en").every(([value, label]) => value && label));
+assert.ok(
+  currencyOptions("ar", { exclude: ["SDG"] }).every(
+    ([value]) => value !== "SDG",
+  ),
+);
+assert.ok(currencyLabel("SDG", "ar").includes("جنيه"));
+assert.ok(countryName("SDG", "ar").includes("السودان"));
+
+const state = {
+  settings: {
+    currency: "SDG",
+    liveStats: { enabled: true, showParallelTotals: true },
+  },
+};
+assert.deepEqual(liveStatsSettings(state), {
+  enabled: true,
+  secondaryCurrency: "USD",
+  showParallelTotals: true,
+});
+assert.equal(secondaryCurrencyOf(state), "USD");
+assert.ok(DEFAULT_SECONDARY_ORDER.includes("USD"));
+
+const share = customerShare({ val: 30, to: 30, by: 0 }, { to: 100, by: 50 });
+assert.equal(share.side, "to");
+assert.equal(share.ratio, 0.3);
+assert.equal(share.pct, 30);
+
+const shares = subAccountShares(
+  [
+    { id: 1, to: 30 },
+    { id: 2, to: 10 },
+  ],
+  (debt) => debt.to,
+);
+assert.equal(shares.total, 40);
+assert.equal(shares.byId["1"].pct, 75);
+assert.equal(shares.byId["2"].pct, 25);
+
+const mainResult = {
+  items: [
+    { name: "متوسط السعر", value: "1200" },
+    { name: "أفضل سعر", value: "1210" },
+  ],
+};
+const secondaryResult = {
+  items: [
+    { name: "متوسط السعر", value: "1300" },
+    { name: "أفضل سعر", value: "1310" },
+  ],
+};
+const rate = buildParallelRate({
+  mainResult,
+  secondaryResult,
+  mainCurrency: "SDG",
+  secondaryCurrency: "EUR",
+});
+assert.ok(rate);
+assert.equal(rate.secondaryPerMain, 1300 / 1200);
+assert.equal(convertAtParallel(1200, rate), 1300);
+assert.ok(formatParallelAmount(1200, rate).includes("EUR"));
+assert.ok(formatParallelRate(rate).includes("SDG"));
+
+assert.equal(
+  buildParallelRate({
+    mainResult,
+    secondaryResult: mainResult,
+    mainCurrency: "USD",
+    secondaryCurrency: "SDG",
+  }).secondaryPerMain,
+  1200,
+);
+assert.equal(
+  buildParallelRate({
+    mainResult,
+    secondaryResult,
+    mainCurrency: "SDG",
+    secondaryCurrency: "SDG",
+  }),
+  null,
+);
+
+console.log(
+  "ok - world currencies, live shares, and parallel-market conversion",
+);

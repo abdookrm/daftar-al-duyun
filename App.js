@@ -82,13 +82,7 @@ import {
 } from "./src/ui/theme";
 import { applyDeviceWebMetadata } from "./src/web-metadata";
 import { showAlert } from "./src/ui/dialogs";
-import {
-  f,
-  today,
-  txStamp,
-  phoneDigits,
-  telNumber,
-} from "./src/ui/helpers";
+import { f, today, txStamp, phoneDigits, telNumber } from "./src/ui/helpers";
 import { Segmented } from "./src/ui/Segmented";
 import { GlassBackdrop } from "./src/ui/GlassBackdrop";
 import { useChartPages } from "./src/ui/useChartPages";
@@ -102,6 +96,12 @@ import { addTrashEntry, appendAudit } from "./src/trash-core";
 import { createLedgerActions } from "./src/ledger-actions.js";
 import { createSettingsActions } from "./src/settings-actions.js";
 import { buildContactBehavior } from "./src/analytics-core.js";
+import {
+  buildParallelRate,
+  formatParallelAmount,
+  liveStatsSettings,
+  subAccountShares,
+} from "./src/live-stats-core.js";
 import { createBackupActions } from "./src/backup-actions.js";
 import {
   AUTO_SYNC_DELAY_MS,
@@ -151,6 +151,8 @@ function AppContent() {
     [extData, setExtData] = useState({}),
     [extBusy, setExtBusy] = useState(""),
     [extError, setExtError] = useState(""),
+    [parallelRate, setParallelRate] = useState(null),
+    [parallelStatus, setParallelStatus] = useState("idle"),
     extRequestRef = useRef({}),
     [lockConfig, setLockConfig] = useState(null),
     [lockReady, setLockReady] = useState(false),
@@ -201,8 +203,7 @@ function AppContent() {
           if (!fromStart && !fromEnd) return false;
           if (Math.abs(gesture.dx) < 24) return false;
           if (Math.abs(gesture.dx) < Math.abs(gesture.dy) * 1.4) return false;
-          if (settingsOpen)
-            return fromEnd ? gesture.dx > 0 : gesture.dx < 0;
+          if (settingsOpen) return fromEnd ? gesture.dx > 0 : gesture.dx < 0;
           return fromEnd ? gesture.dx < 0 : gesture.dx > 0;
         },
         onPanResponderRelease: (_event, gesture) => {
@@ -216,10 +217,7 @@ function AppContent() {
   );
   const lang = S?.settings?.lang === "en" ? "en" : "ar";
   const webImport = Platform.OS === "web";
-  applyTheme(
-    S?.settings || {},
-    systemScheme === "dark" ? "dark" : "light",
-  );
+  applyTheme(S?.settings || {}, systemScheme === "dark" ? "dark" : "light");
   const fontScale = Math.max(
     0.85,
     Math.min(1.5, Number(S?.settings?.fontScale) || 1),
@@ -231,7 +229,12 @@ function AppContent() {
     setAuditNameDraft(String(S?.settings?.auditName || ""));
   }, [S?.settings?.auditName]);
   const currency = currencyOf(S);
+  const liveStats = useMemo(
+    () => liveStatsSettings(S),
+    [S?.settings?.currency, S?.settings?.liveStats],
+  );
   const money = (value) => `\u200E${formatAmount(value, currency)}\u200E`;
+  const parallelMoney = (value) => formatParallelAmount(value, parallelRate);
   const t = (text, vars) => translate(lang, text, vars);
   const dir = lang === "ar" ? "rtl" : "ltr";
   const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
@@ -241,9 +244,8 @@ function AppContent() {
     Math.min(
       1.5,
       Number(S?.settings?.densityScale) ||
-        ({ cards: 1.2, medium: 0.95, comfortable: 1, compact: 0.8 }[
-          density
-        ] || 1),
+        { cards: 1.2, medium: 0.95, comfortable: 1, compact: 0.8 }[density] ||
+        1,
     ),
   );
   const tileMode = Boolean(S?.settings?.tiles);
@@ -347,7 +349,10 @@ function AppContent() {
   useEffect(() => {
     const openUri = (url) => {
       const value = String(url || "");
-      if (/^daftaralduyun:\/\//i.test(value) && /[?&](code|error)=/.test(value)) {
+      if (
+        /^daftaralduyun:\/\//i.test(value) &&
+        /[?&](code|error)=/.test(value)
+      ) {
         completeDropboxAuth(value).catch((error) =>
           showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error)),
         );
@@ -366,7 +371,9 @@ function AppContent() {
         .then((url) => url && openUri(url))
         .catch(() => {});
     }
-    const subscription = Linking.addEventListener("url", ({ url }) => openUri(url));
+    const subscription = Linking.addEventListener("url", ({ url }) =>
+      openUri(url),
+    );
     return () => subscription?.remove?.();
   }, []);
   useEffect(() => {
@@ -603,7 +610,9 @@ function AppContent() {
         setUnlockError(
           t("تم إيقاف التحقق بالبصمة مؤقتًا. استخدم رمز PIN أو حاول لاحقًا."),
         );
-      else if (["not_enrolled", "not_available", "passcode_not_set"].includes(reason))
+      else if (
+        ["not_enrolled", "not_available", "passcode_not_set"].includes(reason)
+      )
         setUnlockError(t("البصمة أو الوجه غير متاحة الآن. استخدم رمز PIN."));
       else
         setUnlockError(
@@ -706,6 +715,24 @@ function AppContent() {
     scheduleAutoBackup(s);
     return s;
   };
+  const toggleLiveStats = () =>
+    commit(
+      (x) => {
+        x.settings = {
+          ...(x.settings || {}),
+          liveStats: {
+            ...(x.settings?.liveStats || {}),
+            enabled: !liveStats.enabled,
+          },
+        };
+      },
+      {
+        action: "settings",
+        details: liveStats.enabled
+          ? t("تعطيل الإحصائيات الحية")
+          : t("تفعيل الإحصائيات الحية"),
+      },
+    );
   const cloneState = (state) =>
     state ? JSON.parse(JSON.stringify(state)) : null;
   const showUndo = (label, before, afterTs) => {
@@ -1047,7 +1074,9 @@ function AppContent() {
             .map((c) => `${c.id}:${c.n || ""}`)
             .join("|")}::${Object.entries(lastActivity)
             .map(([id, item]) => `${id}:${item.ts}`)
-            .join(",")}::${S.settings?.notificationsEnabled === false ? "off" : "on"}`
+            .join(
+              ",",
+            )}::${S.settings?.notificationsEnabled === false ? "off" : "on"}`
         : "",
     [S, PB, lastActivity],
   );
@@ -1078,7 +1107,8 @@ function AppContent() {
   }, [extCatalog]);
   const bal = (d) => {
     const writeOffDate = String(d?.writeOff?.date || "").slice(0, 10);
-    const writtenOff = !!d?.writeOff && (!writeOffDate || writeOffDate <= today());
+    const writtenOff =
+      !!d?.writeOff && (!writeOffDate || writeOffDate <= today());
     return writtenOff ? 0 : (Number(d.ao) || 0) + (PB[d.id] || 0);
   };
   const sg = (d) => (d.debtor ? 1 : -1) * bal(d);
@@ -1090,10 +1120,19 @@ function AppContent() {
     let openCount = 0;
     let settledCount = 0;
     let overdueCount = 0;
+    const contactTotals = {};
     for (const debt of allDebts) {
       const amount = bal(debt);
-      if (debt.debtor) to += amount;
-      else by += amount;
+      const key = String(debt.c);
+      const contactTotal =
+        contactTotals[key] || (contactTotals[key] = { to: 0, by: 0 });
+      if (debt.debtor) {
+        to += amount;
+        contactTotal.to += amount;
+      } else {
+        by += amount;
+        contactTotal.by += amount;
+      }
       const settled = debt.settled || Math.abs(amount) < 0.005;
       if (settled) {
         settledCount += 1;
@@ -1114,14 +1153,23 @@ function AppContent() {
       settledCount,
       overdueCount,
       contactCount: S?.contacts?.length || 0,
+      contactTotals,
       currency,
     };
   }, [S, PB, currency]);
+  const liveStatsView = useMemo(
+    () => ({
+      ...liveStats,
+      toTotal: debtOverview.to,
+      byTotal: debtOverview.by,
+      contactTotals: debtOverview.contactTotals,
+    }),
+    [liveStats, debtOverview],
+  );
   const selectedExtensionIds = migrateInstalledIds(installedIds(S?.settings));
   const extensionKey = selectedExtensionIds.join(",");
   const extensionConfigKey = extensionConfigSignature(S?.settings);
-  const additionsActive =
-    summaryOpen && summaryView === "extensions";
+  const additionsActive = summaryOpen && summaryView === "extensions";
   const catalogForUi = useMemo(
     () => unifiedCatalog(extCatalog || DEFAULT_CATALOG),
     [extCatalog],
@@ -1129,6 +1177,69 @@ function AppContent() {
   const selectedExtensions = useMemo(
     () => buildEffectiveExtensions(extCatalog || DEFAULT_CATALOG, S?.settings),
     [extensionKey, extensionConfigKey, extCatalog],
+  );
+  const parallelNeeded = liveStats.enabled || liveStats.showParallelTotals;
+  useEffect(() => {
+    if (!S || !parallelNeeded) {
+      setParallelRate(null);
+      setParallelStatus("idle");
+      return undefined;
+    }
+    const p2p = selectedExtensions.find(
+      (extension) => extension.id === "currency-p2p",
+    );
+    if (!p2p) {
+      setParallelRate(null);
+      setParallelStatus("missing");
+      return undefined;
+    }
+    let alive = true;
+    setParallelStatus("loading");
+    const secondary = liveStats.secondaryCurrency;
+    const requestFor = (fiat) =>
+      fiat === "USD"
+        ? Promise.resolve(null)
+        : fetchExtensionData({
+            ...p2p,
+            config: { ...p2p.config, fiat },
+          });
+    const mainRequest = requestFor(currency);
+    const secondaryRequest = requestFor(secondary);
+    Promise.all([mainRequest, secondaryRequest])
+      .then(([mainResult, secondaryResult]) => {
+        if (!alive) return;
+        const rate = buildParallelRate({
+          mainResult,
+          secondaryResult,
+          mainCurrency: currency,
+          secondaryCurrency: secondary,
+        });
+        setParallelRate(rate);
+        setParallelStatus(rate ? "ready" : "unavailable");
+      })
+      .catch(() => {
+        if (!alive) return;
+        setParallelRate(null);
+        setParallelStatus("unavailable");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [
+    Boolean(S),
+    parallelNeeded,
+    currency,
+    liveStats.secondaryCurrency,
+    extensionKey,
+    extensionConfigKey,
+  ]);
+  const parallelTotals = useMemo(
+    () => ({
+      enabled: liveStats.showParallelTotals && Boolean(parallelRate),
+      text: (value) => formatParallelAmount(value, parallelRate),
+      rate: parallelRate,
+    }),
+    [liveStats.showParallelTotals, parallelRate],
   );
   const fetchExtensionInto = async (extension, isAlive = () => true) => {
     const id = extension.id;
@@ -1253,8 +1364,7 @@ function AppContent() {
         ? (a, b) => Math.abs(a.val) - Math.abs(b.val)
         : sort === "date"
           ? (a, b) => a.di.localeCompare(b.di)
-          : (a, b) =>
-              a.name.localeCompare(b.name, lang === "ar" ? "ar" : "en");
+          : (a, b) => a.name.localeCompare(b.name, lang === "ar" ? "ar" : "en");
     if (sort === "due")
       return r.sort((a, b) => {
         if (!a.due && !b.due) return 0;
@@ -1365,8 +1475,7 @@ function AppContent() {
       ? Math.min(620, Math.round(windowWidth * 0.56))
       : windowWidth || Dimensions.get("window").width;
   const chartWidth = Math.max(200, summaryPanelWidth - 52);
-  const homeActive =
-    summaryOpen && summaryView === "summary" && !sub;
+  const homeActive = summaryOpen && summaryView === "summary" && !sub;
   const { pages: chartPages } = useChartPages({
     state: S,
     lang,
@@ -1379,7 +1488,11 @@ function AppContent() {
       if (!debt.due || debt.settled || Math.abs(bal(debt)) < 0.005) continue;
       const days = daysUntil(debt.due);
       if (days !== null)
-        alerts.push({ d: debt, days, last: lastActivity[debt.id]?.label || "" });
+        alerts.push({
+          d: debt,
+          days,
+          last: lastActivity[debt.id]?.label || "",
+        });
     }
     return alerts.sort((a, b) => a.days - b.days).slice(0, 5);
   }, [S, PB, lastActivity, summaryOpen]);
@@ -1401,8 +1514,7 @@ function AppContent() {
             .filter((debt) => debt.c === ct.id)
             .sort(
               (a, b) =>
-                a.settled - b.settled ||
-                (b.di || "").localeCompare(a.di || ""),
+                a.settled - b.settled || (b.di || "").localeCompare(a.di || ""),
             )
         : [],
     [S, ct],
@@ -1411,6 +1523,7 @@ function AppContent() {
     () => cds.reduce((sum, debt) => sum + sg(debt), 0),
     [cds, PB],
   );
+  const contactShares = useMemo(() => subAccountShares(cds, sg), [cds, PB]);
   const contactSummary = useMemo(() => {
     let to = 0;
     let by = 0;
@@ -1468,7 +1581,9 @@ function AppContent() {
           item.last >= cutoff &&
           Math.abs(item.net) < 0.005,
       )
-      .sort((left, right) => String(right.last).localeCompare(String(left.last)))
+      .sort((left, right) =>
+        String(right.last).localeCompare(String(left.last)),
+      )
       .slice(0, 5);
   }, [S, PB, CM]);
   const debtPays = useMemo(
@@ -1592,7 +1707,7 @@ function AppContent() {
       />
     </View>
   );
-    const Home = (
+  const Home = (
     <HomeScreen
       ctx={{
         S,
@@ -1694,8 +1809,7 @@ function AppContent() {
     filterOptions.find(([key]) => key === filter)?.[1] || t("الكل");
   const sortLabel =
     sortOptions.find(([key]) => key === sortKey)?.[1] || t("الاسم ↑");
-  const currentSortIcon =
-    sortFields.find(([key]) => key === sort)?.[2] || "أ";
+  const currentSortIcon = sortFields.find(([key]) => key === sort)?.[2] || "أ";
   const sortButtonLabel = `${currentSortIcon} ${asc ? "↑" : "↓"}`;
   const densitySpec = (() => {
     const scale = Math.max(0.5, Math.min(1.5, densityScale));
@@ -1717,7 +1831,7 @@ function AppContent() {
     [txStamp(p), p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
       .filter(Boolean)
       .join(" · ");
-    const Debts = (
+  const Debts = (
     <DebtsScreen
       ctx={{
         Tabs,
@@ -1731,6 +1845,7 @@ function AppContent() {
         filterLabel,
         filterOptions,
         lang,
+        liveStats: liveStatsView,
         mergeSelectedContacts,
         money,
         newDebt,
@@ -1739,6 +1854,7 @@ function AppContent() {
           setSettingsOpen(true);
         },
         onTools: () => openTools("summary"),
+        parallelMoney,
         q,
         removeSelectedContacts,
         rowDirection,
@@ -1767,13 +1883,14 @@ function AppContent() {
         t,
         tileMode,
         toggleContactSelection,
+        toggleLiveStats,
         view,
         viewOptions,
       }}
     />
   );
 
-    const Debt = sub?.k === "debt" && (
+  const Debt = sub?.k === "debt" && (
     <DebtScreen
       ctx={{
         CM,
@@ -1783,7 +1900,9 @@ function AppContent() {
         debtPays,
         delDebt,
         dir,
+        liveStats,
         money,
+        parallelMoney,
         setM,
         setSub,
         settleDebt,
@@ -1802,10 +1921,13 @@ function AppContent() {
       sg={sg}
       money={money}
       t={t}
+      liveStats={liveStats}
+      share={cds.length > 1 ? contactShares.byId[String(d.id)] : null}
+      parallelMoney={parallelMoney}
       onPress={() => setSub({ k: "debt", id: d.id })}
     />
   );
-    const Contact = sub?.k === "contact" && (
+  const Contact = sub?.k === "contact" && (
     <ContactScreen
       ctx={{
         S,
@@ -1817,9 +1939,11 @@ function AppContent() {
         contactBehavior,
         ct,
         lang,
+        liveStats,
         money,
         newDebt,
         openWhatsApp,
+        parallelMoney,
         removeContact,
         setM,
         setSub,
@@ -1832,6 +1956,9 @@ function AppContent() {
   const {
     toggleLanguage,
     setCurrency,
+    setLiveStatsEnabled,
+    setSecondaryCurrency,
+    setShowParallelTotals,
     setLiquidity,
     setTheme,
     setThemeStyle,
@@ -1964,11 +2091,15 @@ function AppContent() {
         importDatabase,
         integrityIssueText,
         lang,
+        liveStats,
         lockConfig,
         notificationsEnabled: S?.settings?.notificationsEnabled !== false,
         onNotificationPermissionChange: refreshDueNotifications,
         onOpenDebts: openDebtsFromSettings,
+        onOpenExtensions: () => setSettingsSection("extensions"),
         onOpenSummary: openSummaryFromSettings,
+        parallelRate,
+        parallelStatus,
         ref,
         refreshBackups,
         refreshSelectedExtensions,
@@ -1980,13 +2111,17 @@ function AppContent() {
         requestLockPin,
         saveAuditName,
         saveCloud,
+        secondaryCurrency: liveStats.secondaryCurrency,
         selectedExtensionIds,
         setAboutOpen,
         setAuditEnabled,
         setAuditNameDraft,
         setCurrency,
         setFontScale,
+        setLiveStatsEnabled,
         setNotificationsEnabled,
+        setSecondaryCurrency,
+        setShowParallelTotals,
         setTheme,
         setThemeStyle,
         setTiles,
@@ -2005,10 +2140,7 @@ function AppContent() {
   const cloud = S?.settings?.cloud || {};
   const cloudProfile = cloud.telegramDeviceToken
     ? {
-        name:
-          cloud.telegramChatTitle ||
-          cloud.telegram ||
-          t("حساب تيليجرام"),
+        name: cloud.telegramChatTitle || cloud.telegram || t("حساب تيليجرام"),
         subtitle: [
           cloud.telegram ? `@${cloud.telegram}` : "",
           cloud.telegramChatUserId || cloud.telegramChatId
@@ -2020,7 +2152,7 @@ function AppContent() {
         avatarUri: cloud.telegramChatAvatar || "",
       }
     : null;
-    const Settings = (
+  const Settings = (
     <SettingsScreen
       ctx={{
         SettingsDetailHeader,
@@ -2041,149 +2173,150 @@ function AppContent() {
   return (
     <FontScaleContext.Provider value={fontScale}>
       <DirContext.Provider value={dir}>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: C.frosted ? "transparent" : C.bg,
-          paddingTop: StatusBar.currentHeight || 44,
-        }}
-        {...settingsPan.panHandlers}
-      >
-        <GlassBackdrop />
-        <StatusBar
-          barStyle={C.isDark ? "light-content" : "dark-content"}
-          backgroundColor={C.frosted ? "transparent" : C.bg}
-          translucent={C.frosted}
-        />
         <View
           style={{
             flex: 1,
-            width: "100%",
-            maxWidth: 1240,
-            alignSelf: "center",
+            backgroundColor: C.frosted ? "transparent" : C.bg,
+            paddingTop: StatusBar.currentHeight || 44,
           }}
+          {...settingsPan.panHandlers}
         >
-          {body}
-        </View>
-        <ToolsSheet
-          open={summaryOpen}
-          view={summaryView}
-          onChange={setSummaryView}
-          onClose={() => {
-            setSummaryOpen(false);
-            setSummaryView("summary");
-          }}
-          title={t("الأدوات والتحليلات")}
-          t={t}
-          homeCtx={{
-            S,
-            ShareBar,
-            by,
-            chartPages,
-            chartWidth,
-            cn,
-            currency,
-            dueAlerts,
-            dueText,
-            homeActive,
-            lang,
-            ledgerTotals,
-            money,
-            outstandingBy,
-            outstandingTo,
-            rowDirection,
-            setSub,
-            setSummaryOpen,
-            setSummaryView,
-            sg,
-            t,
-            to,
-            windowWidth,
-          }}
-          statsProps={{
-            state: S,
-            t,
-            lang,
-            money,
-            dataSignature,
-            liquidity: Number(S?.settings?.liquidity) || 0,
-            onLiquidityChange: setLiquidity,
-            openWhatsApp,
-            onOpenContact: (id) => {
+          <GlassBackdrop />
+          <StatusBar
+            barStyle={C.isDark ? "light-content" : "dark-content"}
+            backgroundColor={C.frosted ? "transparent" : C.bg}
+            translucent={C.frosted}
+          />
+          <View
+            style={{
+              flex: 1,
+              width: "100%",
+              maxWidth: 1240,
+              alignSelf: "center",
+            }}
+          >
+            {body}
+          </View>
+          <ToolsSheet
+            open={summaryOpen}
+            view={summaryView}
+            onChange={setSummaryView}
+            onClose={() => {
               setSummaryOpen(false);
               setSummaryView("summary");
-              setSub({ k: "contact", id });
-            },
-          }}
-          additionsProps={{
-            summary: debtOverview,
-            catalog: catalogForUi,
-            installed: selectedExtensionIds,
-            data: extData,
-            busyId: extBusy,
-            error: extError,
-            onToggle: toggleExtension,
-            onRefreshAll: refreshSelectedExtensions,
-            onConfigChange: updateExtensionConfig,
-            settings: S?.settings,
-            t,
-            lang,
-          }}
-        />
-        <SettingsOverlay
-          open={settingsOpen}
-          wideSettings={wideSettings}
-          dir={dir}
-          windowWidth={windowWidth}
-          onClose={closeSettings}
-          t={t}
-        >
-          {Settings}
-        </SettingsOverlay>
-        {dragActive && <DragOverlay t={t} />}
+            }}
+            title={t("الأدوات والتحليلات")}
+            t={t}
+            homeCtx={{
+              S,
+              ShareBar,
+              by,
+              chartPages,
+              chartWidth,
+              cn,
+              currency,
+              dueAlerts,
+              dueText,
+              homeActive,
+              lang,
+              ledgerTotals,
+              money,
+              outstandingBy,
+              outstandingTo,
+              rowDirection,
+              setSub,
+              setSummaryOpen,
+              setSummaryView,
+              sg,
+              t,
+              to,
+              windowWidth,
+            }}
+            statsProps={{
+              state: S,
+              t,
+              lang,
+              money,
+              dataSignature,
+              parallel: parallelTotals,
+              liquidity: Number(S?.settings?.liquidity) || 0,
+              onLiquidityChange: setLiquidity,
+              openWhatsApp,
+              onOpenContact: (id) => {
+                setSummaryOpen(false);
+                setSummaryView("summary");
+                setSub({ k: "contact", id });
+              },
+            }}
+            additionsProps={{
+              summary: debtOverview,
+              catalog: catalogForUi,
+              installed: selectedExtensionIds,
+              data: extData,
+              busyId: extBusy,
+              error: extError,
+              onToggle: toggleExtension,
+              onRefreshAll: refreshSelectedExtensions,
+              onConfigChange: updateExtensionConfig,
+              settings: S?.settings,
+              t,
+              lang,
+            }}
+          />
+          <SettingsOverlay
+            open={settingsOpen}
+            wideSettings={wideSettings}
+            dir={dir}
+            windowWidth={windowWidth}
+            onClose={closeSettings}
+            t={t}
+          >
+            {Settings}
+          </SettingsOverlay>
+          {dragActive && <DragOverlay t={t} />}
 
-      {undo && (
-        <UndoBanner
-          undo={undo}
-          insets={insets}
-          t={t}
-          onUndo={undoLastDelete}
-          onClose={() => {
-            undoRef.current = null;
-            setUndo(null);
-          }}
-        />
-      )}
-      <AppModals
-        m={m}
-        setM={setM}
-        S={S}
-        commit={commit}
-        saveDebt={saveDebt}
-        removeContact={removeContact}
-        showAlert={showAlert}
-        t={t}
-        lang={lang}
-        txStamp={txStamp}
-        cloneState={cloneState}
-        ref={ref}
-        addTrashEntry={addTrashEntry}
-        showUndo={showUndo}
-        pinPrompt={pinPrompt}
-        pinBusy={pinBusy}
-        pinError={pinError}
-        cancelLockPin={cancelLockPin}
-        submitLockPin={submitLockPin}
-        contactAction={contactAction}
-        setContactAction={setContactAction}
-        settleContact={settleContact}
-        setSelectMode={setSelectMode}
-        setSelectedContacts={setSelectedContacts}
-        setSub={setSub}
-        aboutOpen={aboutOpen}
-        setAboutOpen={setAboutOpen}
-      />
-      </View>
+          {undo && (
+            <UndoBanner
+              undo={undo}
+              insets={insets}
+              t={t}
+              onUndo={undoLastDelete}
+              onClose={() => {
+                undoRef.current = null;
+                setUndo(null);
+              }}
+            />
+          )}
+          <AppModals
+            m={m}
+            setM={setM}
+            S={S}
+            commit={commit}
+            saveDebt={saveDebt}
+            removeContact={removeContact}
+            showAlert={showAlert}
+            t={t}
+            lang={lang}
+            txStamp={txStamp}
+            cloneState={cloneState}
+            ref={ref}
+            addTrashEntry={addTrashEntry}
+            showUndo={showUndo}
+            pinPrompt={pinPrompt}
+            pinBusy={pinBusy}
+            pinError={pinError}
+            cancelLockPin={cancelLockPin}
+            submitLockPin={submitLockPin}
+            contactAction={contactAction}
+            setContactAction={setContactAction}
+            settleContact={settleContact}
+            setSelectMode={setSelectMode}
+            setSelectedContacts={setSelectedContacts}
+            setSub={setSub}
+            aboutOpen={aboutOpen}
+            setAboutOpen={setAboutOpen}
+          />
+        </View>
       </DirContext.Provider>
     </FontScaleContext.Provider>
   );

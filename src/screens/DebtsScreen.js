@@ -8,12 +8,63 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Segmented } from "../ui/Segmented";
 import { col } from "../ui/helpers";
 import { countText } from "../i18n";
+import { customerShare } from "../live-stats-core.js";
+import { LiveShareBar, LiveStatsFab, ParallelAmount } from "../ui/LiveStats";
 
 export const DebtsScreen = ({ ctx }) => {
-  const { Tabs, adjustDensity, clearContactSelection, debtColumns, densityScale, densitySpec, dir, filter, filterLabel, filterOptions, lang, mergeSelectedContacts, money, newDebt, onSettings, onTools, q, removeSelectedContacts, rowDirection, rows, selectAllContacts, selectMode, selectedContactSet, selectedContacts, setContactAction, setFilter, setQ, setSelectMode, setSelectedContacts, setShowDisplay, setSortKey, setSub, setTiles, setView, settleSelectedContacts, statementReady = [], showDisplay, sortKey, sortLabel, sortOptions, t, tileMode, toggleContactSelection, view, viewOptions } = ctx;
+  const {
+    Tabs,
+    adjustDensity,
+    clearContactSelection,
+    debtColumns,
+    densityScale,
+    densitySpec,
+    dir,
+    filter,
+    filterLabel,
+    filterOptions,
+    lang,
+    liveStats,
+    mergeSelectedContacts,
+    money,
+    newDebt,
+    onSettings,
+    onTools,
+    parallelMoney,
+    q,
+    removeSelectedContacts,
+    rowDirection,
+    rows,
+    selectAllContacts,
+    selectMode,
+    selectedContactSet,
+    selectedContacts,
+    setContactAction,
+    setFilter,
+    setQ,
+    setSelectMode,
+    setSelectedContacts,
+    setShowDisplay,
+    setSortKey,
+    setSub,
+    setTiles,
+    setView,
+    settleSelectedContacts,
+    statementReady = [],
+    showDisplay,
+    sortKey,
+    sortLabel,
+    sortOptions,
+    t,
+    tileMode,
+    toggleContactSelection,
+    toggleLiveStats,
+    view,
+    viewOptions,
+  } = ctx;
   const insets = useSafeAreaInsets();
   return (
-<View style={{ flex: 1, paddingBottom: Math.max(insets.bottom, 8) }}>
+    <View style={{ flex: 1, paddingBottom: Math.max(insets.bottom, 8) }}>
       <View style={{ paddingHorizontal: 12, paddingTop: 8, flex: 1 }}>
         <Row
           s={{
@@ -244,9 +295,7 @@ export const DebtsScreen = ({ ctx }) => {
             onPress={() => setTiles(!tileMode)}
             onLongPress={() => setShowDisplay((value) => !value)}
             accessibilityRole="button"
-            accessibilityLabel={
-              tileMode ? t("عرض كقائمة") : t("عرض كبلاطات")
-            }
+            accessibilityLabel={tileMode ? t("عرض كقائمة") : t("عرض كبلاطات")}
             style={{
               width: 34,
               height: 34,
@@ -272,9 +321,7 @@ export const DebtsScreen = ({ ctx }) => {
             }}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: selectMode }}
-            accessibilityLabel={
-              selectMode ? t("إنهاء التحديد") : t("تحديد")
-            }
+            accessibilityLabel={selectMode ? t("إنهاء التحديد") : t("تحديد")}
             style={{
               width: 34,
               height: 34,
@@ -287,11 +334,7 @@ export const DebtsScreen = ({ ctx }) => {
               flexShrink: 0,
             }}
           >
-            <Icon
-              name="select"
-              size={17}
-              color={selectMode ? "#fff" : C.mut}
-            />
+            <Icon name="select" size={17} color={selectMode ? "#fff" : C.mut} />
           </T>
         </Row>
         {showDisplay && (
@@ -421,7 +464,9 @@ export const DebtsScreen = ({ ctx }) => {
               <Row s={{ gap: 10 }}>
                 {selectedContacts.length > 0 && (
                   <T onPress={() => setSelectedContacts([])}>
-                    <Text style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}>
+                    <Text
+                      style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}
+                    >
                       {t("إلغاء التحديد")}
                     </Text>
                   </T>
@@ -440,7 +485,9 @@ export const DebtsScreen = ({ ctx }) => {
               <Btn
                 t={t("سداد المحدد")}
                 c={G}
-                on={selectedContacts.length ? settleSelectedContacts : undefined}
+                on={
+                  selectedContacts.length ? settleSelectedContacts : undefined
+                }
                 s={{ flex: 1, padding: 8 }}
               />
               <Btn
@@ -456,7 +503,9 @@ export const DebtsScreen = ({ ctx }) => {
               <Btn
                 t={t("حذف المحدد")}
                 c={R}
-                on={selectedContacts.length ? removeSelectedContacts : undefined}
+                on={
+                  selectedContacts.length ? removeSelectedContacts : undefined
+                }
                 s={{ flex: 1, padding: 8 }}
               />
               <Btn
@@ -555,7 +604,7 @@ export const DebtsScreen = ({ ctx }) => {
           initialNumToRender={12}
           maxToRenderPerBatch={10}
           windowSize={7}
-          contentContainerStyle={{ paddingBottom: 140 }}
+          contentContainerStyle={{ paddingBottom: 250 }}
           columnWrapperStyle={debtColumns > 1 ? { gap: 8 } : undefined}
           ListEmptyComponent={
             <M
@@ -569,6 +618,21 @@ export const DebtsScreen = ({ ctx }) => {
           }
           renderItem={({ item: x }) => {
             const selected = selectedContactSet.has(x.c);
+            const globalTotal = liveStats?.contactTotals?.[String(x.c)];
+            const share = liveStats?.enabled
+              ? customerShare(
+                  globalTotal
+                    ? {
+                        ...globalTotal,
+                        val: globalTotal.to - globalTotal.by,
+                      }
+                    : x,
+                  {
+                    to: liveStats.toTotal,
+                    by: liveStats.byTotal,
+                  },
+                )
+              : null;
             return (
               <Card
                 on={() => {
@@ -599,9 +663,7 @@ export const DebtsScreen = ({ ctx }) => {
                         marginHorizontal: 4,
                       }}
                     >
-                      {selected && (
-                        <Icon name="check" size={12} color="#fff" />
-                      )}
+                      {selected && <Icon name="check" size={12} color="#fff" />}
                     </View>
                   )}
                   <View
@@ -621,7 +683,9 @@ export const DebtsScreen = ({ ctx }) => {
                         color: C.pri,
                       }}
                     >
-                      {String(x.name || "?").trim().charAt(0)}
+                      {String(x.name || "?")
+                        .trim()
+                        .charAt(0)}
                     </Text>
                   </View>
                   <View
@@ -681,23 +745,48 @@ export const DebtsScreen = ({ ctx }) => {
                           </View>
                         )}
                       </View>
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.7}
+                      <View
                         style={{
                           flexShrink: 0,
                           maxWidth: "55%",
-                          color: col(x.val),
-                          fontSize: densitySpec.net,
-                          fontWeight: "900",
-                          fontVariant: ["tabular-nums"],
-                          textAlign: dir === "rtl" ? "left" : "right",
+                          alignItems: dir === "rtl" ? "flex-start" : "flex-end",
                         }}
                       >
-                        {money(x.val)}
-                      </Text>
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.7}
+                          style={{
+                            color: col(x.val),
+                            fontSize: densitySpec.net,
+                            fontWeight: "900",
+                            fontVariant: ["tabular-nums"],
+                            textAlign: dir === "rtl" ? "left" : "right",
+                          }}
+                        >
+                          {money(x.val)}
+                        </Text>
+                        {liveStats?.enabled && (
+                          <ParallelAmount
+                            text={parallelMoney(x.val)}
+                            style={{
+                              textAlign: dir === "rtl" ? "left" : "right",
+                            }}
+                          />
+                        )}
+                      </View>
                     </View>
+                    {!!share && (
+                      <LiveShareBar
+                        ratio={share.ratio}
+                        color={share.side === "to" ? G : R}
+                        dir={dir}
+                        label={t("{pct}% من {side}", {
+                          pct: share.pct,
+                          side: share.side === "to" ? t("لي") : t("عليّ"),
+                        })}
+                      />
+                    )}
                     {!!x.ph && (
                       <M
                         t={x.ph}
@@ -779,6 +868,13 @@ export const DebtsScreen = ({ ctx }) => {
         </Row>
         {Tabs}
       </View>
+      <LiveStatsFab
+        enabled={liveStats?.enabled === true}
+        onPress={toggleLiveStats}
+        t={t}
+        dir={dir}
+        bottom={192}
+      />
       <T
         onPress={onTools}
         accessibilityRole="button"

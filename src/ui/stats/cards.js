@@ -32,12 +32,7 @@ import {
   chartPlotMetrics,
   chartPointX,
 } from "../chartLayout";
-import {
-  areaPath,
-  clamp,
-  compactNumber,
-  smoothPath,
-} from "../chartMath.js";
+import { areaPath, clamp, compactNumber, smoothPath } from "../chartMath.js";
 import {
   Section,
   MiniBar,
@@ -49,7 +44,15 @@ import {
   round,
 } from "./primitives.js";
 
-export const SideCard = ({ side, stats, active, onPress, money, t }) => {
+export const SideCard = ({
+  side,
+  stats,
+  active,
+  onPress,
+  money,
+  t,
+  parallel,
+}) => {
   const color = side === "to" ? G : R;
   const label = side === "to" ? t("لي") : t("عليّ");
   const change = stats.balance.change;
@@ -77,28 +80,42 @@ export const SideCard = ({ side, stats, active, onPress, money, t }) => {
           }}
         />
       </Row>
-      <Money value={stats.balance.closing} color={color} money={money} style={{ fontSize: 20, marginTop: 4 }} />
+      <Money
+        value={stats.balance.closing}
+        color={color}
+        money={money}
+        style={{ fontSize: 20, marginTop: 4 }}
+      />
+      {!!parallel?.enabled && (
+        <M
+          t={parallel.text(stats.balance.closing)}
+          s={{ fontSize: 9, color: C.mut, marginTop: 1 }}
+        />
+      )}
       <M
         t={t("التغير {value}", { value: money(change) })}
         s={{ color: colorOf(change), fontSize: 11, marginTop: 2 }}
       />
       <Row s={{ marginTop: 8 }}>
-        <M t={t("{n} عملية", { n: stats.movement.operationCount })} s={{ fontSize: 10 }} />
-        <M t={t("نشاط {pct}", { pct: pctText(stats.rates.activityRatio) })} s={{ fontSize: 10 }} />
+        <M
+          t={t("{n} عملية", { n: stats.movement.operationCount })}
+          s={{ fontSize: 10 }}
+        />
+        <M
+          t={t("نشاط {pct}", { pct: pctText(stats.rates.activityRatio) })}
+          s={{ fontSize: 10 }}
+        />
       </Row>
     </T>
   );
 };
 
-export const BalanceCard = ({ stats, money, t, onDetails }) => {
+export const BalanceCard = ({ stats, money, t, onDetails, parallel }) => {
   const balanceAdditions = Number(stats.movement.balanceAdditions);
   const additions = Number.isFinite(balanceAdditions)
     ? balanceAdditions
     : stats.movement.additions;
-  const writeOffs = Math.max(
-    0,
-    Number(stats.movement.writtenOffDebts) || 0,
-  );
+  const writeOffs = Math.max(0, Number(stats.movement.writtenOffDebts) || 0);
   const max = Math.max(
     1,
     stats.balance.opening,
@@ -112,12 +129,19 @@ export const BalanceCard = ({ stats, money, t, onDetails }) => {
     [t("إجمالي الإضافات"), additions, C.flowAdd, false],
     [t("الخصومات والدفعات"), -stats.movement.reductions, C.flowReduce, true],
     ...(writeOffs ? [[t("ديون معدومة"), -writeOffs, C.mut, true]] : []),
-    [t("رصيد نهاية الفترة"), stats.balance.closing, stats.side === "to" ? G : R, false],
+    [
+      t("رصيد نهاية الفترة"),
+      stats.balance.closing,
+      stats.side === "to" ? G : R,
+      false,
+    ],
   ];
   return (
     <Section
       title={t("حركة الرصيد")}
-      subtitle={t("بداية + إضافات (شاملة المعدومة) − خصومات − ديون معدومة = نهاية، دون دمج «لي» مع «عليّ».")}
+      subtitle={t(
+        "بداية + إضافات (شاملة المعدومة) − خصومات − ديون معدومة = نهاية، دون دمج «لي» مع «عليّ».",
+      )}
       action={{ label: t("تفاصيل الفترة"), on: onDetails }}
       t={t}
     >
@@ -140,6 +164,14 @@ export const BalanceCard = ({ stats, money, t, onDetails }) => {
           />
         </View>
       ))}
+      {!!parallel?.enabled && (
+        <M
+          t={t("رصيد النهاية بالسوق الموازي: {value}", {
+            value: parallel.text(stats.balance.closing),
+          })}
+          s={{ fontSize: 9, marginTop: 4 }}
+        />
+      )}
       <Row
         s={{
           marginTop: 12,
@@ -574,15 +606,52 @@ export const Matrix = ({ matrix, t, money }) => {
     ["year", t("سنوي")],
   ];
   const rows = [
-    ["operations", t("عدد العمليات"), (stats) => stats.movement.operationCount, String],
+    [
+      "operations",
+      t("عدد العمليات"),
+      (stats) => stats.movement.operationCount,
+      String,
+    ],
     ["avg", t("متوسط العملية"), (stats) => stats.rates.avgOperation, money],
     ["median", t("الوسيط"), (stats) => stats.rates.medianOperation, money],
-    ["perDay", t("متوسط اليوم"), (stats) => stats.rates.avgPerCalendarDay, money],
-    ["perActive", t("متوسط اليوم النشط"), (stats) => stats.rates.avgPerActiveDay, money],
-    ["activity", t("نسبة الأيام النشطة"), (stats) => stats.rates.activityRatio, pctText],
-    ["collection", t("معدل التحصيل"), (stats) => stats.rates.collectionRate, pctText, true],
-    ["settlement", t("معدل السداد"), (stats) => stats.rates.settlementRate, pctText, true],
-    ["perCustomer", t("عمليات / زبون"), (stats) => stats.rates.avgOpsPerCustomer, (value) => String(round(value))],
+    [
+      "perDay",
+      t("متوسط اليوم"),
+      (stats) => stats.rates.avgPerCalendarDay,
+      money,
+    ],
+    [
+      "perActive",
+      t("متوسط اليوم النشط"),
+      (stats) => stats.rates.avgPerActiveDay,
+      money,
+    ],
+    [
+      "activity",
+      t("نسبة الأيام النشطة"),
+      (stats) => stats.rates.activityRatio,
+      pctText,
+    ],
+    [
+      "collection",
+      t("معدل التحصيل"),
+      (stats) => stats.rates.collectionRate,
+      pctText,
+      true,
+    ],
+    [
+      "settlement",
+      t("معدل السداد"),
+      (stats) => stats.rates.settlementRate,
+      pctText,
+      true,
+    ],
+    [
+      "perCustomer",
+      t("عمليات / زبون"),
+      (stats) => stats.rates.avgOpsPerCustomer,
+      (value) => String(round(value)),
+    ],
   ];
   return (
     <Section
@@ -604,7 +673,12 @@ export const Matrix = ({ matrix, t, money }) => {
               <M
                 key={key}
                 t={label}
-                s={{ flex: 1, minWidth: 86, textAlign: "center", fontWeight: "800" }}
+                s={{
+                  flex: 1,
+                  minWidth: 86,
+                  textAlign: "center",
+                  fontWeight: "800",
+                }}
               />
             ))}
           </Row>
@@ -654,7 +728,12 @@ export const Matrix = ({ matrix, t, money }) => {
                 };
                 if (!capped) {
                   return (
-                    <Text key={period} numberOfLines={1} adjustsFontSizeToFit style={cellStyle}>
+                    <Text
+                      key={period}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={cellStyle}
+                    >
                       {display}
                     </Text>
                   );
@@ -662,7 +741,9 @@ export const Matrix = ({ matrix, t, money }) => {
                 return (
                   <T
                     key={period}
-                    onPress={() => setTip({ period: periodName, label, value: raw })}
+                    onPress={() =>
+                      setTip({ period: periodName, label, value: raw })
+                    }
                     accessibilityRole="button"
                     accessibilityLabel={t("النسبة الدقيقة: {value}", {
                       value: ltrText(pctText(raw)),
@@ -672,7 +753,15 @@ export const Matrix = ({ matrix, t, money }) => {
                     <Text
                       numberOfLines={1}
                       adjustsFontSizeToFit
-                      style={[cellStyle, { flex: 0, minWidth: 0, color: C.pri, textDecorationLine: "underline" }]}
+                      style={[
+                        cellStyle,
+                        {
+                          flex: 0,
+                          minWidth: 0,
+                          color: C.pri,
+                          textDecorationLine: "underline",
+                        },
+                      ]}
                     >
                       {display}
                     </Text>
@@ -722,14 +811,11 @@ export const Matrix = ({ matrix, t, money }) => {
   );
 };
 
-export const BucketRows = ({
-  rows,
-  money,
-  t,
-  lang,
-  showFrequency = false,
-}) => {
-  const max = Math.max(1, ...rows.map((row) => (showFrequency ? row.customers : row.total)));
+export const BucketRows = ({ rows, money, t, lang, showFrequency = false }) => {
+  const max = Math.max(
+    1,
+    ...rows.map((row) => (showFrequency ? row.customers : row.total)),
+  );
   return rows.map((row, index) => (
     <View key={row.id} style={{ marginTop: index ? 9 : 0 }}>
       <Row>
@@ -816,7 +902,14 @@ export const AgingRows = ({ aging, money, t, onSelect }) => {
           </View>
         );
       })}
-      <Row s={{ marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderColor: C.bd }}>
+      <Row
+        s={{
+          marginTop: 10,
+          paddingTop: 8,
+          borderTopWidth: 1,
+          borderColor: C.bd,
+        }}
+      >
         <M t={t("المتأخرات")} s={{ color: R, fontWeight: "700" }} />
         <Text style={{ color: R, fontWeight: "800", fontSize: 12 }}>
           {money(aging.overdueAmount)}

@@ -1,28 +1,10 @@
 import { installedIds } from "./extensions-core.js";
+import { CURRENCY_CODES, normalizeCurrencyCode } from "./currencies.js";
 
-export const CURRENCY_CODES = [
-  "USD",
-  "SDG",
-  "EUR",
-  "GBP",
-  "SAR",
-  "AED",
-  "EGP",
-  "TRY",
-  "QAR",
-  "KWD",
-  "JOD",
-  "CNY",
-  "INR",
-  "CAD",
-  "AUD",
-  "CHF",
-  "JPY",
-];
+export { CURRENCY_CODES };
 
 const CURRENCY_OPTIONS = CURRENCY_CODES.map((code) => [code, code]);
-const P2P_FIATS = ["SDG", "EGP", "SAR", "AED", "USD", "QAR", "KWD", "JOD"];
-const P2P_FIAT_OPTIONS = P2P_FIATS.map((code) => [code, code]);
+const P2P_FIAT_OPTIONS = CURRENCY_CODES.map((code) => [code, code]);
 
 export const LEGACY_CURRENCY_IDS = {
   "currency-usd": "currency-rates",
@@ -49,7 +31,10 @@ export const UNIFIED_EXTENSIONS = [
     provider: "ExchangeRate-API",
     license: "Free / open data",
     homepage: "https://www.exchangerate-api.com/docs/free",
-    config: { base: "USD", symbols: CURRENCY_CODES.filter((code) => code !== "USD") },
+    config: {
+      base: "USD",
+      symbols: CURRENCY_CODES.filter((code) => code !== "USD"),
+    },
     configOptions: {
       base: { label: "العملة الأساسية", options: CURRENCY_OPTIONS },
     },
@@ -165,13 +150,13 @@ export function effectiveConfig(extension, settings) {
   const stored = extensionConfig(settings, extension?.id);
   const config = { ...(extension?.config || {}), ...stored };
   if (extension?.id === "currency-rates") {
-    const base = String(config.base || "USD").toUpperCase();
+    const base = normalizeCurrencyCode(config.base || "USD");
     config.base = base;
     config.symbols = CURRENCY_CODES.filter((code) => code !== base);
   }
   if (extension?.id === "currency-compare") {
-    const base = String(config.base || "USD").toUpperCase();
-    let quote = String(config.quote || "SDG").toUpperCase();
+    const base = normalizeCurrencyCode(config.base || "USD");
+    let quote = normalizeCurrencyCode(config.quote || "SDG");
     if (quote === base) quote = CURRENCY_CODES.find((code) => code !== base);
     config.base = base;
     config.quote = quote;
@@ -181,7 +166,7 @@ export function effectiveConfig(extension, settings) {
     const source = config.source === "p2p-army" ? "p2p-army" : "binance-p2p";
     config.source = source;
     config.asset = "USDT";
-    config.fiat = String(config.fiat || "SDG").toUpperCase();
+    config.fiat = normalizeCurrencyCode(config.fiat || "SDG");
     config.tradeType = "BUY";
     config.rows = Math.max(1, Math.min(20, Number(config.rows) || 10));
   }

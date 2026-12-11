@@ -3,7 +3,9 @@ import { AUDIT_LIMIT, TRASH_LIMIT } from "../trash-core";
 import { Btn, Card, In, M, Row, Sheet } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
 import { BackupSettings } from "../ui/BackupSettings";
+import { CurrencyCard } from "../ui/CurrencyCard";
 import { ExtensionsCard } from "../ui/ExtensionsCard";
+import { LiveStatsSettingsCard } from "../ui/LiveStatsSettingsCard";
 import { NotificationsCard } from "../ui/NotificationsCard";
 import { SecurityCard } from "../ui/SecurityCard";
 import { ThemePicker } from "../ui/ThemePicker";
@@ -12,10 +14,73 @@ import { inspectState } from "../state";
 import { showAlert } from "../ui/dialogs";
 
 export const SettingsContent = ({ ctx }) => {
-  const { S, activeThemeMode, activeThemeStyle, adjustDensity, auditActionLabel, auditNameDraft, auditStamp, backups, catalogForUi, clearAudit, currency, densityScale, emptyTrash, extBusy, extData, extError, importDatabase, integrityIssueText, lang, lockConfig, notificationsEnabled, onNotificationPermissionChange, onOpenDebts, onOpenSummary, ref, refreshBackups, refreshSelectedExtensions, restoreBackup, restoreDropboxBackup, restoreFromTrash, restoreLanSync, restoreTelegramBackup, requestLockPin, saveAuditName, saveCloud, selectedExtensionIds, setAboutOpen, setAuditEnabled, setAuditNameDraft, setCurrency, setFontScale, setNotificationsEnabled, setTheme, setThemeStyle, setTiles, settingsSectionInfo, syncTelegramNow, t, tileMode, toggleExtension, toggleLanguage, updateExtensionConfig, updateLockConfig, webImport } = ctx;
+  const {
+    S,
+    activeThemeMode,
+    activeThemeStyle,
+    adjustDensity,
+    auditActionLabel,
+    auditNameDraft,
+    auditStamp,
+    backups,
+    catalogForUi,
+    clearAudit,
+    currency,
+    densityScale,
+    emptyTrash,
+    extBusy,
+    extData,
+    extError,
+    importDatabase,
+    integrityIssueText,
+    lang,
+    liveStats,
+    lockConfig,
+    notificationsEnabled,
+    onNotificationPermissionChange,
+    onOpenDebts,
+    onOpenExtensions,
+    onOpenSummary,
+    parallelRate,
+    parallelStatus,
+    ref,
+    refreshBackups,
+    refreshSelectedExtensions,
+    restoreBackup,
+    restoreDropboxBackup,
+    restoreFromTrash,
+    restoreLanSync,
+    restoreTelegramBackup,
+    requestLockPin,
+    saveAuditName,
+    saveCloud,
+    secondaryCurrency,
+    selectedExtensionIds,
+    setAboutOpen,
+    setAuditEnabled,
+    setAuditNameDraft,
+    setCurrency,
+    setFontScale,
+    setLiveStatsEnabled,
+    setNotificationsEnabled,
+    setSecondaryCurrency,
+    setShowParallelTotals,
+    setTheme,
+    setThemeStyle,
+    setTiles,
+    settingsSectionInfo,
+    syncTelegramNow,
+    t,
+    tileMode,
+    toggleExtension,
+    toggleLanguage,
+    updateExtensionConfig,
+    updateLockConfig,
+    webImport,
+  } = ctx;
   const [integrityReport, setIntegrityReport] = useState(null);
 
-const SettingsSubheading = ({ children }) => (
+  const SettingsSubheading = ({ children }) => (
     <Text
       style={{
         fontWeight: "700",
@@ -29,27 +94,21 @@ const SettingsSubheading = ({ children }) => (
     </Text>
   );
 
-const renderAppearanceSettings = () => (
+  const renderAppearanceSettings = () => (
     <>
-      <Card>
-        <Text style={{ fontWeight: "700" }}>{t("العملة")}</Text>
-        <M
-          t={t("تظهر العملة بجانب المبالغ في الشاشات والتقارير.")}
-          s={{ marginVertical: 6 }}
-        />
-        <Row s={{ justifyContent: "flex-start", flexWrap: "wrap", gap: 8 }}>
-          {["SDG", "USD", "SAR", "AED", "EGP", "EUR"].map((code) => (
-            <Btn
-              key={code}
-              t={code}
-              c={currency === code ? C.pri : C.mut}
-              on={() => setCurrency(code)}
-              s={{ minWidth: 72, marginHorizontal: 0 }}
-            />
-          ))}
-        </Row>
-        <M t={t("العملة الحالية: {currency}", { currency })} />
-      </Card>
+      <CurrencyCard
+        currency={currency}
+        secondaryCurrency={secondaryCurrency}
+        showParallelTotals={liveStats?.showParallelTotals === true}
+        lang={lang}
+        t={t}
+        setCurrency={setCurrency}
+        setSecondaryCurrency={setSecondaryCurrency}
+        setShowParallelTotals={setShowParallelTotals}
+        parallelRate={parallelRate}
+        parallelStatus={parallelStatus}
+        onOpenExtensions={onOpenExtensions}
+      />
       <Card>
         <Text style={{ fontWeight: "700" }}>{t("اللغة / Language")}</Text>
         <Btn
@@ -76,7 +135,9 @@ const renderAppearanceSettings = () => (
             <Btn
               key={mode}
               t={t(label)}
-              icon={mode === "light" ? "sun" : mode === "dark" ? "moon" : "auto"}
+              icon={
+                mode === "light" ? "sun" : mode === "dark" ? "moon" : "auto"
+              }
               iconSize={14}
               c={activeThemeMode === mode ? C.pri : C.mut}
               on={() => setTheme(mode)}
@@ -126,9 +187,7 @@ const renderAppearanceSettings = () => (
         />
       </Card>
       <Card>
-        <Text style={{ fontWeight: "700" }}>
-          {t("كثافة العرض والبلاطات")}
-        </Text>
+        <Text style={{ fontWeight: "700" }}>{t("كثافة العرض والبلاطات")}</Text>
         <M
           t={t(
             "اضبط حجم صفوف قائمة الديون، واعرضها كبلاطات على الشاشات الكبيرة.",
@@ -186,11 +245,19 @@ const renderAppearanceSettings = () => (
     </>
   );
 
-const renderSecuritySettings = () => (
+  const renderStatisticsSettings = () => (
+    <LiveStatsSettingsCard
+      enabled={liveStats?.enabled === true}
+      onToggle={setLiveStatsEnabled}
+      t={t}
+    />
+  );
+
+  const renderSecuritySettings = () => (
     <SecurityCard config={lockConfig} onChange={updateLockConfig} t={t} />
   );
 
-const renderNotificationsSettings = () => (
+  const renderNotificationsSettings = () => (
     <NotificationsCard
       t={t}
       enabled={notificationsEnabled}
@@ -199,7 +266,7 @@ const renderNotificationsSettings = () => (
     />
   );
 
-const renderBackupSettings = () => (
+  const renderBackupSettings = () => (
     <BackupSettings
       state={S}
       backups={backups}
@@ -219,7 +286,7 @@ const renderBackupSettings = () => (
     />
   );
 
-const renderDataSettings = () => (
+  const renderDataSettings = () => (
     <>
       <SettingsSubheading>{t("سلامة البيانات")}</SettingsSubheading>
       <Card>
@@ -248,9 +315,7 @@ const renderDataSettings = () => (
       <SettingsSubheading>{t("سجل التدقيق")}</SettingsSubheading>
       <Card>
         <M
-          t={t(
-            "يسجل من عدّل أو حذف ومتى. يمكنك تعطيله أو مسحه في أي وقت.",
-          )}
+          t={t("يسجل من عدّل أو حذف ومتى. يمكنك تعطيله أو مسحه في أي وقت.")}
           s={{ marginVertical: 6 }}
         />
         <M
@@ -261,21 +326,12 @@ const renderDataSettings = () => (
         />
         <Row s={{ gap: 8 }}>
           <Btn
-            t={
-              S.settings?.auditEnabled === false
-                ? t("معطّل")
-                : t("مفعّل")
-            }
+            t={S.settings?.auditEnabled === false ? t("معطّل") : t("مفعّل")}
             c={S.settings?.auditEnabled === false ? C.mut : C.pri}
             on={() => setAuditEnabled(S.settings?.auditEnabled === false)}
             s={{ flex: 1 }}
           />
-          <Btn
-            t={t("مسح السجل")}
-            c={C.mut}
-            on={clearAudit}
-            s={{ flex: 1 }}
-          />
+          <Btn t={t("مسح السجل")} c={C.mut} on={clearAudit} s={{ flex: 1 }} />
         </Row>
         <M t={t("اسم المستخدم في السجل")} s={{ marginTop: 10 }} />
         <In
@@ -291,33 +347,31 @@ const renderDataSettings = () => (
           s={{ marginTop: 4 }}
         />
         {(S.audit || []).length ? (
-          [...S.audit]
-            .reverse()
-            .map((entry) => (
-              <View
-                key={entry.id}
-                style={{
-                  paddingVertical: 7,
-                  borderTopWidth: 1,
-                  borderColor: C.bd,
-                  marginTop: 4,
-                }}
-              >
-                <Row>
-                  <Text style={{ color: C.tx, fontWeight: "700", flex: 1 }}>
-                    {entry.details || entry.action}
-                  </Text>
-                  <M t={auditStamp(entry.at)} s={{ fontSize: 10 }} />
-                </Row>
-                <M
-                  t={t("{actor} · {action}", {
-                    actor: entry.actor || t("المستخدم"),
-                    action: auditActionLabel(entry.action || "update"),
-                  })}
-                  s={{ fontSize: 10 }}
-                />
-              </View>
-            ))
+          [...S.audit].reverse().map((entry) => (
+            <View
+              key={entry.id}
+              style={{
+                paddingVertical: 7,
+                borderTopWidth: 1,
+                borderColor: C.bd,
+                marginTop: 4,
+              }}
+            >
+              <Row>
+                <Text style={{ color: C.tx, fontWeight: "700", flex: 1 }}>
+                  {entry.details || entry.action}
+                </Text>
+                <M t={auditStamp(entry.at)} s={{ fontSize: 10 }} />
+              </Row>
+              <M
+                t={t("{actor} · {action}", {
+                  actor: entry.actor || t("المستخدم"),
+                  action: auditActionLabel(entry.action || "update"),
+                })}
+                s={{ fontSize: 10 }}
+              />
+            </View>
+          ))
         ) : (
           <M t={t("لا توجد أحداث مسجلة بعد.")} s={{ marginTop: 8 }} />
         )}
@@ -405,7 +459,7 @@ const renderDataSettings = () => (
     </>
   );
 
-const renderExtensionsSettings = () => (
+  const renderExtensionsSettings = () => (
     <ExtensionsCard
       catalog={catalogForUi}
       installed={selectedExtensionIds}
@@ -421,7 +475,7 @@ const renderExtensionsSettings = () => (
     />
   );
 
-const renderAboutSettings = () => (
+  const renderAboutSettings = () => (
     <Card>
       <Text style={{ fontWeight: "700" }}>{t("حول التطبيق")}</Text>
       <M
@@ -440,19 +494,21 @@ const renderAboutSettings = () => (
     ? null
     : settingsSectionInfo.id === "appearance"
       ? renderAppearanceSettings()
-      : settingsSectionInfo.id === "security"
-        ? renderSecuritySettings()
-        : settingsSectionInfo.id === "notifications"
-          ? renderNotificationsSettings()
-          : settingsSectionInfo.id === "backup"
-          ? renderBackupSettings()
-          : settingsSectionInfo.id === "data"
-            ? renderDataSettings()
-            : settingsSectionInfo.id === "extensions"
-              ? renderExtensionsSettings()
-              : settingsSectionInfo.id === "about"
-                ? renderAboutSettings()
-                : null;
+      : settingsSectionInfo.id === "statistics"
+        ? renderStatisticsSettings()
+        : settingsSectionInfo.id === "security"
+          ? renderSecuritySettings()
+          : settingsSectionInfo.id === "notifications"
+            ? renderNotificationsSettings()
+            : settingsSectionInfo.id === "backup"
+              ? renderBackupSettings()
+              : settingsSectionInfo.id === "data"
+                ? renderDataSettings()
+                : settingsSectionInfo.id === "extensions"
+                  ? renderExtensionsSettings()
+                  : settingsSectionInfo.id === "about"
+                    ? renderAboutSettings()
+                    : null;
   return (
     <>
       {settingsBody}
@@ -473,7 +529,10 @@ const renderAboutSettings = () => (
                 padding: 12,
               }}
             >
-              <Text selectable style={{ color: C.tx, fontSize: 12, lineHeight: 20 }}>
+              <Text
+                selectable
+                style={{ color: C.tx, fontSize: 12, lineHeight: 20 }}
+              >
                 {integrityIssueText(issue, currency)}
               </Text>
             </View>
