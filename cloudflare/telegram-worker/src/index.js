@@ -1,20 +1,41 @@
 import { COMMANDS, STATS_MESSAGE_LIMIT } from "./config.js";
+import { MINIAPP_HTML } from "./miniapp-page.js";
+import {
+  MiniAppAuthError,
+  linkedDeviceForChat,
+  validateTelegramInitData,
+} from "./miniapp-auth.js";
+import { buildMiniAppDataset } from "./miniapp-data.js";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
 };
 
+const HTML_HEADERS = {
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "content-security-policy":
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self' https://telegram.org https://*.telegram.org https://web.telegram.org https://*.t.me",
+};
+
+const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
+const MINIAPP_CACHE_SECONDS = 7 * 24 * 60 * 60;
+
 class HttpError extends Error {
-  constructor(message, status = 400) {
+  constructor(message, status = 400, code = "") {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
 const cors = (env) => ({
   "access-control-allow-origin": env.APP_ORIGIN || "*",
-  "access-control-allow-headers": "authorization, content-type",
+  "access-control-allow-headers":
+    "authorization, content-type, x-telegram-init-data",
   "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
 });
 
@@ -25,8 +46,8 @@ const json = (data, status = 200, env) =>
   });
 
 const ok = (data, env) => json({ ok: true, ...data }, 200, env);
-const fail = (message, status = 400, env) =>
-  json({ ok: false, error: message }, status, env);
+const fail = (message, status = 400, env, code = "") =>
+  json({ ok: false, error: message, ...(code ? { code } : null) }, status, env);
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -248,6 +269,189 @@ const handleStatsCommand = async (env, message) => {
   }
 };
 
+const sendMiniAppButton = async (env, chatId, origin, text) => {
+  await tg(env, "sendMessage", {
+    chat_id: String(chatId),
+    text,
+    disable_web_page_preview: true,
+    reply_markup: {
+      inline_keyboard: [
+        [
+          {
+            text: "📊 فتح لوحة الإحصائيات",
+            web_app: { url: `${origin}/app` },
+          },
+        ],
+      ],
+    },
+  });
+};
+
+const handleAppCommand = async (env, message, origin) => {
+  const chatId = String(message.chat.id);
+  if (!(await linkedChat(env, chatId))) {
+    await reply(
+      env,
+      chatId,
+      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
+    );
+    return;
+  }
+  try {
+    await sendMiniAppButton(
+      env,
+      chatId,
+      origin,
+      "📊 لوحة الإحصائيات التفصيلية\n\nتظهر هنا بيانات دفتر الديون المرتبط بهذه المحادثة فقط، للقراءة.",
+    );
+  } catch (error) {
+    await reply(env, chatId, "تعذّر فتح اللوحة الآن. أعد المحاولة بعد قليل.");
+  }
+};
+
+const latestDatabaseBackup = async (env, chatId) => {
+  const prefix = `msg:${String(chatId)}:`;
+  const entries = [];
+  let cursor;
+  do {
+    const options = { prefix, limit: 1000 };
+    if (cursor) options.cursor = cursor;
+    const page = await env.KV.list(options);
+    for (const key of page.keys) {
+      const raw = await env.KV.get(key.name);
+      if (!raw) continue;
+      try {
+        const entry = JSON.parse(raw);
+        if (entry?.kind === "database" && entry.fileId)
+          entries.push(entry);
+      } catch (error) {}
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  return entries.sort(
+    (left, right) =>
+      Number(right.date || 0) - Number(left.date || 0) ||
+      Number(right.messageId || 0) - Number(left.messageId || 0),
+  )[0];
+};
+
+const downloadTelegramFileText = async (env, fileId) => {
+  const file = await tg(env, "getFile", { file_id: fileId });
+  if (!file?.file_path)
+    throw new HttpError("تعذّر العثور على ملف النسخة الاحتياطية.", 404);
+  if (Number(file.file_size || 0) > MAX_BACKUP_BYTES)
+    throw new HttpError(
+      "النسخة الاحتياطية أكبر من الحد المسموح لعرضها في اللوحة.",
+      413,
+    );
+  const response = await fetch(
+    `https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,
+  );
+  if (!response.ok)
+    throw new HttpError("تعذّر تنزيل النسخة الاحتياطية من تيليجرام.", 502);
+  const length = Number(response.headers.get("content-length") || 0);
+  if (length > MAX_BACKUP_BYTES)
+    throw new HttpError(
+      "النسخة الاحتياطية أكبر من الحد المسموح لعرضها في اللوحة.",
+      413,
+    );
+  const text = await response.text();
+  if (text.length > MAX_BACKUP_BYTES)
+    throw new HttpError(
+      "النسخة الاحتياطية أكبر من الحد المسموح لعرضها في اللوحة.",
+      413,
+    );
+  return text;
+};
+
+const loadMiniAppDataset = async (env, chatId) => {
+  const latest = await latestDatabaseBackup(env, chatId);
+  if (!latest)
+    throw new HttpError(
+      "لا توجد نسخة قاعدة بيانات مرفوعة بعد. ارفع نسخة من التطبيق ثم أعد فتح اللوحة.",
+      404,
+      "no_backup",
+    );
+  const cacheKey = `miniapp:${String(chatId)}:${String(latest.messageId)}`;
+  const cached = await env.KV.get(cacheKey);
+  if (cached) {
+    try {
+      const data = JSON.parse(cached);
+      if (data?.format === "daftar-al-duyun-miniapp") return data;
+    } catch (error) {}
+  }
+
+  const text = await downloadTelegramFileText(env, latest.fileId);
+  let state;
+  try {
+    state = JSON.parse(text);
+  } catch (error) {
+    throw new HttpError("النسخة الاحتياطية في تيليجرام ليست JSON صالحًا.", 422);
+  }
+  let data;
+  try {
+    data = buildMiniAppDataset(state, {
+      source: {
+        messageId: latest.messageId,
+        fileName: latest.fileName,
+        date: latest.date,
+      },
+    });
+  } catch (error) {
+    throw new HttpError(
+      error?.message || "تعذّر تحليل بيانات النسخة الاحتياطية.",
+      422,
+    );
+  }
+  try {
+    await env.KV.put(cacheKey, JSON.stringify(data), {
+      expirationTtl: MINIAPP_CACHE_SECONDS,
+    });
+  } catch (error) {}
+  return data;
+};
+
+const miniAppViewer = async (request, env) => {
+  const initData = request.headers.get("x-telegram-init-data") || "";
+  let auth;
+  try {
+    auth = await validateTelegramInitData(initData, env.BOT_TOKEN);
+  } catch (error) {
+    if (error instanceof MiniAppAuthError)
+      throw new HttpError(error.message, error.status, error.code);
+    throw error;
+  }
+  const linked = await linkedDeviceForChat(env, auth.userId);
+  if (!linked)
+    throw new HttpError(
+      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا من التطبيق.",
+      403,
+      "not_linked",
+    );
+  return { auth, device: linked.device };
+};
+
+const handleMiniAppSummary = async (request, env) => {
+  const viewer = await miniAppViewer(request, env);
+  const data = await loadMiniAppDataset(env, viewer.auth.userId);
+  return ok(
+    {
+      viewer: {
+        name:
+          [viewer.auth.user.firstName, viewer.auth.user.lastName]
+            .filter(Boolean)
+            .join(" ") ||
+          viewer.auth.user.username ||
+          viewer.auth.userId,
+        userId: viewer.auth.userId,
+        languageCode: viewer.auth.user.languageCode,
+      },
+      data,
+    },
+    env,
+  );
+};
+
 const storeMessage = async (env, chatId, message, kind, caption) => {
   const document = message.document || {};
   const messageId = String(message.message_id || "");
@@ -326,14 +530,16 @@ const handleWebhook = async (request, env) => {
     }
   }
   const command = text.match(
-    /^\/(stats|help)(?:@[A-Za-z0-9_]+)?\s*$/i,
+    /^\/(stats|help|app)(?:@[A-Za-z0-9_]+)?\s*$/i,
   )?.[1]?.toLowerCase();
   if (command === "stats") await handleStatsCommand(env, message);
+  if (command === "app")
+    await handleAppCommand(env, message, new URL(request.url).origin);
   if (command === "help")
     await reply(
       env,
       message.chat.id,
-      "الأوامر المتاحة:\n/start CODE — ربط المحادثة\n/stats — عرض إحصائيات دفتر الديون\n/help — هذه القائمة",
+      "الأوامر المتاحة:\n/start CODE — ربط المحادثة\n/stats — ملخص سريع لإحصائيات دفتر الديون\n/app — لوحة الإحصائيات التفصيلية\n/help — هذه القائمة",
     );
   const kind = messageKind(message);
   if (kind)
@@ -383,6 +589,13 @@ const setupWebhook = async (request, env, url) => {
       description,
     })),
   }).catch(() => null);
+  await tg(env, "setChatMenuButton", {
+    menu_button: {
+      type: "web_app",
+      text: "📊 الإحصائيات",
+      web_app: { url: `${url.origin}/app` },
+    },
+  }).catch(() => null);
   return ok({ webhook: webhookUrl, result }, env);
 };
 
@@ -412,7 +625,7 @@ const linkStatus = async (url, env) => {
   await reply(
     env,
     device.chatId,
-    "✅ تم ربط دفتر الديون بهذه المحادثة بنجاح. يمكنك الآن رفع النسخ الاحتياطية واستعادتها من التطبيق.",
+    "✅ تم ربط دفتر الديون بهذه المحادثة بنجاح. يمكنك الآن رفع النسخ الاحتياطية واستعادتها من التطبيق، وفتح لوحة الإحصائيات بأمر /app.",
   );
   return ok({ linked: true, deviceToken, chat: chatPayload(device) }, env);
 };
@@ -544,8 +757,18 @@ export default {
     if (request.method === "OPTIONS")
       return new Response(null, { status: 204, headers: cors(env) });
     try {
+      if (
+        (url.pathname === "/app" || url.pathname === "/app/") &&
+        request.method === "GET"
+      )
+        return new Response(MINIAPP_HTML, { status: 200, headers: HTML_HEADERS });
       if (url.pathname === "/api/health")
         return ok({ service: "daftar-telegram-worker" }, env);
+      if (
+        url.pathname === "/api/miniapp/summary" &&
+        request.method === "GET"
+      )
+        return await handleMiniAppSummary(request, env);
       if (url.pathname === "/telegram/webhook" && request.method === "POST")
         return handleWebhook(request, env);
       if (
@@ -580,6 +803,7 @@ export default {
         error?.message || "خطأ غير متوقع.",
         Number(error?.status) || 500,
         env,
+        String(error?.code || ""),
       );
     }
   },

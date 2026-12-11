@@ -48,7 +48,9 @@
     "test:cloud-config": "node scripts/test-cloud-config.mjs",
     "test:telegram-bot": "node scripts/test-telegram-bot.mjs",
     "demo:store": "node scripts/generate-demo-store.mjs",
-    "screenshots:docs": "npm run export:web && node scripts/capture-docs-screenshots.mjs"
+    "screenshots:docs": "npm run export:web && node scripts/capture-docs-screenshots.mjs",
+    "build:miniapp": "node scripts/build-miniapp-page.mjs",
+    "test:telegram-miniapp": "node scripts/test-telegram-miniapp.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",

@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<title>دفتر الديون — لوحة الإحصائيات</title>
+<style>
+:root {
+  --green: #15803d;
+  --green-soft: #dcfce7;
+  --amber: #b45309;
+  --amber-soft: #fef3c7;
+  --red: #b91c1c;
+  --red-soft: #fee2e2;
+  --blue: #1d4ed8;
+  --blue-soft: #dbeafe;
+  --ink: var(--tg-theme-text-color, #111827);
+  --muted: var(--tg-theme-hint-color, #6b7280);
+  --bg: var(--tg-theme-bg-color, #f4f6f8);
+  --card: var(--tg-theme-secondary-bg-color, #ffffff);
+  --line: rgba(127, 127, 127, .18);
+  --shadow: 0 10px 30px rgba(15, 23, 42, .08);
+  --radius: 18px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, "Noto Kufi Arabic", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: contain;
+}
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+.app { width: min(1120px, 100%); margin: 0 auto; padding: 14px 14px 90px; }
+.boot { min-height: 70vh; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 24px; }
+.boot .spinner { width: 38px; height: 38px; border: 3px solid var(--line); border-top-color: var(--green); border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 14px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.brand-mark { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(145deg, #166534, #22c55e); color: #fff; font-size: 21px; box-shadow: 0 8px 20px rgba(21, 128, 61, .25); flex: 0 0 auto; }
+.brand-text { min-width: 0; }
+.brand-text h1 { font-size: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-text p { margin: 2px 0 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 auto; }
+.icon-btn:active, .chip:active, .tab:active, .row-card:active { transform: scale(.98); }
+.hero { position: relative; overflow: hidden; border-radius: 24px; padding: 20px; background: linear-gradient(135deg, #14532d 0%, #15803d 55%, #22c55e 100%); color: #fff; box-shadow: var(--shadow); margin-bottom: 14px; }
+.hero:after { content: ""; position: absolute; inset: auto -40px -80px auto; width: 210px; height: 210px; border-radius: 50%; background: rgba(255,255,255,.12); }
+.hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; position: relative; z-index: 1; }
+.hero-label { font-size: 12px; opacity: .82; margin-bottom: 4px; }
+.hero-value { font-size: clamp(27px, 7vw, 42px); font-weight: 800; letter-spacing: -.5px; line-height: 1.15; }
+.hero-sub { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; position: relative; z-index: 1; }
+.hero-pill { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 6px 10px; font-size: 12px; }
+.hero-pill b { font-weight: 800; }
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 2px 9px; }
+.section-title h2 { font-size: 15px; margin: 0; }
+.section-title span { color: var(--muted); font-size: 12px; }
+.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: 0 2px 10px rgba(15,23,42,.025); }
+.stat { grid-column: span 6; }
+.stat.wide { grid-column: span 12; }
+.stat-label { color: var(--muted); font-size: 12px; margin-bottom: 5px; }
+.stat-value { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.stat-note { color: var(--muted); font-size: 11px; margin-top: 5px; }
+.stat.green .stat-value { color: var(--green); }
+.stat.amber .stat-value { color: var(--amber); }
+.stat.red .stat-value { color: var(--red); }
+.stat.blue .stat-value { color: var(--blue); }
+.tabs { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 4px; scrollbar-width: none; position: sticky; top: 0; z-index: 5; background: linear-gradient(var(--bg) 70%, transparent); }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 8px 13px; white-space: nowrap; font-size: 13px; }
+.tab.active { background: var(--green); border-color: var(--green); color: #fff; font-weight: 700; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.search-wrap { flex: 1 1 220px; position: relative; }
+.search-wrap input { width: 100%; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 13px; padding: 10px 12px; outline: none; }
+.search-wrap input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(21,128,61,.12); }
+select { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 9px 10px; outline: none; }
+.chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 7px 11px; font-size: 12px; }
+.chip.active { background: var(--green-soft); border-color: rgba(21,128,61,.35); color: var(--green); font-weight: 700; }
+.list { display: grid; gap: 8px; }
+.row-card { display: flex; align-items: center; gap: 11px; width: 100%; text-align: start; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 15px; padding: 11px 12px; }
+.row-main { min-width: 0; flex: 1; }
+.row-title { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; }
+.row-title .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row-sub { color: var(--muted); font-size: 11px; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row-side { text-align: end; flex: 0 0 auto; }
+.row-amount { font-weight: 800; font-size: 13px; }
+.row-amount.to { color: var(--green); }
+.row-amount.by { color: var(--amber); }
+.row-amount.neutral { color: var(--ink); }
+.badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 7px; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.badge.to, .badge.open { background: var(--green-soft); color: var(--green); }
+.badge.by, .badge.dueSoon { background: var(--amber-soft); color: var(--amber); }
+.badge.overdue, .badge.writtenOff { background: var(--red-soft); color: var(--red); }
+.badge.settled { background: var(--blue-soft); color: var(--blue); }
+.badge.muted { background: rgba(127,127,127,.12); color: var(--muted); }
+.empty { text-align: center; color: var(--muted); padding: 30px 12px; font-size: 13px; }
+.more { width: 100%; border: 1px dashed var(--line); background: transparent; color: var(--muted); border-radius: 13px; padding: 10px; margin-top: 8px; }
+.chart { display: flex; align-items: flex-end; gap: 6px; min-height: 150px; padding: 10px 2px 0; overflow-x: auto; }
+.bar-group { flex: 1 0 36px; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 36px; }
+.bar-stack { height: 112px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.bar { width: 12px; border-radius: 5px 5px 2px 2px; min-height: 2px; transition: height .25s ease; }
+.bar.debt { background: linear-gradient(#22c55e, #15803d); }
+.bar.pay { background: linear-gradient(#fbbf24, #b45309); }
+.bar-label { font-size: 9px; color: var(--muted); white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 11px; margin-top: 8px; }
+.legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-inline-end: 5px; }
+.donut-wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.donut { width: 116px; height: 116px; border-radius: 50%; flex: 0 0 auto; position: relative; display: grid; place-items: center; }
+.donut:after { content: ""; width: 68px; height: 68px; border-radius: 50%; background: var(--card); position: absolute; }
+.donut-center { position: relative; z-index: 1; text-align: center; font-size: 10px; color: var(--muted); line-height: 1.3; }
+.donut-center b { display: block; font-size: 13px; color: var(--ink); }
+.aging-row { display: grid; grid-template-columns: 84px 1fr auto; gap: 8px; align-items: center; margin: 8px 0; font-size: 11px; }
+.aging-value { direction: ltr; text-align: left; white-space: nowrap; }
+.aging-track { height: 9px; border-radius: 999px; background: rgba(127,127,127,.12); overflow: hidden; }
+.aging-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #b91c1c); min-width: 2px; }
+.aging-value { color: var(--muted); white-space: nowrap; }
+.insight { border-radius: 13px; padding: 10px 11px; font-size: 12px; line-height: 1.6; margin-top: 8px; border: 1px solid var(--line); }
+.insight.warn { background: var(--amber-soft); border-color: rgba(180,83,9,.2); color: #78350f; }
+.insight.bad { background: var(--red-soft); border-color: rgba(185,28,28,.2); color: #7f1d1d; }
+.insight.good { background: var(--green-soft); border-color: rgba(21,128,61,.2); color: #14532d; }
+.meta { color: var(--muted); font-size: 11px; line-height: 1.7; }
+.footer-note { color: var(--muted); font-size: 11px; text-align: center; margin: 20px 0 0; line-height: 1.7; }
+.sheet { position: fixed; inset: 0; background: rgba(0,0,0,.42); display: none; align-items: flex-end; justify-content: center; z-index: 50; padding: 0; }
+.sheet.open { display: flex; }
+.sheet-card { width: min(720px, 100%); max-height: 88vh; overflow: auto; background: var(--card); color: var(--ink); border-radius: 22px 22px 0 0; padding: 16px 16px 28px; box-shadow: 0 -10px 40px rgba(0,0,0,.2); animation: up .22s ease; }
+@keyframes up { from { transform: translateY(30px); opacity: .5; } }
+.sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.sheet-head h2 { flex: 1; font-size: 16px; margin: 0; }
+.sheet-close { border: 0; background: rgba(127,127,127,.12); color: var(--ink); width: 34px; height: 34px; border-radius: 50%; font-size: 18px; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.detail { background: rgba(127,127,127,.06); border-radius: 12px; padding: 9px 10px; }
+.detail span { display: block; color: var(--muted); font-size: 10px; margin-bottom: 3px; }
+.detail b { font-size: 13px; }
+.timeline { border-inline-start: 2px solid var(--line); padding-inline-start: 12px; margin: 12px 4px; }
+.timeline-item { position: relative; padding: 0 0 12px; font-size: 12px; }
+.timeline-item:before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green); position: absolute; inset-inline-start: -17px; top: 5px; }
+.timeline-item.by:before { background: var(--amber); }
+.timeline-item .t { font-weight: 700; }
+.timeline-item .m { color: var(--muted); font-size: 11px; margin-top: 2px; }
+.privacy .sensitive { filter: blur(5px); user-select: none; }
+@media (min-width: 680px) {
+  .stat { grid-column: span 4; }
+  .stat.wide { grid-column: span 6; }
+  .app { padding: 22px 22px 60px; }
+}
+</style>
+</head>
+<body>
+<div id="app" class="app">
+  <div class="boot"><div><div class="spinner"></div><div>جارٍ تحميل البيانات...</div></div></div>
+</div>
+<div id="sheet" class="sheet" aria-hidden="true">
+  <div class="sheet-card" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <h2 id="sheet-title">التفاصيل</h2>
+      <button class="sheet-close" data-action="close-sheet" aria-label="إغلاق">×</button>
+    </div>
+    <div id="sheet-body"></div>
+  </div>
+</div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const STR = {
+    ar: {
+      appTitle: "لوحة دفتر الديون",
+      appSub: "بيانات هذه المحادثة فقط · للقراءة",
+      overview: "نظرة عامة",
+      customers: "العملاء",
+      debts: "الديون",
+      payments: "الدفعات",
+      analytics: "التحليلات",
+      refresh: "تحديث",
+      privacy: "خصوصية",
+      net: "الرصيد الصافي",
+      owedToMe: "لي عند العملاء",
+      owedByMe: "عليّ للعملاء",
+      open: "مفتوح",
+      overdue: "متأخر",
+      dueSoon: "قريب الاستحقاق",
+      contacts: "العملاء",
+      paymentsCount: "الدفعات",
+      collectionRate: "نسبة التحصيل",
+      totalPrincipal: "إجمالي الديون",
+      totalPaid: "إجمالي المسدد",
+      avgOpen: "متوسط الدين المفتوح",
+      source: "مصدر البيانات",
+      lastBackup: "آخر نسخة",
+      noBackup: "لا توجد نسخة قاعدة بيانات مرفوعة بعد.",
+      noData: "لا توجد بيانات للعرض.",
+      search: "بحث بالاسم أو الوصف...",
+      all: "الكل",
+      toMe: "لي",
+      byMe: "عليّ",
+      settled: "مسدد",
+      writtenOff: "معدم",
+      status: "الحالة",
+      due: "الاستحقاق",
+      incurred: "تاريخ الدين",
+      principal: "الأصل",
+      paid: "المسدد",
+      balance: "المتبقي",
+      notes: "ملاحظات",
+      date: "التاريخ",
+      amount: "المبلغ",
+      customer: "العميل",
+      debt: "الدين",
+      recent: "آخر النشاط",
+      topContacts: "أكبر الحسابات",
+      aging: "أعمار الديون",
+      current: "غير مستحق",
+      d1_30: "1–30 يوم",
+      d31_60: "31–60 يوم",
+      d61_90: "61–90 يوم",
+      d90_plus: "أكثر من 90 يوم",
+      noDue: "بلا استحقاق",
+      monthly: "الحركة الشهرية",
+      newDebts: "ديون جديدة",
+      paymentsIn: "دفعات واردة",
+      paymentsOut: "دفعات صادرة",
+      export: "تصدير",
+      exportCustomers: "تصدير العملاء CSV",
+      exportDebts: "تصدير الديون CSV",
+      exportPayments: "تصدير الدفعات CSV",
+      dataQuality: "جودة البيانات",
+      missingContacts: "ديون بلا عميل",
+      orphanPayments: "دفعات بلا دين",
+      lastActivity: "آخر حركة",
+      details: "التفاصيل",
+      close: "إغلاق",
+      loading: "جارٍ تحميل البيانات...",
+      error: "تعذّر تحميل البيانات",
+      retry: "إعادة المحاولة",
+      linkFirst: "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون.",
+      openBot: "افتح التطبيق واربط المحادثة أولًا، ثم أعد فتح اللوحة.",
+      backupFirst: "ارفع نسخة احتياطية من التطبيق ثم أعد فتح اللوحة.",
+      openInTelegram: "افتح هذه اللوحة من داخل تيليجرام.",
+      records: "سجل",
+      total: "الإجمالي",
+      average: "المتوسط",
+      of: "من",
+      today: "اليوم",
+      days: "يوم",
+      noDueDate: "بدون استحقاق",
+      overdueBy: "متأخر منذ {n} يوم",
+      dueIn: "يستحق بعد {n} يوم",
+      dueToday: "يستحق اليوم",
+      viewCustomer: "عرض العميل",
+      viewDebt: "عرض الدين",
+      showMore: "عرض المزيد",
+      showLess: "عرض أقل",
+      allSides: "كل الاتجاهات",
+      allStatuses: "كل الحالات",
+      sort: "الترتيب",
+      sortBalance: "الأرصدة",
+      sortName: "الاسم",
+      sortRecent: "الأحدث",
+      filter: "تصفية",
+      summary: "الملخص",
+      flow: "التدفق",
+      insights: "ملاحظات",
+      healthy: "جيد",
+      warning: "تحذير",
+      critical: "خطر",
+      noPayments: "لا توجد دفعات.",
+      noDebts: "لا توجد ديون.",
+      noCustomers: "لا يوجد عملاء.",
+      backupAge: "عمر النسخة",
+      never: "أبدًا",
+      currency: "العملة",
+      viewAll: "عرض الكل",
+      payment: "دفعة",
+      newDebt: "دين جديد",
+      noNote: "بدون ملاحظات",
+      sourceFile: "الملف",
+      dataIsolated: "هذه اللوحة تعرض بيانات المحادثة المرتبطة فقط.",
+      privacyOn: "الخصوصية مفعلة",
+      language: "English"
+    },
+    en: {
+      appTitle: "Debt Ledger dashboard",
+      appSub: "This chat only · read-only",
+      overview: "Overview",
+      customers: "Customers",
+      debts: "Debts",
+      payments: "Payments",
+      analytics: "Analytics",
+      refresh: "Refresh",
+      privacy: "Privacy",
+      net: "Net balance",
+      owedToMe: "Owed to me",
+      owedByMe: "I owe",
+      open: "Open",
+      overdue: "Overdue",
+      dueSoon: "Due soon",
+      contacts: "Customers",
+      paymentsCount: "Payments",
+      collectionRate: "Collection rate",
+      totalPrincipal: "Total principal",
+      totalPaid: "Total paid",
+      avgOpen: "Average open debt",
+      source: "Data source",
+      lastBackup: "Last backup",
+      noBackup: "No database backup uploaded yet.",
+      noData: "No data to show.",
+      search: "Search by name or description...",
+      all: "All",
+      toMe: "To me",
+      byMe: "I owe",
+      settled: "Settled",
+      writtenOff: "Written off",
+      status: "Status",
+      due: "Due",
+      incurred: "Incurred",
+      principal: "Principal",
+      paid: "Paid",
+      balance: "Balance",
+      notes: "Notes",
+      date: "Date",
+      amount: "Amount",
+      customer: "Customer",
+      debt: "Debt",
+      recent: "Recent activity",
+      topContacts: "Top accounts",
+      aging: "Aging",
+      current: "Current",
+      d1_30: "1–30 days",
+      d31_60: "31–60 days",
+      d61_90: "61–90 days",
+      d90_plus: "90+ days",
+      noDue: "No due date",
+      monthly: "Monthly movement",
+      newDebts: "New debts",
+      paymentsIn: "Payments in",
+      paymentsOut: "Payments out",
+      export: "Export",
+      exportCustomers: "Export customers CSV",
+      exportDebts: "Export debts CSV",
+      exportPayments: "Export payments CSV",
+      dataQuality: "Data quality",
+      missingContacts: "Debts without contact",
+      orphanPayments: "Payments without debt",
+      lastActivity: "Last activity",
+      details: "Details",
+      close: "Close",
+      loading: "Loading data...",
+      error: "Could not load data",
+      retry: "Retry",
+      linkFirst: "This chat is not linked to Debt Ledger.",
+      openBot: "Open the app and link this chat first, then reopen the dashboard.",
+      backupFirst: "Upload a backup from the app, then reopen the dashboard.",
+      openInTelegram: "Open this dashboard inside Telegram.",
+      records: "records",
+      total: "Total",
+      average: "Average",
+      of: "of",
+      today: "Today",
+      days: "days",
+      noDueDate: "No due date",
+      overdueBy: "{n} days overdue",
+      dueIn: "Due in {n} days",
+      dueToday: "Due today",
+      viewCustomer: "View customer",
+      viewDebt: "View debt",
+      showMore: "Show more",
+      showLess: "Show less",
+      allSides: "All sides",
+      allStatuses: "All statuses",
+      sort: "Sort",
+      sortBalance: "Balance",
+      sortName: "Name",
+      sortRecent: "Recent",
+      filter: "Filter",
+      summary: "Summary",
+      flow: "Flow",
+      insights: "Insights",
+      healthy: "Healthy",
+      warning: "Warning",
+      critical: "Critical",
+      noPayments: "No payments.",
+      noDebts: "No debts.",
+      noCustomers: "No customers.",
+      backupAge: "Backup age",
+      never: "Never",
+      currency: "Currency",
+      viewAll: "View all",
+      payment: "Payment",
+      newDebt: "New debt",
+      noNote: "No notes",
+      sourceFile: "File",
+      dataIsolated: "This dashboard shows only the linked chat data.",
+      privacyOn: "Privacy on",
+      language: "العربية"
+    }
+  };
+
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  const initData = tg && tg.initData ? tg.initData : "";
+  const state = {
+    data: null,
+    viewer: null,
+    error: null,
+    loading: true,
+    lang: "ar",
+    tab: "overview",
+    query: "",
+    side: "all",
+    status: "all",
+    sort: "balance",
+    limit: 100,
+    privacy: false
+  };
+
+  const t = (key) => (STR[state.lang] && STR[state.lang][key]) || STR.ar[key] || key;
+  const esc = (value) => String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const num = (value) => Number(value) || 0;
+  const fmtNum = (value) => new Intl.NumberFormat("ar-EG-u-nu-latn", { maximumFractionDigits: 2 }).format(num(value));
+  const currencyLabel = () => (state.data && state.data.currency) || "";
+  const fmtAmount = (value) => `${fmtNum(value).replace(/-/g, "−")} ${currencyLabel()}`.trim();
+  const fmtMoney = (value) => `\u2066${fmtAmount(value)}\u2069`;
+  const fmtSignedMoney = (value) => `\u2066${num(value) >= 0 ? "+" : "−"}${fmtAmount(Math.abs(num(value)))}\u2069`;
+  const fmtPercent = (value) => `\u2066${fmtNum(value)}%\u2069`;
+  const fmtPhone = (value) => `<bdi dir="ltr">${esc(value || "—")}</bdi>`;
+  const fmtDate = (value) => {
+    if (!value) return "—";
+    const date = new Date(String(value).slice(0, 10) + "T00:00:00");
+    if (Number.isNaN(date.getTime())) return esc(value);
+    return date.toLocaleDateString(state.lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  };
+  const fmtDateTime = (value) => {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return esc(value);
+    return date.toLocaleString(state.lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
+  const maskName = (value) => {
+    const text = String(value || "");
+    if (!state.privacy) return text;
+    return text ? text.slice(0, 1) + "…" : "—";
+  };
+  const sideLabel = (side) => side === "to" ? t("toMe") : t("byMe");
+  const statusLabel = (status) => ({
+    open: t("open"), dueSoon: t("dueSoon"), overdue: t("overdue"),
+    settled: t("settled"), writtenOff: t("writtenOff")
+  }[status] || status);
+  const statusClass = (status) => ({ open: "open", dueSoon: "dueSoon", overdue: "overdue", settled: "settled", writtenOff: "writtenOff" }[status] || "muted");
+  const daysText = (debt) => {
+    if (!debt.due) return t("noDueDate");
+    const today = new Date().toISOString().slice(0, 10);
+    const days = Math.round((Date.parse(debt.due + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000);
+    if (days === 0) return t("dueToday");
+    if (days > 0) return t("dueIn").replace("{n}", days);
+    return t("overdueBy").replace("{n}", Math.abs(days));
+  };
+  const errorText = (error) => {
+    if (!error) return t("error");
+    if (error.code === "missing_init_data" || error.code === "expired") return t("openInTelegram");
+    if (error.code === "not_linked") return t("linkFirst") + " " + t("openBot");
+    if (error.code === "no_backup") return t("noBackup") + " " + t("backupFirst");
+    return error.message || t("error");
+  };
+
+  async function load() {
+    state.loading = true;
+    state.error = null;
+    render();
+    try {
+      if (!initData) {
+        const error = new Error("missing_init_data");
+        error.code = "missing_init_data";
+        throw error;
+      }
+      const response = await fetch("/api/miniapp/summary", {
+        headers: { "x-telegram-init-data": initData },
+        cache: "no-store"
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        const error = new Error(payload.error || "HTTP " + response.status);
+        error.code = payload.code || (response.status === 401 ? "unauthorized" : "");
+        error.status = response.status;
+        throw error;
+      }
+      state.data = payload.data;
+      state.viewer = payload.viewer;
+      if (payload.viewer && payload.viewer.languageCode === "en") state.lang = "en";
+      state.loading = false;
+      render();
+    } catch (error) {
+      state.error = error;
+      state.loading = false;
+      render();
+    }
+  }
+
+  function topbar() {
+    const name = state.viewer ? state.viewer.name : "";
+    return `
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">📒</div>
+          <div class="brand-text">
+            <h1>${esc(t("appTitle"))}</h1>
+            <p>${esc(name ? name + " · " + t("appSub") : t("appSub"))}</p>
+          </div>
+        </div>
+        <button class="icon-btn" data-action="privacy" title="${esc(t("privacy"))}" aria-label="${esc(t("privacy"))}">${state.privacy ? "🙈" : "👁"}</button>
+        <button class="icon-btn" data-action="lang" title="${esc(t("language"))}" aria-label="${esc(t("language"))}">${state.lang === "ar" ? "EN" : "ع"}</button>
+        <button class="icon-btn" data-action="refresh" title="${esc(t("refresh"))}" aria-label="${esc(t("refresh"))}">↻</button>
+      </div>`;
+  }
+
+  function shell() {
+    const data = state.data;
+    const summary = data.summary;
+    const tabs = [
+      ["overview", t("overview")],
+      ["customers", t("customers")],
+      ["debts", t("debts")],
+      ["payments", t("payments")],
+      ["analytics", t("analytics")]
+    ];
+    return `
+      ${topbar()}
+      <div class="hero">
+        <div class="hero-top">
+          <div>
+            <div class="hero-label">${esc(t("net"))}</div>
+            <div class="hero-value">${esc(fmtMoney(summary.net))}</div>
+          </div>
+          <span class="badge ${summary.net >= 0 ? "to" : "by"}">${summary.net >= 0 ? "▲" : "▼"} ${esc(t("currency"))}: ${esc(data.currency || "—")}</span>
+        </div>
+        <div class="hero-sub">
+          <span class="hero-pill">${esc(t("owedToMe"))}: <b>${esc(fmtMoney(summary.owedToMe))}</b></span>
+          <span class="hero-pill">${esc(t("owedByMe"))}: <b>${esc(fmtMoney(summary.owedByMe))}</b></span>
+          <span class="hero-pill">${esc(t("open"))}: <b>${esc(fmtNum(data.counts.open))}</b></span>
+          <span class="hero-pill">${esc(t("overdue"))}: <b>${esc(fmtNum(data.counts.overdue))}</b></span>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        ${tabs.map(([key, label]) => `<button class="tab ${state.tab === key ? "active" : ""}" data-action="tab" data-tab="${key}" role="tab">${esc(label)}</button>`).join("")}
+      </div>
+      <div id="tab-content">${renderTab()}</div>
+      <p class="footer-note">${esc(t("dataIsolated"))}<br>${esc(t("source"))}: ${esc(data.source.fileName || "—")} · ${esc(fmtDateTime(data.source.uploadedAt || data.generatedAt))}</p>`;
+  }
+
+  function renderTab() {
+    if (!state.data) return `<div class="empty">${esc(t("noData"))}</div>`;
+    if (state.tab === "customers") return renderCustomers();
+    if (state.tab === "debts") return renderDebts();
+    if (state.tab === "payments") return renderPayments();
+    if (state.tab === "analytics") return renderAnalytics();
+    return renderOverview();
+  }
+
+  function statCard(label, value, note, tone) {
+    return `<div class="card stat ${tone || ""}"><div class="stat-label">${esc(label)}</div><div class="stat-value">${esc(value)}</div>${note ? `<div class="stat-note">${esc(note)}</div>` : ""}</div>`;
+  }
+
+  function renderOverview() {
+    const data = state.data;
+    const s = data.summary;
+    const c = data.counts;
+    return `
+      <div class="grid">
+        ${statCard(t("owedToMe"), fmtMoney(s.owedToMe), `${fmtNum(c.open)} ${t("open")} · ${fmtNum(c.overdue)} ${t("overdue")}`, "green")}
+        ${statCard(t("owedByMe"), fmtMoney(s.owedByMe), `${fmtNum(c.dueSoon)} ${t("dueSoon")}`, "amber")}
+        ${statCard(t("collectionRate"), fmtPercent(s.collectionRate), `${t("totalPaid")}: ${fmtMoney(s.totalPaid)}`, "blue")}
+        ${statCard(t("totalPrincipal"), fmtMoney(s.totalPrincipal), `${fmtNum(c.debts)} ${t("debt")} · ${fmtNum(c.payments)} ${t("payment")}`, "")}
+        ${statCard(t("avgOpen"), fmtMoney(s.averageOpenDebt), `${fmtNum(c.contacts)} ${t("contacts")}`, "")}
+        ${statCard(t("overdue"), fmtMoney(s.overdueToMe), `${fmtNum(c.overdue)} ${t("debt")}`, "red")}
+      </div>
+      <div class="section-title"><h2>${esc(t("monthly"))}</h2><span>${esc(t("flow"))}</span></div>
+      <div class="card">${chartMonthly()}</div>
+      <div class="grid" style="margin-top:10px">
+        <div class="card stat wide">${donut()}</div>
+        <div class="card stat wide">${chartAging()}</div>
+      </div>
+      <div class="section-title"><h2>${esc(t("recent"))}</h2><span>${esc(t("lastActivity"))}: ${esc(fmtDate(latestActivity()))}</span></div>
+      <div class="card">${recentActivity()}</div>
+      <div class="section-title"><h2>${esc(t("dataQuality"))}</h2></div>
+      <div class="card">${dataQuality()}</div>`;
+  }
+
+  function latestActivity() {
+    const data = state.data;
+    const dates = [
+      ...data.debts.map((debt) => debt.incurred),
+      ...data.payments.map((payment) => payment.date)
+    ].filter(Boolean).sort();
+    return dates.length ? dates[dates.length - 1] : "";
+  }
+
+  function filteredContacts() {
+    const query = state.query.trim().toLowerCase();
+    let contacts = state.data.contacts.filter((contact) => {
+      if (!query) return true;
+      return `${contact.name} ${contact.phone}`.toLowerCase().includes(query);
+    });
+    contacts = contacts.slice().sort((left, right) => {
+      if (state.sort === "name") return String(left.name).localeCompare(String(right.name), "ar");
+      if (state.sort === "recent") return String(right.lastPaymentAt || right.lastDebtAt).localeCompare(String(left.lastPaymentAt || left.lastDebtAt));
+      return Math.abs(right.net) - Math.abs(left.net);
+    });
+    return contacts;
+  }
+
+  function renderCustomers() {
+    const contacts = filteredContacts();
+    const visible = contacts.slice(0, state.limit);
+    return `
+      <div class="toolbar">
+        <div class="search-wrap"><input id="search" value="${esc(state.query)}" placeholder="${esc(t("search"))}" autocomplete="off" /></div>
+        <select id="sort-filter" aria-label="${esc(t("sort"))}">
+          <option value="balance" ${state.sort === "balance" ? "selected" : ""}>${esc(t("sortBalance"))}</option>
+          <option value="name" ${state.sort === "name" ? "selected" : ""}>${esc(t("sortName"))}</option>
+          <option value="recent" ${state.sort === "recent" ? "selected" : ""}>${esc(t("sortRecent"))}</option>
+        </select>
+        <button class="chip" data-action="export-customers">${esc(t("export"))} CSV</button>
+      </div>
+      ${contacts.length ? `<div class="list">${visible.map(contactRow).join("")}</div>` : `<div class="card empty">${esc(t("noCustomers"))}</div>`}
+      ${contacts.length > visible.length ? `<button class="more" data-action="more">${esc(t("showMore"))} (${fmtNum(contacts.length - visible.length)})</button>` : ""}`;
+  }
+
+  function contactRow(contact) {
+    const netClass = contact.net > 0 ? "to" : contact.net < 0 ? "by" : "neutral";
+    return `<button class="row-card" data-action="customer" data-id="${esc(contact.id)}">
+      <div class="row-main">
+        <div class="row-title"><span class="name sensitive">${esc(maskName(contact.name || "—"))}</span>${contact.overdueCount ? `<span class="badge overdue">${fmtNum(contact.overdueCount)} ${esc(t("overdue"))}</span>` : ""}</div>
+        <div class="row-sub">${fmtPhone(contact.phone)} · ${fmtNum(contact.openCount)} ${esc(t("open"))} · ${fmtNum(contact.debtCount)} ${esc(t("debt"))}</div>
+      </div>
+      <div class="row-side">
+        <div class="row-amount ${netClass}">${esc(fmtMoney(contact.net))}</div>
+        <div class="row-sub">${esc(t("toMe"))}: ${esc(fmtMoney(contact.toMe))} · ${esc(t("byMe"))}: ${esc(fmtMoney(contact.byMe))}</div>
+      </div>
+    </button>`;
+  }
+
+  function filteredDebts() {
+    const query = state.query.trim().toLowerCase();
+    return state.data.debts.filter((debt) => {
+      if (state.side !== "all" && debt.side !== state.side) return false;
+      if (state.status !== "all" && debt.status !== state.status) return false;
+      if (!query) return true;
+      return `${debt.contactName} ${debt.description}`.toLowerCase().includes(query);
+    }).slice().sort((left, right) => String(right.incurred).localeCompare(String(left.incurred)));
+  }
+
+  function renderDebts() {
+    const debts = filteredDebts();
+    const visible = debts.slice(0, state.limit);
+    return `
+      <div class="toolbar">
+        <div class="search-wrap"><input id="search" value="${esc(state.query)}" placeholder="${esc(t("search"))}" autocomplete="off" /></div>
+        <select id="side-filter" aria-label="${esc(t("filter"))}">
+          <option value="all" ${state.side === "all" ? "selected" : ""}>${esc(t("allSides"))}</option>
+          <option value="to" ${state.side === "to" ? "selected" : ""}>${esc(t("toMe"))}</option>
+          <option value="by" ${state.side === "by" ? "selected" : ""}>${esc(t("byMe"))}</option>
+        </select>
+        <select id="status-filter" aria-label="${esc(t("status"))}">
+          <option value="all" ${state.status === "all" ? "selected" : ""}>${esc(t("allStatuses"))}</option>
+          <option value="open" ${state.status === "open" ? "selected" : ""}>${esc(t("open"))}</option>
+          <option value="dueSoon" ${state.status === "dueSoon" ? "selected" : ""}>${esc(t("dueSoon"))}</option>
+          <option value="overdue" ${state.status === "overdue" ? "selected" : ""}>${esc(t("overdue"))}</option>
+          <option value="settled" ${state.status === "settled" ? "selected" : ""}>${esc(t("settled"))}</option>
+          <option value="writtenOff" ${state.status === "writtenOff" ? "selected" : ""}>${esc(t("writtenOff"))}</option>
+        </select>
+        <button class="chip" data-action="export-debts">${esc(t("export"))} CSV</button>
+      </div>
+      ${debts.length ? `<div class="list">${visible.map(debtRow).join("")}</div>` : `<div class="card empty">${esc(t("noDebts"))}</div>`}
+      ${debts.length > visible.length ? `<button class="more" data-action="more">${esc(t("showMore"))} (${fmtNum(debts.length - visible.length)})</button>` : ""}`;
+  }
+
+  function debtRow(debt) {
+    const amountClass = debt.side === "to" ? "to" : "by";
+    return `<button class="row-card" data-action="debt" data-id="${esc(debt.id)}">
+      <div class="row-main">
+        <div class="row-title"><span class="name sensitive">${esc(maskName(debt.contactName || "—"))}</span><span class="badge ${statusClass(debt.status)}">${esc(statusLabel(debt.status))}</span></div>
+        <div class="row-sub">${esc(debt.description || t("noNote"))} · ${esc(daysText(debt))}</div>
+      </div>
+      <div class="row-side">
+        <div class="row-amount ${amountClass}">${esc(fmtMoney(debt.balance))}</div>
+        <div class="row-sub">${esc(t("principal"))}: ${esc(fmtMoney(debt.principal))} · ${esc(t("paid"))}: ${esc(fmtMoney(debt.paid))}</div>
+      </div>
+    </button>`;
+  }
+
+  function renderPayments() {
+    const query = state.query.trim().toLowerCase();
+    const payments = state.data.payments.filter((payment) => {
+      if (!query) return true;
+      return `${payment.contactName} ${payment.note}`.toLowerCase().includes(query);
+    });
+    const visible = payments.slice(0, state.limit);
+    return `
+      <div class="toolbar">
+        <div class="search-wrap"><input id="search" value="${esc(state.query)}" placeholder="${esc(t("search"))}" autocomplete="off" /></div>
+        <button class="chip" data-action="export-payments">${esc(t("export"))} CSV</button>
+      </div>
+      ${payments.length ? `<div class="list">${visible.map(paymentRow).join("")}</div>` : `<div class="card empty">${esc(t("noPayments"))}</div>`}
+      ${payments.length > visible.length ? `<button class="more" data-action="more">${esc(t("showMore"))} (${fmtNum(payments.length - visible.length)})</button>` : ""}`;
+  }
+
+  function paymentRow(payment) {
+    const cls = payment.amount >= 0 ? "to" : "by";
+    return `<button class="row-card" data-action="debt" data-id="${esc(payment.debtId)}">
+      <div class="row-main">
+        <div class="row-title"><span class="name sensitive">${esc(maskName(payment.contactName || "—"))}</span><span class="badge ${cls}">${payment.amount >= 0 ? t("paymentsIn") : t("paymentsOut")}</span></div>
+        <div class="row-sub">${esc(payment.note || t("noNote"))} · ${esc(fmtDate(payment.date))}</div>
+      </div>
+      <div class="row-side"><div class="row-amount ${cls}">${esc(fmtSignedMoney(payment.amount))}</div></div>
+    </button>`;
+  }
+
+  function renderAnalytics() {
+    return `
+      <div class="section-title"><h2>${esc(t("monthly"))}</h2></div>
+      <div class="card">${chartMonthly()}</div>
+      <div class="section-title"><h2>${esc(t("aging"))}</h2></div>
+      <div class="card">${chartAging()}</div>
+      <div class="section-title"><h2>${esc(t("topContacts"))}</h2></div>
+      <div class="card">${topContacts()}</div>
+      <div class="section-title"><h2>${esc(t("insights"))}</h2></div>
+      <div class="card">${insights()}</div>
+      <div class="section-title"><h2>${esc(t("dataQuality"))}</h2></div>
+      <div class="card">${dataQuality()}</div>`;
+  }
+
+  function chartMonthly() {
+    const months = state.data.monthly;
+    const max = Math.max(1, ...months.map((month) => Math.max(month.newToMe + month.newByMe, month.paymentsIn + month.paymentsOut)));
+    return `
+      <div class="chart">
+        ${months.map((month) => {
+          const debt = month.newToMe + month.newByMe;
+          const pay = month.paymentsIn + month.paymentsOut;
+          const label = new Date(month.month + "-01T00:00:00Z").toLocaleDateString(state.lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { month: "short" });
+          return `<div class="bar-group" title="${esc(month.month)} · ${esc(t("newDebts"))}: ${esc(fmtMoney(debt))} · ${esc(t("paymentsCount"))}: ${esc(fmtMoney(pay))}">
+            <div class="bar-stack">
+              <div class="bar debt" style="height:${Math.max(2, (debt / max) * 100)}%"></div>
+              <div class="bar pay" style="height:${Math.max(2, (pay / max) * 100)}%"></div>
+            </div>
+            <span class="bar-label">${esc(label)}</span>
+          </div>`;
+        }).join("")}
+      </div>
+      <div class="legend"><span><i style="background:#15803d"></i>${esc(t("newDebts"))}</span><span><i style="background:#b45309"></i>${esc(t("paymentsIn"))} + ${esc(t("paymentsOut"))}</span></div>`;
+  }
+
+  function chartAging() {
+    const buckets = ["current", "d1_30", "d31_60", "d61_90", "d90_plus", "noDue"];
+    const aging = state.data.aging.total;
+    const max = Math.max(1, ...buckets.map((key) => aging[key].amount));
+    return `<div>${buckets.map((key) => {
+      const item = aging[key];
+      return `<div class="aging-row"><span>${esc(t(key))}</span><div class="aging-track"><div class="aging-fill" style="width:${Math.max(2, (item.amount / max) * 100)}%"></div></div><span class="aging-value">${esc(fmtMoney(item.amount))} · ${fmtNum(item.count)}</span></div>`;
+    }).join("")}</div>`;
+  }
+
+  function donut() {
+    const s = state.data.summary;
+    const total = s.owedToMe + s.owedByMe;
+    const deg = total > 0 ? (s.owedToMe / total) * 360 : 0;
+    return `<div class="donut-wrap">
+      <div class="donut" style="background:conic-gradient(#15803d 0deg ${deg}deg, #b45309 ${deg}deg 360deg)">
+        <div class="donut-center"><b>${esc(fmtMoney(total))}</b>${esc(t("total"))}</div>
+      </div>
+      <div class="meta">
+        <div><span class="badge to">${esc(t("toMe"))}</span> ${esc(fmtMoney(s.owedToMe))}</div>
+        <div style="margin-top:6px"><span class="badge by">${esc(t("byMe"))}</span> ${esc(fmtMoney(s.owedByMe))}</div>
+        <div style="margin-top:6px">${esc(t("net"))}: <b>${esc(fmtMoney(s.net))}</b></div>
+      </div>
+    </div>`;
+  }
+
+  function topContacts() {
+    const contacts = state.data.topContacts || [];
+    if (!contacts.length) return `<div class="empty">${esc(t("noCustomers"))}</div>`;
+    return `<div class="list">${contacts.map((contact) => `<button class="row-card" data-action="customer" data-id="${esc(contact.id)}">
+      <div class="row-main"><div class="row-title"><span class="name sensitive">${esc(maskName(contact.name || "—"))}</span></div><div class="row-sub">${fmtNum(contact.openCount)} ${esc(t("open"))} · ${fmtNum(contact.overdueCount)} ${esc(t("overdue"))}</div></div>
+      <div class="row-side"><div class="row-amount ${contact.net >= 0 ? "to" : "by"}">${esc(fmtMoney(contact.net))}</div></div>
+    </button>`).join("")}</div>`;
+  }
+
+  function recentActivity() {
+    const data = state.data;
+    const rows = [
+      ...data.recent.debts.map((debt) => ({ kind: "debt", date: debt.incurred, debt })),
+      ...data.recent.payments.map((payment) => ({ kind: "payment", date: payment.date, payment }))
+    ].filter((row) => row.date).sort((left, right) => String(right.date).localeCompare(String(left.date))).slice(0, 10);
+    if (!rows.length) return `<div class="empty">${esc(t("noData"))}</div>`;
+    return `<div class="list">${rows.map((row) => row.kind === "debt" ? `<button class="row-card" data-action="debt" data-id="${esc(row.debt.id)}">
+      <div class="row-main"><div class="row-title"><span class="badge ${row.debt.side === "to" ? "to" : "by"}">${esc(t("newDebt"))}</span><span class="name sensitive">${esc(maskName(row.debt.contactName || "—"))}</span></div><div class="row-sub">${esc(row.debt.description || t("noNote"))} · ${esc(fmtDate(row.date))}</div></div>
+      <div class="row-side"><div class="row-amount ${row.debt.side === "to" ? "to" : "by"}">${esc(fmtMoney(row.debt.balance))}</div></div>
+    </button>` : `<button class="row-card" data-action="debt" data-id="${esc(row.payment.debtId)}">
+      <div class="row-main"><div class="row-title"><span class="badge ${row.payment.amount >= 0 ? "to" : "by"}">${esc(t("payment"))}</span><span class="name sensitive">${esc(maskName(row.payment.contactName || "—"))}</span></div><div class="row-sub">${esc(row.payment.note || t("noNote"))} · ${esc(fmtDate(row.date))}</div></div>
+      <div class="row-side"><div class="row-amount ${row.payment.amount >= 0 ? "to" : "by"}">${esc(fmtSignedMoney(row.payment.amount))}</div></div>
+    </button>`).join("")}</div>`;
+  }
+
+  function dataQuality() {
+    const data = state.data;
+    const quality = data.dataQuality || {};
+    const sourceDate = data.source.uploadedAt ? new Date(data.source.uploadedAt) : null;
+    const age = sourceDate && !Number.isNaN(sourceDate.getTime()) ? Math.max(0, Math.floor((Date.now() - sourceDate.getTime()) / 86400000)) : null;
+    return `<div class="meta">
+      <div>${esc(t("source"))}: <b>${esc(data.source.fileName || "—")}</b></div>
+      <div>${esc(t("lastBackup"))}: ${esc(fmtDateTime(data.source.uploadedAt || data.generatedAt))}</div>
+      <div>${esc(t("backupAge"))}: ${age == null ? esc(t("never")) : fmtNum(age) + " " + esc(t("days"))}</div>
+      <div>${esc(t("missingContacts"))}: ${fmtNum(quality.missingContacts)}</div>
+      <div>${esc(t("orphanPayments"))}: ${fmtNum(quality.orphanPayments)}</div>
+      <div>${esc(t("currency"))}: ${esc(data.currency || "—")}</div>
+    </div>`;
+  }
+
+  function insights() {
+    const data = state.data;
+    const s = data.summary;
+    const c = data.counts;
+    const items = [];
+    const overdueShare = s.owedToMe > 0 ? (s.overdueToMe / s.owedToMe) * 100 : 0;
+    if (s.overdueToMe > 0) {
+      items.push(`<div class="insight ${overdueShare >= 35 ? "bad" : "warn"}">${state.lang === "ar" ? `المتأخرات تمثل ${fmtPercent(overdueShare)} من الأرصدة المستحقة لك، بإجمالي ${fmtMoney(s.overdueToMe)}.` : `Overdue balances are ${fmtPercent(overdueShare)} of what you are owed, totaling ${fmtMoney(s.overdueToMe)}.`}</div>`);
+    } else if (s.owedToMe > 0) {
+      items.push(`<div class="insight good">${state.lang === "ar" ? "لا توجد متأخرات مستحقة لك حاليًا." : "No overdue balances right now."}</div>`);
+    }
+    if (s.collectionRate > 0) {
+      items.push(`<div class="insight ${s.collectionRate >= 60 ? "good" : "warn"}">${state.lang === "ar" ? `نسبة التحصيل ${fmtPercent(s.collectionRate)} من إجمالي الديون.` : `Collection rate is ${fmtPercent(s.collectionRate)} of total principal.`}</div>`);
+    }
+    if (c.dueSoon > 0) {
+      items.push(`<div class="insight warn">${state.lang === "ar" ? `${fmtNum(c.dueSoon)} دين يستحق خلال 7 أيام.` : `${fmtNum(c.dueSoon)} debts are due within 7 days.`}</div>`);
+    }
+    if (data.dataQuality.missingContacts > 0 || data.dataQuality.orphanPayments > 0) {
+      items.push(`<div class="insight bad">${state.lang === "ar" ? "توجد سجلات يتيمة أو ديون بلا عميل. راجع جودة البيانات." : "There are orphan records or debts without a customer. Check data quality."}</div>`);
+    }
+    if (!items.length) items.push(`<div class="insight good">${state.lang === "ar" ? "لا توجد ملاحظات بارزة." : "No notable insights."}</div>`);
+    return items.join("");
+  }
+
+  function showSheet(title, body) {
+    const sheet = document.getElementById("sheet");
+    document.getElementById("sheet-title").textContent = title;
+    document.getElementById("sheet-body").innerHTML = body;
+    sheet.classList.add("open");
+    sheet.setAttribute("aria-hidden", "false");
+  }
+
+  function closeSheet() {
+    const sheet = document.getElementById("sheet");
+    sheet.classList.remove("open");
+    sheet.setAttribute("aria-hidden", "true");
+  }
+
+  function openCustomer(id) {
+    const contact = state.data.contacts.find((item) => item.id === String(id));
+    if (!contact) return;
+    const debts = state.data.debts.filter((debt) => debt.contactId === contact.id);
+    const payments = state.data.payments.filter((payment) => payment.contactId === contact.id).slice(0, 20);
+    showSheet(maskName(contact.name || "—"), `
+      <div class="detail-grid">
+        <div class="detail"><span>${esc(t("toMe"))}</span><b>${esc(fmtMoney(contact.toMe))}</b></div>
+        <div class="detail"><span>${esc(t("byMe"))}</span><b>${esc(fmtMoney(contact.byMe))}</b></div>
+        <div class="detail"><span>${esc(t("net"))}</span><b>${esc(fmtMoney(contact.net))}</b></div>
+        <div class="detail"><span>${esc(t("open"))}</span><b>${fmtNum(contact.openCount)}</b></div>
+        <div class="detail"><span>${esc(t("overdue"))}</span><b>${fmtNum(contact.overdueCount)} · ${esc(fmtMoney(contact.overdueAmount))}</b></div>
+        <div class="detail"><span>${esc(t("paid"))}</span><b>${esc(fmtMoney(contact.paid))}</b></div>
+      </div>
+      <div class="meta">${fmtPhone(contact.phone)}</div>
+      <div class="section-title"><h2>${esc(t("debts"))}</h2><span>${fmtNum(debts.length)}</span></div>
+      <div class="list">${debts.length ? debts.map(debtRow).join("") : `<div class="empty">${esc(t("noDebts"))}</div>`}</div>
+      <div class="section-title"><h2>${esc(t("payments"))}</h2><span>${fmtNum(payments.length)}</span></div>
+      <div class="timeline">${payments.length ? payments.map((payment) => `<div class="timeline-item ${payment.amount >= 0 ? "" : "by"}"><div class="t">${esc(fmtSignedMoney(payment.amount))} · ${esc(fmtDate(payment.date))}</div><div class="m">${esc(payment.note || t("noNote"))}</div></div>`).join("") : `<div class="empty">${esc(t("noPayments"))}</div>`}</div>`);
+  }
+
+  function openDebt(id) {
+    const debt = state.data.debts.find((item) => item.id === String(id));
+    if (!debt) return;
+    const payments = state.data.payments.filter((payment) => payment.debtId === debt.id);
+    showSheet(maskName(debt.contactName || "—") + " · " + (debt.description || t("debt")), `
+      <div class="detail-grid">
+        <div class="detail"><span>${esc(t("status"))}</span><b>${esc(statusLabel(debt.status))}</b></div>
+        <div class="detail"><span>${esc(t("balance"))}</span><b>${esc(fmtMoney(debt.balance))}</b></div>
+        <div class="detail"><span>${esc(t("principal"))}</span><b>${esc(fmtMoney(debt.principal))}</b></div>
+        <div class="detail"><span>${esc(t("paid"))}</span><b>${esc(fmtMoney(debt.paid))}</b></div>
+        <div class="detail"><span>${esc(t("incurred"))}</span><b>${esc(fmtDate(debt.incurred))}</b></div>
+        <div class="detail"><span>${esc(t("due"))}</span><b>${esc(fmtDate(debt.due))} · ${esc(daysText(debt))}</b></div>
+      </div>
+      <div class="meta">${esc(debt.description || t("noNote"))}</div>
+      <div class="section-title"><h2>${esc(t("payments"))}</h2><span>${fmtNum(payments.length)}</span></div>
+      <div class="timeline">${payments.length ? payments.map((payment) => `<div class="timeline-item ${payment.amount >= 0 ? "" : "by"}"><div class="t">${esc(fmtSignedMoney(payment.amount))} · ${esc(fmtDate(payment.date))}</div><div class="m">${esc(payment.note || t("noNote"))}</div></div>`).join("") : `<div class="empty">${esc(t("noPayments"))}</div>`}</div>`);
+  }
+
+  function csvCell(value) {
+    return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+  }
+
+  function downloadCsv(name, rows) {
+    const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportCsv(kind) {
+    const data = state.data;
+    if (kind === "customers") {
+      downloadCsv("daftar-al-duyun-customers.csv", [
+        ["id", "name", "phone", "to_me", "by_me", "net", "open", "overdue", "paid"],
+        ...data.contacts.map((contact) => [contact.id, contact.name, contact.phone, contact.toMe, contact.byMe, contact.net, contact.openCount, contact.overdueCount, contact.paid])
+      ]);
+    } else if (kind === "debts") {
+      downloadCsv("daftar-al-duyun-debts.csv", [
+        ["id", "customer", "side", "description", "principal", "paid", "balance", "due", "status"],
+        ...data.debts.map((debt) => [debt.id, debt.contactName, debt.side, debt.description, debt.principal, debt.paid, debt.balance, debt.due, debt.status])
+      ]);
+    } else {
+      downloadCsv("daftar-al-duyun-payments.csv", [
+        ["id", "customer", "debt", "amount", "date", "note"],
+        ...data.payments.map((payment) => [payment.id, payment.contactName, payment.debtId, payment.amount, payment.date, payment.note])
+      ]);
+    }
+  }
+
+  function render() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+    document.body.classList.toggle("privacy", state.privacy);
+    const root = document.getElementById("app");
+    if (state.loading) {
+      root.innerHTML = `<div class="boot"><div><div class="spinner"></div><div>${esc(t("loading"))}</div></div></div>`;
+      return;
+    }
+    if (state.error) {
+      root.innerHTML = `${topbar()}<div class="card" style="margin-top:24px;text-align:center;padding:28px 18px">
+        <div style="font-size:38px;margin-bottom:10px">🔒</div>
+        <h2 style="font-size:16px;margin:0 0 8px">${esc(t("error"))}</h2>
+        <p class="meta" style="margin:0 auto 16px;max-width:520px">${esc(errorText(state.error))}</p>
+        <button class="chip active" data-action="refresh">${esc(t("retry"))}</button>
+      </div>`;
+      return;
+    }
+    if (!state.data) {
+      root.innerHTML = `${topbar()}<div class="card empty">${esc(t("noData"))}</div>`;
+      return;
+    }
+    root.innerHTML = shell();
+  }
+
+  function rerenderFocus() {
+    const input = document.getElementById("search");
+    const position = input ? input.selectionStart : 0;
+    render();
+    const next = document.getElementById("search");
+    if (next) {
+      next.focus();
+      try { next.setSelectionRange(position, position); } catch (error) {}
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-action]");
+    if (!target) return;
+    const action = target.dataset.action;
+    if (action === "refresh") return load();
+    if (action === "privacy") { state.privacy = !state.privacy; return render(); }
+    if (action === "lang") { state.lang = state.lang === "ar" ? "en" : "ar"; return render(); }
+    if (action === "tab") { state.tab = target.dataset.tab; state.query = ""; state.limit = 100; return render(); }
+    if (action === "more") { state.limit += 100; return render(); }
+    if (action === "customer") return openCustomer(target.dataset.id);
+    if (action === "debt") return openDebt(target.dataset.id);
+    if (action === "close-sheet") return closeSheet();
+    if (action === "export-customers") return exportCsv("customers");
+    if (action === "export-debts") return exportCsv("debts");
+    if (action === "export-payments") return exportCsv("payments");
+  });
+
+  document.addEventListener("input", (event) => {
+    if (event.target.id !== "search") return;
+    state.query = event.target.value;
+    state.limit = 100;
+    rerenderFocus();
+  });
+
+  document.addEventListener("change", (event) => {
+    if (event.target.id === "sort-filter") { state.sort = event.target.value; return render(); }
+    if (event.target.id === "side-filter") { state.side = event.target.value; state.limit = 100; return render(); }
+    if (event.target.id === "status-filter") { state.status = event.target.value; state.limit = 100; return render(); }
+  });
+
+  document.getElementById("sheet").addEventListener("click", (event) => {
+    if (event.target.id === "sheet") closeSheet();
+  });
+
+  if (tg) {
+    try { tg.ready(); } catch (error) {}
+    try { tg.expand(); } catch (error) {}
+    try { tg.setHeaderColor("#15803d"); } catch (error) {}
+    try { tg.setBackgroundColor("#f4f6f8"); } catch (error) {}
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
