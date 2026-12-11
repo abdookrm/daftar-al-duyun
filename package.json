@@ -25,6 +25,7 @@
     "test:sync": "node scripts/test-sync.mjs",
     "test:sync-server": "node scripts/test-sync-server.mjs",
     "export:web": "expo export --platform web --output-dir desktop/electron/web --clear",
+    "preview:web": "npm run export:web && node scripts/inject-preview-demo.mjs",
     "desktop:sync": "node scripts/sync-desktop-version.mjs",
     "desktop:web": "npm run desktop:sync && expo export --platform web --output-dir desktop/electron/web --clear",
     "desktop:install": "npm --prefix desktop/electron install",
