@@ -1,13 +1,14 @@
 import React, {
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
 } from "react";
 import {
   Animated,
-  PanResponder,
+  Pressable,
   ScrollView,
   TouchableOpacity as T,
   View,
@@ -20,11 +21,17 @@ import Svg, {
   Path,
   Rect,
   Stop,
-  Text as SvgText,
 } from "react-native-svg";
 import { M, Row } from "../components";
 import { C, DirContext, G, R, Text, dataColor } from "../theme";
 import { dateLabel } from "../../format.js";
+import {
+  chartIndexAt,
+  chartLabelLeft,
+  chartLabelSlot,
+  chartPlotMetrics,
+  chartPointX,
+} from "../chartLayout";
 import {
   areaPath,
   clamp,
@@ -170,12 +177,13 @@ export const BalanceCard = ({ stats, money, t, onDetails }) => {
 };
 
 export const SeriesChart = ({ stats, money, t, onDetails }) => {
-  const data = stats.series || [];
+  const source = stats.series || [];
   const rtl = useContext(DirContext) === "rtl";
+  const uid = useId().replace(/[:]/g, "");
   const [selected, setSelected] = useState(null);
   const [width, setWidth] = useState(320);
   const fade = useRef(new Animated.Value(1)).current;
-  useEffect(() => setSelected(null), [data]);
+  useEffect(() => setSelected(null), [source]);
   useEffect(() => {
     fade.setValue(0);
     Animated.timing(fade, {
@@ -183,25 +191,38 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
       duration: 320,
       useNativeDriver: true,
     }).start();
-  }, [data, fade]);
+  }, [source, fade]);
 
-  const cumulative = useMemo(() => {
+  const series = useMemo(() => {
     let total = 0;
-    return data.map((point) => {
+    return source.map((point) => {
       total += (Number(point.additions) || 0) - (Number(point.reductions) || 0);
-      return total;
+      return { ...point, cumulative: total };
     });
-  }, [data]);
+  }, [source]);
+  const data = useMemo(
+    () => (rtl ? [...series].reverse() : series),
+    [rtl, series],
+  );
   const chartWidth = Math.max(240, width);
+  const axisWidth = 38;
+  const minGap = data.length <= 7 ? 38 : data.length <= 12 ? 40 : 26;
+  const { contentWidth, plotWidth } = chartPlotMetrics({
+    width: chartWidth,
+    count: data.length,
+    left: rtl ? 8 : axisWidth,
+    right: rtl ? axisWidth : 8,
+    minGap,
+  });
+  const scrollable = contentWidth > chartWidth + 1;
+  const plotLeft = rtl ? 8 : axisWidth;
+  const plotRight = contentWidth - (rtl ? axisWidth : 8);
   const top = 14;
   const lineHeight = 84;
   const volumeGap = 10;
   const volumeHeight = 44;
   const height = top + lineHeight + volumeGap + volumeHeight + 18;
-  const plotLeft = rtl ? 8 : 38;
-  const plotRight = rtl ? chartWidth - 38 : chartWidth - 8;
-  const plotWidth = Math.max(80, plotRight - plotLeft);
-  const lineValues = cumulative;
+  const lineValues = data.map((point) => Number(point.cumulative) || 0);
   const rawMin = Math.min(0, ...lineValues);
   const rawMax = Math.max(1, ...lineValues);
   const padding = Math.max(1, (rawMax - rawMin) * 0.14);
@@ -210,18 +231,19 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
   const lineY = (value) =>
     top + ((max - clamp(value, min, max)) / (max - min)) * lineHeight;
   const x = (index) =>
-    plotLeft +
-    (data.length <= 1 ? plotWidth / 2 : (index / (data.length - 1)) * plotWidth);
+    chartPointX({ index, count: data.length, left: plotLeft, plotWidth });
   const linePoints = data.map((point, index) => ({
     x: x(index),
-    y: lineY(cumulative[index] || 0),
+    y: lineY(Number(point.cumulative) || 0),
   }));
   const baselineY = lineY(0);
   const gridValues = min < -0.005 ? [max, 0, min] : [max, max / 2, min];
   const maxVolume = Math.sqrt(
     Math.max(
       1,
-      ...data.map((point) => Math.max(point.additions, point.reductions)),
+      ...data.map((point) =>
+        Math.max(Number(point.additions) || 0, Number(point.reductions) || 0),
+      ),
     ),
   );
   const volumeY = top + lineHeight + volumeGap;
@@ -234,38 +256,17 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
     1.2,
     Math.min(6, (plotWidth / Math.max(1, data.length)) * 0.28),
   );
-  const labelStep = data.length > 20 ? 5 : data.length > 12 ? 3 : 1;
   const labelOf = (point) => {
     const key = String(point.label || "");
     if (point.unit === "year") return key.slice(0, 4);
     if (point.unit === "month") return key.slice(5, 7);
     return key.slice(8, 10);
   };
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => data.length > 0,
-        onMoveShouldSetPanResponder: () => data.length > 0,
-        onPanResponderGrant: (event) => {
-          const next = Math.round(
-            clamp(event.nativeEvent.locationX / plotWidth, 0, 1) *
-              Math.max(0, data.length - 1),
-          );
-          setSelected(next);
-        },
-        onPanResponderMove: (event) => {
-          const next = Math.round(
-            clamp(event.nativeEvent.locationX / plotWidth, 0, 1) *
-              Math.max(0, data.length - 1),
-          );
-          setSelected(next);
-        },
-      }),
-    [data.length, plotWidth],
-  );
-  const activeIndex = selected ?? data.length - 1;
+  const defaultIndex = data.length ? (rtl ? 0 : data.length - 1) : 0;
+  const activeIndex = selected ?? defaultIndex;
   const active = data[activeIndex] || null;
-  const gradientId = `seriesArea-${data.length}-${Math.round(max)}`;
+  const gradientId = `seriesArea-${uid}`;
+  const labelSlot = chartLabelSlot({ count: data.length, plotWidth });
 
   return (
     <Section
@@ -276,11 +277,12 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
     >
       <M
         t={t(
-          "مقياس جذري لأعمدة الحجم يقلل تأثير القيم الشاذة؛ اسحب على الرسم لعرض القيم الحقيقية.",
+          "مقياس جذري لأعمدة الحجم يقلل تأثير القيم الشاذة؛ اضغط على الرسم لعرض القيم الحقيقية.",
         )}
         s={{ fontSize: 10, marginTop: -4, marginBottom: 4 }}
       />
       <View
+        style={{ width: "100%", direction: "ltr" }}
         onLayout={(event) => {
           const next = Math.round(event.nativeEvent.layout.width);
           if (next > 0 && next !== width) setWidth(next);
@@ -299,143 +301,214 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
             ],
           }}
         >
-          <Svg width={chartWidth} height={height}>
-            <Defs>
-              <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={C.info} stopOpacity="0.26" />
-                <Stop offset="1" stopColor={C.info} stopOpacity="0.01" />
-              </LinearGradient>
-            </Defs>
-            {gridValues.map((value) => {
-              const y = lineY(value);
-              return (
-                <React.Fragment key={`series-grid-${value}`}>
-                  <SvgLine
-                    x1={plotLeft}
-                    x2={plotRight}
-                    y1={y}
-                    y2={y}
-                    stroke={C.bd}
-                    strokeWidth={1}
-                    strokeDasharray="2 4"
+          <ScrollView
+            horizontal
+            nestedScrollEnabled
+            directionalLockEnabled
+            scrollEnabled={scrollable}
+            showsHorizontalScrollIndicator={scrollable}
+            style={{ width: chartWidth, direction: "ltr" }}
+            contentContainerStyle={{ width: contentWidth, direction: "ltr" }}
+          >
+            <View style={{ width: contentWidth, direction: "ltr" }}>
+              <Svg width={contentWidth} height={height}>
+                <Defs>
+                  <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={C.info} stopOpacity="0.26" />
+                    <Stop offset="1" stopColor={C.info} stopOpacity="0.01" />
+                  </LinearGradient>
+                </Defs>
+                {gridValues.map((value) => {
+                  const y = lineY(value);
+                  return (
+                    <SvgLine
+                      key={`series-grid-${value}`}
+                      x1={plotLeft}
+                      x2={plotRight}
+                      y1={y}
+                      y2={y}
+                      stroke={C.bd}
+                      strokeWidth={1}
+                      strokeDasharray="2 4"
+                    />
+                  );
+                })}
+                {linePoints.length > 1 && (
+                  <Path
+                    d={areaPath(linePoints, baselineY)}
+                    fill={`url(#${gradientId})`}
                   />
-                  <SvgText
-                    x={rtl ? chartWidth - 6 : 6}
-                    y={y + 3}
-                    fontSize={8}
-                    fill={C.mut}
-                    textAnchor={rtl ? "end" : "start"}
-                  >
-                    {compactNumber(value)}
-                  </SvgText>
-                </React.Fragment>
-              );
-            })}
-            {linePoints.length > 1 && (
-              <Path
-                d={areaPath(linePoints, baselineY)}
-                fill={`url(#${gradientId})`}
+                )}
+                <Path
+                  d={smoothPath(linePoints)}
+                  fill="none"
+                  stroke={C.info}
+                  strokeWidth={2.1}
+                />
+                <SvgLine
+                  x1={plotLeft}
+                  x2={plotRight}
+                  y1={volumeY}
+                  y2={volumeY}
+                  stroke={C.bd}
+                  strokeWidth={1}
+                />
+                {data.map((point, index) => {
+                  const center = x(index);
+                  const additionsHeight = volumeBarHeight(
+                    Number(point.additions) || 0,
+                  );
+                  const reductionsHeight = volumeBarHeight(
+                    Number(point.reductions) || 0,
+                  );
+                  return (
+                    <React.Fragment key={`volume-${point.key}-${index}`}>
+                      {additionsHeight > 0 && (
+                        <Rect
+                          x={center - barWidth - 0.5}
+                          y={volumeY + volumeHeight - additionsHeight}
+                          width={barWidth}
+                          height={additionsHeight}
+                          fill={C.flowAdd}
+                          rx={1}
+                        />
+                      )}
+                      {reductionsHeight > 0 && (
+                        <Rect
+                          x={center + 0.5}
+                          y={volumeY + volumeHeight - reductionsHeight}
+                          width={barWidth}
+                          height={reductionsHeight}
+                          fill={C.flowReduce}
+                          rx={1}
+                        />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+                {selected !== null && data[selected] && (
+                  <SvgLine
+                    x1={x(selected)}
+                    x2={x(selected)}
+                    y1={top}
+                    y2={volumeBottom}
+                    stroke={C.mut}
+                    strokeWidth={1}
+                    strokeDasharray="3 3"
+                  />
+                )}
+                {linePoints[activeIndex] && (
+                  <Circle
+                    cx={linePoints[activeIndex].x}
+                    cy={linePoints[activeIndex].y}
+                    r={selected === activeIndex ? 4 : 3}
+                    fill={C.info}
+                    stroke={C.card}
+                    strokeWidth={1.5}
+                  />
+                )}
+              </Svg>
+              <Pressable
+                onPress={(event) =>
+                  setSelected(
+                    chartIndexAt({
+                      x: event.nativeEvent.locationX,
+                      count: data.length,
+                      left: 0,
+                      plotWidth,
+                    }),
+                  )
+                }
+                style={{
+                  position: "absolute",
+                  left: plotLeft,
+                  top,
+                  width: plotWidth,
+                  height: volumeBottom - top,
+                }}
               />
-            )}
-            <Path
-              d={smoothPath(linePoints)}
-              fill="none"
-              stroke={C.info}
-              strokeWidth={2.1}
-            />
-            <SvgLine
-              x1={plotLeft}
-              x2={plotRight}
-              y1={volumeY}
-              y2={volumeY}
-              stroke={C.bd}
-              strokeWidth={1}
-            />
-            {data.map((point, index) => {
-              const center = x(index);
-              const additionsHeight = volumeBarHeight(point.additions);
-              const reductionsHeight = volumeBarHeight(point.reductions);
-              return (
-                <React.Fragment key={`volume-${point.key}-${index}`}>
-                  {additionsHeight > 0 && (
-                    <Rect
-                      x={center - barWidth - 0.5}
-                      y={volumeY + volumeHeight - additionsHeight}
-                      width={barWidth}
-                      height={additionsHeight}
-                      fill={C.flowAdd}
-                      rx={1}
-                    />
-                  )}
-                  {reductionsHeight > 0 && (
-                    <Rect
-                      x={center + 0.5}
-                      y={volumeY + volumeHeight - reductionsHeight}
-                      width={barWidth}
-                      height={reductionsHeight}
-                      fill={C.flowReduce}
-                      rx={1}
-                    />
-                  )}
-                </React.Fragment>
-              );
-            })}
-            {selected !== null && data[selected] && (
-              <SvgLine
-                x1={x(selected)}
-                x2={x(selected)}
-                y1={top}
-                y2={volumeBottom}
-                stroke={C.mut}
-                strokeWidth={1}
-                strokeDasharray="3 3"
-              />
-            )}
-            {linePoints[activeIndex] && (
-              <Circle
-                cx={linePoints[activeIndex].x}
-                cy={linePoints[activeIndex].y}
-                r={selected === activeIndex ? 4 : 3}
-                fill={C.info}
-                stroke={C.card}
-                strokeWidth={1.5}
-              />
-            )}
-          </Svg>
+              <View
+                style={{
+                  width: contentWidth,
+                  height: 26,
+                  marginTop: 2,
+                  direction: "ltr",
+                  position: "relative",
+                }}
+              >
+                {data.map((point, index) => {
+                  const labelLeft = chartLabelLeft({
+                    x: x(index),
+                    slot: labelSlot,
+                    contentWidth,
+                  });
+                  return (
+                    <T
+                      key={`series-label-${point.key}-${index}`}
+                      onPress={() =>
+                        setSelected(selected === index ? null : index)
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`${dateLabel(point.start)}: ${t(
+                        "إضافات",
+                      )} ${money(point.additions)}، ${t("خصومات")} ${money(
+                        point.reductions,
+                      )}`}
+                      accessibilityState={{ selected: selected === index }}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: labelLeft,
+                        width: labelSlot,
+                        alignItems: "center",
+                        paddingVertical: 3,
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={data.length <= 7 ? 0.84 : 0.6}
+                        style={{
+                          textAlign: "center",
+                          fontSize:
+                            data.length <= 7 ? 12 : data.length <= 12 ? 11 : 8,
+                          lineHeight: data.length <= 12 ? 14 : 11,
+                          color: selected === index ? C.tx : C.mut,
+                          fontWeight: selected === index ? "800" : "500",
+                        }}
+                      >
+                        {labelOf(point)}
+                      </Text>
+                    </T>
+                  );
+                })}
+              </View>
+            </View>
+          </ScrollView>
           <View
-            {...panResponder.panHandlers}
-            style={{
-              position: "absolute",
-              left: plotLeft,
-              top,
-              width: plotWidth,
-              height: volumeBottom - top,
-            }}
-          />
-        </Animated.View>
-        <View style={{ flexDirection: "row", direction: "ltr", marginTop: 2 }}>
-          {data.map((point, index) => (
-            <T
-              key={`series-label-${point.key}-${index}`}
-              onPress={() => setSelected(selected === index ? null : index)}
-              style={{ flex: 1, alignItems: "center", paddingVertical: 3 }}
-            >
-              {index % labelStep === 0 ? (
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    textAlign: "center",
-                    fontSize: 8,
-                    color: selected === index ? C.tx : C.mut,
-                    fontWeight: selected === index ? "800" : "500",
-                  }}
-                >
-                  {labelOf(point)}
+            pointerEvents="none"
+            style={{ position: "absolute", top: 0, left: 0, right: 0 }}
+          >
+            {gridValues.map((value) => (
+              <View
+                key={`series-axis-${value}`}
+                style={{
+                  position: "absolute",
+                  top: lineY(value) - 6,
+                  [rtl ? "right" : "left"]: 0,
+                  width: axisWidth,
+                  paddingHorizontal: 2,
+                  alignItems: rtl ? "flex-end" : "flex-start",
+                  backgroundColor: C.card,
+                }}
+              >
+                <Text style={{ fontSize: 8, color: C.mut }}>
+                  {compactNumber(value)}
                 </Text>
-              ) : null}
-            </T>
-          ))}
-        </View>
+              </View>
+            ))}
+          </View>
+        </Animated.View>
       </View>
       {active && (
         <Row

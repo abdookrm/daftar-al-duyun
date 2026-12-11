@@ -121,6 +121,7 @@ export const BackupSettings = ({
   onRestoreDropboxBackup,
   onRestoreLanSync,
   onRestoreTelegramBackup,
+  requestLockPin,
   onSaveCloud,
   onSyncTelegramNow,
   onImportDatabase,
@@ -270,6 +271,7 @@ export const BackupSettings = ({
         <DropboxCard
           state={state}
           onRestore={onRestoreDropboxBackup}
+          requestLockPin={requestLockPin}
           t={t}
           lang={lang}
         />
@@ -282,6 +284,7 @@ export const BackupSettings = ({
           lockConfig={lockConfig}
           onSave={onSaveCloud}
           onRestore={onRestoreTelegramBackup}
+          requestLockPin={requestLockPin}
           onSyncNow={onSyncTelegramNow}
           t={t}
           lang={lang}

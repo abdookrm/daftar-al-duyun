@@ -8,6 +8,7 @@ import { translateError } from "../i18n";
 import {
   beginDropboxAuth,
   completeDropboxAuth,
+  deleteDropboxBackup,
   disconnectDropbox,
   downloadDropboxBackup,
   dropboxEnvAppKey,
@@ -23,7 +24,18 @@ const formatDate = (value) => {
   return Number.isFinite(date.getTime()) ? date.toLocaleString() : "";
 };
 
-export const DropboxCard = ({ state, onRestore, t, lang }) => {
+const entryPath = (entry) =>
+  entry?.path_lower || entry?.path_display || entry?.name || "";
+
+const formatBytes = (value) => {
+  const size = Number(value);
+  if (!Number.isFinite(size) || size <= 0) return "";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+export const DropboxCard = ({ state, onRestore, requestLockPin, t, lang }) => {
   const [appKey, setAppKey] = useState(dropboxEnvAppKey);
   const [session, setSession] = useState(null);
   const [backups, setBackups] = useState([]);
@@ -132,6 +144,53 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
     }
   };
 
+  const deleteBackup = (entry) => {
+    const path = entryPath(entry);
+    if (!path) return;
+    const key = `delete:${path}`;
+    const lastBackup = backups.length <= 1;
+    showAlert(
+      t("حذف النسخة"),
+      [
+        t("سيتم حذف النسخة {name} من Dropbox نهائيًا. هل تريد المتابعة؟", {
+          name: entry.name || t("نسخة احتياطية"),
+        }),
+        lastBackup ? t("هذه آخر نسخة احتياطية. سيتم حذفها نهائيًا.") : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      [
+        { text: t("إلغاء"), style: "cancel" },
+        {
+          text: t("حذف"),
+          style: "destructive",
+          onPress: async () => {
+            if (requestLockPin) {
+              const unlocked = await requestLockPin(
+                t("تأكيد حذف النسخة"),
+                t("أدخل رمز PIN الخاص بهذا الجهاز لتأكيد حذف النسخة نهائيًا."),
+              );
+              if (!unlocked) return;
+            }
+            setBusy(key);
+            setStatus("");
+            try {
+              await deleteDropboxBackup(path);
+              setBackups((current) =>
+                current.filter((item) => entryPath(item) !== path),
+              );
+              setStatus(t("تم حذف النسخة من Dropbox."));
+            } catch (error) {
+              showAlert(t("تعذّر حذف النسخة"), translateError(lang, error));
+            } finally {
+              setBusy("");
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const disconnect = async () => {
     setBusy("disconnect");
     try {
@@ -198,15 +257,31 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
                       <Text style={{ color: C.tx, fontSize: 13 }}>
                         {entry.name}
                       </Text>
-                      <M t={formatDate(entry.server_modified)} />
+                      <M
+                        t={[formatDate(entry.server_modified), formatBytes(entry.size)]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      />
                     </View>
                     <ActionButton
                       label={t("استعادة")}
                       variant="success"
                       size="sm"
                       onPress={() => restore(entry)}
-                      disabled={busy === `restore:${entry.path_lower || entry.name}`}
+                      disabled={busy === `restore:${entryPath(entry)}`}
                       style={{ flexGrow: 0, minWidth: 92 }}
+                    />
+                    <ActionButton
+                      label={
+                        busy === `delete:${entryPath(entry)}`
+                          ? t("جارٍ…")
+                          : t("حذف")
+                      }
+                      variant="danger"
+                      size="sm"
+                      onPress={() => deleteBackup(entry)}
+                      disabled={!!busy}
+                      style={{ flexGrow: 0, minWidth: 72 }}
                     />
                   </Row>
                 ))

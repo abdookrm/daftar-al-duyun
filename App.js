@@ -1929,6 +1929,7 @@ function AppContent() {
         restoreFromTrash,
         restoreLanSync,
         restoreTelegramBackup,
+        requestLockPin,
         saveAuditName,
         saveCloud,
         selectedExtensionIds,

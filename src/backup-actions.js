@@ -1,4 +1,4 @@
-import { dateLabel } from "./format";
+import { dateLabel, formatAmount } from "./format";
 import { normalizeState } from "./state.js";
 import { applyPairingSettingsPackage } from "./pairing-core";
 
@@ -269,7 +269,7 @@ export function createBackupActions({
       showAlert(t("خطأ"), translateError(lang, e));
     }
   };
-  const integrityIssueText = (issue) => {
+  const integrityIssueText = (issue, currency) => {
     const labels = {
       duplicateIds: "معرفات مكررة: {n}",
       orphanPayments: "دفعات مرتبطة بدين غير موجود: {n}",
@@ -277,9 +277,75 @@ export function createBackupActions({
       settledWithBalance: "ديون مسددة برصيد غير صفري: {n}",
       invalidDates: "تواريخ غير صالحة: {n}",
     };
-    return t(labels[issue.type] || "مشكلة في البيانات: {n}", {
+    const summary = t(labels[issue.type] || "مشكلة في البيانات: {n}", {
       n: issue.count,
     });
+    const items = Array.isArray(issue.items) ? issue.items : [];
+    if (!items.length) return summary;
+    const fieldLabels = {
+      di: "تاريخ الدين",
+      due: "تاريخ الاستحقاق",
+      closed: "تاريخ الإغلاق",
+      dt: "تاريخ الدفعة",
+    };
+    const lines = items.slice(0, 12).map((item) => {
+      const customer = item.customer
+        ? t("الزبون: {name}", { name: item.customer })
+        : t("الزبون: غير معروف");
+      let operation;
+      if (item.kind === "contact") {
+        operation = t("بطاقة الزبون #{id}", { id: item.id });
+      } else if (item.kind === "debt") {
+        operation = item.description
+          ? t("دين #{id} · {desc}", {
+              id: item.id,
+              desc: item.description,
+            })
+          : t("دين #{id}", { id: item.id });
+      } else {
+        operation = item.description
+          ? t("دفعة #{id} · {desc}", {
+              id: item.id,
+              desc: item.description,
+            })
+          : t("دفعة #{id}", { id: item.id });
+      }
+      const details = [];
+      if (item.reason === "duplicateId") details.push(t("المعرّف مكرر"));
+      if (item.reason === "orphanPayment")
+        details.push(
+          t("مرتبطة بدين غير موجود #{id}", { id: item.missingDebtId }),
+        );
+      if (item.reason === "missingContact")
+        details.push(
+          t("مرتبطة بزبون غير موجود #{id}", {
+            id: item.missingContactId,
+          }),
+        );
+      if (item.reason === "settledWithBalance")
+        details.push(
+          t("الرصيد المتبقي: {amount}", {
+            amount: formatAmount(item.balance, currency),
+          }),
+        );
+      if (item.reason === "invalidDate")
+        details.push(
+          t("الحقل: {field} · القيمة: {value}", {
+            field: t(fieldLabels[item.field] || item.field),
+            value: item.value || t("فارغ"),
+          }),
+        );
+      return [
+        `  ${customer}`,
+        `  ${operation}`,
+        ...(details.length ? [`  ${details.join(" · ")}`] : []),
+      ].join("\n");
+    });
+    if (items.length > lines.length)
+      lines.push(
+        `  ${t("… و{n} حالة أخرى", { n: items.length - lines.length })}`,
+      );
+    return [summary, ...lines].join("\n");
   };
 
   return {

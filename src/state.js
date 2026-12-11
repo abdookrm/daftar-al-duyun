@@ -538,46 +538,169 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
 export const inspectState = (input) => {
   const state = normalizeState(input);
   const issues = [];
-  const contactIds = new Set(state.contacts.map((contact) => contact.id));
-  const debtIds = new Set(state.debts.map((debt) => debt.id));
-  const allIds = [
-    ...state.contacts.map((contact) => contact.id),
-    ...state.debts.map((debt) => debt.id),
-    ...state.pays.map((payment) => payment.id),
-  ];
-  const duplicateIds = allIds.length - new Set(allIds).size;
-  if (duplicateIds > 0)
-    issues.push({ type: "duplicateIds", count: duplicateIds });
+  const contactById = new Map(
+    state.contacts.map((contact) => [String(contact.id), contact]),
+  );
+  const debtById = new Map(state.debts.map((debt) => [String(debt.id), debt]));
+  const debtOperation = (debt) => ({
+    kind: "debt",
+    id: debt.id,
+    customer: contactById.get(String(debt.c))?.n || "",
+    description: debt.desc || "",
+    amount: debt.ao,
+    date: debt.di || debt.due || debt.closed || "",
+  });
+  const paymentOperation = (payment) => {
+    const debt = debtById.get(String(payment.d));
+    return {
+      kind: "payment",
+      id: payment.id,
+      customer: debt ? contactById.get(String(debt.c))?.n || "" : "",
+      description: payment.n || payment.r || "",
+      amount: payment.a,
+      date: payment.dt || "",
+      debtId: payment.d,
+      debtDescription: debt?.desc || "",
+    };
+  };
 
-  const orphanPayments = state.pays.filter(
-    (payment) => !debtIds.has(payment.d),
-  ).length;
-  if (orphanPayments > 0)
-    issues.push({ type: "orphanPayments", count: orphanPayments });
+  const duplicateItems = (records, build) => {
+    const occurrences = new Map();
+    records.forEach((record) => {
+      const key = String(record.id);
+      const list = occurrences.get(key) || [];
+      list.push(build(record));
+      occurrences.set(key, list);
+    });
+    return [...occurrences.values()]
+      .filter((list) => list.length > 1)
+      .flatMap((list) =>
+        list.map((item) => ({ ...item, reason: "duplicateId" })),
+      );
+  };
+  const duplicateIds =
+    state.contacts.length -
+    new Set(state.contacts.map((contact) => contact.id)).size +
+    (state.debts.length - new Set(state.debts.map((debt) => debt.id)).size) +
+    (state.pays.length - new Set(state.pays.map((payment) => payment.id)).size);
+  if (duplicateIds > 0) {
+    const items = [
+      ...duplicateItems(state.contacts, (contact) => ({
+        kind: "contact",
+        id: contact.id,
+        customer: contact.n,
+        description: contact.n,
+        amount: null,
+        date: "",
+      })),
+      ...duplicateItems(state.debts, debtOperation),
+      ...duplicateItems(state.pays, paymentOperation),
+    ];
+    issues.push({ type: "duplicateIds", count: duplicateIds, items });
+  }
 
-  const missingContacts = state.debts.filter(
-    (debt) => !contactIds.has(debt.c),
-  ).length;
-  if (missingContacts > 0)
-    issues.push({ type: "missingContacts", count: missingContacts });
+  const orphanPayments = state.pays
+    .filter((payment) => !debtById.has(String(payment.d)))
+    .map((payment) => ({
+      ...paymentOperation(payment),
+      reason: "orphanPayment",
+      missingDebtId: payment.d,
+    }));
+  if (orphanPayments.length > 0)
+    issues.push({
+      type: "orphanPayments",
+      count: orphanPayments.length,
+      items: orphanPayments,
+    });
+
+  const missingContacts = state.debts
+    .filter((debt) => !contactById.has(String(debt.c)))
+    .map((debt) => ({
+      ...debtOperation(debt),
+      reason: "missingContact",
+      missingContactId: debt.c,
+    }));
+  if (missingContacts.length > 0)
+    issues.push({
+      type: "missingContacts",
+      count: missingContacts.length,
+      items: missingContacts,
+    });
 
   const balances = {};
   state.pays.forEach((payment) => {
-    balances[payment.d] = (balances[payment.d] || 0) + payment.a;
+    const key = String(payment.d);
+    balances[key] = (balances[key] || 0) + payment.a;
   });
-  const settledWithBalance = state.debts.filter(
-    (debt) =>
-      debt.settled && Math.abs(debt.ao + (balances[debt.id] || 0)) >= 0.005,
-  ).length;
-  if (settledWithBalance > 0)
-    issues.push({ type: "settledWithBalance", count: settledWithBalance });
+  const settledWithBalance = state.debts
+    .filter(
+      (debt) =>
+        debt.settled &&
+        Math.abs(debt.ao + (balances[String(debt.id)] || 0)) >= 0.005,
+    )
+    .map((debt) => ({
+      ...debtOperation(debt),
+      reason: "settledWithBalance",
+      balance: debt.ao + (balances[String(debt.id)] || 0),
+    }));
+  if (settledWithBalance.length > 0)
+    issues.push({
+      type: "settledWithBalance",
+      count: settledWithBalance.length,
+      items: settledWithBalance,
+    });
 
-  const invalidDates = [
-    ...state.debts.flatMap((debt) => [debt.di, debt.due, debt.closed]),
-    ...state.pays.map((payment) => payment.dt),
-  ].filter((value) => !validDate(value)).length;
-  if (invalidDates > 0)
-    issues.push({ type: "invalidDates", count: invalidDates });
+  const invalidDates = [];
+  const addInvalidDate = (
+    record,
+    kind,
+    field,
+    value,
+    customer,
+    description,
+  ) => {
+    if (validDate(value)) return;
+    invalidDates.push({
+      kind,
+      id: record.id,
+      customer,
+      description,
+      date: value,
+      field,
+      value,
+      reason: "invalidDate",
+    });
+  };
+  state.debts.forEach((debt) => {
+    const customer = contactById.get(String(debt.c))?.n || "";
+    addInvalidDate(debt, "debt", "di", debt.di, customer, debt.desc || "");
+    addInvalidDate(debt, "debt", "due", debt.due, customer, debt.desc || "");
+    addInvalidDate(
+      debt,
+      "debt",
+      "closed",
+      debt.closed,
+      customer,
+      debt.desc || "",
+    );
+  });
+  state.pays.forEach((payment) => {
+    const operation = paymentOperation(payment);
+    addInvalidDate(
+      payment,
+      "payment",
+      "dt",
+      payment.dt,
+      operation.customer,
+      operation.description,
+    );
+  });
+  if (invalidDates.length > 0)
+    issues.push({
+      type: "invalidDates",
+      count: invalidDates.length,
+      items: invalidDates,
+    });
 
   return issues;
 };

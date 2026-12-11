@@ -38,8 +38,11 @@ const request = async (
     body,
   });
   const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload?.ok)
-    throw new Error(errorText(response.status, payload));
+  if (!response.ok || !payload?.ok) {
+    const error = new Error(errorText(response.status, payload));
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 };
 
@@ -331,10 +334,20 @@ export async function deleteTelegramMessage({
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
   if (!messageId) throw new Error("بيانات الرسالة غير مكتملة.");
-  await request(workerUrl, `/api/backup/${encodeURIComponent(messageId)}`, {
-    deviceToken,
-    method: "DELETE",
-  });
+  try {
+    await request(workerUrl, `/api/backup/${encodeURIComponent(messageId)}`, {
+      deviceToken,
+      method: "DELETE",
+    });
+  } catch (error) {
+    if (
+      error?.status === 404 ||
+      /غير موجود|not found|message to delete/i.test(String(error?.message || ""))
+    ) {
+      return true;
+    }
+    throw error;
+  }
   return true;
 }
 

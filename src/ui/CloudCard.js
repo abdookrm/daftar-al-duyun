@@ -70,6 +70,7 @@ export const CloudCard = ({
   onSave,
   onRestore,
   onSyncNow,
+  requestLockPin,
   t,
   lang,
 }) => {
@@ -1137,6 +1138,104 @@ export const CloudCard = ({
       }
     }
   };
+  const deleteSelectedBackup = () => {
+    const entry = selectedBackup;
+    if (!entry || busyRef.current || cleanupRef.current) return;
+    if (!deviceToken.trim()) {
+      showAlert(t("تعذّر حذف النسخة"), t("اربط محادثة تيليجرام أولًا."));
+      return;
+    }
+    const messageId = String(entry.messageId);
+    const lastBackup = databaseBackups.length <= 1;
+    showAlert(
+      t("حذف النسخة"),
+      [
+        t("سيتم حذف النسخة {name} من تيليجرام نهائيًا. هل تريد المتابعة؟", {
+          name: entry.fileName || t("نسخة احتياطية"),
+        }),
+        lastBackup ? t("هذه آخر نسخة احتياطية. سيتم حذفها نهائيًا.") : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      [
+        { text: t("إلغاء"), style: "cancel" },
+        {
+          text: t("حذف"),
+          style: "destructive",
+          onPress: async () => {
+            if (requestLockPin) {
+              const unlocked = await requestLockPin(
+                t("تأكيد حذف النسخة"),
+                t("أدخل رمز PIN الخاص بهذا الجهاز لتأكيد حذف النسخة نهائيًا."),
+              );
+              if (!unlocked) return;
+            }
+            busyRef.current = true;
+            setBusy(`delete:${messageId}`);
+            setStatus("");
+            try {
+              await deleteTelegramMessage({
+                workerUrl,
+                deviceToken,
+                messageId,
+              });
+              const nextHistory = mergeTelegramFileHistory(
+                fileHistory,
+                [],
+                [messageId],
+              );
+              const nextRemote = remoteBackups.filter(
+                (item) => String(item.messageId) !== messageId,
+              );
+              const remaining = mergeTelegramFileHistory(
+                nextHistory,
+                nextRemote,
+              );
+              const latest =
+                remaining
+                  .filter((item) => item.kind === "database")
+                  .sort(
+                    (left, right) =>
+                      backupTimestamp(left.date) - backupTimestamp(right.date),
+                  )
+                  .pop() || null;
+              const deletingCurrent = String(dbMessageId) === messageId;
+              setFileHistory(nextHistory);
+              setRemoteBackups(nextRemote);
+              setSelectedBackupId(latest ? String(latest.messageId) : "");
+              if (deletingCurrent) {
+                setDbFileId(latest?.fileId || "");
+                setDbFileName(latest?.fileName || "");
+                setDbUploadedAt(latest?.date || "");
+                setDbMessageId(latest?.messageId || "");
+              }
+              onSave({
+                ...values(),
+                telegramFileHistory: nextHistory,
+                ...(deletingCurrent
+                  ? {
+                      telegramLastFileId: latest?.fileId || "",
+                      telegramLastFileName: latest?.fileName || "",
+                      telegramLastUploadedAt: latest?.date || "",
+                      telegramLastDbFileId: latest?.fileId || "",
+                      telegramLastDbFileName: latest?.fileName || "",
+                      telegramLastDbUploadedAt: latest?.date || "",
+                      telegramLastDbMessageId: latest?.messageId || "",
+                    }
+                  : null),
+              });
+              setStatus(t("تم حذف النسخة من السحابة."));
+            } catch (error) {
+              showAlert(t("تعذّر حذف النسخة"), translateError(lang, error));
+            } finally {
+              busyRef.current = false;
+              setBusy("");
+            }
+          },
+        },
+      ],
+    );
+  };
   const linkLabel =
     busy === "link"
       ? t("جارٍ…")
@@ -1532,6 +1631,17 @@ export const CloudCard = ({
                   variant="primary"
                   onPress={() => run("restore-stats")}
                   disabled={!!busy || !lockConfig}
+                />
+                <ActionButton
+                  label={
+                    selectedBackup &&
+                    busy === `delete:${selectedBackup.messageId}`
+                      ? t("جارٍ…")
+                      : t("حذف النسخة المختارة")
+                  }
+                  variant="danger"
+                  onPress={deleteSelectedBackup}
+                  disabled={!!busy || !selectedBackup}
                 />
               </ButtonRow>
               {!!(stats && stats.totals && stats.counts) && (

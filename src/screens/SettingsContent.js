@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { AUDIT_LIMIT, TRASH_LIMIT } from "../trash-core";
-import { Btn, Card, In, M, Row } from "../ui/components";
+import { Btn, Card, In, M, Row, Sheet } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
 import { BackupSettings } from "../ui/BackupSettings";
 import { ExtensionsCard } from "../ui/ExtensionsCard";
@@ -12,7 +12,8 @@ import { inspectState } from "../state";
 import { showAlert } from "../ui/dialogs";
 
 export const SettingsContent = ({ ctx }) => {
-  const { S, activeThemeMode, activeThemeStyle, adjustDensity, auditActionLabel, auditNameDraft, auditStamp, backups, catalogForUi, clearAudit, currency, densityScale, emptyTrash, extBusy, extData, extError, importDatabase, integrityIssueText, lang, lockConfig, notificationsEnabled, onNotificationPermissionChange, onOpenDebts, onOpenSummary, ref, refreshBackups, refreshSelectedExtensions, restoreBackup, restoreDropboxBackup, restoreFromTrash, restoreLanSync, restoreTelegramBackup, saveAuditName, saveCloud, selectedExtensionIds, setAboutOpen, setAuditEnabled, setAuditNameDraft, setCurrency, setFontScale, setNotificationsEnabled, setTheme, setThemeStyle, setTiles, settingsSectionInfo, syncTelegramNow, t, tileMode, toggleExtension, toggleLanguage, updateExtensionConfig, updateLockConfig, webImport } = ctx;
+  const { S, activeThemeMode, activeThemeStyle, adjustDensity, auditActionLabel, auditNameDraft, auditStamp, backups, catalogForUi, clearAudit, currency, densityScale, emptyTrash, extBusy, extData, extError, importDatabase, integrityIssueText, lang, lockConfig, notificationsEnabled, onNotificationPermissionChange, onOpenDebts, onOpenSummary, ref, refreshBackups, refreshSelectedExtensions, restoreBackup, restoreDropboxBackup, restoreFromTrash, restoreLanSync, restoreTelegramBackup, requestLockPin, saveAuditName, saveCloud, selectedExtensionIds, setAboutOpen, setAuditEnabled, setAuditNameDraft, setCurrency, setFontScale, setNotificationsEnabled, setTheme, setThemeStyle, setTiles, settingsSectionInfo, syncTelegramNow, t, tileMode, toggleExtension, toggleLanguage, updateExtensionConfig, updateLockConfig, webImport } = ctx;
+  const [integrityReport, setIntegrityReport] = useState(null);
 
 const SettingsSubheading = ({ children }) => (
     <Text
@@ -211,6 +212,7 @@ const renderBackupSettings = () => (
       onRestoreDropboxBackup={restoreDropboxBackup}
       onRestoreLanSync={restoreLanSync}
       onRestoreTelegramBackup={restoreTelegramBackup}
+      requestLockPin={requestLockPin}
       onSaveCloud={saveCloud}
       onSyncTelegramNow={syncTelegramNow}
       onImportDatabase={importDatabase}
@@ -232,12 +234,14 @@ const renderDataSettings = () => (
           c={C.mut}
           on={() => {
             const issues = inspectState(ref.current);
-            showAlert(
-              t("فحص سلامة البيانات"),
-              issues.length
-                ? issues.map(integrityIssueText).join("\n")
-                : t("لا توجد مشاكل في سلامة البيانات."),
-            );
+            if (!issues.length) {
+              showAlert(
+                t("فحص سلامة البيانات"),
+                t("لا توجد مشاكل في سلامة البيانات."),
+              );
+              return;
+            }
+            setIntegrityReport(issues);
           }}
         />
       </Card>
@@ -449,5 +453,33 @@ const renderAboutSettings = () => (
               : settingsSectionInfo.id === "about"
                 ? renderAboutSettings()
                 : null;
-  return settingsBody;
+  return (
+    <>
+      {settingsBody}
+      {!!integrityReport && (
+        <Sheet
+          title={t("فحص سلامة البيانات")}
+          onClose={() => setIntegrityReport(null)}
+          maxWidth={640}
+        >
+          {integrityReport.map((issue) => (
+            <View
+              key={issue.type}
+              style={{
+                borderWidth: 1,
+                borderColor: C.bd,
+                borderRadius: 12,
+                backgroundColor: C.soft,
+                padding: 12,
+              }}
+            >
+              <Text selectable style={{ color: C.tx, fontSize: 12, lineHeight: 20 }}>
+                {integrityIssueText(issue, currency)}
+              </Text>
+            </View>
+          ))}
+        </Sheet>
+      )}
+    </>
+  );
 };

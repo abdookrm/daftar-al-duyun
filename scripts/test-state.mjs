@@ -230,6 +230,24 @@ test('integrity report finds duplicates, orphans, settled balances, and dates', 
     'orphanPayments',
     'settledWithBalance',
   ]);
+  const byType = Object.fromEntries(issues.map((issue) => [issue.type, issue]));
+  assert.equal(
+    byType.duplicateIds.items.filter((item) => item.kind === 'contact').length,
+    2,
+  );
+  assert.equal(byType.orphanPayments.items[0].missingDebtId, 99);
+  assert.equal(byType.missingContacts.items[0].missingContactId, 9);
+  assert.notEqual(byType.settledWithBalance.items[0].balance, 0);
+  assert.ok(
+    byType.invalidDates.items.some(
+      (item) => item.field === 'due' && item.value === '2026-13-40',
+    ),
+  );
+  assert.ok(
+    byType.invalidDates.items.some(
+      (item) => item.kind === 'payment' && item.field === 'dt',
+    ),
+  );
 });
 
 test('a clean settled debt passes the integrity check', () => {

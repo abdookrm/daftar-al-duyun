@@ -1,0 +1,53 @@
+import { spawnSync } from "node:child_process";
+
+const scripts = [
+  "test:imports",
+  "test:format",
+  "test:compat",
+  "test:a11y",
+  "test:performance",
+  "test:state",
+  "test:legacy",
+  "test:statement",
+  "test:themes",
+  "test:settings",
+  "test:reports",
+  "test:analytics",
+  "test:charts",
+  "test:backup",
+  "test:extensions",
+  "test:backup-auth",
+  "test:ledger",
+  "test:stats",
+  "test:pairing",
+  "test:sync",
+  "test:sync-server",
+  "test:desktop",
+  "test:release",
+  "test:metadata",
+  "test:flatpak",
+  "test:update",
+  "test:trash",
+  "test:analytics-cache",
+  "test:daily-stats",
+  "test:pin-crypto",
+  "test:secret-sanitize",
+  "test:telegram-worker",
+  "test:cloud-config",
+  "test:telegram-bot",
+  "test:telegram-miniapp",
+  "test:upgrade",
+  "test:i18n",
+  "release:check",
+];
+
+const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+for (const name of scripts) {
+  console.log(`\n▶ ${name}`);
+  const result = spawnSync(npm, ["run", "--silent", name], {
+    stdio: "inherit",
+    env: process.env,
+  });
+  if (result.status !== 0) process.exit(result.status || 1);
+}
+console.log(`\nAll ${scripts.length} checks passed.`);

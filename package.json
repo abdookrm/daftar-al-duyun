@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -61,8 +61,13 @@
     "test:format": "node scripts/test-format.mjs",
     "test:a11y": "node scripts/test-a11y.mjs",
     "test:performance": "node scripts/test-performance.mjs",
-    "test:ci": "npm run lint && npm run format:check && npm run test:imports && npm run test:format && npm run test:compat && npm run test:a11y && npm run test:performance && npm run test:state && npm run test:legacy && npm run test:statement && npm run test:themes && npm run test:settings && npm run test:reports && npm run test:analytics && npm run test:charts",
-    "test": "npm run test:ci"
+    "test:ci": "npm run lint && npm run format:check && npm run test:all",
+    "test": "npm run test:ci",
+    "test:all": "node scripts/test-all.mjs",
+    "test:upgrade": "node scripts/test-upgrade.mjs",
+    "test:i18n": "node scripts/test-i18n.mjs",
+    "release:check": "node scripts/check-release-consistency.mjs",
+    "test:e2e": "node scripts/test-e2e.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",

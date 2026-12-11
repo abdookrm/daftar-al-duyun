@@ -242,4 +242,39 @@ export default {
   "رقم الهاتف غير صالح": "Invalid phone number",
   "تعذّر فتح واتساب": "Could not open WhatsApp",
   "تعذّر فتح تطبيق الاتصال": "Could not open the phone app",
+  "تم استبدال البيانات، وحُفظت نسخة احتياطية من بياناتك السابقة في:\n{uri}":
+    "Data replaced. A backup of your previous data was saved at:\n{uri}",
+  "تصغير حجم العرض": "Zoom out",
+  "تكبير حجم العرض": "Zoom in",
+  "إلغاء تحديد الحسابات": "Clear account selection",
+  "استخدم الأسهم للتنقل بين الفترات، واضغط على يوم لعرض قيمه، واسحب المخطط أفقيًا عند الحاجة.":
+    "Use the arrows to move between periods, tap a day to see its values, and drag the chart horizontally when needed.",
+  "تعذّر إلغاء الربط": "Could not unlink",
+  "محادثة تيليجرام": "Telegram chat",
+  "اربط البوت لرفع النسخ اليومية.": "Link the bot to upload daily backups.",
+  "حساب Dropbox": "Dropbox account",
+  "اربط حسابك لرفع نسخة سحابية.": "Link your account to upload a cloud backup.",
+  "ابدأ من أحد الجهازين ثم امسح رمز الاقتران.":
+    "Start on either device, then scan the pairing code.",
+  "ربط": "Link",
+  "اسم الملف: {name}\nالموقع: {location}":
+    "File name: {name}\nLocation: {location}",
+  "حالة ارتباطات التطبيق": "App connection status",
+  "{n} من {total} مرتبطة": "{n} of {total} linked",
+  "مرتبط": "Linked",
+  "غير مرتبط": "Not linked",
+  "النسخ المحلي": "Local backups",
+  "نسخ تلقائية يومية، واستيراد أو تصدير يدوي للبيانات.":
+    "Daily automatic backups, plus manual data import or export.",
+  "محلي": "Local",
+  "آخر 7 نسخ محفوظة محليًا.": "The last 7 backups are kept locally.",
+  "إدارة": "Manage",
+  "JSON": "JSON",
+  "JSON وSQLite": "JSON and SQLite",
+  "نسخ احتياطي يدوي للبيانات.": "Manual data backup.",
+  "الفترة السابقة": "Previous period",
+  "الفترة التالية": "Next period",
+  "مقياس جذري لأعمدة الحجم يقلل تأثير القيم الشاذة؛ اضغط على الرسم لعرض القيم الحقيقية.":
+    "A root scale for volume bars reduces the impact of outliers; tap the chart to see the real values.",
+
 };

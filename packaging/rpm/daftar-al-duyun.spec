@@ -1,9 +1,9 @@
-%global commit 1.3.7
+%global commit 1.3.8
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.3.7
+Version:        1.3.8
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later
@@ -121,7 +121,8 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor &>/dev/null || :
 %license %{_licensedir}/%{name}/LICENSES.chromium.html
 
 %changelog
-* Fri Dec 11 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.7-1
+* Fri Dec 11 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.8-1
+- Quality, integrity and cloud backup hardening.
 - Automated quality gate, broader data-compatibility tests, accessibility and contrast fixes, performance improvements, and clearer connection and update flows.
 
 * Fri Dec 11 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.3.6-1

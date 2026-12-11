@@ -298,4 +298,23 @@ export default {
     "Could not open the Telegram link from the QR code.",
   "تم رفض ربط المحادثة من تيليجرام.":
     "Chat linking was rejected from Telegram.",
+  // Cloud backup deletion
+  "حذف النسخة": "Delete backup",
+  "حذف النسخة المختارة": "Delete selected backup",
+  "سيتم حذف النسخة {name} من Dropbox نهائيًا. هل تريد المتابعة؟":
+    "The backup {name} will be permanently deleted from Dropbox. Continue?",
+  "سيتم حذف النسخة {name} من تيليجرام نهائيًا. هل تريد المتابعة؟":
+    "The backup {name} will be permanently deleted from Telegram. Continue?",
+  "تم حذف النسخة من Dropbox.": "The backup was deleted from Dropbox.",
+  "تم حذف النسخة من السحابة.": "The backup was deleted from the cloud.",
+  "تعذّر حذف النسخة": "Could not delete the backup",
+  "اربط محادثة تيليجرام أولًا.": "Link a Telegram chat first.",
+  "مسار النسخة الاحتياطية غير صالح.": "The backup path is not valid.",
+
+  "تأكيد حذف النسخة": "Confirm backup deletion",
+  "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد حذف النسخة نهائيًا.":
+    "Enter this device's PIN to confirm permanent deletion of the backup.",
+  "هذه آخر نسخة احتياطية. سيتم حذفها نهائيًا.":
+    "This is the last backup. It will be permanently deleted.",
+
 };

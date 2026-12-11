@@ -549,6 +549,19 @@ export async function downloadDropboxBackup(path) {
   return response.text();
 }
 
+export async function deleteDropboxBackup(path) {
+  const target = String(path || "").trim();
+  if (!target) throw new Error("مسار النسخة الاحتياطية غير صالح.");
+  try {
+    return await api("files/delete_v2", { path: target });
+  } catch (error) {
+    if (/not_found|not found/i.test(String(error?.message || ""))) {
+      return { metadata: { is_deleted: true } };
+    }
+    throw error;
+  }
+}
+
 export async function disconnectDropbox() {
   try {
     const token = await accessToken();
