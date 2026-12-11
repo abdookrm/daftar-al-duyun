@@ -29,23 +29,28 @@
 
   <screenshots>
     <screenshot type="default">
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.6/docs/screenshots/linux/linux-summary.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.7/docs/screenshots/linux/linux-summary.png</image>
       <caption>Summary and balances</caption>
       <caption xml:lang="ar">الملخص والأرصدة</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.6/docs/screenshots/linux/linux-debts.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.7/docs/screenshots/linux/linux-debts.png</image>
       <caption>Debt cards</caption>
       <caption xml:lang="ar">بطاقات الديون</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.6/docs/screenshots/linux/linux-settings.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.7/docs/screenshots/linux/linux-settings.png</image>
       <caption>Settings and themes</caption>
       <caption xml:lang="ar">الإعدادات والثيمات</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="1.3.7" date="2026-12-11">
+      <description>
+        <p>Adds an automated quality gate, broader data-compatibility tests, accessibility and contrast fixes, performance improvements, and clearer connection and update flows ahead of 1.4.0.</p>
+      </description>
+    </release>
     <release version="1.3.6" date="2026-12-11">
       <description>
         <p>Adds a detailed Telegram Mini App dashboard, in-dashboard link approval, theme-aware connection cards, and automatic Worker version sync.</p>

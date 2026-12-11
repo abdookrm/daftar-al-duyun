@@ -48,7 +48,7 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>Adds a detailed Telegram Mini App dashboard, in-dashboard link approval, theme-aware connection cards, and automatic Worker version sync.</p>
+        <p>Adds an automated quality gate, broader data-compatibility tests, accessibility and contrast fixes, performance improvements, and clearer connection and update flows ahead of 1.4.0.</p>
       </description>
     </release>
   </releases>
