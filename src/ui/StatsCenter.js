@@ -622,16 +622,57 @@ export const StatsCenter = ({
                 <View style={{ width: `${toShare}%`, backgroundColor: G }} />
                 <View style={{ flex: 1, backgroundColor: R }} />
               </View>
-              <Row s={{ marginTop: 6 }}>
-                <M
-                  t={t("لي {value}", { value: money(report.combined.to) })}
-                  s={{ fontSize: 10, color: G }}
-                />
-                <M
-                  t={t("عليّ {value}", { value: money(report.combined.by) })}
-                  s={{ fontSize: 10, color: R }}
-                />
-              </Row>
+              <View
+                style={{
+                  flexDirection: rtl ? "row-reverse" : "row",
+                  alignItems: "flex-start",
+                  gap: 8,
+                  marginTop: 6,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <M
+                    t={t("لي {value}", { value: money(report.combined.to) })}
+                    s={{
+                      fontSize: 10,
+                      color: G,
+                      textAlign: rtl ? "right" : "left",
+                    }}
+                  />
+                  {!!parallel?.enabled && (
+                    <M
+                      t={parallel.text(report.combined.to)}
+                      s={{
+                        fontSize: 9,
+                        color: C.mut,
+                        marginTop: 1,
+                        textAlign: rtl ? "right" : "left",
+                      }}
+                    />
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <M
+                    t={t("عليّ {value}", { value: money(report.combined.by) })}
+                    s={{
+                      fontSize: 10,
+                      color: R,
+                      textAlign: rtl ? "left" : "right",
+                    }}
+                  />
+                  {!!parallel?.enabled && (
+                    <M
+                      t={parallel.text(report.combined.by)}
+                      s={{
+                        fontSize: 9,
+                        color: C.mut,
+                        marginTop: 1,
+                        textAlign: rtl ? "left" : "right",
+                      }}
+                    />
+                  )}
+                </View>
+              </View>
             </Panel>
           </>
         )}

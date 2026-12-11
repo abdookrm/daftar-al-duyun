@@ -100,6 +100,7 @@ import {
   buildParallelRate,
   formatParallelAmount,
   liveStatsSettings,
+  mergeP2PResults,
   subAccountShares,
 } from "./src/live-stats-core.js";
 import { createBackupActions } from "./src/backup-actions.js";
@@ -1178,16 +1179,16 @@ function AppContent() {
     () => buildEffectiveExtensions(extCatalog || DEFAULT_CATALOG, S?.settings),
     [extensionKey, extensionConfigKey, extCatalog],
   );
-  const parallelNeeded = liveStats.enabled || liveStats.showParallelTotals;
+  const parallelNeeded = liveStats.showParallelTotals;
   useEffect(() => {
     if (!S || !parallelNeeded) {
       setParallelRate(null);
       setParallelStatus("idle");
       return undefined;
     }
-    const p2p = selectedExtensions.find(
-      (extension) => extension.id === "currency-p2p",
-    );
+    const p2p =
+      selectedExtensions.find((extension) => extension.id === "currency-p2p") ||
+      catalogForUi.find((extension) => extension.id === "currency-p2p");
     if (!p2p) {
       setParallelRate(null);
       setParallelStatus("missing");
@@ -1196,13 +1197,26 @@ function AppContent() {
     let alive = true;
     setParallelStatus("loading");
     const secondary = liveStats.secondaryCurrency;
-    const requestFor = (fiat) =>
-      fiat === "USD"
-        ? Promise.resolve(null)
-        : fetchExtensionData({
-            ...p2p,
-            config: { ...p2p.config, fiat },
-          });
+    const requestFor = (fiat) => {
+      if (fiat === "USD") return Promise.resolve(null);
+      const forSource = (source) => ({
+        ...p2p,
+        provider: source === "p2p-army" ? "P2P Army" : "Binance P2P",
+        config: { ...p2p.config, fiat, source },
+      });
+      return Promise.allSettled([
+        fetchExtensionData(forSource("binance-p2p")),
+        fetchExtensionData(forSource("p2p-army")),
+      ]).then((results) => {
+        const merged = mergeP2PResults(
+          results
+            .filter((result) => result.status === "fulfilled")
+            .map((result) => result.value),
+        );
+        if (!merged) throw new Error("P2P data unavailable");
+        return merged;
+      });
+    };
     const mainRequest = requestFor(currency);
     const secondaryRequest = requestFor(secondary);
     Promise.all([mainRequest, secondaryRequest])
@@ -1232,6 +1246,7 @@ function AppContent() {
     liveStats.secondaryCurrency,
     extensionKey,
     extensionConfigKey,
+    catalogForUi,
   ]);
   const parallelTotals = useMemo(
     () => ({
@@ -1537,55 +1552,6 @@ function AppContent() {
     () => (ct ? buildContactBehavior(S, ct.id) : null),
     [S, ct],
   );
-  const statementReady = useMemo(() => {
-    if (!S) return [];
-    const debtById = new Map(S.debts.map((debt) => [String(debt.id), debt]));
-    const contacts = new Map();
-    const ensure = (contactId) => {
-      const key = String(contactId);
-      let item = contacts.get(key);
-      if (!item) {
-        item = {
-          id: contactId,
-          name: String(CM[contactId]?.n || ""),
-          net: 0,
-          debtCount: 0,
-          last: "",
-        };
-        contacts.set(key, item);
-      }
-      return item;
-    };
-    for (const debt of S.debts) {
-      const item = ensure(debt.c);
-      item.net += debt.debtor ? bal(debt) : -bal(debt);
-      item.debtCount += 1;
-      const date = String(debt.closed || debt.di || "").slice(0, 10);
-      if (date > item.last) item.last = date;
-    }
-    for (const payment of S.pays || []) {
-      const debt = debtById.get(String(payment.d));
-      if (!debt) continue;
-      const item = ensure(debt.c);
-      const date = String(payment.dt || payment.at || "").slice(0, 10);
-      if (date > item.last) item.last = date;
-    }
-    const cutoff = new Date(Date.now() - 30 * 86400000)
-      .toISOString()
-      .slice(0, 10);
-    return [...contacts.values()]
-      .filter(
-        (item) =>
-          item.debtCount > 0 &&
-          item.last &&
-          item.last >= cutoff &&
-          Math.abs(item.net) < 0.005,
-      )
-      .sort((left, right) =>
-        String(right.last).localeCompare(String(left.last)),
-      )
-      .slice(0, 5);
-  }, [S, PB, CM]);
   const debtPays = useMemo(
     () =>
       dbt
@@ -1725,6 +1691,7 @@ function AppContent() {
         money,
         outstandingBy,
         outstandingTo,
+        parallel: parallelTotals,
         rowDirection,
         setSub,
         setSummaryOpen,
@@ -1834,6 +1801,7 @@ function AppContent() {
   const Debts = (
     <DebtsScreen
       ctx={{
+        S,
         Tabs,
         adjustDensity,
         clearContactSelection,
@@ -1874,7 +1842,6 @@ function AppContent() {
         setTiles,
         setView,
         settleSelectedContacts,
-        statementReady,
         showDisplay,
         sortButtonLabel,
         sortKey,
@@ -2223,6 +2190,7 @@ function AppContent() {
               money,
               outstandingBy,
               outstandingTo,
+              parallel: parallelTotals,
               rowDirection,
               setSub,
               setSummaryOpen,

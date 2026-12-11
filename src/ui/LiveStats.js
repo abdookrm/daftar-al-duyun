@@ -9,9 +9,52 @@ export const LiveShareBar = ({
   label,
   dir = "rtl",
   height = 5,
+  background = false,
   style,
 }) => {
   const pct = Math.max(0, Math.min(1, Number(ratio) || 0)) * 100;
+  if (background) {
+    return (
+      <View
+        pointerEvents="none"
+        style={[
+          {
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            overflow: "hidden",
+            borderRadius: C.radius,
+          },
+          style,
+        ]}
+      >
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            width: `${pct}%`,
+            backgroundColor: color,
+            opacity: 0.14,
+            ...(dir === "rtl" ? { right: 0 } : { left: 0 }),
+          }}
+        />
+        <View
+          style={{
+            position: "absolute",
+            bottom: 0,
+            height: 2,
+            width: `${pct}%`,
+            backgroundColor: color,
+            opacity: 0.65,
+            ...(dir === "rtl" ? { right: 0 } : { left: 0 }),
+          }}
+        />
+      </View>
+    );
+  }
   return (
     <View style={[{ marginTop: 5 }, style]}>
       <View

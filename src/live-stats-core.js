@@ -60,6 +60,29 @@ export function p2pAverage(result) {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+export function mergeP2PResults(results) {
+  const list = (Array.isArray(results) ? results : [results]).filter(Boolean);
+  const values = list
+    .map((result) => p2pAverage(result))
+    .filter((value) => value !== null);
+  if (!values.length) return null;
+  const average =
+    values.reduce((total, value) => total + value, 0) / values.length;
+  return {
+    source:
+      list
+        .map((result) => result.source)
+        .filter(Boolean)
+        .join(" + ") || "P2P",
+    items: [
+      {
+        name: "متوسط السوق",
+        value: average,
+      },
+    ],
+  };
+}
+
 export function buildParallelRate({
   mainResult,
   secondaryResult,

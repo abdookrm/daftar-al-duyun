@@ -145,7 +145,7 @@ export const ContactScreen = ({ ctx }) => {
               >
                 {money(contactTotal)}
               </Text>
-              {liveStats?.enabled && (
+              {liveStats?.showParallelTotals && (
                 <ParallelAmount
                   text={parallelMoney(contactTotal)}
                   style={{ textAlign: "center" }}

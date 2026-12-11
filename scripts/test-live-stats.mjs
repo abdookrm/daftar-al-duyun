@@ -16,6 +16,7 @@ import {
   formatParallelAmount,
   formatParallelRate,
   liveStatsSettings,
+  mergeP2PResults,
   subAccountShares,
 } from "../src/live-stats-core.js";
 
@@ -89,6 +90,16 @@ const secondaryResult = {
     { name: "أفضل سعر", value: "1310" },
   ],
 };
+const mergedResult = mergeP2PResults([
+  { source: "Binance P2P", ...mainResult },
+  { source: "P2P Army", ...secondaryResult },
+]);
+assert.ok(mergedResult);
+assert.equal(mergedResult.items[0].value, 1250);
+assert.ok(mergedResult.source.includes("Binance P2P"));
+assert.ok(mergedResult.source.includes("P2P Army"));
+assert.equal(mergeP2PResults([mainResult, { items: [] }]).items[0].value, 1200);
+assert.equal(mergeP2PResults([]), null);
 const rate = buildParallelRate({
   mainResult,
   secondaryResult,

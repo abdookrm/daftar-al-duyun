@@ -96,7 +96,7 @@ export const DebtScreen = ({ ctx }) => {
               >
                 {money(sg(dbt))}
               </Text>
-              {liveStats?.enabled && (
+              {liveStats?.showParallelTotals && (
                 <ParallelAmount text={parallelMoney(sg(dbt))} />
               )}
             </View>

@@ -110,6 +110,15 @@ const shape = (name, color) => {
           <Line x1="3" y1="21" x2="21" y2="21" />
         </>
       );
+    case "document":
+      return (
+        <>
+          <Path d="M6 3h8l4 4v14H6V3z" />
+          <Path d="M14 3v5h5" />
+          <Line x1="9" y1="12" x2="15" y2="12" />
+          <Line x1="9" y1="16" x2="15" y2="16" />
+        </>
+      );
     case "copy":
       return (
         <>

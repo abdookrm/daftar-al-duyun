@@ -3,16 +3,24 @@ import { ActionButton } from "../ui/ActionButton";
 import { Btn, Card, Dropdown, In, M, Row } from "../ui/components";
 import { Icon } from "../ui/Icon";
 import { C, G, R, Text } from "../ui/theme";
-import { FlatList, TouchableOpacity as T, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  TouchableOpacity as T,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Segmented } from "../ui/Segmented";
 import { col } from "../ui/helpers";
-import { countText } from "../i18n";
+import { countText, translateError } from "../i18n";
 import { customerShare } from "../live-stats-core.js";
+import { shareContactStatementPdf } from "../statement";
+import { showAlert } from "../ui/dialogs";
 import { LiveShareBar, LiveStatsFab, ParallelAmount } from "../ui/LiveStats";
 
 export const DebtsScreen = ({ ctx }) => {
   const {
+    S,
     Tabs,
     adjustDensity,
     clearContactSelection,
@@ -50,7 +58,6 @@ export const DebtsScreen = ({ ctx }) => {
     setTiles,
     setView,
     settleSelectedContacts,
-    statementReady = [],
     showDisplay,
     sortKey,
     sortLabel,
@@ -63,6 +70,22 @@ export const DebtsScreen = ({ ctx }) => {
     viewOptions,
   } = ctx;
   const insets = useSafeAreaInsets();
+  const [statementBusyId, setStatementBusyId] = React.useState(null);
+  const createStatement = async (contactId) => {
+    if (!S || statementBusyId != null) return;
+    setStatementBusyId(contactId);
+    try {
+      await shareContactStatementPdf(S, contactId, {
+        lang,
+        dialogTitle: t("كشف حساب"),
+        t,
+      });
+    } catch (error) {
+      showAlert(t("تعذّر إنشاء كشف الحساب"), translateError(lang, error));
+    } finally {
+      setStatementBusyId(null);
+    }
+  };
   return (
     <View style={{ flex: 1, paddingBottom: Math.max(insets.bottom, 8) }}>
       <View style={{ paddingHorizontal: 12, paddingTop: 8, flex: 1 }}>
@@ -517,63 +540,6 @@ export const DebtsScreen = ({ ctx }) => {
             </Row>
           </View>
         )}
-        {!selectMode && statementReady.length > 0 && (
-          <View
-            style={{
-              backgroundColor: C.posSoft,
-              borderWidth: 1,
-              borderColor: C.success,
-              borderRadius: 12,
-              padding: 10,
-              marginBottom: 8,
-            }}
-          >
-            <Row s={{ alignItems: "center", gap: 8 }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: C.tx, fontWeight: "800", fontSize: 13 }}>
-                  {t("حسابات جاهزة لكشف الحساب")}
-                </Text>
-                <M
-                  t={t(
-                    "رصيدها صفر. افتح الحساب لإنشاء كشف PDF ومشاركته مع الزبون.",
-                  )}
-                  s={{ fontSize: 11, marginTop: 2 }}
-                />
-              </View>
-              <Text style={{ color: C.success, fontWeight: "800" }}>
-                {statementReady.length}
-              </Text>
-            </Row>
-            {statementReady.map((item) => (
-              <T
-                key={item.id}
-                onPress={() => setSub({ k: "contact", id: item.id })}
-                accessibilityRole="button"
-                accessibilityLabel={t("فتح حساب {name} لإنشاء كشف حساب", {
-                  name: item.name,
-                })}
-                style={{
-                  marginTop: 7,
-                  paddingTop: 7,
-                  borderTopWidth: 1,
-                  borderColor: C.bd,
-                }}
-              >
-                <Row>
-                  <Text
-                    numberOfLines={1}
-                    style={{ flex: 1, color: C.tx, fontWeight: "700" }}
-                  >
-                    {item.name}
-                  </Text>
-                  <Text style={{ color: C.success, fontWeight: "700" }}>
-                    {t("إنشاء كشف حساب")} ›
-                  </Text>
-                </Row>
-              </T>
-            ))}
-          </View>
-        )}
         {(q || filter !== "all") && (
           <Row
             s={{
@@ -648,7 +614,15 @@ export const DebtsScreen = ({ ctx }) => {
                   ...(debtColumns > 1 ? { flex: 1, minWidth: 0 } : null),
                 }}
               >
-                <Row s={{ alignItems: "center" }}>
+                {!!share && (
+                  <LiveShareBar
+                    background
+                    ratio={share.ratio}
+                    color={share.side === "to" ? G : R}
+                    dir={dir}
+                  />
+                )}
+                <Row s={{ alignItems: "center", zIndex: 1 }}>
                   {selectMode && (
                     <View
                       style={{
@@ -766,7 +740,7 @@ export const DebtsScreen = ({ ctx }) => {
                         >
                           {money(x.val)}
                         </Text>
-                        {liveStats?.enabled && (
+                        {liveStats?.showParallelTotals && (
                           <ParallelAmount
                             text={parallelMoney(x.val)}
                             style={{
@@ -776,17 +750,6 @@ export const DebtsScreen = ({ ctx }) => {
                         )}
                       </View>
                     </View>
-                    {!!share && (
-                      <LiveShareBar
-                        ratio={share.ratio}
-                        color={share.side === "to" ? G : R}
-                        dir={dir}
-                        label={t("{pct}% من {side}", {
-                          pct: share.pct,
-                          side: share.side === "to" ? t("لي") : t("عليّ"),
-                        })}
-                      />
-                    )}
                     {!!x.ph && (
                       <M
                         t={x.ph}
@@ -841,6 +804,42 @@ export const DebtsScreen = ({ ctx }) => {
                       >
                         {money(x.by)}
                       </Text>
+                      {!selectMode &&
+                        Math.abs(Number(x.val) || 0) < 0.005 &&
+                        x.debts.length > 0 && (
+                          <T
+                            disabled={statementBusyId === x.c}
+                            onPress={(event) => {
+                              event?.stopPropagation?.();
+                              createStatement(x.c);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={t("إنشاء كشف حساب")}
+                            hitSlop={8}
+                            style={{
+                              width: 24,
+                              height: 24,
+                              borderRadius: 12,
+                              backgroundColor: C.posSoft,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              marginHorizontal: 4,
+                            }}
+                          >
+                            {statementBusyId === x.c ? (
+                              <ActivityIndicator
+                                size="small"
+                                color={C.success}
+                              />
+                            ) : (
+                              <Icon
+                                name="document"
+                                size={14}
+                                color={C.success}
+                              />
+                            )}
+                          </T>
+                        )}
                     </View>
                   </View>
                 </Row>

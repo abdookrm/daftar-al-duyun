@@ -45,7 +45,7 @@ export const ContactDebtCard = ({
           <Text style={{ color: col(sg(d)), fontWeight: "700" }}>
             {money(sg(d))}
           </Text>
-          {liveStats?.enabled && (
+          {liveStats?.showParallelTotals && (
             <ParallelAmount
               text={parallelMoney(sg(d))}
               style={{ textAlign: dir === "rtl" ? "left" : "right" }}

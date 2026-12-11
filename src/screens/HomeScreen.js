@@ -12,7 +12,7 @@ import {
 } from "../ui/progressive";
 
 export const HomeScreen = ({ ctx, embedded = false }) => {
-  const { S, ShareBar, by, chartPages, chartWidth, cn, currency, dueAlerts, dueText, homeActive, lang, ledgerTotals, money, outstandingBy, outstandingTo, rowDirection, setSub, setSummaryOpen, setSummaryView, sg, t, to, windowWidth } = ctx;
+  const { S, ShareBar, by, chartPages, chartWidth, cn, currency, dueAlerts, dueText, homeActive, lang, ledgerTotals, money, outstandingBy, outstandingTo, parallel, rowDirection, setSub, setSummaryOpen, setSummaryView, sg, t, to, windowWidth } = ctx;
   const stages = [
     "balance",
     ...(dueAlerts.length ? ["alerts"] : []),
@@ -89,6 +89,12 @@ homeActive ? (
               >
                 {money(to)}
               </Text>
+              {!!parallel?.enabled && (
+                <M
+                  t={parallel.text(to)}
+                  s={{ fontSize: 9, color: C.mut, marginTop: 1 }}
+                />
+              )}
               <ShareBar
                 ratio={outstandingTo}
                 color={G}
@@ -118,6 +124,12 @@ homeActive ? (
               >
                 {money(by)}
               </Text>
+              {!!parallel?.enabled && (
+                <M
+                  t={parallel.text(by)}
+                  s={{ fontSize: 9, color: C.mut, marginTop: 1 }}
+                />
+              )}
             </Card>
           </View>
         </Row>
