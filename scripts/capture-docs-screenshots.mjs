@@ -207,7 +207,7 @@ const main = async () => {
     await page.addStyleTag({
       content: "*{scrollbar-width:none} *::-webkit-scrollbar{display:none}",
     });
-    await waitForText(page, "الإضافات");
+    await waitForText(page, "الديون");
 
     await shot(page, "home");
 
@@ -220,13 +220,13 @@ const main = async () => {
       await waitForText(page, firstContact);
       await shot(page, "debts");
       await clickText(page, firstContact);
-      await waitForText(page, "→ رجوع");
+      await waitForText(page, "رجوع");
       await shot(page, "contact");
-      await clickText(page, "→ رجوع");
+      await clickText(page, "رجوع");
       await waitForText(page, firstContact);
     }
 
-    await clickText(page, "الملخص والإحصائيات", { aria: true });
+    await clickText(page, "الأدوات والتحليلات", { aria: true });
     await waitForText(page, "ملخص الديون");
     await shot(page, "summary");
 
@@ -234,6 +234,7 @@ const main = async () => {
     await waitForText(page, "مركز الإحصائيات");
     await shot(page, "stats");
 
+    await clickText(page, "إغلاق", { aria: true });
     await clickText(page, "الإعدادات", { aria: true });
     await waitForText(page, "التفضيلات");
     await shot(page, "settings");
@@ -243,7 +244,10 @@ const main = async () => {
     await shot(page, "cloud");
 
     await clickText(page, "ربط", { last: true });
-    await waitForText(page, "مزامنة جهازين على الشبكة المحلية");
+    await waitForText(
+      page,
+      "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا.",
+    );
     await shot(page, "sync", { reset: false });
 
     await syncDocs();
