@@ -82,9 +82,9 @@ const startServer = async (state) => {
   return { server, port: server.address().port };
 };
 
-const clickText = async (page, text, { aria = false } = {}) => {
+const clickText = async (page, text, { aria = false, last = false } = {}) => {
   const result = await page.evaluate(
-    ({ wanted, useAria }) => {
+    ({ wanted, useAria, useLast }) => {
       const nodes = [
         ...document.querySelectorAll('div,button,span,[role="button"]'),
       ];
@@ -97,7 +97,7 @@ const clickText = async (page, text, { aria = false } = {}) => {
         (left, right) =>
           (left.textContent || "").length - (right.textContent || "").length,
       );
-      const target = matches[0];
+      const target = useLast ? matches[matches.length - 1] : matches[0];
       if (!target) return { clicked: false };
       target.dispatchEvent(
         new MouseEvent("click", {
@@ -112,7 +112,7 @@ const clickText = async (page, text, { aria = false } = {}) => {
         text: (target.textContent || "").trim().slice(0, 80),
       };
     },
-    { wanted: text, useAria: aria },
+    { wanted: text, useAria: aria, useLast: last },
   );
   if (!result.clicked) throw new Error(`Could not find element: ${text}`);
   await page.waitForTimeout(450);
@@ -239,29 +239,10 @@ const main = async () => {
     await shot(page, "settings");
 
     await clickText(page, "النسخ والمزامنة");
-    await waitForText(page, "تيليجرام والنسخ السحابي");
+    await waitForText(page, "حالة ارتباطات التطبيق");
     await shot(page, "cloud");
 
-    await page.evaluate(() => {
-      const target = [...document.querySelectorAll("*")].find(
-        (node) => (node.textContent || "").trim() === "مزامنة الأجهزة",
-      );
-      let scrollable = target?.parentElement;
-      while (scrollable) {
-        if (scrollable.scrollHeight > scrollable.clientHeight + 20) break;
-        scrollable = scrollable.parentElement;
-      }
-      if (!target) return;
-      if (!scrollable) {
-        target.scrollIntoView({ block: "start" });
-        return;
-      }
-      const top =
-        target.getBoundingClientRect().top -
-        scrollable.getBoundingClientRect().top +
-        scrollable.scrollTop;
-      scrollable.scrollTop = Math.max(0, top - 120);
-    });
+    await clickText(page, "ربط", { last: true });
     await waitForText(page, "مزامنة جهازين على الشبكة المحلية");
     await shot(page, "sync", { reset: false });
 
