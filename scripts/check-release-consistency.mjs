@@ -34,6 +34,16 @@ const miniappVersion = fs
     "utf8",
   )
   .match(/v(\d+\.\d+\.\d+)/)?.[1];
+const androidGradle = fs.readFileSync(
+  path.join(root, "android/app/build.gradle"),
+  "utf8",
+);
+const androidVersionName = androidGradle.match(
+  /versionName\s+"([^"]+)"/,
+)?.[1];
+const androidVersionCode = Number(
+  androidGradle.match(/versionCode\s+(\d+)/)?.[1] || 0,
+);
 
 const checks = [
   ["package.json", readJson("package.json").version],
@@ -54,6 +64,7 @@ const checks = [
   ["cloudflare/telegram-worker/src/miniapp-page.js", miniappVersion],
   ["flatpak metainfo", flatpakVersion],
   ["rpm spec", rpmVersion],
+  ["android versionName", androidVersionName],
   ["app.json extra.releaseTag", app.extra?.releaseTag],
 ];
 const failures = checks.filter(([, value]) => value !== version);
@@ -69,6 +80,12 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 if (configuredCode < expectedCode) {
   console.error(
     `Android versionCode ${configuredCode} is below the minimum ${expectedCode}`,
+  );
+  process.exit(1);
+}
+if (androidVersionCode !== configuredCode) {
+  console.error(
+    `android/app/build.gradle versionCode ${androidVersionCode} does not match app.json ${configuredCode}`,
   );
   process.exit(1);
 }

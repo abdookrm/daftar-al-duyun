@@ -101,6 +101,7 @@ import {
   formatParallelAmount,
   liveStatsSettings,
   mergeP2PResults,
+  parallelTotalsEnabled,
   subAccountShares,
 } from "./src/live-stats-core.js";
 import { createBackupActions } from "./src/backup-actions.js";
@@ -1179,7 +1180,7 @@ function AppContent() {
     () => buildEffectiveExtensions(extCatalog || DEFAULT_CATALOG, S?.settings),
     [extensionKey, extensionConfigKey, extCatalog],
   );
-  const parallelNeeded = liveStats.showParallelTotals;
+  const parallelNeeded = parallelTotalsEnabled(liveStats);
   useEffect(() => {
     if (!S || !parallelNeeded) {
       setParallelRate(null);
@@ -1250,11 +1251,11 @@ function AppContent() {
   ]);
   const parallelTotals = useMemo(
     () => ({
-      enabled: liveStats.showParallelTotals && Boolean(parallelRate),
+      enabled: parallelTotalsEnabled(liveStats) && Boolean(parallelRate),
       text: (value) => formatParallelAmount(value, parallelRate),
       rate: parallelRate,
     }),
-    [liveStats.showParallelTotals, parallelRate],
+    [liveStats.enabled, liveStats.showParallelTotals, parallelRate],
   );
   const fetchExtensionInto = async (extension, isAlive = () => true) => {
     const id = extension.id;

@@ -16,6 +16,10 @@ const parseDate = (value) => {
 
 const dateKey = (date) => localDateKey(date);
 
+const paymentDateKey = (payment) =>
+  String(payment?.dt || "").trim() ||
+  String(payment?.at || "").slice(0, 10);
+
 const endOfDay = (date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
 
@@ -39,7 +43,7 @@ const aggregate = (debts, pays, points, options = {}) => {
   );
   const paymentsByDebt = new Map();
   for (const pay of pays || []) {
-    const date = parseDate(pay.dt);
+    const date = parseDate(paymentDateKey(pay));
     const amount = Number(pay.a) || 0;
     if (!date || !amount) continue;
     const list = paymentsByDebt.get(pay.d) || [];
@@ -88,7 +92,7 @@ const aggregate = (debts, pays, points, options = {}) => {
   }
 
   for (const pay of pays || []) {
-    const date = parseDate(pay.dt);
+    const date = parseDate(paymentDateKey(pay));
     const amount = Number(pay.a) || 0;
     const debt = debtById.get(String(pay?.d));
     if (!date || !amount || !debt) continue;
@@ -206,7 +210,7 @@ export const chartDataRange = (debts, pays) => {
     if (!max || date > max) max = date;
   };
   for (const debt of debts || []) add(debt.di);
-  for (const pay of pays || []) add(pay.dt);
+  for (const pay of pays || []) add(paymentDateKey(pay));
   return { min, max };
 };
 

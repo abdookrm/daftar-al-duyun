@@ -92,7 +92,7 @@ openssl rand -hex 32
   "environment": "linux-rpm",
   "platform": "linux",
   "arch": "x64",
-  "version": "1.3.8",
+  "version": "1.3.9",
   "locale": "ar"
 }
 ```

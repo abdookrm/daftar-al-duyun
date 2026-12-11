@@ -23,6 +23,7 @@ const HTML_HEADERS = {
 };
 
 const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
+const INSTALL_TTL_SECONDS = 365 * 24 * 60 * 60;
 const MINIAPP_CACHE_SECONDS = 7 * 24 * 60 * 60;
 
 class HttpError extends Error {
@@ -1232,7 +1233,7 @@ const recordInstall = async (request, env) => {
     lastSeen: now,
   };
   await env.KV.put(installKey, JSON.stringify(record), {
-    expirationTtl: 3 * 365 * 24 * 60 * 60,
+    expirationTtl: INSTALL_TTL_SECONDS,
   });
   await env.KV.put(`active:${environment}:${installId}`, "1", {
     expirationTtl: 30 * 24 * 60 * 60,
@@ -1404,6 +1405,12 @@ const uploadBackup = async (request, env) => {
   const file = form.get("file") || form.get("document");
   if (!file || typeof file === "string")
     throw new HttpError("أرفق ملف النسخة الاحتياطية.", 400);
+  if (Number(file.size || 0) > MAX_BACKUP_BYTES)
+    throw new HttpError(
+      "النسخة الاحتياطية أكبر من الحد المسموح (8 ميجابايت).",
+      413,
+      "backup_too_large",
+    );
   const kind =
     String(form.get("kind") || "database") === "stats" ? "stats" : "database";
   const caption = String(form.get("caption") || "");
@@ -1446,7 +1453,11 @@ const listBackups = async (request, env, url) => {
     const page = await env.KV.list(options);
     for (const key of page.keys) {
       const raw = await env.KV.get(key.name);
-      if (raw) entries.push(JSON.parse(raw));
+      if (!raw) continue;
+      try {
+        const entry = JSON.parse(raw);
+        if (entry && typeof entry === "object") entries.push(entry);
+      } catch (error) {}
     }
     cursor = page.cursor;
   } while (cursor);
@@ -1481,15 +1492,27 @@ const downloadBackup = async (request, env, messageId) => {
   return new Response(upstream.body, { status: 200, headers });
 };
 
+const isMissingTelegramMessage = (error) =>
+  /message to delete not found|message not found|message_id_invalid/i.test(
+    String(error?.message || ""),
+  );
+
 const deleteBackup = async (request, env, messageId) => {
   const device = await deviceFromRequest(request, env);
-  const key = `msg:${device.chatId}:${messageId}`;
+  const id = Number(messageId);
+  if (!Number.isFinite(id) || id <= 0)
+    throw new HttpError("رقم الرسالة غير صالح.", 400);
+  const key = `msg:${device.chatId}:${id}`;
   const raw = await env.KV.get(key);
   if (!raw) throw new HttpError("النسخة غير موجودة.", 404);
-  await tg(env, "deleteMessage", {
-    chat_id: device.chatId,
-    message_id: Number(messageId),
-  });
+  try {
+    await tg(env, "deleteMessage", {
+      chat_id: device.chatId,
+      message_id: id,
+    });
+  } catch (error) {
+    if (!isMissingTelegramMessage(error)) throw error;
+  }
   await env.KV.delete(key);
   return ok({ deleted: true }, env);
 };

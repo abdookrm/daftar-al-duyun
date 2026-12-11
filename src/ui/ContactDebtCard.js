@@ -1,6 +1,7 @@
 import React, { useContext } from "react";
 import { View } from "react-native";
 import { dateLabel } from "../format";
+import { parallelTotalsEnabled } from "../live-stats-core.js";
 import { Card, M, Row } from "./components";
 import { col } from "./helpers";
 import { C, DirContext, Text } from "./theme";
@@ -45,7 +46,7 @@ export const ContactDebtCard = ({
           <Text style={{ color: col(sg(d)), fontWeight: "700" }}>
             {money(sg(d))}
           </Text>
-          {liveStats?.showParallelTotals && (
+          {parallelTotalsEnabled(liveStats) && (
             <ParallelAmount
               text={parallelMoney(sg(d))}
               style={{ textAlign: dir === "rtl" ? "left" : "right" }}

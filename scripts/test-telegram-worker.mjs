@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { TELEGRAM_MAX_BACKUP_BYTES } from "../src/cloud-config.js";
 import {
   cancelTelegramLink,
   cleanupTelegramFiles,
@@ -189,6 +190,16 @@ const status = await getTelegramStatus(WORKER, TOKEN);
 assert.equal(status.database.messageId, "19");
 assert.equal(status.database.ageDays, 1);
 assert.equal(status.stats.fileName, "daftar-al-duyun-stats-2026-12-07.json");
+
+await assert.rejects(
+  () =>
+    uploadWorkerFile({
+      workerUrl: WORKER,
+      deviceToken: TOKEN,
+      file: { size: TELEGRAM_MAX_BACKUP_BYTES + 1 },
+    }),
+  /8 ميجابايت/,
+);
 
 const uploaded = await uploadWorkerFile({
   workerUrl: WORKER,

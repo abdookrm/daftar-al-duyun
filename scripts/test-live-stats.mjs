@@ -17,6 +17,7 @@ import {
   formatParallelRate,
   liveStatsSettings,
   mergeP2PResults,
+  parallelTotalsEnabled,
   subAccountShares,
 } from "../src/live-stats-core.js";
 
@@ -61,6 +62,29 @@ assert.deepEqual(liveStatsSettings(state), {
 });
 assert.equal(secondaryCurrencyOf(state), "USD");
 assert.ok(DEFAULT_SECONDARY_ORDER.includes("USD"));
+assert.equal(parallelTotalsEnabled(liveStatsSettings(state)), true);
+assert.equal(
+  parallelTotalsEnabled(
+    liveStatsSettings({
+      settings: {
+        currency: "SDG",
+        liveStats: { enabled: false, showParallelTotals: true },
+      },
+    }),
+  ),
+  false,
+);
+assert.equal(
+  parallelTotalsEnabled(
+    liveStatsSettings({
+      settings: {
+        currency: "SDG",
+        liveStats: { enabled: true, showParallelTotals: false },
+      },
+    }),
+  ),
+  false,
+);
 
 const share = customerShare({ val: 30, to: 30, by: 0 }, { to: 100, by: 50 });
 assert.equal(share.side, "to");
@@ -111,6 +135,18 @@ assert.equal(rate.secondaryPerMain, 1300 / 1200);
 assert.equal(convertAtParallel(1200, rate), 1300);
 assert.ok(formatParallelAmount(1200, rate).includes("EUR"));
 assert.ok(formatParallelRate(rate).includes("SDG"));
+assert.equal(formatParallelAmount(1200, null), "");
+assert.equal(formatParallelAmount(1200, { secondaryPerMain: "bad" }), "");
+assert.equal(formatParallelRate(null), "");
+assert.equal(formatParallelRate({ secondaryPerMain: 0 }), "");
+assert.equal(
+  formatParallelRate({
+    mainCurrency: "SDG",
+    secondaryCurrency: "USD",
+    secondaryPerMain: Number.NaN,
+  }),
+  "",
+);
 
 assert.equal(
   buildParallelRate({

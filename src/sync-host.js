@@ -1,6 +1,7 @@
 import * as Network from "expo-network";
 import TcpSocket from "react-native-tcp-socket";
 import { SYNC_DEFAULT_PORT, SYNC_MAX_ENVELOPE_BYTES } from "./cloud-config";
+import { createSyncGuard } from "./sync-guard.js";
 
 const HEADER_END = "\r\n\r\n";
 
@@ -14,7 +15,7 @@ const utf8Length = (value) => {
 
 const envelopeSize = (envelope) => {
   try {
-    return JSON.stringify(envelope).length;
+    return utf8Length(JSON.stringify(envelope));
   } catch (error) {
     return Infinity;
   }
@@ -30,6 +31,14 @@ const validEnvelope = (envelope) =>
   typeof envelope.data === "string" &&
   envelopeSize(envelope) <= SYNC_MAX_ENVELOPE_BYTES;
 
+const decodeQueryPart = (value) => {
+  try {
+    return decodeURIComponent(value);
+  } catch (error) {
+    return value;
+  }
+};
+
 const parseTarget = (target) => {
   const raw = String(target || "/");
   const index = raw.indexOf("?");
@@ -39,7 +48,7 @@ const parseTarget = (target) => {
     for (const part of raw.slice(index + 1).split("&")) {
       if (!part) continue;
       const [key, value = ""] = part.split("=");
-      query.set(decodeURIComponent(key), decodeURIComponent(value));
+      query.set(decodeQueryPart(key), decodeQueryPart(value));
     }
   }
   return { pathname, query };
@@ -101,11 +110,21 @@ export const startSyncHost = async ({
     throw new Error("لقطة المزامنة غير صالحة");
 
   const state = { code: pairingCode, envelope, incoming: null, incomingAt: 0 };
+  const guard = createSyncGuard();
+  const statusText = {
+    200: "OK",
+    202: "Accepted",
+    400: "Bad Request",
+    403: "Forbidden",
+    404: "Not Found",
+    413: "Payload Too Large",
+    429: "Too Many Requests",
+  };
   const send = (socket, status, payload) => {
     const body = JSON.stringify(payload);
     socket.end(
       [
-        `HTTP/1.1 ${status} ${status === 200 ? "OK" : status === 202 ? "Accepted" : status === 404 ? "Not Found" : status === 403 ? "Forbidden" : "Bad Request"}`,
+        `HTTP/1.1 ${status} ${statusText[status] || "Bad Request"}`,
         "content-type: application/json; charset=utf-8",
         "cache-control: no-store",
         "access-control-allow-origin: *",
@@ -118,8 +137,8 @@ export const startSyncHost = async ({
       ].join("\r\n"),
     );
   };
-  const verifyCode = (query) =>
-    String(query.get("code") || "") === state.code;
+  const checkCode = (query) =>
+    guard.verify(String(query.get("code") || "") === state.code);
 
   const handle = (socket) => {
     let buffer = "";
@@ -127,7 +146,13 @@ export const startSyncHost = async ({
     const onData = (data) => {
       buffer += socketText(data);
       const headerEnd = buffer.indexOf(HEADER_END);
-      if (headerEnd < 0) return;
+      if (headerEnd < 0) {
+        if (buffer.length > SYNC_MAX_ENVELOPE_BYTES + 64 * 1024) {
+          socket.removeListener("data", onData);
+          return send(socket, 413, { ok: false, error: "request too large" });
+        }
+        return;
+      }
       const header = buffer.slice(0, headerEnd);
       const lines = header.split("\r\n");
       const [method, target] = lines[0].split(" ");
@@ -135,14 +160,21 @@ export const startSyncHost = async ({
         .slice(1)
         .map((line) => line.split(":"))
         .find(([name]) => String(name).toLowerCase() === "content-length");
-      const length = Number(contentLength?.[1] || 0);
+      const length = Math.max(0, Number(contentLength?.[1] || 0) || 0);
       const bodyStart = headerEnd + HEADER_END.length;
+      if (length > SYNC_MAX_ENVELOPE_BYTES) {
+        socket.removeListener("data", onData);
+        return send(socket, 413, { ok: false, error: "request too large" });
+      }
       if (buffer.length < bodyStart + length) return;
       socket.removeListener("data", onData);
       const body = buffer.slice(bodyStart, bodyStart + length);
       const { pathname, query } = parseTarget(target);
       if (method === "OPTIONS") return send(socket, 200, { ok: true });
-      if (!verifyCode(query))
+      const codeStatus = checkCode(query);
+      if (codeStatus === "limited")
+        return send(socket, 429, { ok: false, error: "too many attempts" });
+      if (codeStatus === "rejected")
         return send(socket, 403, { ok: false, error: "pairing code rejected" });
       if (method === "GET" && pathname === "/sync/info")
         return send(socket, 200, {
@@ -225,6 +257,7 @@ export const startSyncHost = async ({
         if (!/^\d{4,12}$/.test(clean))
           throw new Error("رمز مزامنة غير صالح");
         state.code = clean;
+        guard.reset();
       }
       return controller.info();
     },

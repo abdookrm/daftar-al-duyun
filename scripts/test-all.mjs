@@ -23,6 +23,7 @@ const scripts = [
   "test:pairing",
   "test:sync",
   "test:sync-server",
+  "test:sync-guard",
   "test:desktop",
   "test:release",
   "test:metadata",

@@ -43,9 +43,14 @@ export const equalHashes = (left, right) => {
   return diff === 0;
 };
 
-export const pinHashNeedsUpgrade = (config) =>
-  Number(config?.v) < 2 ||
-  Number(config?.iterations) !== PBKDF2_ITERATIONS;
+export const pinHashNeedsUpgrade = (config) => {
+  const iterations = Number(config?.iterations);
+  return (
+    Number(config?.v) < 2 ||
+    !Number.isFinite(iterations) ||
+    iterations < PBKDF2_ITERATIONS
+  );
+};
 
 export const verifyPinHash = async (pin, config) => {
   if (!config?.salt || !config?.hash) return false;

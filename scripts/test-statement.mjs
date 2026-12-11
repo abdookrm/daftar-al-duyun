@@ -68,6 +68,19 @@ assert.ok(english.includes("Account statement"));
 assert.ok(english.includes("Owed to me"));
 assert.ok(english.includes("I owe"));
 
+const injectionState = {
+  ...state,
+  contacts: state.contacts.map((contact) =>
+    Number(contact.id) === 1
+      ? { ...contact, n: "=HYPERLINK(\"https://example.test\")" }
+      : contact,
+  ),
+};
+const injectionCsv = buildContactStatementCsv(injectionState, 1, {
+  lang: "en",
+});
+assert.ok(injectionCsv.includes("'=HYPERLINK("));
+
 const missing = (() => {
   try {
     buildContactStatementCsv(state, 99);

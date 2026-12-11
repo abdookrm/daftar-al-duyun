@@ -1,4 +1,5 @@
 import { hasBackupData } from "./backup-import.js";
+import { TELEGRAM_MAX_BACKUP_BYTES } from "./cloud-config.js";
 import { parseStatsSnapshot } from "./stats-core.js";
 import { assertStateIntegrity } from "./state.js";
 import {
@@ -170,6 +171,10 @@ export async function uploadWorkerFile({
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
   if (!file) throw new Error("ملف النسخة غير صالح.");
+  if (Number(file.size || 0) > TELEGRAM_MAX_BACKUP_BYTES)
+    throw new Error(
+      "حجم النسخة أكبر من 8 ميجابايت. احذف بعض السجلات القديمة ثم أعد المحاولة.",
+    );
   const name = String(fileName || file.name || "backup.json");
   const form = new FormData();
   form.append("file", file, name);

@@ -3,6 +3,7 @@ import { Btn, M, Row } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
 import { FlatList, View } from "react-native";
 import { countText, translateError } from "../i18n";
+import { parallelTotalsEnabled } from "../live-stats-core.js";
 import { shareContactStatement, shareContactStatementPdf } from "../statement";
 import { showAlert } from "../ui/dialogs";
 import { ParallelAmount } from "../ui/LiveStats";
@@ -145,7 +146,7 @@ export const ContactScreen = ({ ctx }) => {
               >
                 {money(contactTotal)}
               </Text>
-              {liveStats?.showParallelTotals && (
+              {parallelTotalsEnabled(liveStats) && (
                 <ParallelAmount
                   text={parallelMoney(contactTotal)}
                   style={{ textAlign: "center" }}

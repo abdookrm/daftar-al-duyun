@@ -4,7 +4,7 @@ const csvCell = (value) => {
   const text = value == null ? "" : String(value);
   // Prevent spreadsheet formula execution from imported names or descriptions.
   const safe =
-    /^[=+@]/.test(text) || /^-\D/.test(text) ? `'${text}` : text;
+    /^[=+@\t\r]/.test(text) || /^-\D/.test(text) ? `'${text}` : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 

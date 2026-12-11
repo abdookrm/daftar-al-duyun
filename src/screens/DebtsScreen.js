@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Segmented } from "../ui/Segmented";
 import { col } from "../ui/helpers";
 import { countText, translateError } from "../i18n";
-import { customerShare } from "../live-stats-core.js";
+import { customerShare, parallelTotalsEnabled } from "../live-stats-core.js";
 import { shareContactStatementPdf } from "../statement";
 import { showAlert } from "../ui/dialogs";
 import { LiveShareBar, LiveStatsFab, ParallelAmount } from "../ui/LiveStats";
@@ -740,7 +740,7 @@ export const DebtsScreen = ({ ctx }) => {
                         >
                           {money(x.val)}
                         </Text>
-                        {liveStats?.showParallelTotals && (
+                        {parallelTotalsEnabled(liveStats) && (
                           <ParallelAmount
                             text={parallelMoney(x.val)}
                             style={{

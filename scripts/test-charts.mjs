@@ -135,6 +135,21 @@ test('negative payments follow the debt side', () => {
   assert.equal(series[1].payIn, 0);
 });
 
+test('payments with only an ISO timestamp still appear in charts', () => {
+  const series = buildDailySeries(
+    [{ id: 14, debtor: 1, ao: 500, di: '2026-11-01' }],
+    [{ id: 24, d: 14, a: -50, at: '2026-12-05T10:00:00.000Z' }],
+    2,
+    new Date(2026, 11, 6),
+  );
+  assert.equal(series[0].payIn, 50);
+  const range = chartDataRange([], [
+    { id: 25, d: 14, a: -50, at: '2026-12-05T10:00:00.000Z' },
+  ]);
+  assert.equal(range.min.toISOString().slice(0, 10), '2026-12-05');
+  assert.equal(range.max.toISOString().slice(0, 10), '2026-12-05');
+});
+
 test('chart data range follows debts and payments', () => {
   const range = chartDataRange(debts, pays);
   assert.equal(range.min.toISOString().slice(0, 10), '2026-12-01');

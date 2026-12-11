@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.3.8",
+  "version": "1.3.9",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -24,6 +24,7 @@
     "test:pairing": "node scripts/test-pairing.mjs",
     "test:sync": "node scripts/test-sync.mjs",
     "test:sync-server": "node scripts/test-sync-server.mjs",
+    "test:sync-guard": "node scripts/test-sync-guard.mjs",
     "export:web": "expo export --platform web --output-dir desktop/electron/web --clear",
     "preview:web": "npm run export:web && node scripts/inject-preview-demo.mjs",
     "desktop:sync": "node scripts/sync-desktop-version.mjs",

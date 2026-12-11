@@ -63,6 +63,17 @@ assert.equal(redacted.settings.cloud.telegramToken, "");
 assert.equal(redacted.settings.cloud.telegramChatAvatar, "");
 assert.deepEqual(redacted.settings.cloud.telegramBackupProof, proof);
 
+const localShare = redactBackupState({
+  settings: {
+    cloud: {
+      telegramBackupProof: proof,
+      telegramChatId: "42",
+    },
+  },
+});
+assert.equal(localShare.settings.cloud.telegramBackupProof, "");
+assert.equal(localShare.settings.cloud.telegramChatId, "42");
+
 const history = mergeTelegramFileHistory([], [
   {
     messageId: "99",

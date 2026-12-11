@@ -9,6 +9,9 @@ export function liveStatsSettings(state) {
   };
 }
 
+export const parallelTotalsEnabled = (liveStats) =>
+  Boolean(liveStats?.enabled && liveStats?.showParallelTotals);
+
 export function customerShare(row, totals) {
   const toSide = (Number(row?.val) || 0) >= 0;
   const amount = Math.max(0, Number(toSide ? row?.to : row?.by) || 0);
@@ -116,7 +119,12 @@ export function convertAtParallel(amount, rate) {
 
 export function formatParallelAmount(amount, rate) {
   const converted = convertAtParallel(amount, rate);
-  if (converted == null) return "";
+  if (
+    converted == null ||
+    !Number.isFinite(converted) ||
+    !rate?.secondaryCurrency
+  )
+    return "";
   const absolute = Math.abs(converted);
   const decimals = absolute > 0 && absolute < 1 ? 4 : 2;
   const text = absolute.toLocaleString("en-US", {
@@ -126,8 +134,14 @@ export function formatParallelAmount(amount, rate) {
 }
 
 export function formatParallelRate(rate) {
-  if (!rate) return "";
-  const value = rate.secondaryPerMain;
+  const value = Number(rate?.secondaryPerMain);
+  if (
+    !Number.isFinite(value) ||
+    value <= 0 ||
+    !rate?.mainCurrency ||
+    !rate?.secondaryCurrency
+  )
+    return "";
   const decimals = value < 0.01 ? 6 : value < 1 ? 4 : 2;
   return `1 ${rate.mainCurrency} ≈ ${value.toLocaleString("en-US", {
     maximumFractionDigits: decimals,

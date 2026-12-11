@@ -29,23 +29,26 @@
 
   <screenshots>
     <screenshot type="default">
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.7/docs/screenshots/linux/linux-summary.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.9/docs/screenshots/linux/linux-summary.png</image>
       <caption>Summary and balances</caption>
       <caption xml:lang="ar">الملخص والأرصدة</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.7/docs/screenshots/linux/linux-debts.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.9/docs/screenshots/linux/linux-debts.png</image>
       <caption>Debt cards</caption>
       <caption xml:lang="ar">بطاقات الديون</caption>
     </screenshot>
     <screenshot>
-      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.7/docs/screenshots/linux/linux-settings.png</image>
+      <image type="source">https://raw.githubusercontent.com/abdookrm/daftar-al-duyun/1.3.9/docs/screenshots/linux/linux-settings.png</image>
       <caption>Settings and themes</caption>
       <caption xml:lang="ar">الإعدادات والثيمات</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="1.3.9" date="2026-12-12">
+      <description><p>Stability fixes for live stats, PIN upgrades, LAN sync, cloud backups, charts, and CSV exports.</p></description>
+    </release>
     <release version="1.3.8" date="2026-12-11">
       <description><p>Quality, integrity and cloud backup hardening.</p></description>
     </release>

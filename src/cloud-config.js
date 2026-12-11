@@ -2,6 +2,7 @@ export const BACKGROUND_LOCK_GRACE_MS = 5 * 60 * 1000;
 
 export const TELEGRAM_AUTO_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const TELEGRAM_LINK_TTL_MS = 10 * 60 * 1000;
+export const TELEGRAM_MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 
 export const SYNC_DEFAULT_PORT = 47821;
 export const SYNC_MAX_ENVELOPE_BYTES = 20 * 1024 * 1024;

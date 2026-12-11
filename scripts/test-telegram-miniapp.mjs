@@ -191,6 +191,14 @@ globalThis.fetch = async (url, options = {}) => {
     return new Response(JSON.stringify({ ok: true, result: true }));
   if (target.includes("/setChatMenuButton"))
     return new Response(JSON.stringify({ ok: true, result: true }));
+  if (target.includes("/deleteMessage"))
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        description: "Bad Request: message to delete not found",
+      }),
+      { status: 400, headers: { "content-type": "application/json" } },
+    );
   throw new Error(`unexpected ${target}`);
 };
 
@@ -462,6 +470,70 @@ response = await worker.fetch(
   env,
 );
 assert.equal(response.status, 200);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/install", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      installId: "testinstall1234",
+      environment: "android",
+      platform: "android",
+      arch: "arm64",
+      version: appVersion,
+      locale: "ar",
+    }),
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const installPut = env.KV.puts
+  .filter((entry) => entry.key === "install:android:testinstall1234")
+  .at(-1);
+assert.ok(installPut);
+assert.ok(installPut.options.expirationTtl <= 365 * 24 * 60 * 60);
+
+const oversized = new File(
+  [new Uint8Array(8 * 1024 * 1024 + 1)],
+  "daftar-al-duyun-db-2026-12-07.json",
+  { type: "application/json" },
+);
+const oversizedForm = new FormData();
+oversizedForm.append("file", oversized);
+oversizedForm.append("kind", "database");
+oversizedForm.append("fileName", oversized.name);
+response = await worker.fetch(
+  new Request("https://worker.test/api/backup", {
+    method: "POST",
+    headers: { Authorization: "Bearer token-77" },
+    body: oversizedForm,
+  }),
+  env,
+);
+assert.equal(response.status, 413);
+assert.equal((await response.json()).code, "backup_too_large");
+
+await env.KV.put(
+  "msg:77:404",
+  JSON.stringify({
+    messageId: "404",
+    chatId: "77",
+    kind: "database",
+    fileId: "gone",
+    fileName: "daftar-al-duyun-db-2026-12-07.json",
+    date: "1765200003",
+  }),
+);
+response = await worker.fetch(
+  new Request("https://worker.test/api/backup/404", {
+    method: "DELETE",
+    headers: { Authorization: "Bearer token-77" },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal((await response.json()).deleted, true);
+assert.equal(env.KV.map.has("msg:77:404"), false);
 
 console.log(
   "ok - Mini App validates Telegram initData, isolates chats, caches data, and serves /app",
