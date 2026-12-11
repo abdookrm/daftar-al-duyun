@@ -37,6 +37,12 @@
       "web/**/*"
     ],
     "asar": true,
+    "compression": "maximum",
+    "electronLanguages": [
+      "ar",
+      "en-US",
+      "en-GB"
+    ],
     "linux": {
       "target": [
         "AppImage",

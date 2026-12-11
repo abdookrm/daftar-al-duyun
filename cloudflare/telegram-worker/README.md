@@ -4,13 +4,16 @@
 
 ## الفكرة
 
-1. التطبيق يطلب كود ربط من `POST /api/link/start`.
-2. المستخدم يفتح رابط `https://t.me/<BOT_USERNAME>?start=<CODE>`.
-3. البوت يستقبل `/start <CODE>` عبر webhook ويحفظ `chat_id`.
-4. التطبيق يسأل `GET /api/link/status?code=<CODE>` فيحصل على `deviceToken`.
-5. كل طلبات الرفع والقائمة والتنزيل والحذف تستخدم:
+1. التطبيق ينشئ سرًا محليًا ثم يطلب كود ربط من `POST /api/link/start` مع `clientSecret`.
+2. المستخدم يفتح رابط `https://t.me/<BOT_USERNAME>?start=<CODE>` أو يمسح رمز QR.
+3. البوت يستقبل `/start <CODE>` عبر webhook ويحفظ الطلب كـ `pending` فقط.
+4. لا يكتمل الربط حتى يضغط المستخدم «موافقة» داخل البوت أو الميني أب، ثم يؤكد الحساب داخل التطبيق.
+5. التطبيق يسأل `GET /api/link/status?code=<CODE>&secret=<CLIENT_SECRET>` فيحصل على `deviceToken` فقط بعد الموافقة، ولا يحفظه قبل تأكيد المستخدم داخل التطبيق.
+6. كل طلبات الرفع والقائمة والتنزيل والحذف تستخدم:
    `Authorization: Bearer <deviceToken>`
-6. الـ Worker يرسل الملف إلى محادثة المستخدم الخاصة فقط، ويرفض المجموعات والقنوات.
+7. الـ Worker يرسل الملف إلى محادثة المستخدم الخاصة فقط، ويرفض المجموعات والقنوات.
+
+`clientSecret` يحمي التوكن من أي طرف يعرف الكود فقط. لا يُرسل التوكن داخل رمز QR ولا داخل رابط تيليجرام.
 
 ## 1. إنشاء البوت
 
@@ -66,6 +69,7 @@ APP_ORIGIN = "https://app.example.com"
 npx wrangler secret put BOT_TOKEN
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
 npx wrangler secret put SETUP_KEY
+npx wrangler secret put DEV_TELEGRAM_USER_ID
 ```
 
 - `BOT_TOKEN`: التوكن من BotFather.
@@ -76,8 +80,34 @@ openssl rand -hex 32
 ```
 
 - `SETUP_KEY`: كلمة سر مؤقتة تستخدمها مرة واحدة لربط webhook من المتصفح. اجعلها عشوائية أيضًا.
+- `DEV_TELEGRAM_USER_ID`: معرّف حساب تيليجرام المسموح له بأمر `/dev`، أو أكثر من معرّف مفصولة بفواصل. الأمر مخفي من `/help`.
 
-## 4. النشر
+## 4. إحصائيات التثبيت
+
+التطبيق يرسل مرة واحدة يوميًا إلى `POST /api/install`:
+
+```json
+{
+  "installId": "معرّف عشوائي محلي",
+  "environment": "linux-rpm",
+  "platform": "linux",
+  "arch": "x64",
+  "version": "1.3.6",
+  "locale": "ar"
+}
+```
+
+لا يُرسل أي اسم أو رقم هاتف أو بيانات دفتر الديون. تُحفظ التثبيتات في KV تحت `install:<environment>:<installId>`، والنشاط تحت `active:<environment>:<installId>` لمدة 30 يومًا.
+
+لعرض الإحصائيات من حسابك فقط:
+
+```text
+/dev
+```
+
+تظهر الإحصائيات مجمعة حسب Android وiOS وWeb وWindows وLinux (RPM/DEB/AppImage/Flatpak) وmacOS.
+
+## 5. النشر
 
 ```bash
 npx wrangler deploy
@@ -95,7 +125,7 @@ https://daftar-telegram-worker.<account>.workers.dev
 curl https://daftar-telegram-worker.<account>.workers.dev/api/health
 ```
 
-## 5. ربط webhook
+## 6. ربط webhook
 
 ضع التوكن والسر في متغيرات البيئة ثم:
 
@@ -123,7 +153,7 @@ https://daftar-telegram-worker.<account>.workers.dev/api/setup?key=SETUP_KEY
 
 سيقوم الـ Worker بربط webhook بنفسه. بعد نجاح الربط يمكنك حذف `SETUP_KEY` من إعدادات الـ Worker.
 
-## 6. تجربة الربط
+## 7. تجربة الربط
 
 ```bash
 curl -X POST https://daftar-telegram-worker.<account>.workers.dev/api/link/start
@@ -143,12 +173,12 @@ curl -X POST https://daftar-telegram-worker.<account>.workers.dev/api/link/start
 افتح الرابط من حسابك، أرسل `/start AB12CD34`، ثم:
 
 ```bash
-curl "https://daftar-telegram-worker.<account>.workers.dev/api/link/status?code=AB12CD34"
+curl "https://daftar-telegram-worker.<account>.workers.dev/api/link/status?code=AB12CD34&secret=CLIENT_SECRET"
 ```
 
 ستحصل على `deviceToken`. احفظه في التطبيق كسر.
 
-## 7. رفع نسخة
+## 8. رفع نسخة
 
 ```bash
 curl -X POST https://daftar-telegram-worker.<account>.workers.dev/api/backup \
@@ -158,7 +188,7 @@ curl -X POST https://daftar-telegram-worker.<account>.workers.dev/api/backup \
   -F "file=@backup.json"
 ```
 
-## 8. القائمة والتنزيل والحذف
+## 9. القائمة والتنزيل والحذف
 
 ```bash
 curl "https://daftar-telegram-worker.<account>.workers.dev/api/backups?kind=database" \
@@ -178,6 +208,7 @@ curl -X DELETE "https://daftar-telegram-worker.<account>.workers.dev/api/backup/
 - `/stats`: يعرض ملخصًا سريعًا لإحصائيات دفتر الديون من آخر ملف إحصائيات رفعه التطبيق. يعمل فقط في المحادثة المرتبطة؛ أي محادثة أخرى يحصل لها على رسالة رفض.
 - `/app`: يرسل زرًا يفتح **لوحة الإحصائيات التفصيلية** داخل تيليجرام.
 - `/status`: يعرض حالة الربط وآخر نسخة قاعدة بيانات وآخر إحصائيات.
+- `/settings`: يعرض إعدادات الربط الحالية والروابط والأوامر المتاحة.
 - `/backup`: يعرض خطوات رفع نسخة احتياطية من التطبيق.
 - `/privacy`: يعرض رابط سياسة الخصوصية.
 - `/unlink`: يطلب تأكيدًا ثم يفك ربط المحادثة الحالية.
@@ -290,9 +321,11 @@ npm run sync:bot
 | GET | `/api/miniapp/summary` | Telegram `initData` | بيانات المحادثة المرتبطة فقط |
 | GET | `/api/health` | لا | فحص الخدمة وإصدار الـ Worker |
 | POST/GET | `/api/link/start` | لا | إنشاء كود و رابط البوت |
-| GET | `/api/link/status?code=...` | لا | انتظار ربط المحادثة وإصدار `deviceToken` |
+| GET | `/api/link/status?code=...&secret=...` | سر العميل | انتظار الربط وإصدار `deviceToken` بعد الموافقة فقط |
 | POST | `/api/link/miniapp` | Telegram `initData` | تأكيد الربط من داخل Mini App |
 | POST | `/api/link/reject` | Telegram `initData` | رفض طلب الربط من داخل Mini App |
+| POST | `/api/link/cancel` | سر العميل | إلغاء طلب ربط معلّق، أو سحب ربط مؤكد قبل حفظه في التطبيق |
+| POST | `/api/install` | لا | تسجيل تثبيت/نشاط مجهول الهوية للإحصائيات |
 | GET | `/api/setup?key=...` | `SETUP_KEY` | ربط webhook تلقائيًا من المتصفح |
 | GET | `/api/me` | Bearer | بيانات المحادثة المرتبطة |
 | GET | `/api/status` | Bearer | حالة الربط وآخر نسخة قاعدة بيانات وآخر إحصائيات |
@@ -310,7 +343,7 @@ npm run sync:bot
 تم ربط التطبيق بالـ Worker عبر `src/telegram-worker.js`:
 
 - `startTelegramLink` يستدعي `POST /api/link/start` ويفتح رابط البوت.
-- `pollTelegramLink` يستدعي `GET /api/link/status?code=...` ويحفظ `deviceToken`.
+- `pollTelegramLink` يستدعي `GET /api/link/status?code=...&secret=...`، ولا يحفظ `deviceToken` قبل تأكيد المستخدم داخل التطبيق.
 - `validateTelegramWorker` يستدعي `GET /api/me`.
 - `uploadWorkerFile` يستدعي `POST /api/backup` مع `FormData` و`Authorization: Bearer`.
 - `listTelegramBackups` و`downloadTelegramBackup` و`downloadTelegramStats` و`deleteTelegramMessage` تستدعي مسارات `/api/backups` و`/api/backup/:messageId`.
@@ -328,6 +361,9 @@ npm run sync:bot
 - لا تستخدم `getUpdates` مع webhook؛ Telegram يمنع الجمع بينهما. الـ Worker يحفظ بيانات الرسائل في KV.
 - ملفات Telegram Bot API محدودة بحجم 50MB للرفع. النسخ JSON عادة أصغر بكثير.
 - إذا أردت حدًا لعدد الأجهزة لكل محادثة، أضف عدّادًا في KV قبل إصدار `deviceToken`.
+- لا تعتمد على الكود وحده: كل كود جديد مرتبط بـ `clientSecret` محلي، ولا يُسلَّم `deviceToken` لمن يعرف الكود فقط.
+- حتى بعد موافقة تيليجرام، يعرض التطبيق الحساب ويطلب تأكيدًا أخيرًا داخل التطبيق. إن مسح شخص آخر رمز QR بالخطأ يمكنك رفض الحساب وسحب التوكن فورًا.
+- راقب طلبات `/api/install`؛ فهي بيانات مجهولة الهوية لكنها قابلة للكتابة من أي عميل. يمكن إضافة Rate limit أو Cloudflare WAF إذا لزم.
 
 ### ملاحظات أمان Mini App
 

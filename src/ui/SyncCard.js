@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import * as Crypto from "expo-crypto";
 import { showAlert } from "./dialogs";
-import { Btn, Card, In, M, Row } from "./components";
+import { ActionButton, ButtonRow } from "./ActionButton";
+import { Card, In, M, Row } from "./components";
+import { Segmented } from "./Segmented";
 import { CopyCode } from "./CopyCode";
 import { QrCode } from "./QrCode";
 import { QrScanner } from "./QrScanner";
@@ -47,6 +49,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   const [busy, setBusy] = useState("");
   const [includeTelegram, setIncludeTelegram] = useState(true);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [tab, setTab] = useState(canHost ? "host" : "guest");
   const keyRef = useRef(null);
   const serverRef = useRef(null);
 
@@ -88,6 +91,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       pairedAt: previous?.pairedAt || Date.now(),
     });
     setSavedPairing(saved);
+    setTab("host");
     setStatus(t("المزامنة جاهزة ومحفوظة على الشبكة المحلية."));
     return pairingText;
   };
@@ -163,6 +167,11 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     return () => clearTimeout(timer);
   }, [state, server, lang, includeTelegram]);
 
+  useEffect(() => {
+    if (savedPairing?.role === "host" || savedPairing?.role === "guest")
+      setTab(savedPairing.role);
+  }, [savedPairing?.role]);
+
   const stop = async () => {
     if (busy) return;
     setBusy("stop");
@@ -216,6 +225,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       pairedAt: savedPairing?.pairedAt || Date.now(),
     });
     setSavedPairing(saved);
+    setTab("guest");
   };
 
   const useScannedPairing = (value) => {
@@ -379,9 +389,6 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
 
   return (
     <Card>
-      <Text style={{ fontWeight: "700", color: C.tx }}>
-        {t("مزامنة جهازين على الشبكة المحلية")}
-      </Text>
       <M
         t={t(
           "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا.",
@@ -395,10 +402,9 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
             backgroundColor: C.soft,
             borderRadius: 10,
             padding: 10,
-            marginBottom: 8,
           }}
         >
-          <Row>
+          <Row s={{ gap: 8 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontWeight: "700", color: C.tx, fontSize: 12 }}>
                 {t("الاقتران محفوظ")}
@@ -412,200 +418,206 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                 s={{ fontSize: 10 }}
               />
             </View>
-            <Btn
-              t={busy === "unpair" ? t("جارٍ…") : t("فك الربط")}
-              c={C.mut}
-              on={unpair}
+            <ActionButton
+              label={busy === "unpair" ? t("جارٍ…") : t("فك الربط")}
+              variant="secondary"
+              size="sm"
+              onPress={unpair}
               disabled={!!busy}
-              s={{ marginHorizontal: 4, maxWidth: 160 }}
+              style={{ flexGrow: 0, minWidth: 108 }}
             />
           </Row>
         </View>
       )}
 
-      <View
-        style={{
-          marginTop: 10,
-          paddingTop: 10,
-          borderTopWidth: 1,
-          borderTopColor: C.bd,
+      <Segmented
+        items={[
+          { key: "host", label: t("هذا الجهاز مضيف") },
+          { key: "guest", label: t("هذا الجهاز ضيف") },
+        ]}
+        value={tab}
+        onChange={(value) => {
+          setTab(value);
+          setStatus("");
         }}
-      >
-        <Text style={{ fontWeight: "700", color: C.tx }}>
-          {t("هذا الجهاز مضيف")}
-        </Text>
-        <M
-          t={t(
-            "ولّد كود اقتران وانسخه إلى الجهاز الآخر. يبقى هذا الجهاز متاحًا لاستقبال نسخته أو إرسال نسختك إليه.",
-          )}
-          s={{ marginVertical: 6, fontSize: 11 }}
-        />
-        {!canHost ? (
+        disabled={!!busy}
+        size="lg"
+        style={{ marginTop: 12 }}
+      />
+
+      {tab === "host" ? (
+        <View style={{ gap: 12, marginTop: 12 }}>
+          <Text style={{ fontWeight: "700", color: C.tx }}>
+            {t("هذا الجهاز مضيف")}
+          </Text>
           <M
             t={t(
-              "بدء الاستقبال متاح على Android وتطبيق سطح المكتب. في المتصفح يمكنك استخدام هذا الجهاز كضيف فقط.",
+              "ولّد كود اقتران وانسخه إلى الجهاز الآخر. يبقى هذا الجهاز متاحًا لاستقبال نسخته أو إرسال نسختك إليه.",
             )}
-            s={{ fontSize: 10, color: C.mut }}
+            s={{ fontSize: 11 }}
           />
-        ) : (
-          <View>
-            <Row s={{ gap: 8 }}>
-              <Btn
-                t={
+          {!canHost ? (
+            <M
+              t={t(
+                "بدء الاستقبال متاح على Android وتطبيق سطح المكتب. في المتصفح يمكنك استخدام هذا الجهاز كضيف فقط.",
+              )}
+              s={{ fontSize: 10, color: C.mut }}
+            />
+          ) : (
+            <>
+              <ActionButton
+                label={
                   includeTelegram
                     ? t("إعدادات تيليجرام: مشمولة")
                     : t("إعدادات تيليجرام: مستبعدة")
                 }
-                c={includeTelegram ? C.pri : C.mut}
-                on={() => setIncludeTelegram((value) => !value)}
+                variant={includeTelegram ? "primary" : "secondary"}
+                onPress={() => setIncludeTelegram((value) => !value)}
                 disabled={!!busy}
-                s={{ flex: 1 }}
               />
-            </Row>
+              <M
+                t={t(
+                  "لا يُنقل رمز ربط الجهاز داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.",
+                )}
+                s={{ fontSize: 10, color: C.mut }}
+              />
+              {!server ? (
+                <ActionButton
+                  label={
+                    busy === "start"
+                      ? t("جارٍ…")
+                      : hostSaved
+                        ? t("إعادة تشغيل الاستقبال")
+                        : t("توليد كود لربط جهاز آخر")
+                  }
+                  variant="success"
+                  onPress={() => startHost(hostSaved ? savedPairing : null)}
+                  disabled={!!busy}
+                />
+              ) : (
+                <>
+                  <M
+                    t={t("العنوان: {host}:{port} · الرمز: {code}", {
+                      host: server.host,
+                      port: server.port,
+                      code: server.code,
+                    })}
+                    s={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+                  />
+                  <CopyCode
+                    value={pairing}
+                    displayValue={server.code}
+                    t={t}
+                    inline
+                    label={t("رمز الاقتران (انسخه إلى الجهاز الآخر):")}
+                    hint={t(
+                      "رمز الاقتران يحتوي مفتاح التشفير؛ لا تشاركه إلا مع جهازك.",
+                    )}
+                  />
+                  <QrCode value={pairing} size={168} />
+                  <M
+                    t={t(
+                      "امسح رمز الاقتران من الجهاز الآخر. لا تعرضه لجهاز غير موثوق؛ فهو يحتوي مفتاح التشفير.",
+                    )}
+                    s={{
+                      fontSize: 10,
+                      textAlign: "center",
+                      color: C.mut,
+                    }}
+                  />
+                  <ButtonRow>
+                    <ActionButton
+                      label={
+                        busy === "receive"
+                          ? t("جارٍ…")
+                          : t("استقبال نسخة الجهاز")
+                      }
+                      variant="primary"
+                      onPress={receiveIncoming}
+                      disabled={!!busy}
+                    />
+                    <ActionButton
+                      label={busy === "stop" ? t("جارٍ…") : t("إيقاف مؤقت")}
+                      variant="secondary"
+                      onPress={stop}
+                      disabled={!!busy}
+                    />
+                  </ButtonRow>
+                  <M
+                    t={t(
+                      "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.",
+                    )}
+                    s={{ fontSize: 10, color: C.mut }}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </View>
+      ) : (
+        <View style={{ gap: 12, marginTop: 12 }}>
+          <Text style={{ fontWeight: "700", color: C.tx }}>
+            {t("هذا الجهاز ضيف")}
+          </Text>
+          <M
+            t={t(
+              "الصق كود الاقتران من الجهاز الآخر، ثم اختبر الاتصال وأرسل نسختك أو استقبل نسخته.",
+            )}
+            s={{ fontSize: 11 }}
+          />
+          <In
+            placeholder={t("الصق كود الاقتران هنا")}
+            value={pairingInput}
+            onChangeText={(value) => {
+              setPairingInput(value);
+              setStatus("");
+            }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!busy}
+          />
+          <ButtonRow>
+            <ActionButton
+              label={t("مسح رمز الاقتران بالكاميرا")}
+              variant="secondary"
+              size="sm"
+              onPress={() => setScannerOpen(true)}
+              disabled={!!busy}
+            />
+            <ActionButton
+              label={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
+              variant="secondary"
+              size="sm"
+              onPress={testConnection}
+              disabled={!!busy}
+            />
+          </ButtonRow>
+          <ButtonRow>
+            <ActionButton
+              label={
+                busy === "pull" ? t("جارٍ…") : t("استقبال نسخة الجهاز")
+              }
+              variant="primary"
+              onPress={pull}
+              disabled={!!busy}
+            />
+            <ActionButton
+              label={busy === "send" ? t("جارٍ…") : t("إرسال نسختي")}
+              variant="success"
+              onPress={send}
+              disabled={!!busy}
+            />
+          </ButtonRow>
+          {guestSaved && (
             <M
               t={t(
-                "لا يُنقل رمز ربط الجهاز داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.",
+                "يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.",
               )}
-              s={{ fontSize: 10, color: C.mut, marginBottom: 4 }}
+              s={{ fontSize: 10, color: C.mut }}
             />
-            {!server ? (
-              <Btn
-                t={
-                  busy === "start"
-                    ? t("جارٍ…")
-                    : hostSaved
-                      ? t("إعادة تشغيل الاستقبال")
-                      : t("توليد كود لربط جهاز آخر")
-                }
-                c={G}
-                on={() => startHost(hostSaved ? savedPairing : null)}
-                disabled={!!busy}
-                s={{ marginTop: 4 }}
-              />
-            ) : (
-              <View>
-                <M
-                  t={t("العنوان: {host}:{port} · الرمز: {code}", {
-                    host: server.host,
-                    port: server.port,
-                    code: server.code,
-                  })}
-                  s={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
-                />
-                <CopyCode
-                  value={pairing}
-                  t={t}
-                  label={t("كود اقتران الجهاز الآخر (اضغط للنسخ):")}
-                  hint={t(
-                    "رمز الاقتران يحتوي مفتاح التشفير؛ لا تشاركه إلا مع جهازك.",
-                  )}
-                  style={{ marginTop: 8 }}
-                  compact
-                />
-                <QrCode value={pairing} size={168} />
-                <M
-                  t={t(
-                    "امسح رمز الاقتران من الجهاز الآخر. لا تعرضه لجهاز غير موثوق؛ فهو يحتوي مفتاح التشفير.",
-                  )}
-                  s={{ fontSize: 10, textAlign: "center", marginTop: 4, color: C.mut }}
-                />
-                <Row s={{ gap: 8, marginTop: 8 }}>
-                  <Btn
-                    t={busy === "stop" ? t("جارٍ…") : t("إيقاف مؤقت")}
-                    c={C.mut}
-                    on={stop}
-                    disabled={!!busy}
-                    s={{ flex: 1 }}
-                  />
-                  <Btn
-                    t={
-                      busy === "receive"
-                        ? t("جارٍ…")
-                        : t("استقبال نسخة الجهاز")
-                    }
-                    c={G}
-                    on={receiveIncoming}
-                    disabled={!!busy}
-                    s={{ flex: 1 }}
-                  />
-                </Row>
-                <M
-                  t={t(
-                    "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.",
-                  )}
-                  s={{ fontSize: 10, marginTop: 4, color: C.mut }}
-                />
-              </View>
-            )}
-          </View>
-        )}
-      </View>
-
-      <View
-        style={{
-          marginTop: 12,
-          paddingTop: 10,
-          borderTopWidth: 1,
-          borderTopColor: C.bd,
-        }}
-      >
-        <Text style={{ fontWeight: "700", color: C.tx }}>
-          {t("هذا الجهاز ضيف")}
-        </Text>
-        <M
-          t={t(
-            "الصق كود الاقتران من الجهاز الآخر، ثم اختبر الاتصال وأرسل نسختك أو استقبل نسخته.",
           )}
-          s={{ marginVertical: 6, fontSize: 11 }}
-        />
-        <In
-          placeholder={t("الصق كود الاقتران هنا")}
-          value={pairingInput}
-          onChangeText={(value) => {
-            setPairingInput(value);
-            setStatus("");
-          }}
-          autoCapitalize="none"
-          autoCorrect={false}
-          editable={!busy}
-        />
-        <Btn
-          t={t("مسح رمز الاقتران بالكاميرا")}
-          c={C.pri}
-          on={() => setScannerOpen(true)}
-          disabled={!!busy}
-          s={{ marginTop: 8 }}
-        />
-        <Row s={{ gap: 8, flexWrap: "wrap" }}>
-          <Btn
-            t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
-            c={C.mut}
-            on={testConnection}
-            disabled={!!busy}
-            s={{ flex: 1, minWidth: 130 }}
-          />
-          <Btn
-            t={busy === "pull" ? t("جارٍ…") : t("استقبال نسخة الجهاز")}
-            c={C.pri}
-            on={pull}
-            disabled={!!busy}
-            s={{ flex: 1, minWidth: 150 }}
-          />
-        </Row>
-        <Btn
-          t={busy === "send" ? t("جارٍ…") : t("إرسال نسختي")}
-          c={G}
-          on={send}
-          disabled={!!busy}
-          s={{ marginTop: 8 }}
-        />
-        {guestSaved && (
-          <M
-            t={t("يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.")}
-            s={{ fontSize: 10, marginTop: 6, color: C.mut }}
-          />
-        )}
-      </View>
+        </View>
+      )}
 
       {!!status && (
         <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />

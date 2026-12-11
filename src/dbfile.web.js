@@ -2,6 +2,7 @@ import * as DP from "expo-document-picker";
 import { parseBackupJson } from "./backup-import.js";
 import { sanitizeStateForStorage } from "./secret-sanitize.js";
 import { assertStateIntegrity, normalizeState } from "./state.js";
+import { isSqliteText } from "./dbfile-core.js";
 
 const readText = async (source) => {
   if (source && typeof source.text === "function") return source.text();
@@ -32,7 +33,7 @@ export async function importDb(source) {
   const file = source || (await pickFile());
   if (!file) return null;
   const text = await readText(file);
-  if (text.startsWith("SQLite format 3"))
+  if (isSqliteText(text))
     throw new Error(
       "استيراد SQLite غير متاح على سطح المكتب أو الويب. استخدم ملف JSON، أو استورد قاعدة البيانات على Android.",
     );

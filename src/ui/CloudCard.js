@@ -6,8 +6,11 @@ import {
   View,
 } from "react-native";
 import Constants from "expo-constants";
+import * as Crypto from "expo-crypto";
 import { showAlert } from "./dialogs";
-import { Btn, Card, In, M, Row } from "./components";
+import { ActionButton, ButtonRow } from "./ActionButton";
+import { Card, In, M, Row, Sheet } from "./components";
+import { Icon } from "./Icon";
 import { C, G, Text } from "./theme";
 import { CloudProfile } from "./CloudProfile";
 import { CopyCode } from "./CopyCode";
@@ -22,6 +25,7 @@ import {
   downloadTelegramStats,
   cleanupTelegramFiles,
   deleteTelegramMessage,
+  cancelTelegramLink,
   listTelegramBackups,
   pollTelegramLink,
   startTelegramLink,
@@ -35,6 +39,11 @@ import { backupTimestamp, mergeTelegramFileHistory } from "../cloud-core";
 import { backupProofFromLock, verifyBackupPassword } from "../backup-auth.js";
 
 const appVersion = () => String(Constants.expoConfig?.version || "");
+
+const newLinkSecret = () =>
+  Array.from(Crypto.getRandomBytes(24), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 
 const statsSummary = (stats, t) =>
   [
@@ -78,13 +87,16 @@ export const CloudCard = ({
   );
   const [openPanel, setOpenPanel] = useState("");
   const [linkCode, setLinkCode] = useState("");
+  const [linkSecret, setLinkSecret] = useState("");
+  const [linkPendingName, setLinkPendingName] = useState("");
   const [botLink, setBotLink] = useState("");
   const [miniAppLink, setMiniAppLink] = useState("");
   const [linkWaiting, setLinkWaiting] = useState(false);
+  const [linkCandidate, setLinkCandidate] = useState(null);
+  const [qrOpen, setQrOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const linkPollRef = useRef(null);
   const linkAppliedRef = useRef(false);
-  const applyLinkedChatRef = useRef(null);
   const [chatTitle, setChatTitle] = useState(
     String(cloud.telegramChatTitle || ""),
   );
@@ -344,9 +356,13 @@ export const CloudCard = ({
     setStats(null);
     setLastAutoSyncAt("");
     setLinkCode("");
+    setLinkSecret("");
+    setLinkPendingName("");
+    setLinkCandidate(null);
     setBotLink("");
     setMiniAppLink("");
     setLinkWaiting(false);
+    setQrOpen(false);
     const linkedValues = {
       telegram: nextUsername,
       telegramDeviceToken: nextToken,
@@ -399,8 +415,7 @@ export const CloudCard = ({
     setStatus(t("تم ربط محادثة تيليجرام: {title}", { title: nextName }));
     return true;
   };
-  applyLinkedChatRef.current = applyLinkedChat;
-  const startLinkPoll = (code) => {
+  const startLinkPoll = (code, secret) => {
     stopLinkPoll();
     const poll = {
       timer: null,
@@ -431,19 +446,53 @@ export const CloudCard = ({
       if (AppState.currentState !== "active") return;
       poll.busy = true;
       try {
-        const linked = await pollTelegramLink(workerUrl, code);
-        if (linked?.linked) await applyLinkedChatRef.current?.(linked);
-        else if (linked?.rejected) {
+        const linked = await pollTelegramLink(workerUrl, code, secret);
+        if (linked?.linked) {
+          stopLinkPoll();
+          setLinkWaiting(false);
+          setQrOpen(false);
+          setLinkCandidate(linked);
+          const name =
+            linked.chat?.name ||
+            linked.chat?.title ||
+            linked.chat?.username ||
+            "";
+          setStatus(
+            name
+              ? t("تمت الموافقة من {name}. أكد الربط داخل التطبيق.", {
+                  name,
+                })
+              : t("تمت الموافقة. أكد الربط داخل التطبيق."),
+          );
+        } else if (linked?.rejected) {
           stopLinkPoll();
           setLinkWaiting(false);
           setLinkCode("");
+          setLinkSecret("");
+          setLinkPendingName("");
           setBotLink("");
           setMiniAppLink("");
+          setQrOpen(false);
           setStatus(t("تم رفض ربط المحادثة من تيليجرام."));
-        } else if (linked?.pending)
-          setStatus(t("بانتظار تأكيد الربط من تيليجرام…"));
+        } else if (linked?.pending) {
+          const pendingName =
+            linked.pendingChat?.name || linked.pendingChat?.username || "";
+          setLinkPendingName(pendingName);
+          setStatus(
+            pendingName
+              ? t("بانتظار موافقة الحساب {name} داخل تيليجرام…", {
+                  name: pendingName,
+                })
+              : t("بانتظار تأكيد الربط من تيليجرام…"),
+          );
+        }
       } catch (error) {
-        // Keep waiting while Telegram delivers the /start update.
+        if (/تحقق الربط|invalid_secret/i.test(String(error?.message || ""))) {
+          stopLinkPoll();
+          setLinkWaiting(false);
+          setStatus(translateError(lang, error));
+        }
+        // Otherwise keep waiting while Telegram delivers the /start update.
       } finally {
         poll.busy = false;
       }
@@ -456,9 +505,9 @@ export const CloudCard = ({
   };
   useEffect(() => {
     if (!linkCode) return undefined;
-    startLinkPoll(linkCode);
+    startLinkPoll(linkCode, linkSecret);
     return () => stopLinkPoll();
-  }, [linkCode, workerUrl]);
+  }, [linkCode, linkSecret, workerUrl]);
   const useScannedLink = async (value) => {
     setScannerOpen(false);
     const target = String(value || "").trim();
@@ -476,23 +525,73 @@ export const CloudCard = ({
     }
   };
   const beginLink = async () => {
-    const started = await startTelegramLink(workerUrl);
+    const secret = newLinkSecret();
+    const started = await startTelegramLink(workerUrl, secret);
     linkAppliedRef.current = false;
     setLinkCode(started.code);
+    setLinkSecret(secret);
+    setLinkPendingName("");
+    setLinkCandidate(null);
     setBotLink(started.url);
     setMiniAppLink(started.appUrl || started.url);
     setBotName("");
-    const opened = await Linking.openURL(started.appUrl || started.url)
-      .then(() => true)
-      .catch(() => false);
-    if (!opened && started.appUrl && started.url)
-      await Linking.openURL(started.url).catch(() => {});
+    setOpenPanel("link");
+    setQrOpen(true);
     setStatus(
       t(
-        "افتح تيليجرام واضغط Start. سيكتمل الربط تلقائيًا خلال ثوانٍ، أو استخدم /start {code} كخطة بديلة.",
-        { code: started.code },
+        "امسح رمز QR من جهاز آخر، أو افتح تيليجرام ثم اضغط «موافقة». لن يكتمل الربط قبل الموافقة.",
       ),
     );
+  };
+
+  const cancelLink = async () => {
+    if (!linkCode) return;
+    try {
+      await cancelTelegramLink(workerUrl, linkCode, linkSecret);
+      setStatus(t("تم إلغاء طلب الربط."));
+    } catch (error) {
+      setStatus(translateError(lang, error));
+    } finally {
+      stopLinkPoll();
+      setLinkWaiting(false);
+      setLinkCode("");
+      setLinkSecret("");
+      setLinkPendingName("");
+      setBotLink("");
+      setMiniAppLink("");
+      setQrOpen(false);
+    }
+  };
+
+  const confirmLink = async () => {
+    const candidate = linkCandidate;
+    if (!candidate) return;
+    setLinkCandidate(null);
+    const applied = await applyLinkedChat(candidate);
+    if (!applied) setStatus(t("تم ربط المحادثة بالفعل."));
+  };
+
+  const rejectLink = async () => {
+    const candidate = linkCandidate;
+    setLinkCandidate(null);
+    await cancelTelegramLink(workerUrl, linkCode, linkSecret).catch(
+      () => null,
+    );
+    if (candidate?.deviceToken) {
+      await unlinkTelegramWorker({
+        workerUrl,
+        deviceToken: candidate.deviceToken,
+      }).catch(() => null);
+    }
+    stopLinkPoll();
+    setLinkWaiting(false);
+    setLinkCode("");
+    setLinkSecret("");
+    setLinkPendingName("");
+    setBotLink("");
+    setMiniAppLink("");
+    setQrOpen(false);
+    setStatus(t("تم رفض ربط المحادثة."));
   };
   const run = async (kind) => {
     if (busyRef.current || cleanupRef.current) return;
@@ -572,18 +671,36 @@ export const CloudCard = ({
           await beginLink();
           return;
         }
-        const linked = await pollTelegramLink(workerUrl, linkCode);
+        const linked = await pollTelegramLink(
+          workerUrl,
+          linkCode,
+          linkSecret,
+        );
         if (!linked.linked) {
           setStatus(
-            t(
-              "لم يتم العثور على الربط بعد. أرسل: /start {code} إلى البوت من حسابك الخاص ثم أعد المحاولة.",
-              { code: linkCode },
-            ),
+            linked.pending
+              ? t("بانتظار تأكيد الربط من تيليجرام…")
+              : t(
+                  "لم يتم العثور على الربط بعد. أرسل: /start {code} إلى البوت من حسابك الخاص ثم أعد المحاولة.",
+                  { code: linkCode },
+                ),
           );
           return;
         }
-        const applied = await applyLinkedChat(linked);
-        if (!applied) setStatus(t("تم ربط المحادثة بالفعل."));
+        stopLinkPoll();
+        setLinkWaiting(false);
+        setQrOpen(false);
+        setLinkCandidate(linked);
+        const name =
+          linked.chat?.name ||
+          linked.chat?.title ||
+          linked.chat?.username ||
+          "";
+        setStatus(
+          name
+            ? t("تمت الموافقة من {name}. أكد الربط داخل التطبيق.", { name })
+            : t("تمت الموافقة. أكد الربط داخل التطبيق."),
+        );
       } else if (kind === "discover") {
         await ensureChat();
         const found = await listTelegramBackups({
@@ -959,7 +1076,12 @@ export const CloudCard = ({
         setTelegram("");
         setBotName("");
         setLinkCode("");
+        setLinkSecret("");
+        setLinkPendingName("");
+        setLinkCandidate(null);
         setBotLink("");
+        setMiniAppLink("");
+        setQrOpen(false);
         setChatId("");
         setChatUserId("");
         setChatAvatar("");
@@ -1033,18 +1155,13 @@ export const CloudCard = ({
   };
   return (
     <Card>
-      <Row s={{ alignItems: "flex-start" }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontWeight: "700", color: C.tx }}>
-            {t("تيليجرام والنسخ السحابي")}
-          </Text>
-          <M
-            t={t(
-              "اربط محادثتك الخاصة، ثم اختر النسخ أو المزامنة من الأقسام المختصرة.",
-            )}
-            s={{ marginTop: 4, fontSize: 11 }}
-          />
-        </View>
+      <Row s={{ alignItems: "center" }}>
+        <M
+          t={t(
+            "اربط محادثتك الخاصة، ثم اختر النسخ أو المزامنة من الأقسام المختصرة.",
+          )}
+          s={{ flex: 1, fontSize: 11 }}
+        />
         {!!deviceToken && (
           <Text style={{ color: G, fontWeight: "700", fontSize: 11 }}>
             {t("متصل")}
@@ -1115,31 +1232,29 @@ export const CloudCard = ({
         />
       )}
 
-      <Row s={{ gap: 8, marginTop: 10 }}>
-        <Btn
-          t={linkLabel}
-          c={G}
-          on={() => {
+      <ButtonRow style={{ marginTop: 10 }}>
+        <ActionButton
+          label={linkLabel}
+          variant="success"
+          onPress={() => {
             setOpenPanel("link");
             run("link");
           }}
           disabled={!!busy}
-          s={{ flex: 1 }}
         />
-        <Btn
-          t={openPanel === "link" ? t("إغلاق") : t("خيارات الربط")}
-          c={C.mut}
-          on={() => togglePanel("link")}
+        <ActionButton
+          label={openPanel === "link" ? t("إغلاق") : t("خيارات الربط")}
+          variant="secondary"
+          onPress={() => togglePanel("link")}
           disabled={!!busy}
-          s={{ flex: 1 }}
         />
-      </Row>
+      </ButtonRow>
 
       {openPanel === "link" && (
         <View style={panelStyle}>
           <M
             t={t(
-              "اضغط «ربط المحادثة» ليُفتح البوت أو الميني أب. بعد ضغط Start يكتمل الربط تلقائيًا، ولا تحتاج إلى إنشاء بوت أو نسخ أي توكن.",
+              "اضغط «ربط المحادثة» ليظهر رمز QR. امسحه من جهاز آخر أو افتح تيليجرام، ثم اضغط «موافقة». لا يكتمل الربط قبل الموافقة، ولا تحتاج إلى إنشاء بوت أو نسخ أي توكن.",
             )}
             s={{ fontSize: 11 }}
           />
@@ -1148,7 +1263,11 @@ export const CloudCard = ({
               <M
                 t={
                   linkWaiting
-                    ? t("بانتظار تأكيد الربط من تيليجرام…")
+                    ? linkPendingName
+                      ? t("بانتظار موافقة الحساب {name} داخل تيليجرام…", {
+                          name: linkPendingName,
+                        })
+                      : t("بانتظار تأكيد الربط من تيليجرام…")
                     : t("إن لم يكتمل الربط تلقائيًا استخدم الخطة البديلة أدناه.")
                 }
                 s={{
@@ -1163,12 +1282,19 @@ export const CloudCard = ({
                 t={t("امسح الرمز بكاميرا تيليجرام من جهاز آخر.")}
                 s={{ fontSize: 10, textAlign: "center", marginTop: 4 }}
               />
-              <Btn
-                t={t("مسح رمز QR بالكاميرا")}
-                c={C.pri}
-                on={() => setScannerOpen(true)}
+              <ActionButton
+                label={t("عرض نافذة QR")}
+                variant="primary"
+                onPress={() => setQrOpen(true)}
                 disabled={!!busy}
-                s={{ marginTop: 8 }}
+                style={{ marginTop: 8 }}
+              />
+              <ActionButton
+                label={t("مسح رمز QR بالكاميرا")}
+                variant="secondary"
+                onPress={() => setScannerOpen(true)}
+                disabled={!!busy}
+                style={{ marginTop: 8 }}
               />
               <CopyCode
                 value={`/start ${linkCode}`}
@@ -1190,33 +1316,30 @@ export const CloudCard = ({
               )}
             </>
           )}
-          <Row s={{ gap: 8, marginTop: 8 }}>
-            <Btn
-              t={t("فتح تيليجرام")}
-              c={G}
-              on={() =>
+          <ButtonRow style={{ marginTop: 8 }}>
+            <ActionButton
+              label={t("فتح تيليجرام")}
+              variant="success"
+              onPress={() =>
                 Linking.openURL(miniAppLink || botLink || "").catch(() => {})
               }
               disabled={!!busy || !(miniAppLink || botLink)}
-              s={{ flex: 1 }}
             />
-            <Btn
-              t={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
-              c={C.pri}
-              on={() => run("test")}
+            <ActionButton
+              label={busy === "test" ? t("جارٍ…") : t("اختبار الاتصال")}
+              variant="primary"
+              onPress={() => run("test")}
               disabled={!!busy || !deviceToken.trim()}
-              s={{ flex: 1 }}
             />
-          </Row>
-          <Row s={{ gap: 8, marginTop: 8 }}>
-            <Btn
-              t={busy === "new-link" ? t("جارٍ…") : t("كود جديد")}
-              c={C.mut}
-              on={() => run("new-link")}
+          </ButtonRow>
+          <ButtonRow style={{ marginTop: 8 }}>
+            <ActionButton
+              label={busy === "new-link" ? t("جارٍ…") : t("كود جديد")}
+              variant="secondary"
+              onPress={() => run("new-link")}
               disabled={!!busy}
-              s={{ flex: 1 }}
             />
-          </Row>
+          </ButtonRow>
           {!!botName && (
             <M t={t("البوت: {name}", { name: botName })} s={{ marginTop: 6 }} />
           )}
@@ -1225,22 +1348,20 @@ export const CloudCard = ({
 
       {!!deviceToken && (
         <>
-          <Row s={{ gap: 8, marginTop: 8 }}>
-            <Btn
-              t={openPanel === "backup" ? t("إغلاق") : t("النسخ الاحتياطي")}
-              c={openPanel === "backup" ? C.pri : C.mut}
-              on={() => togglePanel("backup")}
+          <ButtonRow style={{ marginTop: 8 }}>
+            <ActionButton
+              label={openPanel === "backup" ? t("إغلاق") : t("النسخ الاحتياطي")}
+              variant={openPanel === "backup" ? "primary" : "secondary"}
+              onPress={() => togglePanel("backup")}
               disabled={!!busy}
-              s={{ flex: 1 }}
             />
-            <Btn
-              t={openPanel === "sync" ? t("إغلاق") : t("المزامنة")}
-              c={openPanel === "sync" ? C.pri : C.mut}
-              on={() => togglePanel("sync")}
+            <ActionButton
+              label={openPanel === "sync" ? t("إغلاق") : t("المزامنة")}
+              variant={openPanel === "sync" ? "primary" : "secondary"}
+              onPress={() => togglePanel("sync")}
               disabled={!!busy}
-              s={{ flex: 1 }}
             />
-          </Row>
+          </ButtonRow>
 
           {openPanel === "backup" && (
             <View style={panelStyle}>
@@ -1253,38 +1374,34 @@ export const CloudCard = ({
                 )}
                 s={{ fontSize: 10, marginTop: 6, color: C.mut }}
               />
-              <Row s={{ gap: 8, marginTop: 8 }}>
-                <Btn
-                  t={busy === "upload-db" ? t("جارٍ…") : t("نسخ قاعدة البيانات")}
-                  c={G}
-                  on={() => run("upload-db")}
+              <ButtonRow style={{ marginTop: 8 }}>
+                <ActionButton
+                  label={busy === "upload-db" ? t("جارٍ…") : t("نسخ قاعدة البيانات")}
+                  variant="success"
+                  onPress={() => run("upload-db")}
                   disabled={!!busy || !lockConfig}
-                  s={{ flex: 1 }}
                 />
-                <Btn
-                  t={busy === "upload-stats" ? t("جارٍ…") : t("نسخ الإحصائيات")}
-                  c={G}
-                  on={() => run("upload-stats")}
+                <ActionButton
+                  label={busy === "upload-stats" ? t("جارٍ…") : t("نسخ الإحصائيات")}
+                  variant="success"
+                  onPress={() => run("upload-stats")}
                   disabled={!!busy || !lockConfig}
-                  s={{ flex: 1 }}
                 />
-              </Row>
-              <Row s={{ gap: 8, marginTop: 8 }}>
-                <Btn
-                  t={busy === "share" ? t("جارٍ…") : t("مشاركة نسخة")}
-                  c={C.mut}
-                  on={() => run("share")}
+              </ButtonRow>
+              <ButtonRow style={{ marginTop: 8 }}>
+                <ActionButton
+                  label={busy === "share" ? t("جارٍ…") : t("مشاركة نسخة")}
+                  variant="secondary"
+                  onPress={() => run("share")}
                   disabled={!!busy}
-                  s={{ flex: 1 }}
                 />
-                <Btn
-                  t={busy === "discover" ? t("جارٍ…") : t("اكتشاف النسخ")}
-                  c={C.mut}
-                  on={() => run("discover")}
+                <ActionButton
+                  label={busy === "discover" ? t("جارٍ…") : t("اكتشاف النسخ")}
+                  variant="secondary"
+                  onPress={() => run("discover")}
                   disabled={!!busy}
-                  s={{ flex: 1 }}
                 />
-              </Row>
+              </ButtonRow>
               <View style={{ ...panelStyle, marginTop: 10 }}>
                 <Text style={{ fontWeight: "700", color: C.tx }}>
                   {t("النسخ السحابية المكتشفة")}
@@ -1341,9 +1458,19 @@ export const CloudCard = ({
                               s={{ fontSize: 10, marginTop: 2 }}
                             />
                           </View>
-                          <Text style={{ color: active ? C.pri : C.mut }}>
-                            {active ? "✓" : "○"}
-                          </Text>
+                          {active ? (
+                            <Icon name="check" size={14} color={C.pri} />
+                          ) : (
+                            <View
+                              style={{
+                                width: 14,
+                                height: 14,
+                                borderRadius: 7,
+                                borderWidth: 1.5,
+                                borderColor: C.mut,
+                              }}
+                            />
+                          )}
                         </Row>
                       </T>
                     );
@@ -1385,30 +1512,28 @@ export const CloudCard = ({
                   </>
                 )}
               </View>
-              <Row s={{ gap: 8, marginTop: 8 }}>
-                <Btn
-                  t={
+              <ButtonRow style={{ marginTop: 8 }}>
+                <ActionButton
+                  label={
                     busy === "restore-db"
                       ? t("جارٍ…")
                       : t("مزامنة واستعادة النسخة المختارة")
                   }
-                  c={C.pri}
-                  on={() => run("restore-db")}
+                  variant="primary"
+                  onPress={() => run("restore-db")}
                   disabled={!!busy || !lockConfig || !selectedBackup}
-                  s={{ flex: 1 }}
                 />
-                <Btn
-                  t={
+                <ActionButton
+                  label={
                     busy === "restore-stats"
                       ? t("جارٍ…")
                       : t("استعادة الإحصائيات")
                   }
-                  c={C.pri}
-                  on={() => run("restore-stats")}
+                  variant="primary"
+                  onPress={() => run("restore-stats")}
                   disabled={!!busy || !lockConfig}
-                  s={{ flex: 1 }}
                 />
-              </Row>
+              </ButtonRow>
               {!!(stats && stats.totals && stats.counts) && (
                 <View style={{ ...panelStyle, marginTop: 10 }}>
                   <Text
@@ -1436,15 +1561,15 @@ export const CloudCard = ({
                 )}
                 s={{ marginVertical: 6, fontSize: 11 }}
               />
-              <Row s={{ gap: 8 }}>
-                <Btn
-                  t={
+              <ButtonRow>
+                <ActionButton
+                  label={
                     autoSync
                       ? t("المزامنة التلقائية: مفعّلة")
                       : t("المزامنة التلقائية: معطّلة")
                   }
-                  c={autoSync ? G : C.mut}
-                  on={() => {
+                  variant={autoSync ? "success" : "secondary"}
+                  onPress={() => {
                     const next = !autoSync;
                     if (next && !lockConfig) {
                       showAlert(
@@ -1459,38 +1584,34 @@ export const CloudCard = ({
                     onSave({ ...values(), telegramAutoSync: next });
                   }}
                   disabled={!!busy}
-                  s={{ flex: 1 }}
                 />
-                <Btn
-                  t={
+                <ActionButton
+                  label={
                     deleteOld ? t("حذف القديم: مفعّل") : t("حذف القديم: معطّل")
                   }
-                  c={deleteOld ? C.pri : C.mut}
-                  on={() => {
+                  variant={deleteOld ? "primary" : "secondary"}
+                  onPress={() => {
                     const next = !deleteOld;
                     setDeleteOld(next);
                     onSave({ ...values(), telegramDeleteOld: next });
                   }}
                   disabled={!!busy}
-                  s={{ flex: 1 }}
                 />
-              </Row>
-              <Row s={{ gap: 8, marginTop: 8 }}>
-                <Btn
-                  t={busy === "sync-now" ? t("جارٍ…") : t("مزامنة تيليجرام الآن")}
-                  c={C.pri}
-                  on={() => run("sync-now")}
+              </ButtonRow>
+              <ButtonRow style={{ marginTop: 8 }}>
+                <ActionButton
+                  label={busy === "sync-now" ? t("جارٍ…") : t("مزامنة تيليجرام الآن")}
+                  variant="primary"
+                  onPress={() => run("sync-now")}
                   disabled={!!busy || !lockConfig}
-                  s={{ flex: 1 }}
                 />
-                <Btn
-                  t={busy === "cleanup" ? t("جارٍ…") : t("حذف الملفات القديمة")}
-                  c={C.mut}
-                  on={() => run("cleanup")}
+                <ActionButton
+                  label={busy === "cleanup" ? t("جارٍ…") : t("حذف الملفات القديمة")}
+                  variant="secondary"
+                  onPress={() => run("cleanup")}
                   disabled={!!busy || !lockConfig}
-                  s={{ flex: 1 }}
                 />
-              </Row>
+              </ButtonRow>
               {!!lastAutoSyncAt && (
                 <M
                   t={t("آخر مزامنة: {date}", {
@@ -1519,12 +1640,12 @@ export const CloudCard = ({
             </View>
           )}
 
-          <Btn
-            t={openPanel === "account" ? t("إغلاق") : t("إدارة الحساب")}
-            c={C.mut}
-            on={() => togglePanel("account")}
+          <ActionButton
+            label={openPanel === "account" ? t("إغلاق") : t("إدارة الحساب")}
+            variant="secondary"
+            onPress={() => togglePanel("account")}
             disabled={!!busy}
-            s={{ marginTop: 8 }}
+            style={{ marginTop: 8 }}
           />
           {openPanel === "account" && (
             <View style={panelStyle}>
@@ -1534,23 +1655,120 @@ export const CloudCard = ({
                 )}
                 s={{ fontSize: 11 }}
               />
-              <Btn
-                t={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
-                c={C.mut}
-                on={() => run("unlink")}
+              <ActionButton
+                label={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
+                variant="secondary"
+                onPress={() => run("unlink")}
                 disabled={!!busy || !lockConfig}
-                s={{ marginTop: 8 }}
+                style={{ marginTop: 8 }}
               />
             </View>
           )}
         </>
       )}
 
-      <Row s={{ gap: 8, marginTop: 10 }}>
-        <Btn t={t("حفظ")} on={save} disabled={!!busy} s={{ flex: 1 }} />
-      </Row>
+      <ButtonRow style={{ marginTop: 10 }}>
+        <ActionButton
+          label={t("حفظ")}
+          variant="primary"
+          onPress={save}
+          disabled={!!busy}
+        />
+      </ButtonRow>
       {!!status && (
         <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />
+      )}
+      {Boolean(linkCandidate) && (
+        <Sheet
+          onClose={rejectLink}
+          title={t("تأكيد ربط المحادثة")}
+          closeLabel={t("إغلاق")}
+        >
+          <M
+            t={t(
+              "تمت الموافقة داخل تيليجرام. راجع الحساب ثم أكد الربط داخل التطبيق.",
+            )}
+            s={{ fontSize: 11 }}
+          />
+          <M
+            t={t("الحساب: {name}", {
+              name:
+                linkCandidate?.chat?.name ||
+                linkCandidate?.chat?.title ||
+                linkCandidate?.chat?.username ||
+                "",
+            })}
+            s={{ fontWeight: "700" }}
+          />
+          {!!linkCandidate?.chat?.username && (
+            <M t={`@${linkCandidate.chat.username}`} s={{ fontSize: 11 }} />
+          )}
+          <ButtonRow>
+            <ActionButton
+              label={t("ربط الحساب")}
+              variant="success"
+              onPress={confirmLink}
+            />
+            <ActionButton
+              label={t("رفض")}
+              variant="secondary"
+              onPress={rejectLink}
+            />
+          </ButtonRow>
+        </Sheet>
+      )}
+      {qrOpen && Boolean(linkCode) && (
+        <Sheet
+          onClose={() => setQrOpen(false)}
+          title={t("ربط تيليجرام")}
+          closeLabel={t("إغلاق")}
+        >
+          <M
+            t={t(
+              "امسح رمز QR بكاميرا تيليجرام من جهاز آخر، أو افتح الرابط على هذا الجهاز. لن يكتمل الربط قبل ضغط «موافقة» داخل تيليجرام.",
+            )}
+            s={{ fontSize: 11 }}
+          />
+          <QrCode value={miniAppLink || botLink} size={196} />
+          <M
+            t={t("كود الربط: {code}", { code: linkCode })}
+            s={{ textAlign: "center", fontWeight: "700" }}
+          />
+          {!!linkPendingName && (
+            <M
+              t={t("طلب الربط من {name} بانتظار موافقتك.", {
+                name: linkPendingName,
+              })}
+              s={{ textAlign: "center", fontSize: 10 }}
+            />
+          )}
+          <CopyCode
+            value={`/start ${linkCode}`}
+            t={t}
+            label={t("أمر الربط الاحتياطي (اضغط للنسخ):")}
+            compact
+          />
+          <ButtonRow>
+            <ActionButton
+              label={t("فتح تيليجرام")}
+              variant="success"
+              onPress={() =>
+                Linking.openURL(miniAppLink || botLink || "").catch(() => {})
+              }
+              disabled={!(miniAppLink || botLink)}
+            />
+            <ActionButton
+              label={t("إغلاق")}
+              variant="secondary"
+              onPress={() => setQrOpen(false)}
+            />
+          </ButtonRow>
+          <ActionButton
+            label={t("إلغاء طلب الربط")}
+            variant="secondary"
+            onPress={cancelLink}
+          />
+        </Sheet>
       )}
       <QrScanner
         visible={scannerOpen}

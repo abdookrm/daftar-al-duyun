@@ -1,79 +1,269 @@
 import React from "react";
+import { ActionButton } from "../ui/ActionButton";
 import { Btn, Card, Dropdown, In, M, Row } from "../ui/components";
+import { Icon } from "../ui/Icon";
 import { C, G, R, Text } from "../ui/theme";
 import { FlatList, TouchableOpacity as T, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Segmented } from "../ui/Segmented";
 import { col } from "../ui/helpers";
 import { countText } from "../i18n";
 
 export const DebtsScreen = ({ ctx }) => {
-  const { Tabs, adjustDensity, clearContactSelection, debtColumns, densityScale, densitySpec, dir, filter, filterLabel, filterOptions, lang, mergeSelectedContacts, money, newDebt, q, removeSelectedContacts, rowDirection, rows, selectAllContacts, selectMode, selectedContactSet, selectedContacts, setContactAction, setFilter, setQ, setSelectMode, setSelectedContacts, setShowDisplay, setSortKey, setSub, setTiles, setView, settleSelectedContacts, showDisplay, sortButtonLabel, sortKey, sortLabel, sortOptions, t, tileMode, toggleContactSelection, view, viewOptions } = ctx;
+  const { Tabs, adjustDensity, clearContactSelection, debtColumns, densityScale, densitySpec, dir, filter, filterLabel, filterOptions, lang, mergeSelectedContacts, money, newDebt, onSettings, onTools, q, removeSelectedContacts, rowDirection, rows, selectAllContacts, selectMode, selectedContactSet, selectedContacts, setContactAction, setFilter, setQ, setSelectMode, setSelectedContacts, setShowDisplay, setSortKey, setSub, setTiles, setView, settleSelectedContacts, showDisplay, sortKey, sortLabel, sortOptions, t, tileMode, toggleContactSelection, view, viewOptions } = ctx;
+  const insets = useSafeAreaInsets();
   return (
-<View style={{ flex: 1 }}>
-      <View style={{ padding: 12, flex: 1 }}>
+<View style={{ flex: 1, paddingBottom: Math.max(insets.bottom, 8) }}>
+      <View style={{ paddingHorizontal: 12, paddingTop: 8, flex: 1 }}>
         <Row
           s={{
-            gap: 5,
-            flexWrap: "nowrap",
-            marginBottom: 5,
-            justifyContent: "flex-start",
             alignItems: "center",
+            gap: 6,
+            minHeight: 44,
+            marginBottom: 6,
           }}
         >
-          <In
-            placeholder={`🔍 ${t("بحث…")}`}
-            value={q}
-            onChangeText={setQ}
-            accessibilityLabel={t("بحث")}
+          <Text
+            style={{
+              fontSize: 18,
+              fontWeight: "800",
+              color: C.tx,
+              flexShrink: 0,
+            }}
+          >
+            {t("الديون")}
+          </Text>
+          <View
             style={{
               flex: 1,
               minWidth: 0,
-              minHeight: 36,
-              marginVertical: 0,
-              paddingVertical: 7,
-              paddingHorizontal: 8,
-              fontSize: 12,
+              position: "relative",
+              justifyContent: "center",
             }}
-          />
-          <Dropdown
-            label={sortButtonLabel}
-            options={sortOptions}
-            value={sortKey}
-            onSelect={setSortKey}
-            accessibilityLabel={`${t("ترتيب")}: ${sortLabel}`}
-            s={{
-              width: 48,
-              minHeight: 36,
-              paddingVertical: 0,
-              paddingHorizontal: 2,
-              flexShrink: 0,
-            }}
-          />
-          <T
-            onPress={() => setShowDisplay((value) => !value)}
-            accessibilityRole="button"
-            accessibilityLabel={t("التحكم في العرض")}
+          >
+            <In
+              placeholder={t("بحث…")}
+              value={q}
+              onChangeText={setQ}
+              accessibilityLabel={t("بحث")}
+              style={{
+                width: "100%",
+                minHeight: 36,
+                marginVertical: 0,
+                paddingVertical: 7,
+                paddingHorizontal: 30,
+                fontSize: 12,
+              }}
+            />
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                ...(dir === "rtl" ? { right: 9 } : { left: 9 }),
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Icon name="search" size={15} color={C.mut} />
+            </View>
+            {!!q && (
+              <T
+                onPress={() => setQ("")}
+                accessibilityRole="button"
+                accessibilityLabel={t("مسح البحث")}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  ...(dir === "rtl" ? { left: 4 } : { right: 4 }),
+                  width: 26,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name="close" size={14} color={C.mut} />
+              </T>
+            )}
+          </View>
+          <View
             style={{
-              width: 34,
+              flexDirection: "row",
+              alignItems: "center",
               height: 34,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: C.bd,
+              backgroundColor: C.card,
+              flexShrink: 0,
+              overflow: "hidden",
+            }}
+          >
+            <T
+              onPress={() => adjustDensity(-0.1)}
+              disabled={densityScale <= 0.5}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={t("تصغير حجم العرض")}
+              accessibilityState={{ disabled: densityScale <= 0.5 }}
+              style={{
+                width: 26,
+                height: 34,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: densityScale <= 0.5 ? 0.4 : 1,
+              }}
+            >
+              <Icon
+                name="minus"
+                size={14}
+                color={densityScale <= 0.5 ? C.mut : C.pri}
+              />
+            </T>
+            <Text
+              numberOfLines={1}
+              style={{
+                minWidth: 30,
+                textAlign: "center",
+                color: C.tx,
+                fontSize: 10,
+                fontWeight: "800",
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {Math.round(densityScale * 100)}%
+            </Text>
+            <T
+              onPress={() => adjustDensity(0.1)}
+              disabled={densityScale >= 1.5}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={t("تكبير حجم العرض")}
+              accessibilityState={{ disabled: densityScale >= 1.5 }}
+              style={{
+                width: 26,
+                height: 34,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: densityScale >= 1.5 ? 0.4 : 1,
+              }}
+            >
+              <Icon
+                name="plus"
+                size={14}
+                color={densityScale >= 1.5 ? C.mut : C.pri}
+              />
+            </T>
+          </View>
+          <T
+            onPress={onSettings}
+            accessibilityRole="button"
+            accessibilityLabel={t("الإعدادات")}
+            style={{
+              width: 36,
+              height: 36,
               borderRadius: 9,
               borderWidth: 1,
-              borderColor: showDisplay ? C.pri : C.bd,
-              backgroundColor: showDisplay ? C.pri : C.card,
+              borderColor: C.bd,
+              backgroundColor: C.card,
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
             }}
           >
-            <Text
-              style={{
-                color: showDisplay ? "#fff" : C.mut,
-                fontSize: 16,
-                lineHeight: 18,
-              }}
-            >
-              ⚙
-            </Text>
+            <Icon name="settings" size={18} color={C.pri} />
+          </T>
+        </Row>
+        <Row
+          s={{
+            gap: 6,
+            flexWrap: "nowrap",
+            marginBottom: 6,
+            justifyContent: "flex-start",
+            alignItems: "center",
+          }}
+        >
+          <Segmented
+            items={viewOptions.map(([key, label, count]) => ({
+              key,
+              label,
+              count,
+            }))}
+            value={view}
+            onChange={(key) => {
+              setView(key);
+              setFilter("all");
+              setQ("");
+            }}
+            compact
+            dense
+            fit
+            countFormat="paren"
+            style={{ height: 34, padding: 2, flexShrink: 1, minWidth: 0 }}
+          />
+          <Dropdown
+            label={filterLabel}
+            icon="filter"
+            showChevron
+            options={filterOptions}
+            value={filter}
+            onSelect={setFilter}
+            accessibilityLabel={`${t("تصفية")}: ${filterLabel}`}
+            s={{
+              flexGrow: 1,
+              flexShrink: 1,
+              flexBasis: 0,
+              minWidth: 52,
+              maxWidth: 140,
+              height: 34,
+              minHeight: 34,
+              paddingVertical: 0,
+              paddingHorizontal: 8,
+              borderRadius: 8,
+            }}
+          />
+          <Dropdown
+            label=""
+            icon="sort"
+            options={sortOptions}
+            value={sortKey}
+            onSelect={setSortKey}
+            accessibilityLabel={`${t("ترتيب")}: ${sortLabel}`}
+            s={{
+              width: 34,
+              height: 34,
+              minHeight: 34,
+              paddingVertical: 0,
+              paddingHorizontal: 0,
+              borderRadius: 8,
+              flexShrink: 0,
+            }}
+          />
+          <T
+            onPress={() => setTiles(!tileMode)}
+            onLongPress={() => setShowDisplay((value) => !value)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              tileMode ? t("عرض كقائمة") : t("عرض كبلاطات")
+            }
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: tileMode ? C.pri : C.bd,
+              backgroundColor: tileMode ? C.pri : C.card,
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <Icon
+              name={tileMode ? "list" : "grid"}
+              size={17}
+              color={tileMode ? "#fff" : C.mut}
+            />
           </T>
           <T
             onPress={() => {
@@ -88,7 +278,7 @@ export const DebtsScreen = ({ ctx }) => {
             style={{
               width: 34,
               height: 34,
-              borderRadius: 9,
+              borderRadius: 8,
               borderWidth: 1,
               borderColor: selectMode ? C.pri : C.bd,
               backgroundColor: selectMode ? C.pri : C.card,
@@ -97,152 +287,124 @@ export const DebtsScreen = ({ ctx }) => {
               flexShrink: 0,
             }}
           >
-            <View
-              style={{
-                width: 16,
-                height: 16,
-                borderRadius: 4,
-                borderWidth: 1.5,
-                borderColor: selectMode ? "#fff" : C.mut,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {selectMode && (
-                <Text
-                  style={{
-                    color: "#fff",
-                    fontSize: 10,
-                    lineHeight: 12,
-                    fontWeight: "800",
-                  }}
-                >
-                  ✓
-                </Text>
-              )}
-            </View>
+            <Icon
+              name="select"
+              size={17}
+              color={selectMode ? "#fff" : C.mut}
+            />
           </T>
-        </Row>
-        <Row s={{ gap: 5, marginBottom: 5 }}>
-          <Dropdown
-            label={`${filterLabel} ▾`}
-            options={filterOptions}
-            value={filter}
-            onSelect={setFilter}
-            accessibilityLabel={`${t("تصفية")}: ${filterLabel}`}
-            s={{ flex: 1, minWidth: 0, minHeight: 34, paddingVertical: 6 }}
-          />
         </Row>
         {showDisplay && (
           <View
             style={{
               backgroundColor: C.soft,
               borderRadius: 12,
-              padding: 10,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
               marginBottom: 6,
             }}
           >
-            <Text style={{ fontWeight: "700", color: C.tx }}>
-              {t("حجم البطاقات")}
-            </Text>
-            <Row s={{ gap: 8, marginTop: 8, justifyContent: "center" }}>
-              <T
-                onPress={() => adjustDensity(-0.05)}
-                disabled={densityScale <= 0.5}
-                accessibilityRole="button"
-                accessibilityLabel={t("أصغر")}
-                accessibilityState={{ disabled: densityScale <= 0.5 }}
-                style={{
-                  width: 44,
-                  height: 40,
-                  borderRadius: C.radiusSm,
-                  borderWidth: 1,
-                  borderColor: C.bd,
-                  backgroundColor: C.card,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  opacity: densityScale <= 0.5 ? 0.45 : 1,
-                }}
-              >
-                <Text
-                  style={{
-                    color: C.tx,
-                    fontSize: 22,
-                    fontWeight: "800",
-                    lineHeight: 24,
-                  }}
-                >
-                  −
-                </Text>
-              </T>
+            <Row
+              s={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingVertical: 8,
+                gap: 8,
+              }}
+            >
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
                 style={{
-                  minWidth: 64,
-                  textAlign: "center",
+                  flexShrink: 1,
+                  fontWeight: "700",
                   color: C.tx,
-                  fontSize: 16,
-                  fontWeight: "800",
-                  fontVariant: ["tabular-nums"],
+                  fontSize: 12,
                 }}
               >
-                {Math.round(densityScale * 100)}%
+                {t("حجم البطاقات")}
               </Text>
-              <T
-                onPress={() => adjustDensity(0.05)}
-                disabled={densityScale >= 1.5}
-                accessibilityRole="button"
-                accessibilityLabel={t("أكبر")}
-                accessibilityState={{ disabled: densityScale >= 1.5 }}
-                style={{
-                  width: 44,
-                  height: 40,
-                  borderRadius: C.radiusSm,
-                  borderWidth: 1,
-                  borderColor: C.bd,
-                  backgroundColor: C.card,
+              <Row
+                s={{
+                  flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  opacity: densityScale >= 1.5 ? 0.45 : 1,
+                  gap: 4,
+                  flexShrink: 0,
                 }}
               >
-                <Text
+                <T
+                  onPress={() => adjustDensity(-0.1)}
+                  disabled={densityScale <= 0.5}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("أصغر")}
+                  accessibilityState={{ disabled: densityScale <= 0.5 }}
                   style={{
-                    color: C.tx,
-                    fontSize: 22,
-                    fontWeight: "800",
-                    lineHeight: 24,
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: C.bd,
+                    backgroundColor: C.card,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    opacity: densityScale <= 0.5 ? 0.45 : 1,
                   }}
                 >
-                  +
+                  <Icon name="minus" size={16} color={C.tx} />
+                </T>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    minWidth: 52,
+                    textAlign: "center",
+                    color: C.tx,
+                    fontSize: 12,
+                    fontWeight: "800",
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {Math.round(densityScale * 100)}%
                 </Text>
-              </T>
-            </Row>
-            <Row s={{ marginTop: 4 }}>
-              <M t={t("عرض كبلاطات")} />
-              <Btn
-                t={tileMode ? t("مفعّل") : t("متوقف")}
-                c={tileMode ? C.pri : C.mut}
-                on={() => setTiles(!tileMode)}
-                s={{ maxWidth: 140 }}
+                <T
+                  onPress={() => adjustDensity(0.1)}
+                  disabled={densityScale >= 1.5}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("أكبر")}
+                  accessibilityState={{ disabled: densityScale >= 1.5 }}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: C.bd,
+                    backgroundColor: C.card,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    opacity: densityScale >= 1.5 ? 0.45 : 1,
+                  }}
+                >
+                  <Icon name="plus" size={16} color={C.tx} />
+                </T>
+              </Row>
+              <ActionButton
+                label={tileMode ? t("عرض كقائمة") : t("عرض كبلاطات")}
+                icon={tileMode ? "list" : "grid"}
+                variant={tileMode ? "primary" : "secondary"}
+                size="sm"
+                onPress={() => setTiles(!tileMode)}
+                style={{
+                  minWidth: 100,
+                  flexGrow: 0,
+                  flexShrink: 0,
+                  alignSelf: "center",
+                }}
               />
             </Row>
           </View>
         )}
-        <Segmented
-          items={viewOptions.map(([key, label, count]) => ({
-            key,
-            label,
-            count,
-          }))}
-          value={view}
-          onChange={(key) => {
-            setView(key);
-            setFilter("all");
-            setQ("");
-          }}
-          compact
-          style={{ marginBottom: 6 }}
-        />
         {selectMode && (
           <View
             style={{
@@ -264,10 +426,13 @@ export const DebtsScreen = ({ ctx }) => {
                     </Text>
                   </T>
                 )}
-                <T onPress={clearContactSelection}>
-                  <Text style={{ color: C.mut, fontWeight: "700", fontSize: 16 }}>
-                    ✕
-                  </Text>
+                <T
+                  onPress={clearContactSelection}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("إلغاء تحديد الحسابات")}
+                  hitSlop={6}
+                >
+                  <Icon name="close" size={16} color={C.mut} />
                 </T>
               </Row>
             </Row>
@@ -330,6 +495,9 @@ export const DebtsScreen = ({ ctx }) => {
           numColumns={debtColumns}
           keyExtractor={(x) => "c" + x.c}
           style={{ flex: 1 }}
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={7}
           contentContainerStyle={{ paddingBottom: 140 }}
           columnWrapperStyle={debtColumns > 1 ? { gap: 8 } : undefined}
           ListEmptyComponent={
@@ -375,15 +543,7 @@ export const DebtsScreen = ({ ctx }) => {
                       }}
                     >
                       {selected && (
-                        <Text
-                          style={{
-                            color: "#fff",
-                            fontSize: 12,
-                            fontWeight: "700",
-                          }}
-                        >
-                          ✓
-                        </Text>
+                        <Icon name="check" size={12} color="#fff" />
                       )}
                     </View>
                   )}
@@ -563,6 +723,31 @@ export const DebtsScreen = ({ ctx }) => {
         {Tabs}
       </View>
       <T
+        onPress={onTools}
+        accessibilityRole="button"
+        accessibilityLabel={t("الأدوات والتحليلات")}
+        style={{
+          position: "absolute",
+          bottom: 128,
+          ...(dir === "rtl" ? { left: 18 } : { right: 18 }),
+          width: 56,
+          height: 56,
+          borderRadius: 28,
+          backgroundColor: C.card,
+          borderWidth: 1,
+          borderColor: C.glassBorder || C.bd,
+          alignItems: "center",
+          justifyContent: "center",
+          shadowColor: "#000",
+          shadowOpacity: 0.2,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 8,
+        }}
+      >
+        <Icon name="analytics" size={25} color={C.pri} />
+      </T>
+      <T
         onPress={() => newDebt(null)}
         accessibilityLabel={t("دين جديد")}
         style={{
@@ -582,7 +767,7 @@ export const DebtsScreen = ({ ctx }) => {
           elevation: 8,
         }}
       >
-        <Text style={{ color: "#fff", fontSize: 30, lineHeight: 32 }}>+</Text>
+        <Icon name="plus" size={30} color="#fff" strokeWidth={2} />
       </T>
     </View>
   );

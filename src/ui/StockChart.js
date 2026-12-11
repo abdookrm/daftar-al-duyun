@@ -16,7 +16,9 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from "react-native-svg";
+import { localDateKey } from "../format";
 import { M, Row } from "./components";
+import { Icon } from "./Icon";
 import { C, DirContext, G, R, Text } from "./theme";
 import { areaPath, clamp, compactNumber, smoothPath } from "./chartMath";
 
@@ -47,7 +49,7 @@ const metric = (label, value, color, money, rtl) => (
   </View>
 );
 
-export const StockAreaChart = ({
+const StockAreaChartBase = ({
   data = [],
   width = 320,
   t,
@@ -116,7 +118,7 @@ export const StockAreaChart = ({
   const activeIndex = selected ?? defaultIndex;
   const active = data[activeIndex] || null;
   const now = new Date();
-  const currentDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const currentDate = localDateKey(now);
   const currentIndex = data.findIndex((point) =>
     data.length === 12
       ? point.month === now.getMonth() && point.year === now.getFullYear()
@@ -149,8 +151,6 @@ export const StockAreaChart = ({
   );
   const gradientId = `toArea-${uid}`;
   const byGradientId = `byArea-${uid}`;
-  const prevGlyph = rtl ? "→" : "←";
-  const nextGlyph = rtl ? "←" : "→";
 
   return (
     <View style={{ position: "relative" }}>
@@ -159,6 +159,9 @@ export const StockAreaChart = ({
           <T
             disabled={!canPrev}
             onPress={canPrev ? onPrev : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={t("الفترة السابقة")}
+            accessibilityState={{ disabled: !canPrev }}
             style={{
               width: 38,
               height: 34,
@@ -169,9 +172,12 @@ export const StockAreaChart = ({
               opacity: canPrev ? 1 : 0.35,
             }}
           >
-            <Text style={{ color: C.tx, fontSize: 21, lineHeight: 23 }}>
-              {prevGlyph}
-            </Text>
+            <Icon
+              name={rtl ? "arrowRight" : "arrowLeft"}
+              size={20}
+              color={C.tx}
+              strokeWidth={2}
+            />
           </T>
           <Text
             numberOfLines={1}
@@ -188,6 +194,9 @@ export const StockAreaChart = ({
           <T
             disabled={!canNext}
             onPress={canNext ? onNext : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={t("الفترة التالية")}
+            accessibilityState={{ disabled: !canNext }}
             style={{
               width: 38,
               height: 34,
@@ -198,9 +207,12 @@ export const StockAreaChart = ({
               opacity: canNext ? 1 : 0.35,
             }}
           >
-            <Text style={{ color: C.tx, fontSize: 21, lineHeight: 23 }}>
-              {nextGlyph}
-            </Text>
+            <Icon
+              name={rtl ? "arrowLeft" : "arrowRight"}
+              size={20}
+              color={C.tx}
+              strokeWidth={2}
+            />
           </T>
         </Row>
       )}
@@ -360,30 +372,52 @@ export const StockAreaChart = ({
         s={{ fontSize: 9, textAlign: "center", marginTop: 1 }}
       />
 
-      <View style={{ flexDirection: "row", direction: "ltr", marginTop: 2 }}>
-        {data.map((point, index) => (
-          <T
-            key={`label-${point.label}-${index}`}
-            onPress={() => setSelected(selected === index ? null : index)}
-            style={{ flex: 1, alignItems: "center", paddingVertical: 4 }}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={data.length <= 7 ? 0.84 : 0.6}
+      <View style={{ height: 26, marginTop: 2 }}>
+        {data.map((point, index) => {
+          const slot = Math.max(
+            10,
+            Math.min(48, plotWidth / Math.max(1, data.length - 1)),
+          );
+          const labelLeft = Math.max(
+            0,
+            Math.min(width - slot, x(index) - slot / 2),
+          );
+          return (
+            <T
+              key={`label-${point.label}-${index}`}
+              onPress={() => setSelected(selected === index ? null : index)}
+              accessibilityRole="button"
+              accessibilityLabel={`${point.label}: ${money(point.to)} / ${money(point.by)}`}
+              accessibilityState={{ selected: selected === index }}
               style={{
-                textAlign: "center",
-                fontSize: data.length <= 7 ? 12 : data.length <= 12 ? 11 : 8,
-                lineHeight: data.length <= 12 ? 14 : 11,
-                color: index === currentIndex ? C.tx : C.mut,
-                fontWeight: index === currentIndex ? "800" : "500",
+                position: "absolute",
+                top: 0,
+                left: labelLeft,
+                width: slot,
+                alignItems: "center",
+                paddingVertical: 4,
               }}
             >
-              {point.label}
-            </Text>
-          </T>
-        ))}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={data.length <= 7 ? 0.84 : 0.6}
+                style={{
+                  textAlign: "center",
+                  fontSize: data.length <= 7 ? 12 : data.length <= 12 ? 11 : 8,
+                  lineHeight: data.length <= 12 ? 14 : 11,
+                  color: index === currentIndex ? C.tx : C.mut,
+                  fontWeight: index === currentIndex ? "800" : "500",
+                }}
+              >
+                {point.label}
+              </Text>
+            </T>
+          );
+        })}
       </View>
     </View>
   );
 };
+
+export const StockAreaChart = React.memo(StockAreaChartBase);

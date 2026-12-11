@@ -10,13 +10,16 @@ export const Segmented = ({
   compact = false,
   size = "md",
   disabled = false,
+  countFormat = "dot",
+  fit = false,
+  dense = false,
 }) => {
   const dir = useContext(DirContext);
   const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
   const large = size === "lg";
   const paddingY = large ? 10 : compact ? 7 : 9;
-  const paddingX = large ? 14 : compact ? 9 : 11;
-  const fontSize = large ? 14 : compact ? 11 : 13;
+  const paddingX = large ? 14 : dense ? 4 : compact ? 9 : 11;
+  const fontSize = large ? 14 : dense ? 10 : compact ? 11 : 13;
   return (
     <View
       style={[
@@ -59,9 +62,10 @@ export const Segmented = ({
             disabled={disabled}
             onPress={() => onChange?.(key)}
             accessibilityRole="tab"
+            accessibilityLabel={item.accessibilityLabel || label}
             accessibilityState={{ selected: active, disabled }}
             style={{
-              flex: 1,
+              ...(fit ? { flexGrow: 0, flexShrink: 0 } : { flex: 1 }),
               minWidth: 0,
               minHeight: large ? 40 : 0,
               paddingVertical: paddingY,
@@ -102,7 +106,11 @@ export const Segmented = ({
               }}
             >
               {label}
-              {count !== undefined ? ` · ${count}` : ""}
+              {count !== undefined
+                ? countFormat === "paren"
+                  ? ` (${count})`
+                  : ` · ${count}`
+                : ""}
             </Text>
           </T>
         );

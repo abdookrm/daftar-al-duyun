@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { Platform, TouchableOpacity as T, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { C, G, Text } from "./theme";
+import { ActionButton } from "./ActionButton";
+import { Icon } from "./Icon";
+import { C, DirContext, G, Text, nativeRTL } from "./theme";
 
 const legacyCopy = (text) => {
   if (typeof document === "undefined") return false;
@@ -53,7 +55,10 @@ export const CopyCode = ({
   onCopied,
   style,
   compact = false,
+  inline = false,
+  displayValue,
 }) => {
+  const dir = useContext(DirContext);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return undefined;
@@ -66,6 +71,73 @@ export const CopyCode = ({
     setCopied(true);
     onCopied?.(value);
   };
+  if (inline) {
+    return (
+      <View style={style}>
+        {!!label && (
+          <Text
+            style={{
+              color: C.mut,
+              fontSize: 11,
+              fontWeight: "700",
+              marginBottom: 4,
+            }}
+          >
+            {label}
+          </Text>
+        )}
+        <View
+          style={{
+            minHeight: 44,
+            borderWidth: 1.5,
+            borderColor: copied ? G : C.pri,
+            backgroundColor: copied ? C.soft : C.bg,
+            borderRadius: 10,
+            paddingStart: 12,
+            paddingEnd: 4,
+            paddingVertical: 4,
+            flexDirection:
+              (dir === "rtl") === nativeRTL ? "row" : "row-reverse",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <Text
+            selectable
+            numberOfLines={1}
+            ellipsizeMode="middle"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              color: C.tx,
+              fontSize: compact ? 12 : 13,
+              fontFamily: Platform.select({
+                ios: "Menlo",
+                android: "monospace",
+                default: "monospace",
+              }),
+              textAlign: "left",
+              writingDirection: "ltr",
+            }}
+          >
+            {displayValue ?? value}
+          </Text>
+          <ActionButton
+            label={copied ? t("تم النسخ") : t("نسخ")}
+            size="sm"
+            variant={copied ? "success" : "secondary"}
+            onPress={copy}
+            style={{ minWidth: 72, flexGrow: 0 }}
+          />
+        </View>
+        {!!hint && (
+          <Text style={{ color: C.mut, fontSize: 10, marginTop: 4 }}>
+            {hint}
+          </Text>
+        )}
+      </View>
+    );
+  }
   return (
     <View style={style}>
       {!!label && (
@@ -132,9 +204,11 @@ export const CopyCode = ({
           >
             {copied ? t("تم النسخ") : t("نسخ")}
           </Text>
-          <Text style={{ color: copied ? G : C.pri, fontSize: 14 }}>
-            {copied ? "✓" : "⧉"}
-          </Text>
+          <Icon
+            name={copied ? "check" : "copy"}
+            size={15}
+            color={copied ? G : C.pri}
+          />
         </View>
       </T>
       {!!hint && (

@@ -1,6 +1,6 @@
-const DAY = 24 * 60 * 60 * 1000;
+import { localDateKey } from "./format.js";
 
-const pad = (value) => String(value).padStart(2, "0");
+const DAY = 24 * 60 * 60 * 1000;
 
 const parseDate = (value) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
@@ -14,8 +14,7 @@ const parseDate = (value) => {
     : null;
 };
 
-const dateKey = (date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const dateKey = (date) => localDateKey(date);
 
 const endOfDay = (date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);

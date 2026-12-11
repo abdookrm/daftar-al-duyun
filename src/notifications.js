@@ -1,6 +1,6 @@
 import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
-import { dateLabel } from "./format.js";
+import { dateLabel, localDateKey } from "./format.js";
 
 const CHANNEL_ID = "due-dates";
 let setupPromise = null;
@@ -100,13 +100,6 @@ const permissionGranted = async (ask) => {
   if (!ask) return false;
   const requested = await Notifications.requestPermissionsAsync();
   return requested.status === "granted";
-};
-
-const localDateKey = () => {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
 };
 
 const dueDateAt = (value, daysBefore = 0) => {

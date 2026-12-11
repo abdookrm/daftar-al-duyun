@@ -12,10 +12,11 @@ const {
   session,
   shell,
 } = require("electron");
+const { realpathSync } = require("node:fs");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
+const { execFileSync, spawn } = require("node:child_process");
 const { startSyncServer } = require("./sync-server");
 
 const APP_ORIGIN = "app://bundle";
@@ -239,6 +240,38 @@ const downloadUpdateAsset = async (url, name) => {
   return file;
 };
 
+const queryPackageOwner = (command, args) => {
+  try {
+    return execFileSync(command, args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 1500,
+    }).trim();
+  } catch (error) {
+    return "";
+  }
+};
+
+let detectedPackageType = null;
+
+const linuxPackageType = () => {
+  if (detectedPackageType !== null) return detectedPackageType;
+  if (process.platform !== "linux") return (detectedPackageType = "");
+  if (process.env.FLATPAK_ID) return (detectedPackageType = "flatpak");
+  if (process.env.APPIMAGE) return (detectedPackageType = "appimage");
+  let executable = path.resolve(process.execPath);
+  try {
+    executable = realpathSync(executable);
+  } catch (error) {}
+  const dpkg = queryPackageOwner("dpkg-query", ["-S", executable]);
+  if (dpkg && !/no path found|not found/i.test(dpkg))
+    return (detectedPackageType = "deb");
+  const rpm = queryPackageOwner("rpm", ["-qf", executable]);
+  if (rpm && !/not owned|no package/i.test(rpm))
+    return (detectedPackageType = "rpm");
+  return (detectedPackageType = "");
+};
+
 const launchUpdateInstaller = async (file, name) => {
   const extension = path.extname(file).toLowerCase();
   const portable =
@@ -275,11 +308,7 @@ const registerIpc = () => {
       packaged: app.isPackaged,
       flatpak: Boolean(process.env.FLATPAK_ID),
       portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
-      packageType: process.env.FLATPAK_ID
-        ? "flatpak"
-        : process.env.APPIMAGE
-          ? "appimage"
-          : "",
+      packageType: linuxPackageType(),
       encryptionAvailable: encryptionAvailable(),
     };
   });

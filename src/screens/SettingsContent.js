@@ -75,6 +75,8 @@ const renderAppearanceSettings = () => (
             <Btn
               key={mode}
               t={t(label)}
+              icon={mode === "light" ? "sun" : mode === "dark" ? "moon" : "auto"}
+              iconSize={14}
               c={activeThemeMode === mode ? C.pri : C.mut}
               on={() => setTheme(mode)}
               s={{ flex: 1, minWidth: 0, paddingHorizontal: 6 }}
@@ -166,12 +168,18 @@ const renderAppearanceSettings = () => (
         />
       </Card>
       <Card>
-        <Text style={{ fontWeight: "700" }}>{t("الملخص والإحصائيات")}</Text>
+        <Text style={{ fontWeight: "700" }}>{t("الأدوات والتحليلات")}</Text>
         <M
           t={t(
-            "يفتح زر الملخص نافذة جانبية تبدأ بالملخص، ويمكن الانتقال منها إلى الإحصائيات. لا يُحسب أي منهما أثناء التنقل في التطبيق.",
+            "افتح زر الأدوات العائم في الشاشة الرئيسية للتنقل بين الملخص والإحصائيات والإضافات في نافذة واحدة.",
           )}
           s={{ marginVertical: 6 }}
+        />
+        <Btn
+          t={t("فتح الأدوات")}
+          c={C.mut}
+          on={onOpenSummary}
+          s={{ marginTop: 2 }}
         />
       </Card>
     </>

@@ -12,6 +12,8 @@ import {
   StyleSheet,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActionButton, ButtonRow } from "./ActionButton";
+import { Icon } from "./Icon";
 import { BlurView } from "expo-blur";
 import {
   C,
@@ -21,7 +23,6 @@ import {
   R,
   Text,
   nativeRTL,
-  withAlpha,
 } from "./theme";
 
 const glassStyle = () =>
@@ -87,58 +88,68 @@ const GlassSheen = () =>
     </>
   ) : null;
 
-export const Btn = ({ t, on, c = C.pri, s, disabled = false }) => {
+export const Btn = ({
+  t,
+  on,
+  c = C.pri,
+  s,
+  disabled = false,
+  size,
+  variant,
+  icon,
+  iconColor,
+  iconSize,
+}) => {
   const { width } = useWindowDimensions();
   const wide = width >= 720;
-  const muted = c === C.mut;
-  const background = muted ? C.mutBtn : c;
-  const bright = c === C.pri || c === G || c === R || c === C.success;
-  const foreground = muted
-    ? C.onPri
-    : C.frosted && bright
-      ? C.isDark
-        ? "#f8fbff"
-        : "#04121f"
-      : c === C.pri
-        ? C.onPri
-        : "#fff";
-  const glassBackground = C.frosted
-    ? withAlpha(background, muted ? 0.62 : C.isDark ? 0.34 : 0.42)
-    : background;
+  const flat = StyleSheet.flatten(s) || {};
+  const compact =
+    size ||
+    (Number(flat.paddingVertical) > 0 && Number(flat.paddingVertical) <= 7
+      ? "sm"
+      : "md");
+  const tone =
+    variant ||
+    (c === C.mut
+      ? "secondary"
+      : c === G || c === C.success
+        ? "success"
+        : c === R || c === C.danger || c === C.warning
+          ? "danger"
+          : "primary");
   return (
-    <T
-      onPress={disabled ? undefined : on}
+    <ActionButton
+      label={t}
+      onPress={on}
+      variant={tone}
+      size={compact}
       disabled={disabled}
-      accessibilityState={{ disabled }}
-      style={[
-        {
-          backgroundColor: glassBackground,
-          paddingVertical: 11,
-          paddingHorizontal: 14,
-          minHeight: 42,
-          borderRadius: C.radiusSm,
-          alignItems: "center",
-          justifyContent: "center",
-          overflow: "hidden",
-        },
-        glassStyle(),
-        disabled ? { opacity: 0.55 } : null,
-        wide ? { minWidth: 0, maxWidth: 520, alignSelf: "center" } : null,
-        s,
-      ]}
-    >
-      <GlassBlur />
-      <GlassSheen />
-      <Text style={{ color: foreground, fontWeight: "700" }}>{t}</Text>
-    </T>
+      icon={icon}
+      iconColor={iconColor}
+      iconSize={iconSize}
+      style={[wide ? { maxWidth: 520, alignSelf: "center" } : null, s]}
+    />
   );
 };
-export const Card = ({ children, on, onLongPress, delayLongPress = 450, s }) => (
+export { ActionButton, ButtonRow };
+export const Card = ({
+  children,
+  on,
+  onLongPress,
+  delayLongPress = 450,
+  s,
+  accessibilityLabel,
+  accessibilityHint,
+}) => (
   <T
     disabled={!on && !onLongPress}
     onPress={on}
     onLongPress={onLongPress}
     delayLongPress={delayLongPress}
+    accessible={!!(on || onLongPress)}
+    accessibilityRole={on || onLongPress ? "button" : undefined}
+    accessibilityLabel={accessibilityLabel}
+    accessibilityHint={accessibilityHint}
     style={[
       {
         backgroundColor: C.card,
@@ -308,7 +319,12 @@ export const Sheet = ({
   maxWidth = 560,
   showClose = false,
   closeLabel = "إغلاق",
+  title,
+  header,
+  subheader,
+  contentGap = 14,
 }) => {
+  const dir = useContext(DirContext);
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
@@ -350,6 +366,7 @@ export const Sheet = ({
     Math.min(availableHeight - insets.top - 24, wide ? 760 : Infinity),
   );
   const bottomInset = Math.max(insets.bottom, 12);
+  const headerDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
   return (
     <Modal
       transparent
@@ -396,7 +413,57 @@ export const Sheet = ({
           ]}
         >
           <GlassBlur intensity={24} />
-          {showClose && (
+          {title || header ? (
+            <View
+              style={{
+                flexDirection: headerDirection,
+                alignItems: "center",
+                gap: 12,
+                paddingHorizontal: 20,
+                paddingTop: 20,
+                paddingBottom: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: C.bd,
+              }}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                {header || (
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    style={{
+                      color: C.tx,
+                      fontSize: 18,
+                      fontWeight: "800",
+                      textAlign: dir === "rtl" ? "right" : "left",
+                    }}
+                  >
+                    {title}
+                  </Text>
+                )}
+              </View>
+              {onClose ? (
+                <T
+                  onPress={close}
+                  accessibilityRole="button"
+                  accessibilityLabel={closeLabel}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: C.soft,
+                    borderWidth: 1,
+                    borderColor: C.bd,
+                  }}
+                >
+                  <Icon name="close" size={16} color={C.tx} />
+                </T>
+              ) : null}
+            </View>
+          ) : showClose ? (
             <T
               onPress={close}
               accessibilityRole="button"
@@ -416,18 +483,30 @@ export const Sheet = ({
                 borderColor: C.bd,
               }}
             >
-              <Text style={{ color: C.tx, fontSize: 20, lineHeight: 22 }}>
-                ×
-              </Text>
+              <Icon name="close" size={16} color={C.tx} />
             </T>
+          ) : null}
+          {!!subheader && (
+            <View
+              style={{
+                paddingHorizontal: 20,
+                paddingTop: 12,
+                paddingBottom: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: C.bd,
+              }}
+            >
+              {subheader}
+            </View>
           )}
           <ScrollView
             ref={scrollRef}
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{
-              padding: wide ? 22 : 18,
-              paddingTop: showClose ? (wide ? 48 : 44) : wide ? 22 : 18,
+              padding: 20,
+              paddingTop: title || header ? 12 : showClose ? 48 : 20,
               paddingBottom: footer ? 12 : bottomInset,
+              gap: contentGap,
             }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -437,8 +516,8 @@ export const Sheet = ({
           {footer ? (
             <View
               style={{
-                paddingHorizontal: wide ? 22 : 18,
-                paddingTop: 8,
+                paddingHorizontal: 20,
+                paddingTop: 10,
                 paddingBottom: bottomInset,
                 borderTopWidth: 1,
                 borderColor: C.bd,
@@ -454,39 +533,29 @@ export const Sheet = ({
   );
 };
 
-export const Tog = ({ v, set, o }) => {
-  const dir = useContext(DirContext);
-  const rtl = dir === "rtl";
-  return (
-    <Row>
-      {o.map(([k, l], i) => (
-        <Btn
-          key={k}
-          t={l}
-          c={v === k ? C.pri : C.mut}
-          on={() => set(k)}
-          s={{
-            flex: 1,
-            minWidth: 0,
-            ...(i ? (rtl ? { marginRight: 6 } : { marginLeft: 6 }) : {}),
-          }}
-        />
-      ))}
-    </Row>
-  );
-};
+export const Tog = ({ v, set, o }) => (
+  <Row s={{ gap: 10, marginBottom: 4 }}>
+    {o.map(([k, l]) => (
+      <ActionButton
+        key={k}
+        label={l}
+        variant={v === k ? "primary" : "secondary"}
+        size="sm"
+        onPress={() => set(k)}
+        style={{ flex: 1, minWidth: 0 }}
+      />
+    ))}
+  </Row>
+);
 
 export const Acts = ({ ok, del, close, t }) => (
-  <Row s={{ marginTop: 6, gap: 8 }}>
-    <Btn t={t("حفظ")} on={ok} s={{ flex: 1, minWidth: 0 }} />
-    {del && <Btn t={t("حذف")} c={R} on={del} s={{ flex: 1, minWidth: 0 }} />}
-    <Btn
-      t={t("إلغاء")}
-      c={C.mut}
-      on={close}
-      s={{ flex: 1, minWidth: 0 }}
-    />
-  </Row>
+  <ButtonRow>
+    <ActionButton label={t("حفظ")} onPress={ok} variant="primary" />
+    {del && (
+      <ActionButton label={t("حذف")} onPress={del} variant="danger" />
+    )}
+    <ActionButton label={t("إلغاء")} onPress={close} variant="secondary" />
+  </ButtonRow>
 );
 
 export const Dropdown = ({
@@ -496,6 +565,9 @@ export const Dropdown = ({
   value,
   s,
   accessibilityLabel,
+  icon,
+  showChevron = false,
+  closeLabel = "إغلاق",
 }) => {
   const { width: screenWidth } = useWindowDimensions();
   const anchorRef = useRef(null);
@@ -536,12 +608,33 @@ export const Dropdown = ({
           s,
         ]}
       >
-        <Text
-          numberOfLines={1}
-          style={{ color: C.tx, fontSize: 12, fontWeight: "700" }}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 5,
+            minWidth: 0,
+          }}
         >
-          {label}
-        </Text>
+          {icon ? <Icon name={icon} size={16} color={C.pri} /> : null}
+          {label ? (
+            <Text
+              numberOfLines={1}
+              style={{
+                color: C.tx,
+                fontSize: 12,
+                fontWeight: "700",
+                flexShrink: 1,
+              }}
+            >
+              {label}
+            </Text>
+          ) : null}
+          {showChevron ? (
+            <Icon name="chevronDown" size={12} color={C.mut} />
+          ) : null}
+        </View>
       </T>
       <Modal
         transparent
@@ -552,6 +645,8 @@ export const Dropdown = ({
         <View style={{ flex: 1 }}>
           <T
             onPress={close}
+            accessibilityRole="button"
+            accessibilityLabel={closeLabel}
             style={{
               position: "absolute",
               top: 0,
@@ -593,16 +688,29 @@ export const Dropdown = ({
                     onSelect(key);
                     close();
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel={text}
+                  accessibilityState={{ selected: value === key }}
                   style={{
                     paddingVertical: 10,
                     paddingHorizontal: 14,
                     backgroundColor: value === key ? C.soft : "transparent",
                   }}
                 >
-                  <Text style={{ color: C.tx, fontSize: 13 }}>
-                    {text}
-                    {value === key ? "  ✓" : ""}
-                  </Text>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <Text style={{ color: C.tx, fontSize: 13, flex: 1 }}>
+                      {text}
+                    </Text>
+                    {value === key ? (
+                      <Icon name="check" size={14} color={C.pri} />
+                    ) : null}
+                  </View>
                 </T>
               ))}
             </View>

@@ -130,6 +130,7 @@ export const StatsCenter = ({
   liquidity = 0,
   onLiquidityChange,
   openWhatsApp,
+  embedded = false,
 }) => {
   const today = localDateKey();
   const [side, setSide] = useState("to");
@@ -456,9 +457,13 @@ export const StatsCenter = ({
     1,
     ...(stats?.buckets || []).map((bucket) => bucket.total),
   );
+  const Container = embedded ? View : ScrollView;
+  const containerProps = embedded
+    ? { style: { padding: 0 } }
+    : { contentContainerStyle: { padding: 16 } };
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <Container {...containerProps}>
         <H t={t("مركز الإحصائيات")} />
         <View style={{ gap: 6, marginTop: -4, marginBottom: 8 }}>
           <M
@@ -943,7 +948,7 @@ export const StatsCenter = ({
             s={{ textAlign: "center", fontSize: 10, marginTop: 4, marginBottom: 20 }}
           />
         )}
-      </ScrollView>
+      </Container>
       {!!stats && !!detail && detail !== "customers" && detail !== "buckets" && detail !== "aging" && detail !== "transactions" && (
         <DetailSheet
           kind={detail}

@@ -93,6 +93,7 @@ const env = {
   BOT_TOKEN: "bot-token",
   TELEGRAM_WEBHOOK_SECRET: "hook-secret",
   BOT_USERNAME: "abdooledgerbot",
+  DEV_TELEGRAM_USER_ID: "77",
   KV: new MemoryKV([
     ["chat:77:device-token", "1"],
     [
@@ -189,6 +190,49 @@ assert.match(sent[0].text, /حالة دفتر الديون/);
 assert.match(sent[0].text, /لا توجد نسخة مرفوعة/);
 
 sent.length = 0;
+response = await worker.fetch(webhook("/settings"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /إعدادات الربط/);
+assert.match(sent[0].text, /\/app/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/dev"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /إحصائيات التطبيق/);
+assert.match(sent[0].text, /لا توجد بيانات بعد/);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/install", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      installId: "install-test-1234",
+      environment: "linux-rpm",
+      platform: "linux",
+      arch: "x64",
+      version: "1.3.6",
+      locale: "ar",
+    }),
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal((await response.json()).recorded, true);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/dev"), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /إجمالي التثبيتات: 1/);
+assert.match(sent[0].text, /Linux \(RPM\): 1 تثبيت · 1 نشط/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/dev", 88), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /الأمر غير متاح/);
+
+sent.length = 0;
 response = await worker.fetch(webhook("/backup"), env);
 assert.equal(response.status, 200);
 assert.match(sent[0].text, /رفع نسخة احتياطية/);
@@ -258,6 +302,63 @@ response = await worker.fetch(callbackRequest("link:reject:REJECT01"), env);
 assert.equal(response.status, 200);
 assert.equal(JSON.parse(env.KV.map.get("link:REJECT01")).rejected, true);
 assert.ok(edits.some((message) => /تم رفض/.test(message.text)));
+
+const secret = "client-secret-1234567890";
+response = await worker.fetch(
+  new Request("https://worker.test/api/link/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ clientSecret: secret }),
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const secretLink = await response.json();
+assert.ok(secretLink.code);
+assert.ok(JSON.parse(env.KV.map.get(`link:${secretLink.code}`)).clientSecretHash);
+
+await worker.fetch(webhook(`/start ${secretLink.code}`), env);
+response = await worker.fetch(
+  callbackRequest(`link:approve:${secretLink.code}`),
+  env,
+);
+assert.equal(response.status, 200);
+
+response = await worker.fetch(
+  new Request(
+    `https://worker.test/api/link/status?code=${secretLink.code}`,
+  ),
+  env,
+);
+assert.equal(response.status, 403);
+assert.equal((await response.json()).code, "invalid_secret");
+
+response = await worker.fetch(
+  new Request(
+    `https://worker.test/api/link/status?code=${secretLink.code}&secret=${secret}`,
+  ),
+  env,
+);
+assert.equal(response.status, 200);
+const secretLinked = await response.json();
+assert.equal(secretLinked.linked, true);
+assert.ok(secretLinked.deviceToken);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/link/cancel", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: secretLink.code, clientSecret: secret }),
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const revoked = await response.json();
+assert.equal(revoked.cancelled, true);
+assert.equal(revoked.revoked, true);
+assert.equal(env.KV.map.has(`link:${secretLink.code}`), false);
+assert.equal(env.KV.map.has(`device:${secretLinked.deviceToken}`), false);
+
 response = await worker.fetch(
   new Request("https://worker.test/api/link/status?code=REJECT01"),
   env,

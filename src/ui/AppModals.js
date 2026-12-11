@@ -2,8 +2,8 @@ import React from "react";
 import { AboutSheet } from "./AboutSheet";
 import { PinPrompt } from "./PinPrompt";
 import { TxModal, ContactModal, DebtModal } from "./Modals";
-import { Btn, H, M, Sheet } from "./components";
-import { C, G, R } from "./theme";
+import { ActionButton, ButtonRow } from "./ActionButton";
+import { M, Sheet } from "./components";
 
 export const AppModals = ({
   m,
@@ -30,7 +30,6 @@ export const AppModals = ({
   settleContact,
   setSelectMode,
   setSelectedContacts,
-  setTab,
   setSub,
   aboutOpen,
   setAboutOpen,
@@ -156,49 +155,51 @@ export const AppModals = ({
         t={t}
       />
       {contactAction && (
-        <Sheet onClose={() => setContactAction(null)}>
-          <H t={String(contactAction.name || t("زبون"))} />
-          <M t={t("اختر إجراءً لهذا الزبون.")} s={{ marginBottom: 10 }} />
-          <Btn
-            t={t("سداد الدين الكلي")}
-            c={G}
-            on={() => {
-              const contact = contactAction;
-              setContactAction(null);
-              settleContact(contact);
-            }}
-            s={{ marginBottom: 8 }}
-          />
-          <Btn
-            t={t("تعديل البيانات")}
-            c={C.mut}
-            on={() => {
-              setM({ k: "name", c: contactAction });
-              setContactAction(null);
-            }}
-            s={{ marginBottom: 8 }}
-          />
-          <Btn
-            t={t("تحديد متعدد")}
-            c={C.pri}
-            on={() => {
-              setSelectMode(true);
-              setSelectedContacts([contactAction.c]);
-              setContactAction(null);
-              setTab("debts");
-              setSub(null);
-            }}
-            s={{ marginBottom: 8 }}
-          />
-          <Btn
-            t={t("حذف الزبون")}
-            c={R}
-            on={() => {
-              const contact = contactAction;
-              setContactAction(null);
-              removeContact(contact, () => setSub(null));
-            }}
-          />
+        <Sheet
+          onClose={() => setContactAction(null)}
+          title={String(contactAction.name || t("زبون"))}
+        >
+          <M t={t("اختر إجراءً لهذا الزبون.")} />
+          <ButtonRow>
+            <ActionButton
+              label={t("سداد الدين الكلي")}
+              variant="success"
+              onPress={() => {
+                const contact = contactAction;
+                setContactAction(null);
+                settleContact(contact);
+              }}
+            />
+            <ActionButton
+              label={t("تعديل البيانات")}
+              variant="secondary"
+              onPress={() => {
+                setM({ k: "name", c: contactAction });
+                setContactAction(null);
+              }}
+            />
+          </ButtonRow>
+          <ButtonRow>
+            <ActionButton
+              label={t("تحديد متعدد")}
+              variant="primary"
+              onPress={() => {
+                setSelectMode(true);
+                setSelectedContacts([contactAction.c]);
+                setContactAction(null);
+                setSub(null);
+              }}
+            />
+            <ActionButton
+              label={t("حذف الزبون")}
+              variant="danger"
+              onPress={() => {
+                const contact = contactAction;
+                setContactAction(null);
+                removeContact(contact, () => setSub(null));
+              }}
+            />
+          </ButtonRow>
         </Sheet>
       )}
       {aboutOpen && (

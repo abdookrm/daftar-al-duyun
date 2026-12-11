@@ -9,7 +9,7 @@ export default {
       bd: "#e2d7c3",
       tx: "#2c2418",
       mut: "#746451",
-      mutBtn: "#8a765e",
+      mutBtn: "#837057",
       soft: "#eee5d5",
       pri: "#7c4a1e",
       priSoft: "#f3e3cc",

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
+import { TouchableOpacity as T, View } from "react-native";
+import { ActionButton } from "./ActionButton";
 import { Btn, Card, M, Row, Sheet } from "./components";
 import { C, G, Text } from "./theme";
 import { dateLabel } from "../format";
@@ -37,51 +38,76 @@ const ServiceRow = ({
   action,
   onPress,
   onNamePress,
+  hint,
   showDot = true,
-}) => (
-  <Row
-    s={{
-      alignItems: "flex-start",
-      paddingVertical: 12,
-      borderTopWidth: 1,
-      borderColor: C.bd,
-      gap: 10,
-    }}
-  >
-    <View style={{ flex: 1, minWidth: 0 }}>
-      <Row s={{ justifyContent: "flex-start", gap: 6 }}>
-        {showDot ? <StatusDot linked={linked} /> : null}
-        <Text
-          onPress={linked ? onNamePress : undefined}
-          accessibilityRole={linked ? "button" : undefined}
-          style={{
-            color: C.tx,
-            fontWeight: "700",
-            textDecorationLine: linked ? "underline" : "none",
-          }}
-        >
-          {name}
-        </Text>
-        <Text
-          style={{
-            color: linked ? G : C.mut,
-            fontSize: 11,
-            fontWeight: "700",
-          }}
-        >
-          {status}
-        </Text>
-      </Row>
-      <M t={detail} s={{ marginTop: 4, fontSize: 11 }} />
-    </View>
-    <Btn
-      t={action}
-      c={linked ? C.mut : C.pri}
-      on={onPress}
-      s={{ minWidth: 86, maxWidth: 132, marginHorizontal: 0 }}
-    />
-  </Row>
-);
+}) => {
+  const open = onNamePress || onPress;
+  return (
+    <Row
+      s={{
+        alignItems: "stretch",
+        borderTopWidth: 1,
+        borderColor: C.bd,
+        gap: 12,
+      }}
+    >
+      <T
+        disabled={!open}
+        onPress={open}
+        accessibilityRole={open ? "button" : undefined}
+        accessibilityLabel={open ? name : undefined}
+        activeOpacity={0.78}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          justifyContent: "center",
+          paddingVertical: 12,
+        }}
+      >
+        <Row s={{ justifyContent: "flex-start", gap: 6 }}>
+          {showDot ? <StatusDot linked={linked} /> : null}
+          <Text
+            style={{
+              color: C.tx,
+              fontWeight: "700",
+              textDecorationLine: onNamePress ? "underline" : "none",
+            }}
+          >
+            {name}
+          </Text>
+          <Text
+            style={{
+              color: linked ? G : C.mut,
+              fontSize: 11,
+              fontWeight: "700",
+            }}
+          >
+            {status}
+          </Text>
+        </Row>
+        <M t={detail} s={{ marginTop: 4, fontSize: 11 }} />
+        {!!hint && (
+          <M
+            t={hint}
+            s={{ marginTop: 2, fontSize: 10, color: C.pri, fontWeight: "700" }}
+          />
+        )}
+      </T>
+      <ActionButton
+        label={action}
+        variant={linked ? "secondary" : "primary"}
+        size="sm"
+        onPress={onPress}
+        style={{
+          minWidth: 76,
+          flexGrow: 0,
+          flexShrink: 0,
+          alignSelf: "center",
+        }}
+      />
+    </Row>
+  );
+};
 
 export const BackupSettings = ({
   state,
@@ -230,6 +256,14 @@ export const BackupSettings = ({
   const actionLabel = (id, linked) =>
     busy === id ? t("جارٍ…") : linked ? t("إلغاء الربط") : t("ربط");
 
+  const serviceTitle = {
+    dropbox: t("Dropbox"),
+    telegram: t("تيليجرام والنسخ السحابي"),
+    lan: t("مزامنة الأجهزة"),
+    local: t("النسخ التلقائية"),
+    transfer: t("الاستيراد والتصدير"),
+  }[service];
+
   const renderService = () => {
     if (service === "dropbox")
       return (
@@ -265,9 +299,6 @@ export const BackupSettings = ({
     if (service === "local")
       return (
         <Card>
-          <Text style={{ color: C.tx, fontWeight: "800", fontSize: 16 }}>
-            {t("النسخ التلقائية")}
-          </Text>
           <M
             t={t(
               "تُحفظ نسخة يومية تلقائيًا، ويُحتفظ بآخر 7 نسخ. الاستعادة تستبدل البيانات الحالية بعد أخذ نسخة أمان.",
@@ -304,9 +335,6 @@ export const BackupSettings = ({
     if (service === "transfer")
       return (
         <Card>
-          <Text style={{ color: C.tx, fontWeight: "800", fontSize: 16 }}>
-            {t("الاستيراد والتصدير")}
-          </Text>
           <M
             t={
               webImport
@@ -376,7 +404,7 @@ export const BackupSettings = ({
         </Row>
         <M
           t={t(
-            "اضغط على اسم خدمة مرتبطة لعرض خياراتها، أو استخدم زر إلغاء الربط لفصلها.",
+            "اضغط على بطاقة الخدمة لعرض خياراتها، أو استخدم زر إلغاء الربط لفصلها.",
           )}
           s={{ marginTop: 4, marginBottom: 4 }}
         />
@@ -385,6 +413,7 @@ export const BackupSettings = ({
           name={t("Dropbox")}
           status={dropboxLinked ? t("مرتبط") : t("غير مرتبط")}
           detail={dropboxDetail}
+          hint={dropboxLinked ? t("عرض الإعدادات") : ""}
           action={actionLabel("dropbox", dropboxLinked)}
           onPress={
             dropboxLinked
@@ -398,6 +427,7 @@ export const BackupSettings = ({
           name={t("تيليجرام")}
           status={telegramLinked ? t("مرتبط") : t("غير مرتبط")}
           detail={telegramDetail}
+          hint={telegramLinked ? t("عرض الإعدادات") : ""}
           action={actionLabel("telegram", telegramLinked)}
           onPress={
             telegramLinked
@@ -411,6 +441,7 @@ export const BackupSettings = ({
           name={t("مزامنة الأجهزة")}
           status={lanLinked ? t("مرتبط") : t("غير مرتبط")}
           detail={lanDetail}
+          hint={lanLinked ? t("عرض الإعدادات") : ""}
           action={actionLabel("lan", lanLinked)}
           onPress={
             lanLinked
@@ -454,9 +485,8 @@ export const BackupSettings = ({
       {service ? (
         <Sheet
           onClose={closeService}
-          showClose
+          title={serviceTitle}
           closeLabel={t("إغلاق")}
-          maxWidth={720}
         >
           {renderService()}
         </Sheet>

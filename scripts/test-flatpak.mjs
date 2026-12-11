@@ -25,6 +25,7 @@ assert.match(manifest, /^      - node-sources\.json$/m);
 assert.match(manifest, /--talk-name=org\.freedesktop\.secrets/);
 assert.doesNotMatch(manifest, /\.AppImage/);
 assert.match(manifest, /share\/licenses\/io\.github\.abdookrm\.daftar_al_duyun\/LICENSE/);
+assert.match(manifest, /locales.*! -name 'ar\.pak'.*! -name 'en-US\.pak'.*! -name 'en-GB\.pak'.*-delete/);
 
 const nodeSources = JSON.parse(fs.readFileSync(path.join(flatpakDir, "node-sources.json"), "utf8"));
 assert.ok(Array.isArray(nodeSources));

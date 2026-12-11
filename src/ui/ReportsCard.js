@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
-import { Btn, M, Panel, Row } from "./components";
+import { ActionButton, ButtonRow } from "./ActionButton";
+import { M, Panel, Row } from "./components";
 import { C, G, R, Text } from "./theme";
 import { Segmented } from "./Segmented";
 import { showAlert } from "./dialogs";
@@ -48,8 +49,6 @@ const LIMITS = [7, 10, 15, 20, 30];
 
 export const ReportsCard = ({ state, t, lang, money }) => {
   const dir = lang === "en" ? "ltr" : "rtl";
-  const previousGlyph = dir === "rtl" ? "→" : "←";
-  const nextGlyph = dir === "rtl" ? "←" : "→";
   const [period, setPeriod] = useState("month");
   const [anchor, setAnchor] = useState(() => localDateKey());
   const [side, setSide] = useState("all");
@@ -118,12 +117,14 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           <M t={t("ملخص الفترة، أعلى الزبائن، وتصدير CSV أو PDF.")} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Btn
-            t={previousGlyph}
-            c={C.mut}
-            on={() => setAnchor((value) => shiftAnchor(value, period, -1))}
+          <ActionButton
+            label=""
+            icon={dir === "rtl" ? "arrowRight" : "arrowLeft"}
+            variant="secondary"
+            size="sm"
+            onPress={() => setAnchor((value) => shiftAnchor(value, period, -1))}
             disabled={!!busy}
-            s={{ minWidth: 40, paddingHorizontal: 11, paddingVertical: 8 }}
+            style={{ flexGrow: 0, minWidth: 40 }}
           />
           <Text
             numberOfLines={1}
@@ -137,12 +138,14 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           >
             {report.label}
           </Text>
-          <Btn
-            t={nextGlyph}
-            c={C.mut}
-            on={() => setAnchor((value) => shiftAnchor(value, period, 1))}
+          <ActionButton
+            label=""
+            icon={dir === "rtl" ? "arrowLeft" : "arrowRight"}
+            variant="secondary"
+            size="sm"
+            onPress={() => setAnchor((value) => shiftAnchor(value, period, 1))}
             disabled={nextDisabled || !!busy}
-            s={{ minWidth: 40, paddingHorizontal: 11, paddingVertical: 8 }}
+            style={{ flexGrow: 0, minWidth: 40 }}
           />
         </View>
       </Row>
@@ -244,13 +247,14 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         <M t={t("حسب حجم النشاط")} s={{ fontSize: 10 }} />
         <View style={{ flex: 1 }} />
         {LIMITS.map((value) => (
-          <Btn
+          <ActionButton
             key={value}
-            t={String(value)}
-            c={value === topLimit ? C.pri : C.mut}
-            on={() => setTopLimit(value)}
+            label={String(value)}
+            variant={value === topLimit ? "primary" : "secondary"}
+            size="sm"
+            onPress={() => setTopLimit(value)}
             disabled={!!busy}
-            s={{ minWidth: 0, paddingHorizontal: 9, paddingVertical: 3 }}
+            style={{ flexGrow: 0, minWidth: 38, paddingHorizontal: 9 }}
           />
         ))}
       </Row>
@@ -291,28 +295,26 @@ export const ReportsCard = ({ state, t, lang, money }) => {
       ) : (
         <M t={t("لا توجد حركة في هذه الفترة.")} s={{ marginTop: 8 }} />
       )}
-      <Row s={{ gap: 8, marginTop: 10 }}>
-        <Btn
-          t={busy === "csv" ? t("جارٍ…") : t("تصدير CSV")}
-          c={C.mut}
-          on={() => run("csv")}
+      <ButtonRow style={{ marginTop: 10 }}>
+        <ActionButton
+          label={busy === "csv" ? t("جارٍ…") : t("تصدير CSV")}
+          variant="secondary"
+          onPress={() => run("csv")}
           disabled={!!busy}
-          s={{ flex: 1, minWidth: 0, minHeight: 44 }}
         />
-        <Btn
-          t={
+        <ActionButton
+          label={
             busy === "pdf"
               ? t("جارٍ…")
               : typeof window !== "undefined" && window.daftarDesktop?.savePdf
                 ? t("حفظ PDF")
                 : t("تصدير PDF")
           }
-          c={C.pri}
-          on={() => run("pdf")}
+          variant="primary"
+          onPress={() => run("pdf")}
           disabled={!!busy}
-          s={{ flex: 1, minWidth: 0, minHeight: 44 }}
         />
-      </Row>
+      </ButtonRow>
       {period === "year" && (
         <M
           t={t(

@@ -1,6 +1,8 @@
 import React from "react";
+import { ActionButton, ButtonRow } from "../ui/ActionButton";
 import { Btn, Card, M, Row } from "../ui/components";
-import { C, G, R, Text } from "../ui/theme";
+import { Icon } from "../ui/Icon";
+import { C, R, Text } from "../ui/theme";
 import { FlatList, TouchableOpacity as T, View } from "react-native";
 import { col } from "../ui/helpers";
 import { dateLabel } from "../format";
@@ -13,7 +15,9 @@ dbt && (
       <View style={{ padding: 16, paddingBottom: 8 }}>
         <Row>
           <Btn
-            t={t("→ رجوع")}
+            t={t("رجوع")}
+            icon={dir === "rtl" ? "arrowRight" : "arrowLeft"}
+            iconSize={15}
             c={C.mut}
             on={() => setSub(dbt.c ? { k: "contact", id: dbt.c } : null)}
           />
@@ -39,16 +43,24 @@ dbt && (
           />
         </Row>
         <T onPress={() => setSub({ k: "contact", id: dbt.c })}>
-          <Text
+          <View
             style={{
-              fontSize: 20,
-              fontWeight: "700",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
               marginTop: 12,
-              color: C.tx,
             }}
           >
-            {cn(dbt)} {dir === "rtl" ? "←" : "→"}
-          </Text>
+            <Text style={{ fontSize: 20, fontWeight: "700", color: C.tx }}>
+              {cn(dbt)}
+            </Text>
+            <Icon
+              name={dir === "rtl" ? "arrowLeft" : "arrowRight"}
+              size={17}
+              color={C.pri}
+              strokeWidth={2}
+            />
+          </View>
         </T>
         <M
           t={`${dbt.debtor ? t("لي عند الزبون") : t("عليّ للزبون")}${dbt.desc ? " · " + dbt.desc : ""}`}
@@ -79,6 +91,9 @@ dbt && (
       </View>
       <FlatList
         style={{ flex: 1 }}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
         data={debtPays}
         keyExtractor={(p) => String(p.id)}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}
@@ -110,19 +125,18 @@ dbt && (
           backgroundColor: C.card,
         }}
       >
-        <Row>
-          <Btn
-            t={t("+ عملية")}
-            on={() => addPayment(dbt)}
-            s={{ flex: 1, marginHorizontal: 3 }}
+        <ButtonRow>
+          <ActionButton
+            label={t("+ عملية")}
+            variant="primary"
+            onPress={() => addPayment(dbt)}
           />
-          <Btn
-            t={t("سداد الدين")}
-            c={G}
-            on={() => settleDebt(dbt)}
-            s={{ flex: 1, marginHorizontal: 3 }}
+          <ActionButton
+            label={t("سداد الدين")}
+            variant="success"
+            onPress={() => settleDebt(dbt)}
           />
-        </Row>
+        </ButtonRow>
         {!dbt.settled && !dbt.writeOff && (
           <Btn
             t={t("إعدام الدين")}

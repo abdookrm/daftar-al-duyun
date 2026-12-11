@@ -5,6 +5,7 @@ import * as DP from 'expo-document-picker';
 import * as Crypto from 'expo-crypto';
 import { normalizeState } from './state';
 import { mapLegacyTables, legacyTableNames } from './legacy';
+import { isSqliteBytes } from './dbfile-core';
 
 const B64 = FS.EncodingType?.Base64 || 'base64';
 const ms = x => {
@@ -58,7 +59,7 @@ export async function importDb(sourceUri) {
   }
   if (!uri) return null;
   const bytes = await step('قراءة الملف', async () => fromB64(await FS.readAsStringAsync(uri, { encoding: B64 })));
-  if (String.fromCharCode(...bytes.slice(0, 6)) !== 'SQLite') throw new Error('الملف ليس قاعدة SQLite صحيحة');
+  if (!isSqliteBytes(bytes)) throw new Error('الملف ليس قاعدة SQLite صحيحة');
   const db = await step('فتح القاعدة', () => SQLite.deserializeDatabaseAsync(bytes));
   try {
     const q = query => step('قراءة الجداول', () => db.getAllAsync(query));

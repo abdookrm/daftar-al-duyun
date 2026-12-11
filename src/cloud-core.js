@@ -1,4 +1,5 @@
 import { hasBackupData } from "./backup-import.js";
+import { localDateKey } from "./format.js";
 import { parseStatsSnapshot } from "./stats-core.js";
 import { assertStateIntegrity } from "./state.js";
 
@@ -45,12 +46,8 @@ export const backupTimestamp = (value) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-export const backupFileName = (prefix, date = new Date()) => {
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${prefix}-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate(),
-  )}.json`;
-};
+export const backupFileName = (prefix, date = new Date()) =>
+  `${prefix}-${localDateKey(date)}.json`;
 
 export function parseTelegramChat(payload, username, startCode = "") {
   if (!payload?.ok || !Array.isArray(payload.result))

@@ -85,4 +85,5 @@ export {
   validateTelegramWorker,
   startTelegramLink,
   pollTelegramLink,
+  cancelTelegramLink,
 } from "./telegram-worker.js";

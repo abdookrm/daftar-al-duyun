@@ -40,6 +40,7 @@ import {
 import { startDailyStats } from "./src/daily-stats";
 import { importDb } from "./src/dbfile";
 import { checkForUpdate } from "./src/update";
+import { trackInstall } from "./src/install-stats";
 import {
   downloadAndInstallUpdate,
   updateInstallNotice,
@@ -103,7 +104,6 @@ import {
 import { Segmented } from "./src/ui/Segmented";
 import { GlassBackdrop } from "./src/ui/GlassBackdrop";
 import { ContactDebtCard } from "./src/ui/ContactDebtCard";
-import { BottomBar } from "./src/ui/BottomBar";
 import { UndoBanner } from "./src/ui/UndoBanner";
 import { DragOverlay } from "./src/ui/DragOverlay";
 import { SettingsOverlay } from "./src/ui/SettingsOverlay";
@@ -119,8 +119,7 @@ import {
   BACKGROUND_LOCK_GRACE_MS,
   canAutoSync,
 } from "./src/cloud-config";
-import { AdditionsCenter } from "./src/ui/AdditionsCenter";
-import { SideDrawer } from "./src/ui/SideDrawer";
+import { ToolsSheet } from "./src/ui/ToolsSheet";
 import {
   buildEffectiveExtensions,
   extensionConfigSignature,
@@ -147,7 +146,6 @@ const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 function AppContent() {
   const insets = useSafeAreaInsets();
   const [S, setS] = useState(null),
-    [tab, setTab] = useState("additions"),
     [summaryOpen, setSummaryOpen] = useState(false),
     [summaryView, setSummaryView] = useState("summary"),
     [dt, setDt] = useState("to"),
@@ -203,6 +201,11 @@ function AppContent() {
     setSettingsOpen(false);
     setSettingsSection(null);
     setSettingsQuery("");
+  };
+  const openTools = (view = "summary") => {
+    setSettingsOpen(false);
+    setSummaryOpen(true);
+    setSummaryView(view);
   };
   const settingsPan = useMemo(
     () =>
@@ -510,7 +513,7 @@ function AppContent() {
   useEffect(() => {
     const h = BackHandler.addEventListener("hardwareBackPress", () => {
       if (summaryOpen) {
-        if (summaryView === "stats") setSummaryView("summary");
+        if (summaryView !== "summary") setSummaryView("summary");
         else setSummaryOpen(false);
         return true;
       }
@@ -923,6 +926,13 @@ function AppContent() {
       getLang: () => (ref.current?.settings?.lang === "en" ? "en" : "ar"),
     });
   }, [Boolean(S)]);
+  useEffect(() => {
+    if (!S) return;
+    trackInstall({
+      workerUrl: S.settings?.cloud?.telegramWorkerUrl,
+      lang,
+    });
+  }, [Boolean(S)]);
   const autoSyncStarted = useRef(null);
   const autoSyncAttemptAt = useRef(0);
   useEffect(() => {
@@ -1067,7 +1077,6 @@ function AppContent() {
       subscribeNotificationResponses((debtId) => {
         setSettingsOpen(false);
         setSummaryOpen(false);
-        setTab("debts");
         setSub({ k: "debt", id: debtId });
       }),
     [],
@@ -1126,7 +1135,8 @@ function AppContent() {
   const selectedExtensionIds = migrateInstalledIds(installedIds(S?.settings));
   const extensionKey = selectedExtensionIds.join(",");
   const extensionConfigKey = extensionConfigSignature(S?.settings);
-  const additionsActive = tab === "additions";
+  const additionsActive =
+    summaryOpen && summaryView === "extensions";
   const catalogForUi = useMemo(
     () => unifiedCatalog(extCatalog || DEFAULT_CATALOG),
     [extCatalog],
@@ -1174,7 +1184,7 @@ function AppContent() {
   }, [extensionKey, extensionConfigKey, extCatalog, lang, additionsActive]);
   const accountCounts = useMemo(() => {
     const relevant = allDebts.filter(
-      (debt) => dt === "ind" || debt.debtor === (dt === "to" ? 1 : 0),
+      (debt) => dt === "all" || debt.debtor === (dt === "to" ? 1 : 0),
     );
     const settled = relevant.filter(
       (debt) => debt.settled || Math.abs(bal(debt)) < 0.005,
@@ -1214,7 +1224,7 @@ function AppContent() {
     };
     const g = {};
     allDebts.forEach((d) => {
-      if (dt !== "ind" && d.debtor !== (dt === "to" ? 1 : 0)) return;
+      if (dt !== "all" && d.debtor !== (dt === "to" ? 1 : 0)) return;
       if (!matchesStatus(d)) return;
       if (query) {
         const customerText = `${CM[d.c]?.n || ""} ${CM[d.c]?.ph || ""}`;
@@ -1676,7 +1686,7 @@ function AppContent() {
       items={[
         { key: "to", label: t("لي") },
         { key: "by", label: t("عليّ") },
-        { key: "ind", label: t("الأفراد") },
+        { key: "all", label: t("الكل") },
       ]}
       value={dt}
       onChange={setDt}
@@ -1685,7 +1695,7 @@ function AppContent() {
   );
   const viewOptions = [
     ["active", t("النشطة"), accountCounts.active],
-    ["settled", t("المسددة والمصفرة"), accountCounts.settled],
+    ["settled", t("المسددة"), accountCounts.settled],
   ];
   const filterOptions =
     view === "settled"
@@ -1710,7 +1720,7 @@ function AppContent() {
       };
     });
   const adjustDensity = (delta) =>
-    setDensityScale(Math.round((densityScale + delta) * 100) / 100);
+    setDensityScale(Math.round((densityScale + delta) * 10) / 10);
   const setTiles = (value) =>
     commit((x) => {
       x.settings = { ...(x.settings || {}), tiles: Boolean(value) };
@@ -1783,6 +1793,11 @@ function AppContent() {
         mergeSelectedContacts,
         money,
         newDebt,
+        onSettings: () => {
+          setSummaryOpen(false);
+          setSettingsOpen(true);
+        },
+        onTools: () => openTools("summary"),
         q,
         removeSelectedContacts,
         rowDirection,
@@ -1979,14 +1994,11 @@ function AppContent() {
   const openSummaryFromSettings = () => {
     closeSettingsForNavigation();
     setSub(null);
-    setTab("home");
-    setSummaryView("summary");
-    setSummaryOpen(true);
+    openTools("summary");
   };
   const openDebtsFromSettings = () => {
     closeSettingsForNavigation();
     setSub(null);
-    setTab("debts");
   };
   const settingsBody = (
     <SettingsContent
@@ -2082,23 +2094,7 @@ function AppContent() {
     />
   );
 
-  const Additions = (
-    <AdditionsCenter
-      summary={debtOverview}
-      catalog={catalogForUi}
-      installed={selectedExtensionIds}
-      data={extData}
-      busyId={extBusy}
-      error={extError}
-      onToggle={toggleExtension}
-      onRefreshAll={refreshSelectedExtensions}
-      onConfigChange={updateExtensionConfig}
-      settings={S?.settings}
-      t={t}
-      lang={lang}
-    />
-  );
-  const body = Debt || Contact || { additions: Additions, debts: Debts }[tab];
+  const body = Debt || Contact || Debts;
   return (
     <FontScaleContext.Provider value={fontScale}>
       <DirContext.Provider value={dir}>
@@ -2126,48 +2122,71 @@ function AppContent() {
         >
           {body}
         </View>
-        <SideDrawer
+        <ToolsSheet
           open={summaryOpen}
+          view={summaryView}
+          onChange={setSummaryView}
           onClose={() => {
             setSummaryOpen(false);
             setSummaryView("summary");
           }}
-          title={t(summaryView === "stats" ? "الإحصائيات" : "الملخص")}
-          dir={dir}
+          title={t("الأدوات والتحليلات")}
           t={t}
-          headerRight={
-            <Segmented
-              items={[
-                { key: "summary", label: t("الملخص") },
-                { key: "stats", label: t("الإحصائيات") },
-              ]}
-              value={summaryView}
-              onChange={setSummaryView}
-              compact
-              style={{ width: 190 }}
-            />
-          }
-        >
-          {summaryView === "stats" ? (
-            <StatsCenter
-              state={S}
-              t={t}
-              lang={lang}
-              money={money}
-              dataSignature={dataSignature}
-              liquidity={Number(S?.settings?.liquidity) || 0}
-              onLiquidityChange={setLiquidity}
-              openWhatsApp={openWhatsApp}
-              onOpenContact={(id) => {
-                setSummaryOpen(false);
-                setSummaryView("summary");
-                setSub({ k: "contact", id });
-              }}
-            />
-          ) : (
-            Home
-          )}
-        </SideDrawer>
+          homeCtx={{
+            S,
+            ShareBar,
+            by,
+            chartPages,
+            chartWidth,
+            cn,
+            currency,
+            dueAlerts,
+            dueText,
+            homeActive,
+            lang,
+            ledgerTotals,
+            money,
+            outstandingBy,
+            outstandingTo,
+            rowDirection,
+            setSub,
+            setSummaryOpen,
+            setSummaryView,
+            sg,
+            t,
+            to,
+            windowWidth,
+          }}
+          statsProps={{
+            state: S,
+            t,
+            lang,
+            money,
+            dataSignature,
+            liquidity: Number(S?.settings?.liquidity) || 0,
+            onLiquidityChange: setLiquidity,
+            openWhatsApp,
+            onOpenContact: (id) => {
+              setSummaryOpen(false);
+              setSummaryView("summary");
+              setSub({ k: "contact", id });
+            },
+          }}
+          additionsProps={{
+            summary: debtOverview,
+            catalog: catalogForUi,
+            installed: selectedExtensionIds,
+            data: extData,
+            busyId: extBusy,
+            error: extError,
+            onToggle: toggleExtension,
+            onRefreshAll: refreshSelectedExtensions,
+            onConfigChange: updateExtensionConfig,
+            settings: S?.settings,
+            t,
+            lang,
+          }}
+        />
         <SettingsOverlay
           open={settingsOpen}
           wideSettings={wideSettings}
@@ -2179,27 +2198,7 @@ function AppContent() {
           {Settings}
         </SettingsOverlay>
         {dragActive && <DragOverlay t={t} />}
-        <BottomBar
-          tab={tab}
-          sub={sub}
-          insets={insets}
-          t={t}
-          onTab={(key) => {
-            setTab(key);
-            setSub(null);
-            setSummaryOpen(false);
-            setSummaryView("summary");
-          }}
-          onSummary={() => {
-            setSettingsOpen(false);
-            setSummaryOpen(true);
-            setSummaryView("summary");
-          }}
-          onSettings={() => {
-            setSummaryOpen(false);
-            setSettingsOpen(true);
-          }}
-        />
+
       {undo && (
         <UndoBanner
           undo={undo}
@@ -2237,7 +2236,6 @@ function AppContent() {
         settleContact={settleContact}
         setSelectMode={setSelectMode}
         setSelectedContacts={setSelectedContacts}
-        setTab={setTab}
         setSub={setSub}
         aboutOpen={aboutOpen}
         setAboutOpen={setAboutOpen}

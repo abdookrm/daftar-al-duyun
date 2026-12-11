@@ -57,9 +57,11 @@ const normalizeEntry = (entry) => {
   };
 };
 
-export async function startTelegramLink(workerUrl) {
+export async function startTelegramLink(workerUrl, clientSecret = "") {
   const payload = await request(workerUrl, "/api/link/start", {
     method: "POST",
+    headers: clientSecret ? { "content-type": "application/json" } : {},
+    body: clientSecret ? JSON.stringify({ clientSecret }) : undefined,
   });
   return {
     code: String(payload.code || ""),
@@ -88,26 +90,52 @@ const chatProfile = (chat = {}) => {
   };
 };
 
-export async function pollTelegramLink(workerUrl, code) {
+export async function pollTelegramLink(workerUrl, code, clientSecret = "") {
   const value = String(code || "")
     .trim()
     .toUpperCase();
   if (!value) throw new Error("أدخل كود الربط أولًا.");
+  const query = new URLSearchParams({ code: value });
+  if (clientSecret) query.set("secret", clientSecret);
   const payload = await request(
     workerUrl,
-    `/api/link/status?code=${encodeURIComponent(value)}`,
+    `/api/link/status?${query.toString()}`,
   );
   if (!payload.linked)
     return {
       linked: false,
       pending: Boolean(payload.pending),
       rejected: Boolean(payload.rejected),
+      pendingChat: payload.pendingChat
+        ? {
+            chatId: String(payload.pendingChat.chatId || ""),
+            name: String(payload.pendingChat.name || ""),
+            username: String(payload.pendingChat.username || ""),
+          }
+        : null,
     };
   return {
     linked: true,
     deviceToken: String(payload.deviceToken || ""),
     chat: chatProfile(payload.chat),
   };
+}
+
+export async function cancelTelegramLink(
+  workerUrl,
+  code,
+  clientSecret = "",
+) {
+  const value = String(code || "")
+    .trim()
+    .toUpperCase();
+  if (!value) throw new Error("أدخل كود الربط أولًا.");
+  const payload = await request(workerUrl, "/api/link/cancel", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code: value, clientSecret }),
+  });
+  return Boolean(payload.cancelled);
 }
 
 export async function validateTelegramWorker(workerUrl, deviceToken) {

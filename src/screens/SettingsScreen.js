@@ -6,7 +6,7 @@ export const SettingsScreen = ({ ctx }) => {
   const { SettingsDetailHeader, cloudProfile, lang, setSettingsQuery, setSettingsSection, settingsBody, settingsQuery, settingsSectionInfo, settingsSummaryFor, t } = ctx;
   return (
 settingsSectionInfo ? (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 14 }}>
       <SettingsDetailHeader section={settingsSectionInfo} />
       {settingsBody}
     </ScrollView>

@@ -1,6 +1,8 @@
 import React from "react";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
+import { ActionButton } from "./ActionButton";
 import { Card, H, M, Metric, Row } from "./components";
+import { Icon } from "./Icon";
 import { C, G, R, Text } from "./theme";
 import { ExtensionsCard } from "./ExtensionsCard";
 import { formatAmount } from "../format";
@@ -102,18 +104,24 @@ export const AdditionsCenter = ({
   settings,
   t,
   lang,
-}) => (
+  embedded = false,
+}) => {
+  const Container = embedded ? View : ScrollView;
+  const containerProps = embedded
+    ? { style: { padding: 0 } }
+    : {
+        contentContainerStyle: {
+          padding: 16,
+          paddingBottom: 96,
+          width: "100%",
+          maxWidth: 1040,
+          alignSelf: "center",
+        },
+      };
+  return (
   <View style={{ flex: 1 }}>
-    <ScrollView
-      contentContainerStyle={{
-        padding: 16,
-        paddingBottom: 96,
-        width: "100%",
-        maxWidth: 1040,
-        alignSelf: "center",
-      }}
-    >
-      <H t={t("الإضافات")} />
+    <Container {...containerProps}>
+      {!embedded && <H t={t("الإضافات")} />}
       <DebtOverviewCard summary={summary} t={t} />
       <ExtensionsCard
         catalog={catalog}
@@ -131,8 +139,18 @@ export const AdditionsCenter = ({
         manage={false}
         showRefreshAll={false}
       />
-    </ScrollView>
-    {!!onRefreshAll && !!installed?.length && (
+      {embedded && !!onRefreshAll && !!installed?.length && (
+        <ActionButton
+          label={busyId === "all" ? t("جارٍ…") : t("تحديث كل الإضافات")}
+          variant="secondary"
+          size="sm"
+          onPress={onRefreshAll}
+          disabled={!!busyId}
+          style={{ alignSelf: "flex-end", minWidth: 150, marginBottom: 8 }}
+        />
+      )}
+    </Container>
+    {!embedded && !!onRefreshAll && !!installed?.length && (
       <T
         onPress={busyId ? undefined : onRefreshAll}
         disabled={!!busyId}
@@ -156,17 +174,15 @@ export const AdditionsCenter = ({
           opacity: busyId ? 0.65 : 1,
         }}
       >
-        <Text
-          style={{
-            color: C.onPri,
-            fontSize: 26,
-            fontWeight: "800",
-            lineHeight: 30,
-          }}
-        >
-          {busyId ? "…" : "↻"}
-        </Text>
+        {busyId ? (
+          <Text style={{ color: C.onPri, fontSize: 26, fontWeight: "800" }}>
+            …
+          </Text>
+        ) : (
+          <Icon name="refresh" size={26} color={C.onPri} strokeWidth={2} />
+        )}
       </T>
     )}
   </View>
-);
+  );
+};

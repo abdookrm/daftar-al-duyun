@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Btn, Card, In, M, Row } from "./components";
-import { C, G, Text } from "./theme";
+import { ActionButton, ButtonRow } from "./ActionButton";
+import { Card, In, M, Row } from "./components";
+import { C, Text } from "./theme";
 import { showAlert } from "./dialogs";
 import { translateError } from "../i18n";
 import {
@@ -147,7 +148,6 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
 
   return (
     <Card>
-      <Text style={{ fontWeight: "700" }}>{t("Dropbox")}</Text>
       <M
         t={t(
           "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. لا يُحفظ كلمة مرور Dropbox داخل التطبيق.",
@@ -174,21 +174,20 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
                 })}
                 s={{ marginTop: 8 }}
               />
-              <Row s={{ gap: 6, marginTop: 8 }}>
-                <Btn
-                  t={t("رفع نسخة إلى Dropbox")}
-                  on={upload}
+              <ButtonRow style={{ marginTop: 8 }}>
+                <ActionButton
+                  label={t("رفع نسخة إلى Dropbox")}
+                  variant="primary"
+                  onPress={upload}
                   disabled={busy === "upload"}
-                  s={{ flex: 1 }}
                 />
-                <Btn
-                  t={t("تحديث القائمة")}
-                  c={C.mut}
-                  on={loadBackups}
+                <ActionButton
+                  label={t("تحديث القائمة")}
+                  variant="secondary"
+                  onPress={loadBackups}
                   disabled={busy === "list"}
-                  s={{ flex: 1 }}
                 />
-              </Row>
+              </ButtonRow>
               {backups.length ? (
                 backups.map((entry) => (
                   <Row
@@ -201,11 +200,13 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
                       </Text>
                       <M t={formatDate(entry.server_modified)} />
                     </View>
-                    <Btn
-                      t={t("استعادة")}
-                      c={G}
-                      on={() => restore(entry)}
+                    <ActionButton
+                      label={t("استعادة")}
+                      variant="success"
+                      size="sm"
+                      onPress={() => restore(entry)}
                       disabled={busy === `restore:${entry.path_lower || entry.name}`}
+                      style={{ flexGrow: 0, minWidth: 92 }}
                     />
                   </Row>
                 ))
@@ -215,29 +216,30 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
                   s={{ marginTop: 8 }}
                 />
               )}
-              <Btn
-                t={t("فصل Dropbox")}
-                c={C.mut}
-                on={disconnect}
+              <ActionButton
+                label={t("فصل Dropbox")}
+                variant="secondary"
+                onPress={disconnect}
                 disabled={busy === "disconnect"}
-                s={{ marginTop: 8 }}
+                style={{ marginTop: 8 }}
               />
             </>
           ) : (
             <>
-              <Btn
-                t={t("ربط Dropbox")}
-                on={connect}
+              <ActionButton
+                label={t("ربط Dropbox")}
+                variant="primary"
+                onPress={connect}
                 disabled={busy === "connect"}
-                s={{ marginTop: 8 }}
+                style={{ marginTop: 8 }}
               />
               {desktop && (
-                <Btn
-                  t={t("إكمال الربط يدويًا")}
-                  c={C.mut}
-                  on={() => setManualOpen((value) => !value)}
+                <ActionButton
+                  label={t("إكمال الربط يدويًا")}
+                  variant="secondary"
+                  onPress={() => setManualOpen((value) => !value)}
                   disabled={!!busy}
-                  s={{ marginTop: 6 }}
+                  style={{ marginTop: 6 }}
                 />
               )}
               {desktop && manualOpen && (
@@ -249,12 +251,12 @@ export const DropboxCard = ({ state, onRestore, t, lang }) => {
                     autoCapitalize="none"
                     autoCorrect={false}
                   />
-                  <Btn
-                    t={busy === "manual" ? t("جارٍ…") : t("إكمال الربط")}
-                    c={C.pri}
-                    on={completeManual}
+                  <ActionButton
+                    label={busy === "manual" ? t("جارٍ…") : t("إكمال الربط")}
+                    variant="primary"
+                    onPress={completeManual}
                     disabled={!!busy || !manualUrl.trim()}
-                    s={{ marginTop: 6 }}
+                    style={{ marginTop: 6 }}
                   />
                 </>
               )}

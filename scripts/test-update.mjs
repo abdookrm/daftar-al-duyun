@@ -95,6 +95,24 @@ const deb = selectReleaseAssets(release, {
 });
 assert.match(deb.recommended.name, /\.deb$/);
 
+const rpm = selectReleaseAssets(release, {
+  platform: "linux",
+  arch: "x64",
+  packageType: "rpm",
+});
+assert.match(rpm.recommended.name, /\.rpm$/);
+
+const rpmAmd64 = selectReleaseAssets(
+  {
+    assets: [
+      asset("daftar-al-duyun-1.4.0-linux-amd64.rpm"),
+      asset("daftar-al-duyun-1.4.0-linux-x86_64.AppImage"),
+    ],
+  },
+  { platform: "linux", arch: "amd64", packageType: "rpm" },
+);
+assert.match(rpmAmd64.recommended.name, /\.rpm$/);
+
 const web = selectReleaseAssets(release, { platform: "web" });
 assert.equal(web.recommended, null);
 

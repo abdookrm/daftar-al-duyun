@@ -1,5 +1,7 @@
 export const DEFAULT_CURRENCY = "SDG";
 
+export const pad2 = (value) => String(value).padStart(2, "0");
+
 export const currencyOf = (state) => {
   const code = String(state?.settings?.currency || DEFAULT_CURRENCY)
     .trim()
@@ -41,7 +43,5 @@ export const dateLabel = (value) => {
   return `${match[3]}/${match[2]}/${match[1]}`;
 };
 
-export const localDateKey = (date = new Date()) => {
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-};
+export const localDateKey = (date = new Date()) =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;

@@ -130,10 +130,11 @@ const pickLinux = (assets, device) => {
     return !assetArch || !arch || assetArch === arch;
   });
   const pool = compatible.length ? compatible : candidates;
+  const packageType = String(device.packageType || "").toLowerCase();
   const preferred = device.flatpak
     ? [".flatpak", ".appimage", ".deb", ".rpm"]
-    : device.packageType
-      ? [`.${device.packageType}`, ".appimage", ".deb", ".rpm", ".flatpak"]
+    : packageType
+      ? [`.${packageType}`, ".appimage", ".deb", ".rpm", ".flatpak"]
       : [".appimage", ".deb", ".rpm", ".flatpak"];
   const best =
     preferred

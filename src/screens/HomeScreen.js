@@ -11,7 +11,7 @@ import {
   useProgressiveReveal,
 } from "../ui/progressive";
 
-export const HomeScreen = ({ ctx }) => {
+export const HomeScreen = ({ ctx, embedded = false }) => {
   const { S, ShareBar, by, chartPages, chartWidth, cn, currency, dueAlerts, dueText, homeActive, lang, ledgerTotals, money, outstandingBy, outstandingTo, rowDirection, setSub, setSummaryOpen, setSummaryView, sg, t, to, windowWidth } = ctx;
   const stages = [
     "balance",
@@ -25,10 +25,14 @@ export const HomeScreen = ({ ctx }) => {
     resetKey: `${S?.ts || 0}:${S?.nid || 0}:${homeActive}`,
   });
   const show = (key) => visible > stages.indexOf(key);
+  const Container = embedded ? View : ScrollView;
+  const containerProps = embedded
+    ? { style: { padding: 0 } }
+    : { contentContainerStyle: { padding: 16 } };
   return (
 homeActive ? (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <Container {...containerProps}>
         <H t={t("ملخص الديون")} />
         <Row s={{ gap: 8, alignItems: "stretch", marginBottom: 10 }}>
           <Card
@@ -361,7 +365,7 @@ homeActive ? (
         )}
         {visible < stages.length && <ProgressivePlaceholder t={t} />}
 
-      </ScrollView>
+      </Container>
     </View>
   ) : null
   );

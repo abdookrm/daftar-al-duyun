@@ -2,6 +2,7 @@ import React from "react";
 import { StatusBar, TouchableOpacity as T, View } from "react-native";
 import { BlurBackdrop } from "./BlurBackdrop";
 import { Row } from "./components";
+import { Icon } from "./Icon";
 import { C, Text } from "./theme";
 
 export const SettingsOverlay = ({
@@ -107,7 +108,7 @@ export const SettingsOverlay = ({
               borderColor: C.bd,
             }}
           >
-            <Text style={{ color: C.tx, fontSize: 18 }}>✕</Text>
+            <Icon name="close" size={17} color={C.tx} />
           </T>
         </Row>
         <View style={{ flex: 1 }}>{children}</View>

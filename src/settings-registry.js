@@ -11,7 +11,7 @@ export const SETTINGS_SECTIONS = [
     id: "appearance",
     group: "preferences",
     order: 10,
-    badge: "Aa",
+    badge: "palette",
     title: text("المظهر واللغة", "Appearance & language"),
     subtitle: text(
       "العملة واللغة والوضع وحجم الخط",
@@ -111,7 +111,7 @@ export const SETTINGS_SECTIONS = [
     id: "notifications",
     group: "preferences",
     order: 25,
-    badge: "🔔",
+    badge: "bell",
     title: text("التنبيهات", "Notifications"),
     subtitle: text(
       "تذكيرات الاستحقاق والإشعارات المحلية",
@@ -159,7 +159,7 @@ export const SETTINGS_SECTIONS = [
     id: "security",
     group: "preferences",
     order: 20,
-    badge: "PIN",
+    badge: "lock",
     title: text("الأمان والقفل", "Security & lock"),
     subtitle: text("قفل التطبيق ورمز PIN والبصمة", "App lock, PIN and biometrics"),
     items: [
@@ -182,7 +182,7 @@ export const SETTINGS_SECTIONS = [
     id: "backup",
     group: "data",
     order: 30,
-    badge: "☁",
+    badge: "cloud",
     title: text("النسخ والمزامنة", "Backup & sync"),
     subtitle: text(
       "النسخ المحلي والسحابي ومزامنة الأجهزة",
@@ -268,7 +268,7 @@ export const SETTINGS_SECTIONS = [
     id: "data",
     group: "data",
     order: 40,
-    badge: "▦",
+    badge: "database",
     title: text("البيانات", "Data"),
     subtitle: text(
       "سلامة البيانات وسجل التدقيق وسلة المحذوفات",
@@ -340,7 +340,7 @@ export const SETTINGS_SECTIONS = [
     id: "extensions",
     group: "more",
     order: 50,
-    badge: "✦",
+    badge: "sparkles",
     title: text("الإضافات", "Extensions"),
     subtitle: text(
       "أسعار العملات والعملات المشفرة والأسهم",
@@ -365,7 +365,7 @@ export const SETTINGS_SECTIONS = [
     id: "about",
     group: "more",
     order: 60,
-    badge: "i",
+    badge: "info",
     title: text("حول التطبيق", "About"),
     subtitle: text("الإصدار الحالي والإصدارات السابقة", "Current and previous releases"),
     items: [

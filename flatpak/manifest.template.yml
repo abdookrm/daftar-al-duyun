@@ -32,6 +32,7 @@ modules:
       - install -d "${FLATPAK_DEST}/daftar-al-duyun"
       - cp -a electron/. "${FLATPAK_DEST}/daftar-al-duyun/"
       - rm -f "${FLATPAK_DEST}/daftar-al-duyun/resources/default_app.asar"
+      - find "${FLATPAK_DEST}/daftar-al-duyun/locales" -type f ! -name 'ar.pak' ! -name 'en-US.pak' ! -name 'en-GB.pak' -delete
       - install -d "${FLATPAK_DEST}/daftar-al-duyun/resources/app"
       - install -Dm644 desktop/electron/package.json "${FLATPAK_DEST}/daftar-al-duyun/resources/app/package.json"
       - install -Dm644 desktop/electron/main.js "${FLATPAK_DEST}/daftar-al-duyun/resources/app/main.js"

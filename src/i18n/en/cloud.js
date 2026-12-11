@@ -238,6 +238,31 @@ export default {
   "رابط الربط السريع (اضغط للنسخ):":
     "Quick link URL (tap to copy):",
   "فتح تيليجرام": "Open Telegram",
+  "امسح رمز QR من جهاز آخر، أو افتح تيليجرام ثم اضغط «موافقة». لن يكتمل الربط قبل الموافقة.":
+    "Scan the QR code from another device, or open Telegram and tap Approve. Linking does not complete before approval.",
+  "امسح رمز QR بكاميرا تيليجرام من جهاز آخر، أو افتح الرابط على هذا الجهاز. لن يكتمل الربط قبل ضغط «موافقة» داخل تيليجرام.":
+    "Scan the QR code with Telegram on another device, or open the link on this device. Linking does not complete before tapping Approve inside Telegram.",
+  "كود الربط: {code}": "Link code: {code}",
+  "طلب الربط من {name} بانتظار موافقتك.":
+    "Link request from {name} is waiting for your approval.",
+  "إلغاء طلب الربط": "Cancel link request",
+  "بانتظار موافقة الحساب {name} داخل تيليجرام…":
+    "Waiting for {name} to approve inside Telegram…",
+  "تم إلغاء طلب الربط.": "The link request was cancelled.",
+  "عرض الإعدادات": "View settings",
+  "عرض نافذة QR": "Show QR window",
+  "تمت الموافقة من {name}. أكد الربط داخل التطبيق.":
+    "Approved by {name}. Confirm the link inside the app.",
+  "تمت الموافقة. أكد الربط داخل التطبيق.":
+    "Approved. Confirm the link inside the app.",
+  "تأكيد ربط المحادثة": "Confirm chat link",
+  "تمت الموافقة داخل تيليجرام. راجع الحساب ثم أكد الربط داخل التطبيق.":
+    "Approval was completed inside Telegram. Review the account, then confirm the link inside the app.",
+  "الحساب: {name}": "Account: {name}",
+  "ربط الحساب": "Link account",
+  "تم رفض ربط المحادثة.": "Chat linking was rejected.",
+  "اضغط «ربط المحادثة» ليظهر رمز QR. امسحه من جهاز آخر أو افتح تيليجرام، ثم اضغط «موافقة». لا يكتمل الربط قبل الموافقة، ولا تحتاج إلى إنشاء بوت أو نسخ أي توكن.":
+    "Tap Link chat to show the QR code. Scan it from another device or open Telegram, then tap Approve. Linking does not complete before approval, and you do not need to create a bot or copy a token.",
   "افتح تيليجرام واضغط Start. سيكتمل الربط تلقائيًا خلال ثوانٍ، أو استخدم /start {code} كخطة بديلة.":
     "Open Telegram and press Start. Linking completes automatically in a few seconds, or use /start {code} as a fallback.",
   "انتهت مهلة الربط التلقائي. أرسل /start {code} للبوت ثم اضغط «تأكيد الربط».":

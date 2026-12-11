@@ -1,7 +1,8 @@
 import React, { useRef, useState } from "react";
 import { TouchableOpacity as T } from "react-native";
 import { showAlert } from "./dialogs";
-import { Acts, Btn, In, M, Sheet, Tog } from "./components";
+import { ActionButton } from "./ActionButton";
+import { Acts, In, M, Sheet, Tog } from "./components";
 import { DateField } from "./DatePicker";
 import { C, Text } from "./theme";
 import {
@@ -23,6 +24,7 @@ export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
   return (
     <Sheet
       onClose={onClose}
+      title={init.id ? t("تعديل") : t("تسجيل عملية")}
       footer={
         <Acts
           ok={() => {
@@ -103,6 +105,7 @@ export function ContactModal({ init, onSave, onDel, onClose, t, lang }) {
   return (
     <Sheet
       onClose={onClose}
+      title={init?.n ? t("تعديل بيانات الزبون") : t("زبون جديد")}
       scrollRef={scrollRef}
       footer={
         <Acts
@@ -113,16 +116,6 @@ export function ContactModal({ init, onSave, onDel, onClose, t, lang }) {
         />
       }
     >
-      <Text
-        style={{
-          color: C.tx,
-          fontSize: 19,
-          fontWeight: "800",
-          marginBottom: 8,
-        }}
-      >
-        {init?.n ? t("تعديل بيانات الزبون") : t("زبون جديد")}
-      </Text>
       <In
         placeholder={t("اسم الزبون")}
         value={n}
@@ -137,11 +130,10 @@ export function ContactModal({ init, onSave, onDel, onClose, t, lang }) {
         onFocus={() => focusField(true)}
       />
       <M t={t("أدخل الرقم مع رمز الدولة، مثال: +249912345678")} />
-      <Btn
-        t={t("اختيار من جهات الاتصال")}
-        c={C.mut}
-        on={chooseContact}
-        s={{ marginTop: 8 }}
+      <ActionButton
+        label={t("اختيار من جهات الاتصال")}
+        variant="secondary"
+        onPress={chooseContact}
       />
     </Sheet>
   );
@@ -179,6 +171,7 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
   return (
     <Sheet
       onClose={onClose}
+      title={init.id ? t("تعديل الدين") : t("دين جديد")}
       footer={
         <Acts
           ok={() => {
@@ -256,11 +249,10 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
         }}
       />
       <M t={t("أدخل الرقم مع رمز الدولة، مثال: +249912345678")} />
-      <Btn
-        t={t("اختيار من جهات الاتصال")}
-        c={C.mut}
-        on={chooseContact}
-        s={{ marginTop: 8 }}
+      <ActionButton
+        label={t("اختيار من جهات الاتصال")}
+        variant="secondary"
+        onPress={chooseContact}
       />
       <In placeholder={t("وصف الدين")} value={desc} onChangeText={setDesc} />
       <In

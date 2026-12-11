@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { Btn, Card, In, M } from "./components";
+import { Icon } from "./Icon";
 import { C, R, Text } from "./theme";
 
 export function LockScreen({
@@ -64,7 +65,7 @@ export function LockScreen({
                 marginBottom: 14,
               }}
             >
-              <Text style={{ fontSize: 30 }}>🔒</Text>
+              <Icon name="lock" size={30} color={C.pri} strokeWidth={1.7} />
             </View>
             <Text
               style={{

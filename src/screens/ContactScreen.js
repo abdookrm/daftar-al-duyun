@@ -13,7 +13,9 @@ ct && (
     <View style={{ flex: 1 }}>
       <View style={{ padding: 16, paddingBottom: 8 }}>
         <Btn
-          t={t("→ رجوع")}
+          t={t("رجوع")}
+          icon={lang === "en" ? "arrowLeft" : "arrowRight"}
+          iconSize={15}
           c={C.mut}
           on={() => setSub(null)}
           s={{ alignSelf: "flex-start" }}
@@ -147,6 +149,9 @@ ct && (
       </View>
       <FlatList
         style={{ flex: 1 }}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
         data={cds}
         keyExtractor={(d) => String(d.id)}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8 }}

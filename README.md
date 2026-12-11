@@ -107,6 +107,27 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 - حزم APK لكل معمارية، وAppImage/deb/rpm، وNSIS/portable، وFlatpak.
 - فحص تحديث GitHub وتنزيله وتثبيته من داخل التطبيق.
 
+## توافق البيانات والحقول الافتراضية
+
+يحمل ملف JSON حقل `schemaVersion` مستقلًا عن `PRAGMA user_version` في ملف SQLite. القيمة الحالية لـ`schemaVersion` هي `1`، بينما ملف SQLite المصدَّر يستخدم `user_version=8`؛ ترحيل v9 مؤجل إلى الإصدار 1.4.0.
+
+| الحقل | القيمة الافتراضية | ملاحظة التوافق |
+|---|---|---|
+| `settings.currency` | `SDG` | تُرفض الرموز غير المكوّنة من ثلاثة أحرف |
+| `contact.archived` | `false` | غياب الحقل يعني حسابًا نشطًا |
+| `contact.deletedAt` | `null` | غياب الحقل يعني غير محذوف |
+| `debt.category` | `""` | تصنيف اختياري، لا يؤثر في الرصيد |
+| `debt.method` | `""` | طريقة دفع اختيارية، لا تؤثر في الرصيد |
+| `debt.deletedAt` | `null` | غياب الحقل يعني غير محذوف |
+
+القواعد الملزمة للتوافق:
+
+- الإصدارات القديمة تتجاهل أي حقل لا تعرفه، ولا تتوقف عن قراءة الملف بسببه.
+- الحقول الجديدة اختيارية ولا تدخل في حساب الرصيد أو المبلغ الأصلي.
+- لا يُحذف حقل قديم ولا يُغيَّر معناه داخل الإصدار نفسه.
+- اختبارات `npm run test:compat` تغطي 1.0.6 و1.0.7 و1.0.8 والاتجاهين، وملفًا تالفًا، وجداول ناقصة، وهاتفًا مفقودًا، ودينًا مسددًا، ودفعة يتيمة، وحقولًا مستقبلية.
+
+
 ## خطط مستقبلية
 
 الخطة التفصيلية مرتبة حسب سهولة التنفيذ في [`TODO.md`](TODO.md). أبرز المحطات:
@@ -181,7 +202,25 @@ npm run test:trash
 npm run test:settings
 ```
 
-لتشغيل كل الاختبارات معًا:
+لفحص الجودة والتوافق والوصولية والأداء:
+
+```bash
+npm run lint
+npm run format:check
+npm run test:compat
+npm run test:a11y
+npm run test:performance
+```
+
+لتشغيل بوابة الجودة كاملة كما في GitHub Actions:
+
+```bash
+npm run test:ci
+```
+
+قائمة الاختبار الميداني المطلوب توقيعها قبل 1.4.0 موجودة في [`docs/field-test-checklist.md`](docs/field-test-checklist.md).
+
+لتشغيل الاختبارات الموسعة يدويًا (تشمل الشبكة وسطح المكتب وFlatpak وتيليجرام):
 
 ```bash
 npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize && npm run test:telegram-worker && npm run test:telegram-bot && npm run test:telegram-miniapp && npm run test:cloud-config
@@ -247,6 +286,8 @@ gh release edit <version> --prerelease=false --latest
 
 يضيف `plugins/withAbiSplits.js` تقسيم ABI إلى `android/app/build.gradle` أثناء `expo prebuild`، فينتج لكل معمارية ملف APK مستقل بدل ملف شامل واحد. يرفع الـworkflow الملفات الأربعة مع كل إصدار:
 
+قبل الإصدار:
+
 | الملف | الجهاز المناسب |
 |---|---|
 | `daftar-al-duyun-<version>-arm64-v8a.apk` | معظم هواتف Android الحديثة (2015 وما بعدها) |
@@ -255,6 +296,16 @@ gh release edit <version> --prerelease=false --latest
 | `daftar-al-duyun-<version>-x86.apk` | المحاكيات القديمة |
 
 إذا لم تكن متأكدًا من معمارية الجهاز، ابدأ بـ`arm64-v8a`، وإن رفض الجهاز التثبيت جرّب `armeabi-v7a`. لا يُنشأ ملف universal افتراضيًا؛ لإضافته غيّر `universalApk false` إلى `true` في `plugins/withAbiSplits.js`.
+
+### تقليل حجم الحزمة
+
+- `plugins/withReleaseOptimizations.js` يفعّل حذف موارد Android غير المستخدمة في إصدار release، ويعطّل دعم GIF وWebP لأن التطبيق لا يعرضهما.
+- Metro يحذف تلقائيًا أي ملف JavaScript غير مستورد من `App.js`، لذلك لا حاجة لحذف ملفات المصدر لمجرد أنها غير مستخدمة.
+- لا تحذف ملفات تُحمّل عبر `require` ديناميكي أو ملفات المنصات مثل `.web.js` و`.android.js` اعتمادًا على فحص الاستيراد العادي فقط.
+- حزمة سطح المكتب في `desktop/electron/package.json` تقتصر على `main.js` و`preload.js` و`sync-server.js` و`web/**/*` والأيقونات، ولا تضم `src/` أو الاختبارات.
+- حزم لينكس وويندوز تستخدم `electronLanguages` لتضمين العربية والإنجليزية فقط، و`compression: "maximum"` لتقليل أحجام AppImage وdeb وrpm وNSIS وportable. Flatpak يحذف لغات Electron غير المستخدمة من الحزمة النهائية.
+
+إذا احتجت حجمًا أصغر على حساب سرعة الإقلاع، يمكن تجربة `expo.useLegacyPackaging=true` أو `android.enableBundleCompression=true`، لكن لا تُغيّرها دون قياس أداء الإقلاع.
 
 ### مفتاح توقيع الإصدارات
 
@@ -280,6 +331,16 @@ base64 -w0 release.keystore
 احتفظ بـ`release.keystore` خارج المستودع ولا ترفعه. إذا لم يُضبط `ANDROID_KEYSTORE_BASE64` يبني الـworkflow APK بمفتاح debug مؤقت ويظهر تحذير في سجل البناء، وهذا لا يصلح للتحديث.
 
 ملاحظة: أول إصدار موقّع بالمفتاح الجديد لا يمكن تثبيته فوق النسخة القديمة. اطلب من المستخدم تصدير قاعدة البيانات قبل الإزالة ثم استيرادها بعد التثبيت، لأن البيانات محفوظة محليًا فقط.
+
+## حدود تيليجرام
+
+- وسيط Cloudflare يقبل نسخة احتياطية واحدة بحجم أقصى **8 ميغابايت** (`MAX_BACKUP_BYTES`).
+- Bot API الرسمي يسمح بتنزيل ملف حتى **20 ميغابايت** عبر `getFile`، ورفع مستند حتى **50 ميغابايت** عبر `sendDocument`.
+- يُحتفظ بآخر **50** نسخة في سجل المحادثة، ويُطلب من `getUpdates` حتى **100** تحديث في الطلب.
+- حدود الإرسال العامة في Bot API هي نحو **30 رسالة في الثانية**، مع حدود أشد في المجموعات؛ لذلك يعتمد الوسيط على طلبات متتابعة وليس دفعات متوازية.
+- الملفات تبقى في محادثة المستخدم مع البوت، وليست في تخزين دائم خاص بالتطبيق. حذف الرسالة أو المحادثة يحذف النسخة.
+- إذا تجاوزت النسخة 8 ميغابايت، صدّر JSON محليًا أو استخدم Dropbox بدل تيليجرام.
+
 
 ## البيانات والخصوصية
 

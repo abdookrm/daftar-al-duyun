@@ -4,6 +4,8 @@ export default {
     light: make(LIGHT_BASE, {
       bg: "#dbeafe",
       card: "rgba(255,255,255,0.62)",
+      mut: "#3b4a5f",
+      mutBtn: "#3b4a5f",
       cardAlt: "rgba(255,255,255,0.48)",
       input: "rgba(255,255,255,0.72)",
       bd: "rgba(255,255,255,0.78)",

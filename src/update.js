@@ -104,7 +104,7 @@ export async function getDeviceInfo() {
       desktop: true,
       portable: Boolean(desktop.portable || info?.portable),
       flatpak: Boolean(desktop.flatpak || info?.flatpak),
-      packageType: desktop.packageType || info?.packageType || "",
+      packageType: info?.packageType || desktop.packageType || "",
     };
   }
 

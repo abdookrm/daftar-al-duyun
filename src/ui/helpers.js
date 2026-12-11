@@ -1,12 +1,11 @@
 import { Linking } from "react-native";
 import { showAlert } from "./dialogs";
 import * as Contacts from "expo-contacts";
-import { dateLabel } from "../format";
+import { dateLabel, formatNumber, localDateKey, pad2 } from "../format";
 import { translateError } from "../i18n";
 import { G, R } from "./theme";
 
-export const f = (n) =>
-  Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+export const f = formatNumber;
 export const MONTHS_AR = [
   "يناير",
   "فبراير",
@@ -71,9 +70,7 @@ export const show = (n) => (n < 0 ? "-" : "") + f(n);
 export const col = (n) => (n < 0 ? R : G);
 export const today = () => localDateKey();
 export const nowIso = () => new Date().toISOString();
-export const pad2 = (value) => String(value).padStart(2, "0");
-export const localDateKey = (date = new Date()) =>
-  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+export { localDateKey, pad2 };
 export const timeLabel = (value) => {
   if (!value) return "";
   const date = new Date(value);

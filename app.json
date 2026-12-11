@@ -39,6 +39,7 @@
         }
       ],
       "./plugins/withAbiSplits",
+      "./plugins/withReleaseOptimizations",
       "expo-secure-store",
       "./plugins/withDatabaseOpenIntent",
       "./plugins/withLocalNetwork",

@@ -24,7 +24,7 @@ export default {
       radiusLg: 20,
       li: "#248a3d",
       ali: "#b25000",
-      success: "#248a3d",
+      success: "#1f7a36",
       warning: "#b25000",
       danger: "#d70015",
       info: "#0066cc",

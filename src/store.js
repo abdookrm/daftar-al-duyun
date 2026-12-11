@@ -1,6 +1,7 @@
 import * as FS from 'expo-file-system/legacy';
 import { empty, normalizeState } from './state';
 import { sanitizeStateForStorage } from './secret-sanitize';
+import { localDateKey } from './format';
 
 export { empty };
 
@@ -10,11 +11,6 @@ const TMP = `${DIR}data.json.tmp`;
 const BAK = `${DIR}data.json.bak`;
 const AUTO_PREFIX = "data-auto-";
 const AUTO_RE = /^data-auto-\d{4}-\d{2}-\d{2}\.json$/;
-const localDateKey = (date = new Date()) => {
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-};
-
 // primaryOk يمنع استبدال النسخة الاحتياطية السليمة بملف تالف
 let primaryOk = false;
 let queue = Promise.resolve();

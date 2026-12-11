@@ -20,6 +20,8 @@ assert.ok(pkg.build.files.includes("sync-server.js"));
 assert.ok(fs.existsSync("desktop/electron/build/icon.png"));
 assert.ok(fs.existsSync("desktop/electron/build/icon.ico"));
 assert.ok(pkg.build.files.includes("web/**/*"));
+assert.equal(pkg.build.compression, "maximum");
+assert.deepEqual(pkg.build.electronLanguages, ["ar", "en-US", "en-GB"]);
 assert.deepEqual(pkg.build.linux.target, ["AppImage", "deb", "rpm"]);
 assert.deepEqual(pkg.build.win.target.map((entry) => entry.target), ["nsis", "portable"]);
 

@@ -10,8 +10,6 @@ export const round = (value, digits = 2) => {
   return Math.round(num(value) * factor) / factor;
 };
 
-export const pad = (value) => String(value).padStart(2, "0");
-
 export const dateKeyOf = (value) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ""));
   return match ? `${match[1]}-${match[2]}-${match[3]}` : "";
@@ -20,12 +18,15 @@ export const dateKeyOf = (value) => {
 export const dateOf = (key) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
   if (!match) return null;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return Number.isNaN(date.getTime()) ? null : date;
+  const date = new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+  );
+  return localDateKey(date) === key ? date : null;
 };
 
-export const keyOf = (date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+export const keyOf = (date) => localDateKey(date);
 
 export const addDaysKey = (key, days) => {
   const date = dateOf(key);
@@ -93,7 +94,11 @@ export const dayLabel = (key, lang) => {
 
 export const yearLabel = (key) => String(key).slice(0, 4);
 
-export const rangeForPeriod = (period, anchorKey, todayKey = localDateKey()) => {
+export const rangeForPeriod = (
+  period,
+  anchorKey,
+  todayKey = localDateKey(),
+) => {
   const anchor = dateKeyOf(anchorKey) || todayKey;
   const today = dateKeyOf(todayKey) || anchor;
   if (period === "day") {

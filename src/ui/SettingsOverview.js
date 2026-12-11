@@ -1,6 +1,7 @@
 import React, { useContext, useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { Btn, Card, H, In, M, Row } from "./components";
+import { Icon } from "./Icon";
 import { C, DirContext, Text } from "./theme";
 import { CloudProfile } from "./CloudProfile";
 import {
@@ -32,7 +33,7 @@ export const SettingsOverview = ({
   );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 14 }}>
       {!hideTitle && <H t={t("الإعدادات")} />}
       <M
         t={t(
@@ -116,15 +117,11 @@ export const SettingsOverview = ({
                           justifyContent: "center",
                         }}
                       >
-                        <Text
-                          style={{
-                            color: C.pri,
-                            fontWeight: "700",
-                            fontSize: 12,
-                          }}
-                        >
-                          {section.badge || ""}
-                        </Text>
+                        <Icon
+                          name={section.badge || "info"}
+                          size={19}
+                          color={C.pri}
+                        />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text
@@ -156,16 +153,12 @@ export const SettingsOverview = ({
                             numberOfLines={2}
                           />
                         )}
-                        <Text
-                          style={{
-                            color: C.pri,
-                            fontSize: 22,
-                            fontWeight: "700",
-                            marginTop: 2,
-                          }}
-                        >
-                          {dir === "rtl" ? "←" : "→"}
-                        </Text>
+                        <Icon
+                          name={dir === "rtl" ? "chevronLeft" : "chevronRight"}
+                          size={20}
+                          color={C.pri}
+                          style={{ marginTop: 2 }}
+                        />
                       </View>
                     </Row>
                   </Card>

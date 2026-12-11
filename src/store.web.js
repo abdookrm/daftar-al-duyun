@@ -1,5 +1,6 @@
 import { empty, normalizeState } from './state.js';
 import { sanitizeStateForStorage } from './secret-sanitize.js';
+import { localDateKey } from './format.js';
 
 export { empty };
 
@@ -7,11 +8,6 @@ const KEY = 'daftar-al-duyun:data';
 const BAK = `${KEY}:backup`;
 const AUTO_PREFIX = `${KEY}:auto:`;
 const AUTO_RE = /^daftar-al-duyun:data:auto:\d{4}-\d{2}-\d{2}$/;
-const localDateKey = (date = new Date()) => {
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-};
-
 let primaryOk = false;
 
 export async function load() {

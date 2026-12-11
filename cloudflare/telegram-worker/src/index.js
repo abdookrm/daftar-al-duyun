@@ -62,6 +62,57 @@ const randomToken = () =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
 
+const sha256Hex = async (value) => {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(String(value || "")),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+};
+
+const INSTALL_ENVIRONMENTS = new Set([
+  "android",
+  "ios",
+  "web",
+  "windows-setup",
+  "windows-portable",
+  "linux-flatpak",
+  "linux-appimage",
+  "linux-deb",
+  "linux-rpm",
+  "linux-other",
+  "macos",
+]);
+
+const INSTALL_ENV_LABELS = {
+  android: "Android",
+  ios: "iOS",
+  web: "Web",
+  "windows-setup": "Windows (مثبّت)",
+  "windows-portable": "Windows (محمول)",
+  "linux-flatpak": "Linux (Flatpak)",
+  "linux-appimage": "Linux (AppImage)",
+  "linux-deb": "Linux (DEB)",
+  "linux-rpm": "Linux (RPM)",
+  "linux-other": "Linux (أخرى)",
+  macos: "macOS",
+};
+
+const listKvKeys = async (env, prefix) => {
+  const keys = [];
+  let cursor;
+  do {
+    const options = { prefix, limit: 1000 };
+    if (cursor) options.cursor = cursor;
+    const page = await env.KV.list(options);
+    for (const key of page.keys || []) keys.push(key.name);
+    cursor = page.cursor;
+  } while (cursor);
+  return keys;
+};
+
 const tg = async (env, method, payload) => {
   const response = await fetch(
     `https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,
@@ -455,6 +506,101 @@ const handleStatusCommand = async (env, message) => {
   await reply(env, chatId, lines.join("\n"));
 };
 
+const handleSettingsCommand = async (env, message) => {
+  const chatId = String(message.chat.id);
+  if (!(await linkedChat(env, chatId))) {
+    await reply(
+      env,
+      chatId,
+      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
+    );
+    return;
+  }
+  const database = await latestDatabaseBackup(env, chatId);
+  const stats = await latestEntry(env, chatId, "stats");
+  await reply(
+    env,
+    chatId,
+    [
+      "⚙️ إعدادات الربط",
+      "",
+      "الحالة: ✅ مرتبطة بهذه المحادثة الخاصة",
+      `لوحة الإحصائيات: /app`,
+      `حالة النسخة: /status`,
+      `تعليمات النسخ: /backup`,
+      `الخصوصية: /privacy`,
+      `فك الربط: /unlink`,
+      "",
+      database
+        ? `آخر قاعدة بيانات: ${database.fileName || "نسخة"}`
+        : "آخر قاعدة بيانات: لا توجد نسخة مرفوعة",
+      stats
+        ? `آخر إحصائيات: ${stats.fileName || "ملف"}`
+        : "آخر إحصائيات: لا توجد نسخة مرفوعة",
+    ].join("\n"),
+  );
+};
+
+const devUserIds = (env) =>
+  String(env.DEV_TELEGRAM_USER_ID || "")
+    .split(/[,\s]+/)
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+const collectInstallStats = async (env) => {
+  const installKeys = await listKvKeys(env, "install:");
+  const activeKeys = await listKvKeys(env, "active:");
+  const installed = {};
+  const active = {};
+  for (const key of installKeys) {
+    const environment = key.split(":")[1] || "unknown";
+    installed[environment] = (installed[environment] || 0) + 1;
+  }
+  for (const key of activeKeys) {
+    const environment = key.split(":")[1] || "unknown";
+    active[environment] = (active[environment] || 0) + 1;
+  }
+  const environments = [...new Set([...Object.keys(installed), ...Object.keys(active)])]
+    .sort((left, right) => (installed[right] || 0) - (installed[left] || 0));
+  return {
+    totalInstalls: installKeys.length,
+    totalActive: activeKeys.length,
+    environments: environments.map((environment) => ({
+      environment,
+      label: INSTALL_ENV_LABELS[environment] || environment,
+      installs: installed[environment] || 0,
+      active: active[environment] || 0,
+    })),
+  };
+};
+
+const handleDevCommand = async (env, message) => {
+  const chatId = String(message.chat.id);
+  const senderId = String(message.from?.id || "");
+  if (!devUserIds(env).includes(senderId)) {
+    await reply(env, chatId, "الأمر غير متاح.");
+    return;
+  }
+  const stats = await collectInstallStats(env);
+  const lines = [
+    "🛠 إحصائيات التطبيق",
+    "",
+    `إجمالي التثبيتات: ${stats.totalInstalls}`,
+    `المستخدمون النشطون (30 يومًا): ${stats.totalActive}`,
+    "",
+    "حسب البيئة:",
+    ...(stats.environments.length
+      ? stats.environments.map(
+          (item) =>
+            `• ${item.label}: ${item.installs} تثبيت · ${item.active} نشط`,
+        )
+      : ["• لا توجد بيانات بعد."]),
+    "",
+    `إصدار Worker: ${APP_VERSION}`,
+  ];
+  await reply(env, chatId, lines.join("\n"));
+};
+
 const handleBackupCommand = async (env, message) => {
   const chatId = String(message.chat.id);
   if (!(await linkedChat(env, chatId))) {
@@ -561,7 +707,7 @@ const handleLinkDecision = async (env, callback, action, code) => {
   });
   await answerCallbackQuery(env, callback.id, "تم تأكيد الربط");
   const text =
-    "✅ تم تأكيد ربط دفتر الديون بهذه المحادثة.\n\nارجع إلى التطبيق؛ سيكتمل الربط تلقائيًا، أو اضغط «تأكيد الربط».";
+    "✅ تم تأكيد ربط دفتر الديون بهذه المحادثة.\n\nارجع إلى التطبيق وراجع اسم الحساب ثم اضغط «ربط الحساب» لإكمال الربط.";
   const edited = await editMessage(env, chatId, messageId, text);
   if (!edited) await reply(env, chatId, text);
 };
@@ -851,20 +997,22 @@ const handleWebhook = async (request, env) => {
     }
   }
   const command = text.match(
-    /^\/(stats|help|app|status|backup|privacy|unlink)(?:@[A-Za-z0-9_]+)?\s*$/i,
+    /^\/(stats|help|app|status|settings|backup|privacy|unlink|dev)(?:@[A-Za-z0-9_]+)?\s*$/i,
   )?.[1]?.toLowerCase();
   if (command === "stats") await handleStatsCommand(env, message);
   if (command === "app")
     await handleAppCommand(env, message, new URL(request.url).origin);
   if (command === "status") await handleStatusCommand(env, message);
+  if (command === "settings") await handleSettingsCommand(env, message);
   if (command === "backup") await handleBackupCommand(env, message);
   if (command === "privacy") await handlePrivacyCommand(env, message);
   if (command === "unlink") await handleUnlinkCommand(env, message);
+  if (command === "dev") await handleDevCommand(env, message);
   if (command === "help")
     await reply(
       env,
       message.chat.id,
-      "الأوامر المتاحة:\n/start CODE — ربط المحادثة\n/app — لوحة الإحصائيات التفصيلية\n/stats — ملخص سريع للإحصائيات\n/status — حالة الربط وآخر نسخة\n/backup — تعليمات النسخ الاحتياطي\n/privacy — سياسة الخصوصية\n/unlink — فك ربط المحادثة\n/help — هذه القائمة",
+      "الأوامر المتاحة:\n/start CODE — ربط المحادثة\n/app — لوحة الإحصائيات التفصيلية\n/stats — ملخص سريع للإحصائيات\n/status — حالة الربط وآخر نسخة\n/settings — إعدادات الربط الحالية\n/backup — تعليمات النسخ الاحتياطي\n/privacy — سياسة الخصوصية\n/unlink — فك ربط المحادثة\n/help — هذه القائمة",
     );
   const kind = messageKind(message);
   if (kind)
@@ -881,12 +1029,16 @@ const handleWebhook = async (request, env) => {
 const linkStart = async (request, env) => {
   const username = String(env.BOT_USERNAME || "").replace(/^@+/, "");
   if (!username) throw new HttpError("BOT_USERNAME غير مضبوط.", 500);
+  const body = await request.json().catch(() => null);
+  const clientSecret = String(body?.clientSecret || "").trim();
+  if (clientSecret && !/^[A-Za-z0-9_-]{16,128}$/.test(clientSecret))
+    throw new HttpError("سر العميل غير صالح.", 400, "invalid_secret");
   const code = randomCode(8);
-  await env.KV.put(
-    `link:${code}`,
-    JSON.stringify({ createdAt: Date.now() }),
-    { expirationTtl: 600 },
-  );
+  const record = { createdAt: Date.now() };
+  if (clientSecret) record.clientSecretHash = await sha256Hex(clientSecret);
+  await env.KV.put(`link:${code}`, JSON.stringify(record), {
+    expirationTtl: 600,
+  });
   return ok(
     {
       code,
@@ -1004,6 +1156,90 @@ const linkReject = async (request, env) => {
   return ok({ rejected: true }, env);
 };
 
+const linkCancel = async (request, env) => {
+  const body = await request.json().catch(() => null);
+  const code = String(body?.code || "")
+    .trim()
+    .toUpperCase();
+  const clientSecret = String(body?.clientSecret || "").trim();
+  if (!code) throw new HttpError("أدخل كود الربط.", 400);
+  const raw = await env.KV.get(`link:${code}`);
+  if (!raw) return ok({ cancelled: true }, env);
+  const link = JSON.parse(raw);
+  if (link.clientSecretHash) {
+    if (
+      !clientSecret ||
+      (await sha256Hex(clientSecret)) !== link.clientSecretHash
+    )
+      throw new HttpError(
+        "تحقق الربط غير صالح. أعد إنشاء كود الربط من التطبيق.",
+        403,
+        "invalid_secret",
+      );
+  }
+  if (link.chatId) {
+    if (!link.clientSecretHash)
+      throw new HttpError(
+        "تم تأكيد الربط بالفعل ولا يمكن إلغاؤه من هنا.",
+        409,
+      );
+    if (link.deviceToken) {
+      await env.KV.delete(`device:${link.deviceToken}`);
+      await env.KV.delete(`chat:${link.chatId}:${link.deviceToken}`);
+    }
+    await env.KV.delete(`link:${code}`);
+    return ok({ cancelled: true, revoked: true }, env);
+  }
+  const nextLink = {
+    ...link,
+    rejected: true,
+    rejectedAt: Date.now(),
+    rejectedBy: "app",
+  };
+  delete nextLink.pending;
+  await env.KV.put(`link:${code}`, JSON.stringify(nextLink), {
+    expirationTtl: 600,
+  });
+  return ok({ cancelled: true }, env);
+};
+
+const recordInstall = async (request, env) => {
+  const body = await request.json().catch(() => null);
+  const installId = String(body?.installId || "").trim();
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(installId))
+    throw new HttpError("معرّف التثبيت غير صالح.", 400, "invalid_install");
+  const environment = String(body?.environment || "")
+    .trim()
+    .toLowerCase();
+  if (!INSTALL_ENVIRONMENTS.has(environment))
+    throw new HttpError("بيئة التثبيت غير صالحة.", 400, "invalid_environment");
+  const now = Date.now();
+  const installKey = `install:${environment}:${installId}`;
+  const existing = await env.KV.get(installKey);
+  let firstSeen = now;
+  if (existing) {
+    try {
+      firstSeen = Number(JSON.parse(existing).firstSeen) || now;
+    } catch (error) {}
+  }
+  const record = {
+    environment,
+    platform: String(body?.platform || "").slice(0, 24),
+    arch: String(body?.arch || "").slice(0, 24),
+    version: String(body?.version || "").slice(0, 32),
+    locale: String(body?.locale || "").slice(0, 8),
+    firstSeen,
+    lastSeen: now,
+  };
+  await env.KV.put(installKey, JSON.stringify(record), {
+    expirationTtl: 3 * 365 * 24 * 60 * 60,
+  });
+  await env.KV.put(`active:${environment}:${installId}`, "1", {
+    expirationTtl: 30 * 24 * 60 * 60,
+  });
+  return ok({ recorded: true }, env);
+};
+
 const setupWebhook = async (request, env, url) => {
   const key = String(url.searchParams.get("key") || "");
   if (!env.SETUP_KEY || key !== env.SETUP_KEY)
@@ -1039,9 +1275,33 @@ const linkStatus = async (url, env) => {
   const raw = await env.KV.get(`link:${code}`);
   if (!raw) return ok({ linked: false }, env);
   const link = JSON.parse(raw);
+  if (link.clientSecretHash) {
+    const provided = String(url.searchParams.get("secret") || "").trim();
+    if (!provided || (await sha256Hex(provided)) !== link.clientSecretHash)
+      throw new HttpError(
+        "تحقق الربط غير صالح. أعد إنشاء كود الربط من التطبيق.",
+        403,
+        "invalid_secret",
+      );
+  }
   if (link.rejected) return ok({ linked: false, rejected: true }, env);
   if (!link.chatId) {
-    if (link.pending) return ok({ linked: false, pending: true }, env);
+    if (link.pending)
+      return ok(
+        {
+          linked: false,
+          pending: true,
+          pendingChat: {
+            chatId: String(link.pending.chatId || ""),
+            name:
+              link.pending.title ||
+              link.pending.username ||
+              String(link.pending.chatId || ""),
+            username: link.pending.username || "",
+          },
+        },
+        env,
+      );
     return ok({ linked: false }, env);
   }
   if (link.deviceToken && link.device) {
@@ -1273,6 +1533,10 @@ export default {
         return await linkMiniApp(request, env);
       if (url.pathname === "/api/link/reject" && request.method === "POST")
         return await linkReject(request, env);
+      if (url.pathname === "/api/link/cancel" && request.method === "POST")
+        return await linkCancel(request, env);
+      if (url.pathname === "/api/install" && request.method === "POST")
+        return await recordInstall(request, env);
       if (url.pathname === "/api/setup" && request.method === "GET")
         return await setupWebhook(request, env, url);
       if (url.pathname === "/api/me" && request.method === "GET")

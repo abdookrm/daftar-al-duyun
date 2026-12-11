@@ -65,6 +65,14 @@ npm run test:desktop         # فحص إعدادات سطح المكتب وال�
 
 الناتج في `desktop/electron/dist/`، وهو مستبعد من git.
 
+### حجم حزم لينكس وويندوز
+
+- معظم الحجم هو runtime Electron نفسه (Chromium + ICU + ملفات الموارد)، وليس كود التطبيق؛ `app.asar` حوالي 2MB فقط.
+- `electronLanguages` في `desktop/electron/package.json` يضمّن `ar` و`en-US` و`en-GB` فقط بدل 55 لغة، ما يقلّل مجلد `locales` من حوالي 7.8MB إلى أقل من 1MB.
+- `compression: "maximum"` يقلّل أحجام AppImage وdeb وrpm وNSIS وportable، مقابل وقت بناء أطول قليلًا.
+- بناء Flatpak يحذف لغات Electron غير المستخدمة من الحزمة النهائية بعد نسخ runtime.
+- لا تُحذف `LICENSES.chromium.html` أو `icudtl.dat` أو ملفات `.pak` الأساسية؛ فهي مطلوبة للترخيص أو لعمل Chromium.
+
 ## الإصدار والتزامن مع Android
 
 - رقم الإصدار الوحيد هو `app.json → expo.version`.

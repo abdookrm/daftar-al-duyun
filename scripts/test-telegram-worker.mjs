@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  cancelTelegramLink,
   cleanupTelegramFiles,
   deleteTelegramMessage,
   downloadTelegramBackup,
@@ -67,7 +68,11 @@ globalThis.fetch = async (url, options = {}) => {
   const target = String(url);
   const method = options.method || "GET";
   calls.push({ url: target, method, options });
-  if (target === `${WORKER}/api/link/start`)
+  if (target === `${WORKER}/api/link/start`) {
+    if (options.body) {
+      const body = JSON.parse(options.body);
+      assert.match(body.clientSecret, /^client-secret-/);
+    }
     return json({
       ok: true,
       code: "ABCD2345",
@@ -75,13 +80,16 @@ globalThis.fetch = async (url, options = {}) => {
       appUrl: "https://t.me/abdooledgerbot?startapp=ABCD2345",
       expiresIn: 600,
     });
-  if (target === `${WORKER}/api/link/status?code=ABCD2345`)
+  }
+  if (target.startsWith(`${WORKER}/api/link/status?code=ABCD2345`))
     return json({
       ok: true,
       linked: true,
       deviceToken: TOKEN,
       chat: { chatId: "77", userId: "77", name: "Test User", title: "Test", firstName: "Test", lastName: "User", username: "tester", avatar: "data:image/jpeg;base64,AA==" },
     });
+  if (target === `${WORKER}/api/link/cancel`)
+    return json({ ok: true, cancelled: true });
   if (target === `${WORKER}/api/me`)
     return json({
       ok: true,
@@ -152,7 +160,17 @@ assert.equal(started.code, "ABCD2345");
 assert.match(started.url, /abdooledgerbot/);
 assert.match(started.appUrl, /startapp=ABCD2345/);
 
-const linked = await pollTelegramLink(WORKER, "abcd2345");
+const secretStarted = await startTelegramLink(
+  WORKER,
+  "client-secret-1234567890",
+);
+assert.equal(secretStarted.code, "ABCD2345");
+
+const linked = await pollTelegramLink(
+  WORKER,
+  "abcd2345",
+  "client-secret-1234567890",
+);
 assert.equal(linked.linked, true);
 assert.equal(linked.deviceToken, TOKEN);
 assert.equal(linked.chat.title, "Test");
@@ -226,6 +244,14 @@ assert.equal(
 );
 assert.equal(
   await unlinkTelegramWorker({ workerUrl: WORKER, deviceToken: TOKEN }),
+  true,
+);
+assert.equal(
+  await cancelTelegramLink(
+    WORKER,
+    "ABCD2345",
+    "client-secret-1234567890",
+  ),
   true,
 );
 
