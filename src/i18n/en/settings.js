@@ -247,4 +247,9 @@ export default {
     "Main and secondary currencies with countries, flags, and parallel-market totals.",
   "إظهار إجماليات السوق الموازي": "Show parallel-market totals",
   "إخفاء إجماليات السوق الموازي": "Hide parallel-market totals",
+
+  "إخفاء المبالغ": "Hide amounts",
+  "إظهار المبالغ": "Show amounts",
+  "إخفاء المبالغ يخفي الأرقام في الشاشات فقط، ولا يغيّر البيانات المحفوظة.":
+    "Hiding amounts only masks numbers on screen; saved data is unchanged.",
 };

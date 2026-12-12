@@ -87,7 +87,7 @@ jobs:
             echo "Add Arabic and English notes for every new version before merging it."
             exit 1
           fi
-          VERSION_CODE=$(node -e "const cfg=require('./app.json').expo; const [a,b,c]='${VERSION}'.split('.').map(Number); const formula=a*1000000+b*1000+c+1; const configured=Number(cfg.android?.versionCode||0); console.log(Math.max(formula, configured))")
+          VERSION_CODE=$(node -e "const cfg=require('./app.json').expo; const [a,b,c]='${VERSION}'.split('.').map(Number); const formula=a*1000000+b*1000+c*10+1; const configured=Number(cfg.android?.versionCode||0); console.log(Math.max(formula, configured))")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
@@ -236,6 +236,11 @@ jobs:
         working-directory: android
         env:
           EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
+          EXPO_PUBLIC_BUILD_ID: ${{ steps.version.outputs.version }}-android-${{ github.run_id }}
+          EXPO_PUBLIC_BUILD_PLATFORM: android
+          EXPO_PUBLIC_CHANNEL: ${{ (github.event_name == 'workflow_dispatch' && inputs.prerelease == true) && 'beta' || 'stable' }}
+          EXPO_PUBLIC_BUILD_DISTRIBUTION: android
+          EXPO_PUBLIC_BUILD_PACKAGE_TYPE: apk
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Rename APKs
@@ -275,6 +280,11 @@ jobs:
         working-directory: android
         env:
           EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
+          EXPO_PUBLIC_BUILD_ID: ${{ steps.version.outputs.version }}-android-${{ github.run_id }}
+          EXPO_PUBLIC_BUILD_PLATFORM: android
+          EXPO_PUBLIC_CHANNEL: ${{ (github.event_name == 'workflow_dispatch' && inputs.prerelease == true) && 'beta' || 'stable' }}
+          EXPO_PUBLIC_BUILD_DISTRIBUTION: android
+          EXPO_PUBLIC_BUILD_PACKAGE_TYPE: aab
         run: |
           set -euo pipefail
           ./gradlew clean --no-daemon --stacktrace
@@ -351,3 +361,22 @@ jobs:
               --notes-file "$NOTES_FILE" \
               "${release_flags[@]}"
           fi
+
+      - name: Build and attach release manifest
+        if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip release]')) || inputs.publish == true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          CHANNEL=stable
+          if [ "${PRERELEASE:-false}" = "true" ]; then
+            CHANNEL=beta
+          fi
+          rm -rf release-assets
+          mkdir -p release-assets
+          gh release download "$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" --dir release-assets --clobber
+          node scripts/build-release-manifest.mjs --dir release-assets --version "$RELEASE_VERSION" --channel "$CHANNEL" --output release-manifest.json
+          gh release upload "$RELEASE_VERSION" release-manifest.json --repo "$GITHUB_REPOSITORY" --clobber

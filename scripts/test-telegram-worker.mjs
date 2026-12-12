@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { TELEGRAM_MAX_BACKUP_BYTES } from "../src/cloud-config.js";
+import { encryptBackupState } from "../src/backup-crypto.js";
 import {
   cancelTelegramLink,
   cleanupTelegramFiles,
@@ -11,13 +13,34 @@ import {
   pollTelegramLink,
   startTelegramLink,
   telegramWorkerUrl,
+  requireTelegramWorkerUrl,
   unlinkTelegramWorker,
   uploadWorkerFile,
   validateTelegramWorker,
+  apiPath,
 } from "../src/telegram-worker.js";
+
+assert.equal(apiPath("/api/backups?kind=database"), "/api/backups?kind=database");
+assert.equal(
+  apiPath("/api/backups?kind=database", "beta"),
+  "/api/backups?kind=database",
+);
+assert.equal(apiPath("/api/backup/17", "beta"), "/api/backup/17");
+assert.equal(apiPath("/api/status", "beta"), "/api/status");
+assert.equal(
+  apiPath("/api/cloud/v2/snapshot/latest", "beta"),
+  "/api/cloud/v2/snapshot/latest",
+);
 
 const WORKER = "https://worker.test";
 const TOKEN = "device-token";
+assert.equal(telegramWorkerUrl("https://worker.test/"), WORKER);
+assert.equal(
+  telegramWorkerUrl("http://evil.test"),
+  "https://daftar-telegram-worker.abdookrm.workers.dev",
+);
+assert.equal(telegramWorkerUrl("http://localhost:8787/"), "http://localhost:8787");
+assert.throws(() => requireTelegramWorkerUrl("http://evil.test"), /HTTPS/);
 
 const backupState = { contacts: [], debts: [], pays: [] };
 const stats = {
@@ -64,6 +87,11 @@ const backups = [
     caption: "",
   },
 ];
+
+const encryptedBackup = await encryptBackupState(backupState, "1234", {
+  salt: randomBytes(16),
+  nonce: randomBytes(24),
+});
 
 globalThis.fetch = async (url, options = {}) => {
   const target = String(url);
@@ -127,6 +155,8 @@ globalThis.fetch = async (url, options = {}) => {
     return json({ ok: true, backups });
   if (target === `${WORKER}/api/backup/19`)
     return new Response(JSON.stringify(backupState), { status: 200 });
+  if (target === `${WORKER}/api/backup/31`)
+    return new Response(JSON.stringify(encryptedBackup), { status: 200 });
   if (target === `${WORKER}/api/backup/21`)
     return new Response(JSON.stringify(stats), { status: 200 });
   if (target === `${WORKER}/api/backup/17` && method === "DELETE")
@@ -227,6 +257,25 @@ const downloaded = await downloadTelegramBackup({
 });
 assert.equal(downloaded.messageId, "19");
 assert.deepEqual(downloaded.state, backupState);
+assert.equal(downloaded.encrypted, false);
+const encryptedDownloaded = await downloadTelegramBackup({
+  workerUrl: WORKER,
+  deviceToken: TOKEN,
+  messageId: "31",
+  pin: "1234",
+});
+assert.equal(encryptedDownloaded.encrypted, true);
+assert.deepEqual(encryptedDownloaded.state, backupState);
+await assert.rejects(
+  () =>
+    downloadTelegramBackup({
+      workerUrl: WORKER,
+      deviceToken: TOKEN,
+      messageId: "31",
+      pin: "9999",
+    }),
+  /PIN/,
+);
 
 const downloadedStats = await downloadTelegramStats({
   workerUrl: WORKER,

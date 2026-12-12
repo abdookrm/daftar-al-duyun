@@ -1,7 +1,7 @@
 
 # دفتر الديون
 
-تطبيق متعدد المنصات لإدارة حسابات الديون والمعاملات مع العملاء، يعمل على Android وLinux وWindows والويب. بُني بواجهة React Native وExpo، مع غلاف Electron لسطح المكتب، ويدعم العربية والإنجليزية مع اتجاهي RTL وLTR، ويحفظ البيانات محليًا في SQLite أو تخزين المتصفح/سطح المكتب حسب المنصة.
+تطبيق متعدد المنصات لإدارة حسابات الديون والمعاملات مع العملاء، يعمل على Android وLinux وWindows والويب. بُني بواجهة React Native وExpo، مع غلاف Electron لسطح المكتب، ويدعم العربية والإنجليزية مع اتجاهي RTL وLTR، ويحفظ البيانات محليًا في SQLite أو تخزين المتصفح/سطح المكتب حسب المنصة. توقف إنتاج نسخة macOS مؤقتًا.
 
 
 ## التثبيت
@@ -42,6 +42,20 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 
 - **Linux:** نزّل `.AppImage` أو `.deb` أو `.rpm` من صفحة الإصدارات، أو استخدم حزمة Copr أعلاه على Fedora.
 - **Windows:** نزّل مثبّت NSIS أو النسخة المحمولة `portable` من صفحة الإصدارات.
+
+> توقف إنتاج نسخة macOS مؤقتًا، ولا تُرفع حزم macOS جديدة إلى الإصدارات.
+
+### بناء بيتا
+
+نستخدم مسار الإصدار القديم نفسه: من `Actions` → `Android GitHub Build` → `Run workflow` مع `publish=true` و`prerelease=true`. ينشئ ذلك وسم الإصدار نفسه كـGitHub Release تجريبي مع عنوان Beta ولافتة تحذير، ويُرفق APK وAAB وبيان الإصدار.
+
+لتجربة محلية فقط يمكن استخدام:
+
+```bash
+EXPO_PUBLIC_CHANNEL=beta EXPO_PUBLIC_BUILD_ID=1.4.0-beta+local npm start
+```
+
+نسخة البيتا تشترك في تخزين الإنتاج عمدًا في هذه المرحلة المبكرة؛ خذ نسخة احتياطية قبل التجربة.
 
 ### من المصدر
 
@@ -103,13 +117,13 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 - كتالوج إضافات للعملات والأسهم والسلع والمؤشرات وأسعار USDT الموازية، مع تحديث فردي أو جماعي.
 
 ### المنصات والتحديث
-- تطبيق واحد على Android والويب وLinux وWindows.
+- تطبيق واحد على Android والويب وLinux وWindows. إنتاج نسخة macOS متوقف مؤقتًا.
 - حزم APK لكل معمارية، وAppImage/deb/rpm، وNSIS/portable، وFlatpak.
 - فحص تحديث GitHub وتنزيله وتثبيته من داخل التطبيق.
 
 ## توافق البيانات والحقول الافتراضية
 
-يحمل ملف JSON حقل `schemaVersion` مستقلًا عن `PRAGMA user_version` في ملف SQLite. القيمة الحالية لـ`schemaVersion` هي `1`، بينما ملف SQLite المصدَّر يستخدم `user_version=8`؛ ترحيل v9 مؤجل إلى الإصدار 1.4.0.
+يحمل ملف JSON حقل `schemaVersion` مستقلًا عن `PRAGMA user_version` في ملف SQLite. القيمة الحالية لـ`schemaVersion` هي `9`، وملف SQLite المصدَّر يستخدم `user_version=9`. القارئ يقبل ملفات v8 وv9، والجداول الجديدة `installments` و`attachments` و`invoices` محجوزة للتوسعات القادمة.
 
 | الحقل | القيمة الافتراضية | ملاحظة التوافق |
 |---|---|---|
@@ -132,10 +146,11 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 
 الخطة التفصيلية مرتبة حسب سهولة التنفيذ في [`TODO.md`](TODO.md). أبرز المحطات:
 
+- **1.4.0-beta:** أساس v9: ترحيل SQLite، تصنيف الدين وطريقة الدفع، أرشفة الزبائن، إخفاء المبالغ، تصفية التقارير حسب الزبون، وتأكيد حذف النسخ السحابية القديمة.
 - **1.3.9:** إصلاحات استقرار: بوابة الإحصائيات الحية، ترقية PIN، حد معدل مزامنة LAN، حدود نسخ تيليجرام، تواريخ المخططات، وحقن CSV.
 - **1.3.8:** تقرير سلامة بيانات أوضح، حذف سحابي آمن، مخططات أفضل، وبوابة اختبارات كاملة.
 - **1.3.7:** بوابة الجودة، توافق البيانات الأوسع، الوصولية، والأداء.
-- **1.4.0:** ترحيل v9، إشعارات أذكى، تقارير ووعود سداد.
+- **1.4.1:** إشعارات أذكى، تقارير ووعود سداد.
 - **1.5.0:** عملات متعددة وأسعار رسمية/موازية.
 - **1.6.0:** فواتير متكررة بعملة أصلية وعملة دفع.
 - **1.7.0+:** أقساط، مرفقات، دفع موزع، مزامنة QR/WebRTC، وميزات أصلية.
@@ -175,6 +190,8 @@ npm run desktop:dist:linux
 ```bash
 npm run desktop:dist:win
 ```
+
+> إنتاج نسخة macOS متوقف مؤقتًا. تبقى أوامر البناء المحلية في `desktop/electron/package.json` للتطوير فقط، ولا تُستخدم في الإصدارات.
 
 البصمة أو الوجه غير متاحة على سطح المكتب؛ يستخدم التطبيق PIN فقط. استعادة JSON متاحة على سطح المكتب والويب، بينما استيراد SQLite متاح على Android فقط. التفاصيل والقيود في `desktop/README.md`.
 
@@ -225,7 +242,7 @@ npm run test:ci
 لتشغيل الاختبارات الموسعة يدويًا (تشمل الشبكة وسطح المكتب وFlatpak وتيليجرام):
 
 ```bash
-npm run test:state && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize && npm run test:telegram-worker && npm run test:telegram-bot && npm run test:telegram-miniapp && npm run test:cloud-config
+npm run test:state && npm run test:v9 && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize && npm run test:telegram-worker && npm run test:telegram-bot && npm run test:telegram-miniapp && npm run test:cloud-config
 ```
 
 ## البناء السحابي والإصدارات
@@ -247,7 +264,7 @@ Dropbox يحتاج **App Key** عامًا وقت البناء. لا تضع **App
 
 يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.1.0` و`1.2.2`.
 
-بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android. أما Flatpak فيُبنى يدويًا من نفس الالتزام عبر `.github/workflows/flatpak-build.yml` ثم يُرفع إلى الإصدار نفسه.
+بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android. أما Flatpak فيُبنى يدويًا من نفس الالتزام عبر `.github/workflows/flatpak-build.yml` ثم يُرفع إلى الإصدار نفسه. إنتاج macOS موقوف مؤقتًا ولا يُبنى في سير العمل.
 
 عند إنشاء إصدار جديد:
 
@@ -342,13 +359,18 @@ base64 -w0 release.keystore
 - حدود الإرسال العامة في Bot API هي نحو **30 رسالة في الثانية**، مع حدود أشد في المجموعات؛ لذلك يعتمد الوسيط على طلبات متتابعة وليس دفعات متوازية.
 - الملفات تبقى في محادثة المستخدم مع البوت، وليست في تخزين دائم خاص بالتطبيق. حذف الرسالة أو المحادثة يحذف النسخة.
 - إذا تجاوزت النسخة 8 ميغابايت، صدّر JSON محليًا أو استخدم Dropbox بدل تيليجرام.
-
+- نسخ قاعدة البيانات الجديدة إلى تيليجرام وDropbox مشفرة بـPIN. لا تُرفع الأسرار أو توكن الجهاز. النسخ القديمة غير المشفرة تبقى قابلة للاستعادة، لكن أعد رفع نسخة جديدة لتأمينها.
+- لكل نسخة مشفرة PIN الخاص بها وقت الرفع. تغيير PIN التطبيق لا يعيد تشفير النسخ القديمة؛ استعادتها تحتاج PIN القديم، بينما النسخ الجديدة تستخدم PIN الجديد.
+- زر المشاركة اليدوية يصدّر ملفًا غير مشفر. شاركه فقط مع جهة موثوقة، أو استخدم نسخة تيليجرام/Dropbox المشفرة.
+- يجب أن يستخدم عنوان وسيط تيليجرام HTTPS. `http://localhost` مسموح للتطوير فقط.
 
 ## البيانات والخصوصية
 
 بيانات الديون محفوظة محليًا في قاعدة بيانات التطبيق. لا يتطلب التطبيق تسجيل دخول أو حساب Google، ولا يرسل بيانات الديون إلى خدمة خارجية.
 
 عند ضبط وسيط تيليجرام، يرسل التطبيق عدّاد تثبيت مجهولًا مرة واحدة يوميًا إلى `POST /api/install`. يتضمن العدّاد معرّف تثبيت عشوائيًا، ونوع النظام، وإصدار التطبيق، واللغة؛ ولا يتضمن اسمًا أو رقم هاتف أو أي بيانات ديون. تُحفظ التثبيتات في KV تحت `install:<environment>:<installId>`، والنشاط لمدة 30 يومًا. يعرض الأمر المخفي `/dev` للمطوّر فقط، وداخل محادثته الخاصة، التثبيتات حسب البيئة والإصدار والمنصة، إضافة إلى أعداد تنزيلات ملفات GitHub Releases. تُخزّن أعداد التنزيلات مؤقتًا لمدة 15 دقيقة.
+
+مزامنة الأجهزة المحلية تستخدم HTTP على الشبكة المحلية لأن الشهادة المحلية غير عملية، لكن الحمولة مشفرة بمفتاح الاقتران. لا تستخدم هذه المزامنة على شبكة غير موثوقة. تحديثات سطح المكتب وAndroid تُحمّل عبر HTTPS ويُتحقق من `sha256` في `release-manifest.json`.
 
 ## الترخيص
 
@@ -379,7 +401,7 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 - `src/reports*` و`src/statement*`: التقارير وكشوف الحساب.
 - `src/extensions*` و`extensions/catalog.json`: كتالوج الإضافات ومحللاتها.
 - `src/notifications.js` و`src/lock.js`: الإشعارات وقفل التطبيق.
-- `desktop/electron/`: غلاف Electron وبناء Linux/Windows.
+- `desktop/electron/`: غلاف Electron وبناء Linux/Windows. إنتاج macOS موقوف مؤقتًا.
 - `cloudflare/telegram-worker/`: وسيط تيليجرام.
 - `flatpak/` و`.github/workflows/`: حزم Flatpak والبناء والإصدار.
 - `scripts/`: اختبارات الوحدات والتحقق من البناء.

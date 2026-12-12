@@ -2,15 +2,18 @@ import * as FS from 'expo-file-system/legacy';
 import { empty, normalizeState } from './state';
 import { sanitizeStateForStorage } from './secret-sanitize';
 import { localDateKey } from './format';
+import { storageName } from './build-info';
 
 export { empty };
 
 const DIR = FS.documentDirectory || '';
-const P = `${DIR}data.json`;
-const TMP = `${DIR}data.json.tmp`;
-const BAK = `${DIR}data.json.bak`;
-const AUTO_PREFIX = "data-auto-";
-const AUTO_RE = /^data-auto-\d{4}-\d{2}-\d{2}\.json$/;
+const P = `${DIR}${storageName('data.json')}`;
+const TMP = `${DIR}${storageName('data.json.tmp')}`;
+const BAK = `${DIR}${storageName('data.json.bak')}`;
+const AUTO_PREFIX = storageName('data-auto-');
+const AUTO_RE = new RegExp(
+  `^${AUTO_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\d{4}-\\d{2}-\\d{2}\\.json$`,
+);
 // primaryOk يمنع استبدال النسخة الاحتياطية السليمة بملف تالف
 let primaryOk = false;
 let queue = Promise.resolve();
@@ -50,7 +53,10 @@ async function writeAtomic(data) {
       await FS.deleteAsync(BAK, { idempotent: true });
       await FS.moveAsync({ from: P, to: BAK });
     } else {
-      await FS.moveAsync({ from: P, to: `${DIR}data.corrupt-${Date.now()}.json` });
+      await FS.moveAsync({
+        from: P,
+        to: `${DIR}${storageName(`data.corrupt-${Date.now()}.json`)}`,
+      });
     }
   }
   await FS.moveAsync({ from: TMP, to: P });
@@ -70,7 +76,7 @@ export const persist = S => {
 };
 
 export async function backup(state, tag = 'before-import') {
-  const uri = `${DIR}data-${tag}.json`;
+  const uri = `${DIR}${storageName(`data-${tag}.json`)}`;
   await FS.writeAsStringAsync(uri, JSON.stringify(sanitizeStateForStorage(state)));
   return uri;
 }

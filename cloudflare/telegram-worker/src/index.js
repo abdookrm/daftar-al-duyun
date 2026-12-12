@@ -1,5 +1,6 @@
 import { COMMANDS, PRIVACY_URL } from "./config.js";
 import { MINIAPP_HTML } from "./miniapp-page.js";
+import { MINIAPP_BETA_HTML } from "./miniapp-beta-page.js";
 import { APP_VERSION } from "./version.js";
 import {
   MiniAppAuthError,
@@ -7,6 +8,13 @@ import {
   validateTelegramInitData,
 } from "./miniapp-auth.js";
 import { buildMiniAppDataset } from "./miniapp-data.js";
+import {
+  TelegramLoginError,
+  allowedLoginReturn,
+  appendLoginParams,
+  loginPageHtml,
+  validateTelegramLogin,
+} from "./telegram-login.js";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -19,7 +27,7 @@ const HTML_HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "content-security-policy":
-    "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self' https://telegram.org https://*.telegram.org https://web.telegram.org https://*.t.me",
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://t.me https://*.telegram.org; connect-src 'self'; frame-src 'self' https://oauth.telegram.org https://t.me https://*.telegram.org; frame-ancestors 'self' https://telegram.org https://*.telegram.org https://web.telegram.org https://*.t.me",
 };
 
 const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
@@ -27,6 +35,10 @@ const INSTALL_TTL_SECONDS = 365 * 24 * 60 * 60;
 const MINIAPP_CACHE_SECONDS = 7 * 24 * 60 * 60;
 const GITHUB_RELEASES_CACHE_SECONDS = 15 * 60;
 const DEFAULT_GITHUB_REPO = "abdookrm/daftar-al-duyun";
+const LOGIN_STATE_TTL_SECONDS = 10 * 60;
+const LOGIN_CODE_TTL_SECONDS = 2 * 60;
+const ACCOUNT_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const ACCOUNT_SESSION_PREFIX = "account-session:";
 
 class HttpError extends Error {
   constructor(message, status = 400, code = "") {
@@ -36,12 +48,50 @@ class HttpError extends Error {
   }
 }
 
-const cors = (env) => ({
-  "access-control-allow-origin": env.APP_ORIGIN || "*",
-  "access-control-allow-headers":
-    "authorization, content-type, x-telegram-init-data",
-  "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
-});
+const clientIp = (request) =>
+  String(
+    request.headers.get("cf-connecting-ip") ||
+      request.headers.get("x-forwarded-for") ||
+      "unknown",
+  )
+    .split(",")[0]
+    .trim();
+
+const rateLimit = async (
+  env,
+  request,
+  scope,
+  limit = 60,
+  windowSeconds = 60,
+) => {
+  const bucket = Math.floor(Date.now() / 1000 / windowSeconds);
+  const key = `rate:${scope}:${clientIp(request)}:${bucket}`;
+  const current = Number(await env.KV.get(key)) || 0;
+  if (current >= limit)
+    throw new HttpError(
+      "طلبات كثيرة الآن. انتظر قليلًا ثم أعد المحاولة.",
+      429,
+      "rate_limited",
+    );
+  await env.KV.put(key, String(current + 1), {
+    expirationTtl: windowSeconds + 5,
+  });
+};
+
+const DEFAULT_APP_ORIGIN =
+  "https://daftar-telegram-worker.abdookrm.workers.dev";
+
+const cors = (env) => {
+  const configured = String(env.APP_ORIGIN || "").trim();
+  return {
+    "access-control-allow-origin":
+      configured && configured !== "*" ? configured : DEFAULT_APP_ORIGIN,
+    "access-control-allow-headers":
+      "authorization, content-type, x-telegram-init-data",
+    "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
+    vary: "origin",
+  };
+};
 
 const json = (data, status = 200, env) =>
   new Response(JSON.stringify(data), {
@@ -73,6 +123,118 @@ const sha256Hex = async (value) => {
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
+};
+
+const accountPayload = (account) =>
+  account
+    ? {
+        id: String(account.id || ""),
+        firstName: String(account.firstName || ""),
+        lastName: String(account.lastName || ""),
+        username: String(account.username || ""),
+        photoUrl: String(account.photoUrl || ""),
+        languageCode: String(account.languageCode || ""),
+        isPremium: Boolean(account.isPremium),
+        createdAt: Number(account.createdAt) || 0,
+        updatedAt: Number(account.updatedAt) || 0,
+        lastLoginAt: Number(account.lastLoginAt) || 0,
+      }
+    : null;
+
+const saveAccount = async (env, user) => {
+  const now = Date.now();
+  const account = {
+    id: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    username: user.username,
+    photoUrl: user.photoUrl,
+    languageCode: user.languageCode,
+    isPremium: user.isPremium,
+    createdAt: now,
+    updatedAt: now,
+    lastLoginAt: now,
+  };
+  const db = cloudDb(env);
+  if (db) {
+    try {
+      const existing = await db
+        .prepare("SELECT created_at FROM telegram_accounts WHERE telegram_user_id = ?")
+        .bind(account.id)
+        .first();
+      if (existing?.created_at) account.createdAt = Number(existing.created_at);
+      await db
+        .prepare(
+          `INSERT INTO telegram_accounts
+            (telegram_user_id, username, first_name, last_name, photo_url,
+             language_code, is_premium, created_at, updated_at, last_login_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(telegram_user_id) DO UPDATE SET
+             username = excluded.username,
+             first_name = excluded.first_name,
+             last_name = excluded.last_name,
+             photo_url = excluded.photo_url,
+             language_code = excluded.language_code,
+             is_premium = excluded.is_premium,
+             updated_at = excluded.updated_at,
+             last_login_at = excluded.last_login_at`,
+        )
+        .bind(
+          account.id,
+          account.username,
+          account.firstName,
+          account.lastName,
+          account.photoUrl,
+          account.languageCode,
+          account.isPremium ? 1 : 0,
+          account.createdAt,
+          account.updatedAt,
+          account.lastLoginAt,
+        )
+        .run();
+    } catch (error) {
+      // D1 is optional. KV keeps login usable when the schema is not applied yet.
+    }
+  }
+  await env.KV.put(`account:${account.id}`, JSON.stringify(account));
+  return account;
+};
+
+const readAccount = async (env, userId) => {
+  const id = String(userId || "");
+  if (!id) return null;
+  const db = cloudDb(env);
+  if (db) {
+    try {
+      const row = await db
+        .prepare("SELECT * FROM telegram_accounts WHERE telegram_user_id = ?")
+        .bind(id)
+        .first();
+      if (row) {
+        return accountPayload({
+          id: row.telegram_user_id,
+          firstName: row.first_name,
+          lastName: row.last_name,
+          username: row.username,
+          photoUrl: row.photo_url,
+          languageCode: row.language_code,
+          isPremium: Boolean(row.is_premium),
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+          lastLoginAt: row.last_login_at,
+        });
+      }
+    } catch (error) {
+      // Fall back to KV below.
+    }
+  }
+  const raw = await env.KV.get(`account:${id}`);
+  if (!raw) return null;
+  try {
+    return accountPayload(JSON.parse(raw));
+  } catch (error) {
+    return null;
+  }
 };
 
 const INSTALL_ENVIRONMENTS = new Set([
@@ -195,6 +357,9 @@ const editMessage = async (env, chatId, messageId, text) => {
     return false;
   }
 };
+
+const backupStorageChatId = (env, chatId) =>
+  String(env.ARCHIVE_CHAT_ID || chatId);
 
 const sendDocument = async (env, chatId, file, fileName, caption) => {
   const form = new FormData();
@@ -346,6 +511,179 @@ const linkedChat = async (env, chatId) => {
   return false;
 };
 
+const BETA_PREFIX = "beta:";
+const betaStore = (env) => env.KV_BETA || env.KV;
+const betaKey = (env, key) =>
+  env.KV_BETA ? String(key) : `${BETA_PREFIX}${String(key)}`;
+const betaPrefix = (env, prefix) =>
+  env.KV_BETA ? String(prefix) : `${BETA_PREFIX}${String(prefix)}`;
+const betaUserIds = (env) =>
+  String(env.BETA_TELEGRAM_USER_IDS || "")
+    .split(/[,\s]+/)
+    .map((value) => value.trim())
+    .filter(Boolean);
+const betaAllowed = (env, userId) =>
+  betaUserIds(env).includes(String(userId || ""));
+const requireBetaAccess = (env, device) => {
+  if (!betaAllowed(env, device?.userId || device?.chatId))
+    throw new HttpError(
+      "هذه النسخة التجريبية مخصصة لمستخدمين محددين.",
+      403,
+      "beta_not_allowed",
+    );
+};
+
+const cloudDb = (env) => env.DB || null;
+const snapshotChannel = (beta) => (beta ? "beta" : "stable");
+
+const recordCloudSnapshot = async (
+  env,
+  {
+    chatId,
+    entry,
+    schemaVersion = 1,
+    appVersion = "",
+    deviceId = "",
+    sha256 = "",
+    channel = "stable",
+  } = {},
+) => {
+  const db = cloudDb(env);
+  if (!db || !entry?.messageId) return null;
+  const now = Date.now();
+  const createdAt = entryTimestamp(entry) || now;
+  try {
+    await db
+      .prepare(
+        `INSERT INTO cloud_snapshots
+          (chat_id, message_id, kind, file_id, file_name, file_size, sha256,
+           schema_version, app_version, device_id, channel, telegram_chat_id,
+           created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(chat_id, message_id) DO UPDATE SET
+           file_id = excluded.file_id,
+           file_name = excluded.file_name,
+           file_size = excluded.file_size,
+           sha256 = excluded.sha256,
+           schema_version = excluded.schema_version,
+           app_version = excluded.app_version,
+           device_id = excluded.device_id,
+           channel = excluded.channel,
+           telegram_chat_id = excluded.telegram_chat_id,
+           updated_at = excluded.updated_at`,
+      )
+      .bind(
+        String(chatId || ""),
+        String(entry.messageId),
+        String(entry.kind || "database"),
+        String(entry.fileId || ""),
+        String(entry.fileName || ""),
+        Number(entry.size || 0),
+        String(sha256 || ""),
+        Math.max(1, Number(schemaVersion) || 1),
+        String(appVersion || ""),
+        String(deviceId || ""),
+        snapshotChannel(channel === "beta"),
+        String(entry.telegramChatId || ""),
+        createdAt,
+        now,
+      )
+      .run();
+    return snapshotPayload(
+      await db
+        .prepare(
+          "SELECT * FROM cloud_snapshots WHERE chat_id = ? AND message_id = ?",
+        )
+        .bind(String(chatId || ""), String(entry.messageId))
+        .first(),
+    );
+  } catch (error) {
+    return null;
+  }
+};
+
+const snapshotPayload = (row) =>
+  row
+    ? {
+        id: Number(row.id) || 0,
+        chatId: String(row.chat_id || ""),
+        messageId: String(row.message_id || ""),
+        kind: String(row.kind || "snapshot"),
+        fileId: String(row.file_id || ""),
+        fileName: String(row.file_name || ""),
+        size: Number(row.file_size) || 0,
+        sha256: String(row.sha256 || ""),
+        schemaVersion: Number(row.schema_version) || 1,
+        appVersion: String(row.app_version || ""),
+        deviceId: String(row.device_id || ""),
+        channel: String(row.channel || "stable"),
+        telegramChatId: String(row.telegram_chat_id || ""),
+        createdAt: Number(row.created_at) || 0,
+        updatedAt: Number(row.updated_at) || 0,
+      }
+    : null;
+
+const listCloudSnapshots = async (
+  env,
+  chatId,
+  { beta = false, limit = 50 } = {},
+) => {
+  const db = cloudDb(env);
+  if (!db) return [];
+  try {
+    const rows = await db
+      .prepare(
+        `SELECT * FROM cloud_snapshots
+         WHERE chat_id = ? AND channel = ?
+         ORDER BY created_at DESC LIMIT ?`,
+      )
+      .bind(
+        String(chatId || ""),
+        snapshotChannel(beta),
+        Math.max(1, Math.min(100, Number(limit) || 50)),
+      )
+      .all();
+    return (rows?.results || []).map(snapshotPayload).filter(Boolean);
+  } catch (error) {
+    return [];
+  }
+};
+
+const latestCloudSnapshot = async (env, chatId, { beta = false } = {}) =>
+  (await listCloudSnapshots(env, chatId, { beta, limit: 1 }))[0] || null;
+
+const deleteCloudSnapshot = async (
+  env,
+  chatId,
+  messageId,
+  { beta = false } = {},
+) => {
+  const db = cloudDb(env);
+  if (!db) return;
+  try {
+    await db
+      .prepare(
+        `DELETE FROM cloud_snapshots
+         WHERE chat_id = ? AND message_id = ? AND channel = ?`,
+      )
+      .bind(
+        String(chatId || ""),
+        String(messageId || ""),
+        snapshotChannel(beta),
+      )
+      .run();
+  } catch (error) {
+    // KV/Telegram deletion remains authoritative when D1 is unavailable.
+  }
+};
+
+const sha256HexBytes = async (buffer) => {
+  const digest = await crypto.subtle.digest("SHA-256", buffer);
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+};
+
 const entryTimestamp = (entry) => {
   const numeric = Number(entry?.date);
   if (Number.isFinite(numeric) && numeric > 0)
@@ -354,16 +692,15 @@ const entryTimestamp = (entry) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-const latestEntry = async (env, chatId, kind) => {
-  const prefix = `msg:${String(chatId)}:`;
+const latestEntryFrom = async (store, prefix, kind) => {
   const entries = [];
   let cursor;
   do {
     const options = { prefix, limit: 1000 };
     if (cursor) options.cursor = cursor;
-    const page = await env.KV.list(options);
+    const page = await store.list(options);
     for (const key of page.keys) {
-      const raw = await env.KV.get(key.name);
+      const raw = await store.get(key.name);
       if (!raw) continue;
       try {
         const entry = JSON.parse(raw);
@@ -378,6 +715,15 @@ const latestEntry = async (env, chatId, kind) => {
       Number(right.messageId || 0) - Number(left.messageId || 0),
   )[0];
 };
+
+const latestEntry = (env, chatId, kind, beta = false) =>
+  latestEntryFrom(
+    beta ? betaStore(env) : env.KV,
+    beta
+      ? betaPrefix(env, `msg:${String(chatId)}:`)
+      : `msg:${String(chatId)}:`,
+    kind,
+  );
 
 const entryAgeDays = (entry) => {
   const timestamp = entryTimestamp(entry);
@@ -464,7 +810,14 @@ const handleStatsCommand = async (env, message) => {
   }
 };
 
-const sendMiniAppButton = async (env, chatId, origin, text) => {
+const sendMiniAppButton = async (
+  env,
+  chatId,
+  origin,
+  text,
+  path = "/app",
+  label = "📊 فتح لوحة الإحصائيات",
+) => {
   await tg(env, "sendMessage", {
     chat_id: String(chatId),
     text,
@@ -473,8 +826,8 @@ const sendMiniAppButton = async (env, chatId, origin, text) => {
       inline_keyboard: [
         [
           {
-            text: "📊 فتح لوحة الإحصائيات",
-            web_app: { url: `${origin}/app` },
+            text: label,
+            web_app: { url: `${origin}${path}` },
           },
         ],
       ],
@@ -504,8 +857,36 @@ const handleAppCommand = async (env, message, origin) => {
   }
 };
 
-const latestDatabaseBackup = (env, chatId) =>
-  latestEntry(env, chatId, "database");
+const handleBetaCommand = async (env, message, origin) => {
+  const chatId = String(message.chat.id);
+  if (!betaAllowed(env, chatId)) {
+    await reply(env, chatId, "لوحة بيتا غير متاحة لهذا الحساب.");
+    return;
+  }
+  if (!(await linkedChat(env, chatId))) {
+    await reply(
+      env,
+      chatId,
+      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
+    );
+    return;
+  }
+  try {
+    await sendMiniAppButton(
+      env,
+      chatId,
+      origin,
+      "🧪 لوحة الإحصائيات — بيتا\n\nبيانات معزولة عن الإنتاج. لا تستخدمها كنسخة رسمية.",
+      "/app-beta",
+      "🧪 فتح لوحة بيتا",
+    );
+  } catch (error) {
+    await reply(env, chatId, "تعذّر فتح لوحة بيتا الآن. أعد المحاولة بعد قليل.");
+  }
+};
+
+const latestDatabaseBackup = (env, chatId, beta = false) =>
+  latestEntry(env, chatId, "database", beta);
 
 const handleStatusCommand = async (env, message) => {
   const chatId = String(message.chat.id);
@@ -589,23 +970,33 @@ const devDate = (value) => {
   return new Date(time).toISOString().slice(0, 10);
 };
 
+const installKeyParts = (key) => {
+  const parts = String(key || "").split(":");
+  if (parts[0] !== "install" || !parts[1]) return null;
+  if (parts.length === 2)
+    return { installId: parts[1], environment: "", legacy: false };
+  return {
+    installId: parts.slice(2).join(":"),
+    environment: parts[1] || "",
+    legacy: true,
+  };
+};
+
+const activeInstallIds = (keys) => {
+  const ids = new Set();
+  for (const key of keys) {
+    const parts = String(key || "").split(":");
+    if (parts[0] !== "active") continue;
+    if (parts.length === 2 && parts[1]) ids.add(parts[1]);
+    else if (parts.length >= 3) ids.add(parts.slice(2).join(":"));
+  }
+  return ids;
+};
+
 const collectInstallStats = async (env) => {
   const installKeys = await listKvKeys(env, "install:");
   const activeKeys = await listKvKeys(env, "active:");
-  const activeSet = new Set(activeKeys);
-  const installed = {};
-  const active = {};
-  const versions = new Map();
-  const platforms = new Map();
-
-  for (const key of installKeys) {
-    const environment = key.split(":")[1] || "unknown";
-    installed[environment] = (installed[environment] || 0) + 1;
-  }
-  for (const key of activeKeys) {
-    const environment = key.split(":")[1] || "unknown";
-    active[environment] = (active[environment] || 0) + 1;
-  }
+  const activeIds = activeInstallIds(activeKeys);
 
   const records = await mapLimit(installKeys, 25, async (key) => {
     let record = null;
@@ -616,13 +1007,65 @@ const collectInstallStats = async (env) => {
     return { key, record };
   });
 
+  const unique = new Map();
   for (const { key, record } of records) {
-    if (!record || typeof record !== "object") continue;
-    const parts = key.split(":");
-    const environment = parts[1] || "unknown";
-    const installId = parts.slice(2).join(":");
-    const isActive = activeSet.has(`active:${environment}:${installId}`);
-    const lastSeen = Number(record.lastSeen) || 0;
+    const parsed = installKeyParts(key);
+    if (!parsed) continue;
+    const candidate = {
+      installId: parsed.installId,
+      legacy: parsed.legacy,
+      environment: String(
+        record?.environment || parsed.environment || "unknown",
+      ).toLowerCase(),
+      record: record && typeof record === "object" ? record : {},
+      lastSeen: Number(record?.lastSeen) || 0,
+    };
+    const current = unique.get(candidate.installId);
+    if (
+      !current ||
+      (current.legacy && !candidate.legacy) ||
+      (current.legacy === candidate.legacy &&
+        candidate.lastSeen >= current.lastSeen)
+    )
+      unique.set(candidate.installId, candidate);
+  }
+
+  const channels = {
+    stable: { channel: "stable", installs: 0, active: 0 },
+    beta: { channel: "beta", installs: 0, active: 0 },
+  };
+  const environments = new Map();
+  const versions = new Map();
+  const platforms = new Map();
+  let totalActive = 0;
+
+  for (const item of unique.values()) {
+    const record = item.record;
+    const channel = record.channel === "beta" ? "beta" : "stable";
+    const environment = item.environment || "unknown";
+    const isActive = activeIds.has(item.installId);
+    const lastSeen = item.lastSeen;
+
+    channels[channel].installs += 1;
+    if (isActive) {
+      channels[channel].active += 1;
+      totalActive += 1;
+    }
+
+    const environmentKey = `${channel}:${environment}`;
+    const environmentEntry = environments.get(environmentKey) || {
+      environment,
+      channel,
+      label: INSTALL_ENV_LABELS[environment] || environment,
+      installs: 0,
+      active: 0,
+      lastSeen: 0,
+    };
+    environmentEntry.installs += 1;
+    if (isActive) environmentEntry.active += 1;
+    environmentEntry.lastSeen = Math.max(environmentEntry.lastSeen, lastSeen);
+    environments.set(environmentKey, environmentEntry);
+
     const version = String(record.version || "غير معروف").slice(0, 32);
     const versionEntry = versions.get(version) || {
       version,
@@ -651,22 +1094,16 @@ const collectInstallStats = async (env) => {
     platforms.set(platform, platformEntry);
   }
 
-  const environments = [
-    ...new Set([...Object.keys(installed), ...Object.keys(active)]),
-  ].sort(
-    (left, right) =>
-      (installed[right] || 0) - (installed[left] || 0) ||
-      left.localeCompare(right),
-  );
   return {
-    totalInstalls: installKeys.length,
-    totalActive: activeKeys.length,
-    environments: environments.map((environment) => ({
-      environment,
-      label: INSTALL_ENV_LABELS[environment] || environment,
-      installs: installed[environment] || 0,
-      active: active[environment] || 0,
-    })),
+    totalInstalls: unique.size,
+    totalActive,
+    channels: Object.values(channels),
+    environments: [...environments.values()].sort(
+      (left, right) =>
+        right.installs - left.installs ||
+        left.channel.localeCompare(right.channel) ||
+        left.environment.localeCompare(right.environment),
+    ),
     versions: [...versions.values()].sort(
       (left, right) =>
         right.installs - left.installs ||
@@ -761,11 +1198,17 @@ const handleDevCommand = async (env, message) => {
     `إجمالي التثبيتات: ${stats.totalInstalls}`,
     `المستخدمون النشطون (30 يومًا): ${stats.totalActive}`,
     "",
+    "حسب القناة:",
+    ...stats.channels.map(
+      (item) =>
+        `• ${item.channel === "beta" ? "بيتا" : "الإنتاج"}: ${item.installs} تثبيت · ${item.active} نشط`,
+    ),
+    "",
     "حسب البيئة:",
     ...(stats.environments.length
       ? stats.environments.map(
           (item) =>
-            `• ${item.label}: ${item.installs} تثبيت · ${item.active} نشط`,
+            `• ${item.label}${item.channel === "beta" ? " (بيتا)" : ""}: ${item.installs} تثبيت · ${item.active} نشط`,
         )
       : ["• لا توجد بيانات بعد."]),
   ];
@@ -989,16 +1432,30 @@ const downloadTelegramFileText = async (env, fileId) => {
   return text;
 };
 
-const loadMiniAppDataset = async (env, chatId) => {
-  const latest = await latestDatabaseBackup(env, chatId);
+const loadMiniAppDataset = async (env, chatId, { beta = false } = {}) => {
+  let latest = await latestDatabaseBackup(env, chatId, beta);
+  if (!latest) {
+    const cloudLatest = await latestCloudSnapshot(env, chatId, { beta });
+    if (cloudLatest)
+      latest = {
+        messageId: cloudLatest.messageId,
+        fileId: cloudLatest.fileId,
+        fileName: cloudLatest.fileName,
+        date: String(Math.floor((cloudLatest.createdAt || 0) / 1000)),
+      };
+  }
   if (!latest)
     throw new HttpError(
       "لا توجد نسخة قاعدة بيانات مرفوعة بعد. ارفع نسخة من التطبيق ثم أعد فتح اللوحة.",
       404,
       "no_backup",
     );
-  const cacheKey = `miniapp:${String(chatId)}:${String(latest.messageId)}`;
-  const cached = await env.KV.get(cacheKey);
+  const cacheKey = beta
+    ? `miniapp-beta:${String(chatId)}:${String(latest.messageId)}`
+    : `miniapp:${String(chatId)}:${String(latest.messageId)}`;
+  const store = beta ? betaStore(env) : env.KV;
+  const cacheStorageKey = beta ? betaKey(env, cacheKey) : cacheKey;
+  const cached = await store.get(cacheStorageKey);
   if (cached) {
     try {
       const data = JSON.parse(cached);
@@ -1029,14 +1486,14 @@ const loadMiniAppDataset = async (env, chatId) => {
     );
   }
   try {
-    await env.KV.put(cacheKey, JSON.stringify(data), {
+    await store.put(cacheStorageKey, JSON.stringify(data), {
       expirationTtl: MINIAPP_CACHE_SECONDS,
     });
   } catch (error) {}
   return data;
 };
 
-const miniAppViewer = async (request, env) => {
+const miniAppViewer = async (request, env, { beta = false } = {}) => {
   const initData = request.headers.get("x-telegram-init-data") || "";
   let auth;
   try {
@@ -1046,6 +1503,12 @@ const miniAppViewer = async (request, env) => {
       throw new HttpError(error.message, error.status, error.code);
     throw error;
   }
+  if (beta && !betaAllowed(env, auth.userId))
+    throw new HttpError(
+      "لوحة بيتا متاحة للمختبِرين المسجلين فقط.",
+      403,
+      "beta_not_allowed",
+    );
   const linked = await linkedDeviceForChat(env, auth.userId);
   if (!linked)
     throw new HttpError(
@@ -1056,9 +1519,9 @@ const miniAppViewer = async (request, env) => {
   return { auth, device: linked.device };
 };
 
-const handleMiniAppSummary = async (request, env) => {
-  const viewer = await miniAppViewer(request, env);
-  const data = await loadMiniAppDataset(env, viewer.auth.userId);
+const handleMiniAppSummary = async (request, env, { beta = false } = {}) => {
+  const viewer = await miniAppViewer(request, env, { beta });
+  const data = await loadMiniAppDataset(env, viewer.auth.userId, { beta });
   return ok(
     {
       viewer: {
@@ -1070,6 +1533,7 @@ const handleMiniAppSummary = async (request, env) => {
           viewer.auth.userId,
         userId: viewer.auth.userId,
         languageCode: viewer.auth.user.languageCode,
+        beta,
       },
       data,
     },
@@ -1077,7 +1541,14 @@ const handleMiniAppSummary = async (request, env) => {
   );
 };
 
-const storeMessage = async (env, chatId, message, kind, caption) => {
+const storeMessage = async (
+  env,
+  chatId,
+  message,
+  kind,
+  caption,
+  { store = env.KV, prefix = "", telegramChatId = "" } = {},
+) => {
   const document = message.document || {};
   const messageId = String(message.message_id || "");
   if (!messageId || !document.file_id) return null;
@@ -1087,10 +1558,15 @@ const storeMessage = async (env, chatId, message, kind, caption) => {
     kind: kind || "database",
     fileId: document.file_id,
     fileName: document.file_name || "",
+    size: Number(document.file_size || 0),
     date: String(message.date || Math.floor(Date.now() / 1000)),
     caption: caption || message.caption || "",
+    telegramChatId: String(telegramChatId || chatId),
   };
-  await env.KV.put(`msg:${entry.chatId}:${entry.messageId}`, JSON.stringify(entry));
+  await store.put(
+    `${prefix}msg:${entry.chatId}:${entry.messageId}`,
+    JSON.stringify(entry),
+  );
   return entry;
 };
 
@@ -1099,14 +1575,45 @@ const deviceFromRequest = async (request, env) => {
   const token = header.match(/^Bearer\s+(.+)$/i)?.[1] || "";
   if (!token) throw new HttpError("مطلوب ربط الحساب أولًا.", 401);
   const raw = await env.KV.get(`device:${token}`);
-  if (!raw) throw new HttpError("جلسة الربط غير صالحة. أعد الربط.", 401);
-  const device = JSON.parse(raw);
-  if (device.expiresAt && Number(device.expiresAt) < Date.now()) {
-    await env.KV.delete(`device:${token}`);
-    if (device.chatId) await env.KV.delete(`chat:${device.chatId}:${token}`);
-    throw new HttpError("انتهت صلاحية جلسة الربط. أعد الربط.", 401);
+  if (raw) {
+    const device = JSON.parse(raw);
+    if (device.expiresAt && Number(device.expiresAt) < Date.now()) {
+      await env.KV.delete(`device:${token}`);
+      if (device.chatId) await env.KV.delete(`chat:${device.chatId}:${token}`);
+      throw new HttpError("انتهت صلاحية جلسة الربط. أعد الربط.", 401);
+    }
+    return { token, ...device };
   }
-  return { token, ...device };
+  const sessionHash = await sha256Hex(token);
+  const sessionRaw = await env.KV.get(`${ACCOUNT_SESSION_PREFIX}${sessionHash}`);
+  if (!sessionRaw)
+    throw new HttpError("جلسة الربط غير صالحة. أعد الربط.", 401);
+  const session = JSON.parse(sessionRaw);
+  if (session.expiresAt && Number(session.expiresAt) < Date.now()) {
+    await env.KV.delete(`${ACCOUNT_SESSION_PREFIX}${sessionHash}`);
+    throw new HttpError("انتهت صلاحية جلسة الحساب. سجّل الدخول مجددًا.", 401);
+  }
+  let chatId = String(session.chatId || "");
+  if (!chatId) {
+    const linked = await linkedDeviceForChat(env, session.userId).catch(
+      () => null,
+    );
+    chatId = String(linked?.device?.chatId || "");
+    if (chatId) session.chatId = chatId;
+  }
+  await env.KV.put(
+    `${ACCOUNT_SESSION_PREFIX}${sessionHash}`,
+    JSON.stringify({ ...session, lastSeenAt: Date.now() }),
+    { expirationTtl: ACCOUNT_SESSION_TTL_SECONDS },
+  );
+  return {
+    token,
+    chatId,
+    userId: String(session.userId || ""),
+    accountId: String(session.userId || ""),
+    accountSession: true,
+    expiresAt: Number(session.expiresAt) || 0,
+  };
 };
 
 const handleWebhook = async (request, env) => {
@@ -1218,7 +1725,7 @@ const handleWebhook = async (request, env) => {
     }
   }
   const command = text.match(
-    /^\/(stats|help|app|status|settings|backup|privacy|unlink|dev)(?:@[A-Za-z0-9_]+)?\s*$/i,
+    /^\/(stats|help|app|status|settings|backup|privacy|unlink|dev|beta)(?:@[A-Za-z0-9_]+)?\s*$/i,
   )?.[1]?.toLowerCase();
   if (command === "stats") await handleStatsCommand(env, message);
   if (command === "app")
@@ -1229,6 +1736,8 @@ const handleWebhook = async (request, env) => {
   if (command === "privacy") await handlePrivacyCommand(env, message);
   if (command === "unlink") await handleUnlinkCommand(env, message);
   if (command === "dev") await handleDevCommand(env, message);
+  if (command === "beta")
+    await handleBetaCommand(env, message, new URL(request.url).origin);
   if (command === "help")
     await reply(
       env,
@@ -1248,6 +1757,7 @@ const handleWebhook = async (request, env) => {
 };
 
 const linkStart = async (request, env) => {
+  await rateLimit(env, request, "link-start", 10, 60);
   const username = String(env.BOT_USERNAME || "").replace(/^@+/, "");
   if (!username) throw new HttpError("BOT_USERNAME غير مضبوط.", 500);
   const body = await request.json().catch(() => null);
@@ -1272,6 +1782,7 @@ const linkStart = async (request, env) => {
 };
 
 const linkMiniApp = async (request, env) => {
+  await rateLimit(env, request, "link-miniapp", 30, 60);
   const body = await request.json().catch(() => null);
   const code = String(body?.code || "")
     .trim()
@@ -1343,6 +1854,7 @@ const linkMiniApp = async (request, env) => {
 };
 
 const linkReject = async (request, env) => {
+  await rateLimit(env, request, "link-reject", 30, 60);
   const body = await request.json().catch(() => null);
   const code = String(body?.code || "")
     .trim()
@@ -1378,6 +1890,7 @@ const linkReject = async (request, env) => {
 };
 
 const linkCancel = async (request, env) => {
+  await rateLimit(env, request, "link-cancel", 30, 60);
   const body = await request.json().catch(() => null);
   const code = String(body?.code || "")
     .trim()
@@ -1434,9 +1947,15 @@ const recordInstall = async (request, env) => {
     .toLowerCase();
   if (!INSTALL_ENVIRONMENTS.has(environment))
     throw new HttpError("بيئة التثبيت غير صالحة.", 400, "invalid_environment");
+  const channel =
+    String(body?.channel || "stable").trim().toLowerCase() === "beta"
+      ? "beta"
+      : "stable";
   const now = Date.now();
-  const installKey = `install:${environment}:${installId}`;
-  const existing = await env.KV.get(installKey);
+  const installKey = `install:${installId}`;
+  const legacyKey = `install:${environment}:${installId}`;
+  const existing =
+    (await env.KV.get(installKey)) || (await env.KV.get(legacyKey));
   let firstSeen = now;
   if (existing) {
     try {
@@ -1445,9 +1964,15 @@ const recordInstall = async (request, env) => {
   }
   const record = {
     environment,
+    channel,
+    distribution: String(body?.distribution || "").slice(0, 24),
+    packageType: String(body?.packageType || "").slice(0, 24),
     platform: String(body?.platform || "").slice(0, 24),
     arch: String(body?.arch || "").slice(0, 24),
     version: String(body?.version || "").slice(0, 32),
+    versionCode: Math.max(0, Number(body?.versionCode) || 0),
+    buildId: String(body?.buildId || "").slice(0, 96),
+    identitySource: String(body?.identitySource || "").slice(0, 24),
     locale: String(body?.locale || "").slice(0, 8),
     firstSeen,
     lastSeen: now,
@@ -1455,7 +1980,7 @@ const recordInstall = async (request, env) => {
   await env.KV.put(installKey, JSON.stringify(record), {
     expirationTtl: INSTALL_TTL_SECONDS,
   });
-  await env.KV.put(`active:${environment}:${installId}`, "1", {
+  await env.KV.put(`active:${installId}`, "1", {
     expirationTtl: 30 * 24 * 60 * 60,
   });
   return ok({ recorded: true }, env);
@@ -1488,7 +2013,9 @@ const setupWebhook = async (request, env, url) => {
   return ok({ webhook: webhookUrl, result }, env);
 };
 
-const linkStatus = async (url, env) => {
+const linkStatus = async (request, env) => {
+  await rateLimit(env, request, "link-status", 120, 60);
+  const url = new URL(request.url);
   const code = String(url.searchParams.get("code") || "")
     .trim()
     .toUpperCase();
@@ -1526,6 +2053,11 @@ const linkStatus = async (url, env) => {
     return ok({ linked: false }, env);
   }
   if (link.deviceToken && link.device) {
+    const storedDevice = await env.KV.get(`device:${link.deviceToken}`);
+    if (!storedDevice) {
+      await env.KV.delete(`link:${code}`);
+      return ok({ linked: false, revoked: true }, env);
+    }
     return ok(
       {
         linked: true,
@@ -1591,11 +2123,12 @@ const me = async (request, env) => {
   return ok({ chat: chatPayload(device) }, env);
 };
 
-const status = async (request, env) => {
+const status = async (request, env, { beta = false } = {}) => {
   const device = await deviceFromRequest(request, env);
+  if (beta) requireBetaAccess(env, device);
   const [database, stats] = await Promise.all([
-    latestEntry(env, device.chatId, "database"),
-    latestEntry(env, device.chatId, "stats"),
+    latestEntry(env, device.chatId, "database", beta),
+    latestEntry(env, device.chatId, "stats", beta),
   ]);
   const payload = (entry) =>
     entry
@@ -1611,6 +2144,7 @@ const status = async (request, env) => {
     {
       linked: true,
       version: APP_VERSION,
+      beta,
       chat: chatPayload(device),
       database: payload(database),
       stats: payload(stats),
@@ -1619,8 +2153,133 @@ const status = async (request, env) => {
   );
 };
 
-const uploadBackup = async (request, env) => {
+const snapshotFromEntry = (entry, beta = false) =>
+  entry
+    ? {
+        id: 0,
+        chatId: String(entry.chatId || ""),
+        messageId: String(entry.messageId || ""),
+        kind: String(entry.kind || "database"),
+        fileId: String(entry.fileId || ""),
+        fileName: String(entry.fileName || ""),
+        size: Number(entry.size || 0),
+        sha256: "",
+        schemaVersion: 1,
+        appVersion: "",
+        deviceId: "",
+        channel: snapshotChannel(beta),
+        telegramChatId: String(entry.telegramChatId || ""),
+        createdAt: entryTimestamp(entry),
+        updatedAt: entryTimestamp(entry),
+      }
+    : null;
+
+const uploadCloudSnapshot = async (request, env, { beta = false } = {}) => {
   const device = await deviceFromRequest(request, env);
+  if (beta) requireBetaAccess(env, device);
+  const form = await request.formData();
+  const file = form.get("file") || form.get("document");
+  if (!file || typeof file === "string")
+    throw new HttpError("أرفق لقطة كاملة من دفتر الديون.", 400);
+  if (Number(file.size || 0) > MAX_BACKUP_BYTES)
+    throw new HttpError(
+      "اللقطة الكاملة أكبر من الحد المسموح (8 ميجابايت).",
+      413,
+      "snapshot_too_large",
+    );
+  const buffer = await file.arrayBuffer();
+  const computedSha256 = await sha256HexBytes(buffer);
+  const providedSha256 = String(form.get("sha256") || "")
+    .trim()
+    .toLowerCase();
+  if (providedSha256 && providedSha256 !== computedSha256)
+    throw new HttpError(
+      "بصمة اللقطة غير مطابقة.",
+      400,
+      "snapshot_checksum_mismatch",
+    );
+  const schemaVersion = Number(form.get("schemaVersion")) || 1;
+  const appVersion = String(form.get("appVersion") || "").slice(0, 32);
+  const deviceId = String(form.get("deviceId") || "").slice(0, 64);
+  const fileName = String(
+    form.get("fileName") || file.name || "daftar-al-duyun-full.json",
+  );
+  const caption = String(form.get("caption") || "");
+  const storageChatId = backupStorageChatId(env, device.chatId);
+  const message = await sendDocument(
+    env,
+    storageChatId,
+    file,
+    fileName,
+    caption,
+  );
+  const entry = await storeMessage(
+    env,
+    device.chatId,
+    message,
+    "database",
+    caption,
+    {
+      ...(beta ? { store: betaStore(env), prefix: betaPrefix(env, "") } : {}),
+      telegramChatId: storageChatId,
+    },
+  );
+  if (entry) entry.size = Number(file.size || 0);
+  const snapshot = await recordCloudSnapshot(env, {
+    chatId: device.chatId,
+    entry,
+    schemaVersion,
+    appVersion,
+    deviceId,
+    sha256: computedSha256,
+    channel: snapshotChannel(beta),
+  });
+  return ok(
+    {
+      snapshot: snapshot || snapshotFromEntry(entry, beta),
+      backup: entry,
+      storage: cloudDb(env) ? "d1" : "kv",
+      sha256: computedSha256,
+    },
+    env,
+  );
+};
+
+const cloudSnapshotList = async (request, env, { beta = false } = {}) => {
+  const device = await deviceFromRequest(request, env);
+  if (beta) requireBetaAccess(env, device);
+  const rows = await listCloudSnapshots(env, device.chatId, { beta });
+  if (rows.length) return ok({ snapshots: rows, storage: "d1" }, env);
+  const latest = await latestEntry(env, device.chatId, "database", beta);
+  if (latest)
+    return ok(
+      {
+        snapshots: [snapshotFromEntry(latest, beta)],
+        storage: "kv",
+      },
+      env,
+    );
+  return ok({ snapshots: [], storage: cloudDb(env) ? "d1" : "kv" }, env);
+};
+
+const cloudSnapshotLatest = async (request, env, { beta = false } = {}) => {
+  const device = await deviceFromRequest(request, env);
+  if (beta) requireBetaAccess(env, device);
+  const row = await latestCloudSnapshot(env, device.chatId, { beta });
+  if (row) return ok({ snapshot: row, storage: "d1" }, env);
+  const entry = await latestEntry(env, device.chatId, "database", beta);
+  return ok(
+    {
+      snapshot: snapshotFromEntry(entry, beta),
+      storage: "kv",
+    },
+    env,
+  );
+};
+
+const uploadBackup = async (request, env, { beta = false } = {}) => {
+  const device = await deviceFromRequest(request, env);
+  if (beta) requireBetaAccess(env, device);
   const form = await request.formData();
   const file = form.get("file") || form.get("document");
   if (!file || typeof file === "string")
@@ -1637,9 +2296,10 @@ const uploadBackup = async (request, env) => {
   const fileName = String(
     form.get("fileName") || file.name || `daftar-al-duyun-${kind}.json`,
   );
+  const storageChatId = backupStorageChatId(env, device.chatId);
   const message = await sendDocument(
     env,
-    device.chatId,
+    storageChatId,
     file,
     fileName,
     caption,
@@ -1650,6 +2310,10 @@ const uploadBackup = async (request, env) => {
     message,
     kind,
     caption,
+    {
+      ...(beta ? { store: betaStore(env), prefix: betaPrefix(env, "") } : {}),
+      telegramChatId: storageChatId,
+    },
   );
   return ok(
     {
@@ -1661,18 +2325,22 @@ const uploadBackup = async (request, env) => {
   );
 };
 
-const listBackups = async (request, env, url) => {
+const listBackups = async (request, env, url, { beta = false } = {}) => {
   const device = await deviceFromRequest(request, env);
+  if (beta) requireBetaAccess(env, device);
   const kind = String(url.searchParams.get("kind") || "").trim();
-  const prefix = `msg:${device.chatId}:`;
+  const store = beta ? betaStore(env) : env.KV;
+  const prefix = beta
+    ? betaPrefix(env, `msg:${device.chatId}:`)
+    : `msg:${device.chatId}:`;
   const entries = [];
   let cursor;
   do {
     const options = { prefix, limit: 1000 };
     if (cursor) options.cursor = cursor;
-    const page = await env.KV.list(options);
+    const page = await store.list(options);
     for (const key of page.keys) {
-      const raw = await env.KV.get(key.name);
+      const raw = await store.get(key.name);
       if (!raw) continue;
       try {
         const entry = JSON.parse(raw);
@@ -1687,12 +2355,23 @@ const listBackups = async (request, env, url) => {
   return ok({ backups }, env);
 };
 
-const downloadBackup = async (request, env, messageId) => {
+const downloadBackup = async (request, env, messageId, { beta = false } = {}) => {
   const device = await deviceFromRequest(request, env);
-  const raw = await env.KV.get(`msg:${device.chatId}:${messageId}`);
+  if (beta) requireBetaAccess(env, device);
+  const store = beta ? betaStore(env) : env.KV;
+  const key = beta
+    ? betaKey(env, `msg:${device.chatId}:${messageId}`)
+    : `msg:${device.chatId}:${messageId}`;
+  const raw = await store.get(key);
   if (!raw) throw new HttpError("النسخة غير موجودة.", 404);
   const entry = JSON.parse(raw);
   const file = await tg(env, "getFile", { file_id: entry.fileId });
+  if (Number(file.file_size || 0) > MAX_BACKUP_BYTES)
+    throw new HttpError(
+      "النسخة الاحتياطية أكبر من الحد المسموح.",
+      413,
+      "backup_too_large",
+    );
   const upstream = await fetch(
     `https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,
   );
@@ -1717,31 +2396,202 @@ const isMissingTelegramMessage = (error) =>
     String(error?.message || ""),
   );
 
-const deleteBackup = async (request, env, messageId) => {
+const deleteBackup = async (request, env, messageId, { beta = false } = {}) => {
   const device = await deviceFromRequest(request, env);
+  if (beta) requireBetaAccess(env, device);
   const id = Number(messageId);
   if (!Number.isFinite(id) || id <= 0)
     throw new HttpError("رقم الرسالة غير صالح.", 400);
-  const key = `msg:${device.chatId}:${id}`;
-  const raw = await env.KV.get(key);
-  if (!raw) throw new HttpError("النسخة غير موجودة.", 404);
+  const store = beta ? betaStore(env) : env.KV;
+  const key = beta
+    ? betaKey(env, `msg:${device.chatId}:${id}`)
+    : `msg:${device.chatId}:${id}`;
+  const raw = await store.get(key);
+  if (!raw) {
+    await deleteCloudSnapshot(env, device.chatId, id, { beta });
+    return ok({ deleted: true }, env);
+  }
   try {
+    const entry = JSON.parse(raw);
     await tg(env, "deleteMessage", {
-      chat_id: device.chatId,
+      chat_id: entry.telegramChatId || device.chatId,
       message_id: id,
     });
   } catch (error) {
     if (!isMissingTelegramMessage(error)) throw error;
   }
-  await env.KV.delete(key);
+  await store.delete(key);
+  await deleteCloudSnapshot(env, device.chatId, id, { beta });
   return ok({ deleted: true }, env);
 };
 
 const unlink = async (request, env) => {
   const device = await deviceFromRequest(request, env);
-  await env.KV.delete(`device:${device.token}`);
-  await env.KV.delete(`chat:${device.chatId}:${device.token}`);
-  return ok({ unlinked: true }, env);
+  if (!device.chatId) {
+    await env.KV.delete(`device:${device.token}`);
+    return ok({ unlinked: true, revoked: 1 }, env);
+  }
+  const revoked = await unlinkChat(env, device.chatId);
+  return ok({ unlinked: true, revoked }, env);
+};
+
+const telegramLoginPage = async (request, env) => {
+  const url = new URL(request.url);
+  let state = String(url.searchParams.get("state") || "").trim();
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(state)) state = randomToken();
+  const returnTo = allowedLoginReturn(env, url.searchParams.get("return"));
+  if (!returnTo)
+    return new Response("رابط العودة غير مسموح.", { status: 400 });
+  await env.KV.put(
+    `auth:state:${state}`,
+    JSON.stringify({ returnTo, createdAt: Date.now() }),
+    { expirationTtl: LOGIN_STATE_TTL_SECONDS },
+  );
+  return new Response(
+    loginPageHtml({
+      botUsername: env.BOT_USERNAME,
+      state,
+      returnTo,
+    }),
+    { status: 200, headers: HTML_HEADERS },
+  );
+};
+
+const telegramLogin = async (request, env) => {
+  await rateLimit(env, request, "telegram-login", 12, 60);
+  const body = await request.json().catch(() => null);
+  const state = String(body?.state || "").trim();
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(state))
+    throw new HttpError("جلسة تسجيل الدخول غير صالحة.", 400, "invalid_state");
+  const stateRaw = await env.KV.get(`auth:state:${state}`);
+  if (!stateRaw)
+    throw new HttpError(
+      "انتهت جلسة تسجيل الدخول. أعد فتح الصفحة.",
+      401,
+      "expired_state",
+    );
+  let stateRecord;
+  try {
+    stateRecord = JSON.parse(stateRaw);
+  } catch (error) {
+    throw new HttpError("جلسة تسجيل الدخول غير صالحة.", 400);
+  }
+  let user;
+  try {
+    user = await validateTelegramLogin(body?.user, env.BOT_TOKEN);
+  } catch (error) {
+    if (error instanceof TelegramLoginError)
+      throw new HttpError(error.message, error.status, error.code);
+    throw error;
+  }
+  const account = await saveAccount(env, user);
+  const code = randomToken();
+  await env.KV.put(
+    `auth:code:${await sha256Hex(code)}`,
+    JSON.stringify({
+      userId: account.id,
+      account: accountPayload(account),
+      returnTo: stateRecord.returnTo,
+      expiresAt: Date.now() + LOGIN_CODE_TTL_SECONDS * 1000,
+    }),
+    { expirationTtl: LOGIN_CODE_TTL_SECONDS },
+  );
+  await env.KV.delete(`auth:state:${state}`);
+  return ok(
+    {
+      redirect: appendLoginParams(stateRecord.returnTo, { code, state }),
+      account: accountPayload(account),
+    },
+    env,
+  );
+};
+
+const telegramLoginExchange = async (request, env) => {
+  await rateLimit(env, request, "telegram-login-exchange", 20, 60);
+  const body = await request.json().catch(() => null);
+  const code = String(body?.code || "").trim();
+  if (!/^[a-f0-9]{64}$/i.test(code))
+    throw new HttpError("رمز تسجيل الدخول غير صالح.", 400, "invalid_code");
+  const codeKey = `auth:code:${await sha256Hex(code)}`;
+  const raw = await env.KV.get(codeKey);
+  if (!raw)
+    throw new HttpError(
+      "رمز تسجيل الدخول غير صالح أو مستخدم مسبقًا.",
+      401,
+      "invalid_code",
+    );
+  await env.KV.delete(codeKey);
+  let record;
+  try {
+    record = JSON.parse(raw);
+  } catch (error) {
+    throw new HttpError("رمز تسجيل الدخول غير صالح.", 401);
+  }
+  if (!record?.userId || Number(record.expiresAt) < Date.now())
+    throw new HttpError("انتهت صلاحية تسجيل الدخول.", 401, "expired_code");
+  const linked = await linkedDeviceForChat(env, record.userId).catch(
+    () => null,
+  );
+  const token = randomToken();
+  const expiresAt = Date.now() + ACCOUNT_SESSION_TTL_SECONDS * 1000;
+  const session = {
+    userId: String(record.userId),
+    chatId: String(linked?.device?.chatId || ""),
+    deviceId: String(body?.deviceId || "").slice(0, 64),
+    platform: String(body?.platform || "").slice(0, 32),
+    appVersion: String(body?.appVersion || "").slice(0, 32),
+    createdAt: Date.now(),
+    lastSeenAt: Date.now(),
+    expiresAt,
+  };
+  await env.KV.put(
+    `${ACCOUNT_SESSION_PREFIX}${await sha256Hex(token)}`,
+    JSON.stringify(session),
+    { expirationTtl: ACCOUNT_SESSION_TTL_SECONDS },
+  );
+  return ok(
+    {
+      token,
+      expiresAt,
+      account: accountPayload(record.account),
+      linkedChat: Boolean(session.chatId),
+      chat: linked?.device ? chatPayload(linked.device) : null,
+    },
+    env,
+  );
+};
+
+const accountMe = async (request, env) => {
+  const device = await deviceFromRequest(request, env);
+  if (!device.accountSession && !device.accountId)
+    throw new HttpError("جلسة الحساب غير صالحة.", 401);
+  const account = await readAccount(env, device.accountId || device.userId);
+  if (!account) throw new HttpError("الحساب غير موجود.", 404);
+  const linked = device.chatId
+    ? await linkedDeviceForChat(env, device.accountId || device.userId).catch(
+        () => null,
+      )
+    : null;
+  return ok(
+    {
+      account,
+      linkedChat: Boolean(device.chatId),
+      chat: linked?.device
+        ? chatPayload(linked.device)
+        : device.chatId
+          ? chatPayload(device)
+          : null,
+    },
+    env,
+  );
+};
+
+const accountLogout = async (request, env) => {
+  const header = request.headers.get("authorization") || "";
+  const token = header.match(/^Bearer\s+(.+)$/i)?.[1] || "";
+  if (token)
+    await env.KV.delete(`${ACCOUNT_SESSION_PREFIX}${await sha256Hex(token)}`);
+  return ok({ loggedOut: true }, env);
 };
 
 export default {
@@ -1755,6 +2605,27 @@ export default {
         request.method === "GET"
       )
         return new Response(MINIAPP_HTML, { status: 200, headers: HTML_HEADERS });
+      if (
+        (url.pathname === "/app-beta" || url.pathname === "/app-beta/") &&
+        request.method === "GET"
+      )
+        return new Response(MINIAPP_BETA_HTML, {
+          status: 200,
+          headers: HTML_HEADERS,
+        });
+      if (url.pathname === "/auth/telegram" && request.method === "GET")
+        return await telegramLoginPage(request, env);
+      if (url.pathname === "/api/auth/telegram" && request.method === "POST")
+        return await telegramLogin(request, env);
+      if (
+        url.pathname === "/api/auth/telegram/exchange" &&
+        request.method === "POST"
+      )
+        return await telegramLoginExchange(request, env);
+      if (url.pathname === "/api/account/me" && request.method === "GET")
+        return await accountMe(request, env);
+      if (url.pathname === "/api/account/logout" && request.method === "POST")
+        return await accountLogout(request, env);
       if (url.pathname === "/api/health")
         return ok({ service: "daftar-telegram-worker", version: APP_VERSION }, env);
       if (
@@ -1762,6 +2633,32 @@ export default {
         request.method === "GET"
       )
         return await handleMiniAppSummary(request, env);
+      if (
+        url.pathname === "/api/beta/miniapp/summary" &&
+        request.method === "GET"
+      )
+        return await handleMiniAppSummary(request, env, { beta: true });
+      if (url.pathname === "/api/beta/backups" && request.method === "GET")
+        return await listBackups(request, env, url, { beta: true });
+      if (url.pathname === "/api/beta/backup" && request.method === "POST")
+        return await uploadBackup(request, env, { beta: true });
+      const betaBackupMatch = url.pathname.match(
+        /^\/api\/beta\/backup\/([^/]+)$/,
+      );
+      if (betaBackupMatch && request.method === "GET")
+        return await downloadBackup(
+          request,
+          env,
+          decodeURIComponent(betaBackupMatch[1]),
+          { beta: true },
+        );
+      if (betaBackupMatch && request.method === "DELETE")
+        return await deleteBackup(
+          request,
+          env,
+          decodeURIComponent(betaBackupMatch[1]),
+          { beta: true },
+        );
       if (url.pathname === "/telegram/webhook" && request.method === "POST")
         return await handleWebhook(request, env);
       if (
@@ -1770,7 +2667,7 @@ export default {
       )
         return await linkStart(request, env);
       if (url.pathname === "/api/link/status" && request.method === "GET")
-        return await linkStatus(url, env);
+        return await linkStatus(request, env);
       if (
         url.pathname === "/api/link/miniapp" &&
         request.method === "POST"
@@ -1788,6 +2685,42 @@ export default {
         return await me(request, env);
       if (url.pathname === "/api/status" && request.method === "GET")
         return await status(request, env);
+      if (url.pathname === "/api/beta/status" && request.method === "GET")
+        return await status(request, env, { beta: true });
+      if (
+        (url.pathname === "/api/cloud/v2/snapshot" ||
+          url.pathname === "/api/beta/cloud/v2/snapshot") &&
+        request.method === "POST"
+      )
+        return await uploadCloudSnapshot(request, env, {
+          beta: url.pathname.startsWith("/api/beta/"),
+        });
+      if (
+        (url.pathname === "/api/cloud/v2/snapshots" ||
+          url.pathname === "/api/beta/cloud/v2/snapshots") &&
+        request.method === "GET"
+      )
+        return await cloudSnapshotList(request, env, {
+          beta: url.pathname.startsWith("/api/beta/"),
+        });
+      if (
+        (url.pathname === "/api/cloud/v2/snapshot/latest" ||
+          url.pathname === "/api/beta/cloud/v2/snapshot/latest") &&
+        request.method === "GET"
+      )
+        return await cloudSnapshotLatest(request, env, {
+          beta: url.pathname.startsWith("/api/beta/"),
+        });
+      const cloudSnapshotMatch = url.pathname.match(
+        /^\/api\/(beta\/)?cloud\/v2\/snapshot\/([^/]+)$/,
+      );
+      if (cloudSnapshotMatch && request.method === "GET")
+        return await downloadBackup(
+          request,
+          env,
+          decodeURIComponent(cloudSnapshotMatch[2]),
+          { beta: Boolean(cloudSnapshotMatch[1]) },
+        );
       if (url.pathname === "/api/backups" && request.method === "GET")
         return await listBackups(request, env, url);
       if (url.pathname === "/api/backup" && request.method === "POST")

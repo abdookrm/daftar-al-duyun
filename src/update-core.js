@@ -17,9 +17,36 @@ const ARCH_TOKENS = [
   ["x86", ["x86", "i386", "i686", "ia32"]],
 ];
 
-const versionNumber = (tag) => {
-  const match = String(tag || "").match(/(\d+(?:\.\d+)*)/);
-  return match ? match[1].split(".").map(Number) : [];
+const versionInfo = (tag) => {
+  const match = String(tag || "").match(
+    /(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?/,
+  );
+  return {
+    numbers: match ? match[1].split(".").map(Number) : [],
+    prerelease: match?.[2] || "",
+  };
+};
+
+const comparePrerelease = (left, right) => {
+  if (!left && !right) return 0;
+  if (!left) return 1;
+  if (!right) return -1;
+  const a = left.split(".");
+  const b = right.split(".");
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    if (a[i] === undefined) return -1;
+    if (b[i] === undefined) return 1;
+    const aNumber = /^\d+$/.test(a[i]);
+    const bNumber = /^\d+$/.test(b[i]);
+    if (aNumber && bNumber) {
+      const difference = Number(a[i]) - Number(b[i]);
+      if (difference) return difference > 0 ? 1 : -1;
+      continue;
+    }
+    if (aNumber !== bNumber) return aNumber ? -1 : 1;
+    if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;
+  }
+  return 0;
 };
 
 export const isNewerVersion = (candidate, current) => {
@@ -27,15 +54,16 @@ export const isNewerVersion = (candidate, current) => {
   const currentLegacy = /^v\d+$/i.test(String(current || ""));
   if (currentLegacy && !candidateLegacy) return true;
   if (!currentLegacy && candidateLegacy) return false;
-  const a = versionNumber(candidate);
-  const b = versionNumber(current);
-  if (!a.length || !b.length) return String(candidate) !== String(current);
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-    const left = a[i] || 0;
-    const right = b[i] || 0;
+  const a = versionInfo(candidate);
+  const b = versionInfo(current);
+  if (!a.numbers.length || !b.numbers.length)
+    return String(candidate) !== String(current);
+  for (let i = 0; i < Math.max(a.numbers.length, b.numbers.length); i += 1) {
+    const left = a.numbers[i] || 0;
+    const right = b.numbers[i] || 0;
     if (left !== right) return left > right;
   }
-  return false;
+  return comparePrerelease(a.prerelease, b.prerelease) > 0;
 };
 
 export const normalizePlatform = (value) => {
@@ -119,6 +147,27 @@ const pickWindows = (assets, device) => {
   };
 };
 
+const pickMac = (assets, device) => {
+  const candidates = assets.filter((asset) =>
+    /\.(dmg|pkg|zip)$/i.test(asset.name),
+  );
+  const arch = normalizeArch(device.arch);
+  const compatible = candidates.filter((asset) => {
+    const assetArch = archOfAsset(asset.name);
+    return !assetArch || !arch || assetArch === arch;
+  });
+  const pool = compatible.length ? compatible : candidates;
+  const best =
+    pool.find((asset) => asset.name.toLowerCase().endsWith(".dmg")) ||
+    pool.find((asset) => asset.name.toLowerCase().endsWith(".pkg")) ||
+    pool.find((asset) => asset.name.toLowerCase().endsWith(".zip")) ||
+    pool[0];
+  return {
+    recommended: best || null,
+    alternatives: pool.filter((asset) => asset !== best),
+  };
+};
+
 const pickLinux = (assets, device) => {
   const formats = [".flatpak", ".appimage", ".deb", ".rpm"];
   const candidates = assets.filter((asset) =>
@@ -146,22 +195,74 @@ const pickLinux = (assets, device) => {
   };
 };
 
-export const selectReleaseAssets = (release, device = {}) => {
+
+const manifestAssetInfo = (entry, assets) => {
+  const source = (assets || []).find((asset) => asset.name === entry?.name);
+  if (!source) return null;
+  return {
+    ...source,
+    ...entry,
+    url: source.url,
+    size: Number(entry?.size) || Number(source.size) || 0,
+  };
+};
+
+const manifestScore = (asset, device) => {
+  const channel = device.channel === "beta" ? "beta" : "stable";
+  const arch = normalizeArch(device.arch);
+  const assetArch = normalizeArch(asset.arch) || archOfAsset(asset.name);
+  const packageType = String(device.packageType || "").toLowerCase();
+  const distribution = String(device.distribution || "").toLowerCase();
+  let score = 0;
+  if (channel && asset.channel)
+    score += asset.channel === channel ? 20 : -1000;
+  if (arch && assetArch) score += assetArch === arch ? 100 : -100;
+  if (packageType && asset.packageType)
+    score +=
+      String(asset.packageType).toLowerCase() === packageType ? 40 : -40;
+  if (distribution && asset.distribution)
+    score +=
+      String(asset.distribution).toLowerCase() === distribution ? 25 : -25;
+  return score;
+};
+
+const pickFromManifest = (assets, device, manifest) => {
+  const platform = normalizePlatform(device.platform);
+  if (platform === "web") return null;
+  const channel = device.channel === "beta" ? "beta" : "stable";
+  const candidates = (manifest?.assets || [])
+    .map((entry) => manifestAssetInfo(entry, assets))
+    .filter(Boolean)
+    .filter((asset) => normalizePlatform(asset.platform) === platform)
+    .filter((asset) => !asset.channel || asset.channel === channel);
+  if (!candidates.length) return null;
+  const ranked = candidates
+    .map((asset) => ({ asset, score: manifestScore(asset, device) }))
+    .sort((left, right) => right.score - left.score);
+  const best = ranked[0]?.asset || null;
+  if (!best) return null;
+  return {
+    recommended: best,
+    alternatives: candidates.filter((asset) => asset !== best),
+    selectionSource: "manifest",
+    manifestVersion: manifest.version || "",
+  };
+};
+
+export const selectReleaseAssets = (release, device = {}, manifest = null) => {
   const assets = (release?.assets || []).map(assetInfo);
   const platform = normalizePlatform(device.platform);
   if (!assets.length) return { platform, recommended: null, alternatives: [] };
-  if (platform === "android") return { platform, ...pickAndroid(assets, device) };
-  if (platform === "windows") return { platform, ...pickWindows(assets, device) };
-  if (platform === "linux") return { platform, ...pickLinux(assets, device) };
-  if (platform === "macos") {
-    const best = assets.find((asset) => /\.(dmg|pkg|zip)$/i.test(asset.name));
-    return {
-      platform,
-      recommended: best || null,
-      alternatives: best
-        ? assets.filter((asset) => asset !== best)
-        : [],
-    };
-  }
-  return { platform, recommended: null, alternatives: [] };
+  const fromManifest = pickFromManifest(assets, device, manifest || release?.manifest);
+  if (fromManifest) return { platform, ...fromManifest };
+  const fallback = { selectionSource: "filename" };
+  if (platform === "android")
+    return { platform, ...pickAndroid(assets, device), ...fallback };
+  if (platform === "windows")
+    return { platform, ...pickWindows(assets, device), ...fallback };
+  if (platform === "linux")
+    return { platform, ...pickLinux(assets, device), ...fallback };
+  if (platform === "macos")
+    return { platform, ...pickMac(assets, device), ...fallback };
+  return { platform, recommended: null, alternatives: [], ...fallback };
 };

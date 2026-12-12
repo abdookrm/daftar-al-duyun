@@ -3,10 +3,11 @@ import {
   backupFileName,
   redactBackupState,
 } from "./cloud-core.js";
+import { encryptBackupState } from "./backup-crypto.js";
 import { buildStatsSnapshot } from "./stats-core.js";
 import { sanitizeStateForStorage } from "./secret-sanitize.js";
 import { assertStateIntegrity } from "./state.js";
-import { uploadWorkerFile } from "./telegram-worker.js";
+import { uploadWorkerFile, uploadWorkerSnapshot } from "./telegram-worker.js";
 
 const jsonBlob = (state) =>
   new Blob([JSON.stringify(state)], { type: "application/json" });
@@ -41,20 +42,57 @@ export async function uploadTelegramBackup(
     workerUrl,
     deviceToken,
     dialogTitle = "نسخة احتياطية دفتر الديون",
-    proof = null,
+    pin = "",
   } = {},
 ) {
   if (!deviceToken) throw new Error("اربط محادثة تيليجرام أولًا.");
   assertStateIntegrity(state);
+  const encrypted = await encryptBackupState(
+    sanitizeStateForStorage(redactBackupState(state)),
+    pin,
+    {
+      salt: globalThis.crypto.getRandomValues(new Uint8Array(16)),
+      nonce: globalThis.crypto.getRandomValues(new Uint8Array(24)),
+    },
+  );
   return uploadWorkerFile({
     workerUrl,
     deviceToken,
-    file: jsonBlob(
-      sanitizeStateForStorage(redactBackupState(state, proof)),
-    ),
+    file: jsonBlob(encrypted),
     fileName: backupFileName("daftar-al-duyun-db"),
     kind: "database",
-    caption: backupCaption(dialogTitle, proof),
+    caption: backupCaption(dialogTitle),
+  });
+}
+
+export async function uploadTelegramSnapshot(
+  state,
+  {
+    workerUrl,
+    deviceToken,
+    appVersion = "",
+    deviceId = "",
+    dialogTitle = "لقطة كاملة — دفتر الديون",
+    redact = false,
+    pin = "",
+  } = {},
+) {
+  if (!deviceToken) throw new Error("اربط محادثة تيليجرام أولًا.");
+  assertStateIntegrity(state);
+  const payload = redact ? redactBackupState(state) : state;
+  const encrypted = await encryptBackupState(payload, pin, {
+    salt: globalThis.crypto.getRandomValues(new Uint8Array(16)),
+    nonce: globalThis.crypto.getRandomValues(new Uint8Array(24)),
+  });
+  return uploadWorkerSnapshot({
+    workerUrl,
+    deviceToken,
+    file: jsonBlob(encrypted),
+    fileName: backupFileName("daftar-al-duyun-full"),
+    schemaVersion: Number(state?.schemaVersion) || 1,
+    appVersion,
+    deviceId,
+    caption: dialogTitle,
   });
 }
 
@@ -93,4 +131,7 @@ export {
   validateTelegramWorker,
   startTelegramLink,
   pollTelegramLink,
+  cancelTelegramLink,
+  listTelegramSnapshots,
+  latestTelegramSnapshot,
 } from "./telegram-worker.js";

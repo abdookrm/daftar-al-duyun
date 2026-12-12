@@ -44,9 +44,28 @@ jobs:
       - name: Install app dependencies
         run: npm ci
 
+      - name: Resolve desktop channel
+        id: channel
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./app.json').expo.version")
+          CHANNEL=stable
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = "true" ]; then
+            CHANNEL=beta
+          fi
+          CHANNEL="$CHANNEL" node -e "const fs=require('fs'); const p='desktop/electron/package.json'; const data=JSON.parse(fs.readFileSync(p,'utf8')); data.channel=process.env.CHANNEL; fs.writeFileSync(p, JSON.stringify(data,null,2)+'\n');"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          echo "build_id=${VERSION}-desktop-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+
       - name: Export web bundle
         env:
           EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
+          EXPO_PUBLIC_BUILD_ID: ${{ steps.channel.outputs.build_id }}
+          EXPO_PUBLIC_CHANNEL: ${{ steps.channel.outputs.channel }}
+          EXPO_PUBLIC_BUILD_DISTRIBUTION: electron
         run: npm run desktop:web
 
       - name: Install desktop dependencies
@@ -95,9 +114,28 @@ jobs:
       - name: Install app dependencies
         run: npm ci
 
+      - name: Resolve desktop channel
+        id: channel
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./app.json').expo.version")
+          CHANNEL=stable
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = "true" ]; then
+            CHANNEL=beta
+          fi
+          CHANNEL="$CHANNEL" node -e "const fs=require('fs'); const p='desktop/electron/package.json'; const data=JSON.parse(fs.readFileSync(p,'utf8')); data.channel=process.env.CHANNEL; fs.writeFileSync(p, JSON.stringify(data,null,2)+'\n');"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          echo "build_id=${VERSION}-desktop-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+
       - name: Export web bundle
         env:
           EXPO_PUBLIC_DROPBOX_APP_KEY: ${{ secrets.EXPO_PUBLIC_DROPBOX_APP_KEY }}
+          EXPO_PUBLIC_BUILD_ID: ${{ steps.channel.outputs.build_id }}
+          EXPO_PUBLIC_CHANNEL: ${{ steps.channel.outputs.channel }}
+          EXPO_PUBLIC_BUILD_DISTRIBUTION: electron
         run: npm run desktop:web
 
       - name: Install desktop dependencies
@@ -125,7 +163,7 @@ jobs:
       needs.windows.result == 'success' &&
       (github.event_name == 'workflow_dispatch' && inputs.publish == true || github.event_name == 'workflow_run')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -146,7 +184,30 @@ jobs:
         with:
           path: desktop-artifacts
 
+      - name: Verify release tag matches workflow commit
+        id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::warning::No GitHub Release $VERSION exists yet. Desktop artifacts remain available as workflow artifacts."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${VERSION}" --jq .sha)
+          if [ "$TAG_SHA" != "$TARGET_SHA" ]; then
+            echo "::warning::Release $VERSION points to $TAG_SHA, not $TARGET_SHA. Refusing to attach desktop assets from a different commit."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
       - name: Upload assets to the existing release
+        if: steps.verify.outputs.ok == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -165,3 +226,25 @@ jobs:
           printf 'Uploading %s files:\n' "${#files[@]}"
           printf '  %s\n' "${files[@]}"
           gh release upload "$VERSION" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Build and attach release manifest
+        if: steps.verify.outputs.ok == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::warning::No GitHub Release $VERSION exists; skipping release manifest."
+            exit 0
+          fi
+          rm -rf release-assets
+          mkdir -p release-assets
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir release-assets --clobber
+          CHANNEL=stable
+          if [ "$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = "true" ]; then
+            CHANNEL=beta
+          fi
+          node scripts/build-release-manifest.mjs --dir release-assets --version "$VERSION" --channel "$CHANNEL" --output release-manifest.json
+          gh release upload "$VERSION" release-manifest.json --repo "$GITHUB_REPOSITORY" --clobber

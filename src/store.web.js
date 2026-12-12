@@ -1,13 +1,16 @@
 import { empty, normalizeState } from './state.js';
 import { sanitizeStateForStorage } from './secret-sanitize.js';
 import { localDateKey } from './format.js';
+import { STORAGE_NAMESPACE } from './build-info.js';
 
 export { empty };
 
-const KEY = 'daftar-al-duyun:data';
+const KEY = `${STORAGE_NAMESPACE}:data`;
 const BAK = `${KEY}:backup`;
 const AUTO_PREFIX = `${KEY}:auto:`;
-const AUTO_RE = /^daftar-al-duyun:data:auto:\d{4}-\d{2}-\d{2}$/;
+const AUTO_RE = new RegExp(
+  `^${AUTO_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\d{4}-\\d{2}-\\d{2}$`,
+);
 let primaryOk = false;
 
 export async function load() {

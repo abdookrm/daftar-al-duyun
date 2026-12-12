@@ -1,4 +1,5 @@
 import { File, Paths } from "expo-file-system";
+import * as Crypto from "expo-crypto";
 import * as Sharing from "expo-sharing";
 import { backup } from "./store";
 import {
@@ -6,9 +7,10 @@ import {
   backupFileName,
   redactBackupState,
 } from "./cloud-core.js";
+import { encryptBackupState } from "./backup-crypto.js";
 import { buildStatsSnapshot } from "./stats-core.js";
 import { assertStateIntegrity } from "./state.js";
-import { uploadWorkerFile } from "./telegram-worker.js";
+import { uploadWorkerFile, uploadWorkerSnapshot } from "./telegram-worker.js";
 
 export async function shareBackupFile(
   state,
@@ -32,19 +34,56 @@ export async function uploadTelegramBackup(
     workerUrl,
     deviceToken,
     dialogTitle = "نسخة احتياطية دفتر الديون",
-    proof = null,
+    pin = "",
   } = {},
 ) {
   if (!deviceToken) throw new Error("اربط محادثة تيليجرام أولًا.");
   assertStateIntegrity(state);
-  const uri = await backup(redactBackupState(state, proof), "cloud-telegram");
+  const encrypted = await encryptBackupState(
+    redactBackupState(state),
+    pin,
+    { salt: Crypto.getRandomBytes(16), nonce: Crypto.getRandomBytes(24) },
+  );
+  const uri = await backup(encrypted, "cloud-telegram");
   return uploadWorkerFile({
     workerUrl,
     deviceToken,
     file: new File(uri),
     fileName: backupFileName("daftar-al-duyun-db"),
     kind: "database",
-    caption: backupCaption(dialogTitle, proof),
+    caption: backupCaption(dialogTitle),
+  });
+}
+
+export async function uploadTelegramSnapshot(
+  state,
+  {
+    workerUrl,
+    deviceToken,
+    appVersion = "",
+    deviceId = "",
+    dialogTitle = "لقطة كاملة — دفتر الديون",
+    redact = false,
+    pin = "",
+  } = {},
+) {
+  if (!deviceToken) throw new Error("اربط محادثة تيليجرام أولًا.");
+  assertStateIntegrity(state);
+  const payload = redact ? redactBackupState(state) : state;
+  const encrypted = await encryptBackupState(payload, pin, {
+    salt: Crypto.getRandomBytes(16),
+    nonce: Crypto.getRandomBytes(24),
+  });
+  const uri = await backup(encrypted, "cloud-v2");
+  return uploadWorkerSnapshot({
+    workerUrl,
+    deviceToken,
+    file: new File(uri),
+    fileName: backupFileName("daftar-al-duyun-full"),
+    schemaVersion: Number(state?.schemaVersion) || 1,
+    appVersion,
+    deviceId,
+    caption: dialogTitle,
   });
 }
 
@@ -83,6 +122,8 @@ export {
   resolveTelegramChatPhoto,
   unlinkTelegramWorker,
   validateTelegramWorker,
+  listTelegramSnapshots,
+  latestTelegramSnapshot,
   startTelegramLink,
   pollTelegramLink,
   cancelTelegramLink,

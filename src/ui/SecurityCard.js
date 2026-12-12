@@ -89,7 +89,7 @@ export function SecurityCard({ config, onChange, t }) {
         throw new Error("البصمة أو الوجه غير متاحة على هذا الجهاز.");
       const next = await createLockConfig(pin, biometric);
       await saveLockConfig(next);
-      onChange(next);
+      onChange(next, pin);
       setNotice(t("تم تفعيل قفل التطبيق."));
       reset();
     });
@@ -102,7 +102,7 @@ export function SecurityCard({ config, onChange, t }) {
       await new Promise((resolve) => setTimeout(resolve, 0));
       const next = await createLockConfig(pin, config?.biometric);
       await saveLockConfig(next);
-      onChange(next);
+      onChange(next, pin);
       setNotice(t("تم تغيير رمز PIN."));
       reset();
     });

@@ -134,4 +134,7 @@ export default {
   "ديون معدومة: {n} · {value}": "Written-off debts: {n} · {value}",
   "ديون بمبلغ صفر: {n}": "Zero-amount debts: {n}",
   "معدوم: {n}": "Written off: {n}",
+
+  "كل الزبائن": "All customers",
+  "تصفية حسب الزبون": "Filter by customer",
 };

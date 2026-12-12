@@ -7,10 +7,12 @@ import { CurrencyCard } from "../ui/CurrencyCard";
 import { ExtensionsCard } from "../ui/ExtensionsCard";
 import { LiveStatsSettingsCard } from "../ui/LiveStatsSettingsCard";
 import { NotificationsCard } from "../ui/NotificationsCard";
+import { ExperimentalFeatureNotice } from "../ui/ExperimentalFeatureNotice";
 import { SecurityCard } from "../ui/SecurityCard";
 import { ThemePicker } from "../ui/ThemePicker";
 import { View } from "react-native";
 import { inspectState } from "../state";
+import { isExperimentalMacFeatureDisabled } from "../experimental";
 import { showAlert } from "../ui/dialogs";
 
 export const SettingsContent = ({ ctx }) => {
@@ -52,6 +54,8 @@ export const SettingsContent = ({ ctx }) => {
     restoreLanSync,
     restoreTelegramBackup,
     requestLockPin,
+    requestLockSecret,
+    requestBackupSecret,
     saveAuditName,
     saveCloud,
     secondaryCurrency,
@@ -61,6 +65,7 @@ export const SettingsContent = ({ ctx }) => {
     setAuditNameDraft,
     setCurrency,
     setFontScale,
+    setHideAmounts,
     setLiveStatsEnabled,
     setNotificationsEnabled,
     setSecondaryCurrency,
@@ -174,6 +179,22 @@ export const SettingsContent = ({ ctx }) => {
             />
           ))}
         </Row>
+        <Btn
+          t={
+            S.settings?.hideAmounts
+              ? t("إظهار المبالغ")
+              : t("إخفاء المبالغ")
+          }
+          c={S.settings?.hideAmounts ? C.pri : C.mut}
+          on={() => setHideAmounts(!S.settings?.hideAmounts)}
+          s={{ marginTop: 10 }}
+        />
+        <M
+          t={t(
+            "إخفاء المبالغ يخفي الأرقام في الشاشات فقط، ولا يغيّر البيانات المحفوظة.",
+          )}
+          s={{ marginTop: 4, fontSize: 11 }}
+        />
         <M
           t={t("معاينة: هذا النص يتبع حجم الخط المختار.")}
           s={{
@@ -257,14 +278,21 @@ export const SettingsContent = ({ ctx }) => {
     <SecurityCard config={lockConfig} onChange={updateLockConfig} t={t} />
   );
 
-  const renderNotificationsSettings = () => (
-    <NotificationsCard
-      t={t}
-      enabled={notificationsEnabled}
-      onToggle={setNotificationsEnabled}
-      onPermissionChange={onNotificationPermissionChange}
-    />
-  );
+  const renderNotificationsSettings = () =>
+    isExperimentalMacFeatureDisabled("notifications") ? (
+      <ExperimentalFeatureNotice
+        t={t}
+        title="الإشعارات معطّلة في النسخة التجريبية"
+        message="تم تعطيل تذكيرات الاستحقاق مؤقتًا في نسخة macOS التجريبية. تبقى بقية بيانات الديون والتنبيهات داخل التطبيق متاحة."
+      />
+    ) : (
+      <NotificationsCard
+        t={t}
+        enabled={notificationsEnabled}
+        onToggle={setNotificationsEnabled}
+        onPermissionChange={onNotificationPermissionChange}
+      />
+    );
 
   const renderBackupSettings = () => (
     <BackupSettings
@@ -280,6 +308,8 @@ export const SettingsContent = ({ ctx }) => {
       onRestoreLanSync={restoreLanSync}
       onRestoreTelegramBackup={restoreTelegramBackup}
       requestLockPin={requestLockPin}
+      requestLockSecret={requestLockSecret}
+      requestBackupSecret={requestBackupSecret}
       onSaveCloud={saveCloud}
       onSyncTelegramNow={syncTelegramNow}
       onImportDatabase={importDatabase}

@@ -13,6 +13,7 @@ import {
   getUpdateInstallTarget,
   updateInstallNotice,
 } from "../update-install";
+import { isExperimentalMacFeatureDisabled } from "../experimental";
 
 const formatReleaseDate = (value, lang) => {
   if (!value) return "";
@@ -41,6 +42,7 @@ export const AboutSheet = ({ onClose, t, lang }) => {
   });
   const aliveRef = useRef(true);
   const installTarget = getUpdateInstallTarget(about.device || {});
+  const manualOnly = isExperimentalMacFeatureDisabled("autoUpdate");
 
   useEffect(() => {
     aliveRef.current = true;
@@ -97,6 +99,16 @@ export const AboutSheet = ({ onClose, t, lang }) => {
     const asset = about.update?.recommended;
     if (!asset || about.installing) return;
     const releaseUrl = about.update?.release?.url || about.update?.url;
+    if (manualOnly) {
+      openDownload(releaseUrl || asset.url);
+      setAbout((prev) => ({
+        ...prev,
+        installNotice: t(
+          "التحديث التلقائي معطّل في النسخة التجريبية. فُتحت صفحة الإصدار للتنزيل اليدوي.",
+        ),
+      }));
+      return;
+    }
     if (installTarget === "flatpak") {
       openDownload(releaseUrl || asset.url);
       setAbout((prev) => ({
@@ -117,6 +129,7 @@ export const AboutSheet = ({ onClose, t, lang }) => {
       const result = await downloadAndInstallUpdate({
         url: asset.url,
         name: asset.name,
+        sha256: asset.sha256 || "",
         t,
       });
       if (!aliveRef.current) return;
@@ -146,15 +159,20 @@ export const AboutSheet = ({ onClose, t, lang }) => {
     .filter(Boolean)
     .filter((value, index, all) => all.indexOf(value) === index)
     .join(" / ");
-  const installLabel = about.installing
-    ? t("جارٍ تنزيل التحديث…")
+  const installLabel = manualOnly
+    ? t("فتح صفحة التنزيل اليدوي")
+    : about.installing
+      ? t("جارٍ تنزيل التحديث…")
+      : installTarget === "flatpak"
+        ? t("فتح صفحة التحديث")
+        : installTarget === "android" || installTarget === "windows"
+          ? t("تنزيل وتثبيت التحديث")
+          : t("تنزيل التحديث");
+  const installHint = manualOnly
+    ? t(
+        "التحديث التلقائي معطّل في النسخة التجريبية. نزّل الحزمة الجديدة من صفحة الإصدار وثبّتها يدويًا.",
+      )
     : installTarget === "flatpak"
-      ? t("فتح صفحة التحديث")
-      : installTarget === "android" || installTarget === "windows"
-        ? t("تنزيل وتثبيت التحديث")
-        : t("تنزيل التحديث");
-  const installHint =
-    installTarget === "flatpak"
       ? t(
           "لا يمكن لتطبيق Flatpak تثبيت نفسه. ستُفتح صفحة الإصدار؛ نزّل الحزمة ثم ثبّتها عبر Flatpak.",
         )

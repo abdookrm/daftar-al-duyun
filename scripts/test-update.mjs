@@ -34,6 +34,11 @@ assert.equal(isNewerVersion("1.3.1", "1.3.0"), true);
 assert.equal(isNewerVersion("1.2.9", "1.3.0"), false);
 assert.equal(isNewerVersion("v2", "1.3.0"), false);
 assert.equal(isNewerVersion("1.3.0", "v1"), true);
+assert.equal(isNewerVersion("1.3.10-beta.2", "1.3.10-beta.1"), true);
+assert.equal(isNewerVersion("1.3.10-beta.1", "1.3.10-beta.1"), false);
+assert.equal(isNewerVersion("1.3.10", "1.3.10-beta.2"), true);
+assert.equal(isNewerVersion("1.3.10-beta.2", "1.3.10"), false);
+assert.equal(isNewerVersion("1.3.10-beta.10", "1.3.10-beta.2"), true);
 assert.equal(normalizePlatform("win32"), "windows");
 assert.equal(normalizePlatform("darwin"), "macos");
 assert.equal(normalizeArch("arm64-v8a"), "arm64");
@@ -121,5 +126,53 @@ const mac = selectReleaseAssets(
   { platform: "macos", arch: "arm64" },
 );
 assert.match(mac.recommended.name, /\.dmg$/);
+
+
+const manifest = {
+  schema: 1,
+  version: "1.4.0",
+  channel: "beta",
+  assets: [
+    {
+      name: "daftar-al-duyun-1.4.0-arm64-v8a.apk",
+      platform: "android",
+      arch: "arm64",
+      packageType: "apk",
+      distribution: "android",
+      channel: "beta",
+      sha256: "a".repeat(64),
+    },
+    {
+      name: "daftar-al-duyun-1.4.0-linux-x86_64.AppImage",
+      platform: "linux",
+      arch: "x64",
+      packageType: "appimage",
+      distribution: "electron",
+      channel: "beta",
+      sha256: "b".repeat(64),
+    },
+  ],
+};
+const manifestAndroid = selectReleaseAssets(
+  release,
+  { platform: "android", arch: "arm64-v8a", channel: "beta" },
+  manifest,
+);
+assert.equal(manifestAndroid.selectionSource, "manifest");
+assert.equal(manifestAndroid.recommended.sha256, "a".repeat(64));
+assert.equal(manifestAndroid.manifestVersion, "1.4.0");
+const manifestLinux = selectReleaseAssets(
+  release,
+  { platform: "linux", arch: "x64", channel: "beta", packageType: "appimage" },
+  manifest,
+);
+assert.equal(manifestLinux.selectionSource, "manifest");
+assert.match(manifestLinux.recommended.name, /AppImage$/);
+const manifestStableFallback = selectReleaseAssets(
+  release,
+  { platform: "android", arch: "arm64-v8a", channel: "stable" },
+  manifest,
+);
+assert.equal(manifestStableFallback.selectionSource, "filename");
 
 console.log("ok - update versions, device platforms, and release asset matching");

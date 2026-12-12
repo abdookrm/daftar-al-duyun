@@ -268,7 +268,7 @@ assert.equal(
   mapLegacyTables({ tables: ["mystery"], rows: {}, columns: {} }),
   null,
 );
-assert.equal(normalizeState({}).schemaVersion, 1);
+assert.equal(normalizeState({}).schemaVersion, 9);
 
 assert.equal(
   isSqliteBytes(new TextEncoder().encode("SQLite format 3\u0000rest")),

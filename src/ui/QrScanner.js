@@ -3,15 +3,17 @@ import { Modal, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Btn, M } from "./components";
 import { C, G, R, Text } from "./theme";
+import { isExperimentalMacFeatureDisabled } from "../experimental";
 
 export const QrScanner = ({ visible, onClose, onScanned, t }) => {
+  const blocked = isExperimentalMacFeatureDisabled("qrCamera");
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState("");
   const handledRef = useRef(false);
   const requestedRef = useRef(false);
 
   useEffect(() => {
-    if (!visible) {
+    if (!visible || blocked) {
       handledRef.current = false;
       requestedRef.current = false;
       setError("");
@@ -26,9 +28,9 @@ export const QrScanner = ({ visible, onClose, onScanned, t }) => {
       requestedRef.current = true;
       requestPermission().catch(() => {});
     }
-  }, [visible, permission?.granted, permission?.canAskAgain]);
+  }, [visible, blocked, permission?.granted, permission?.canAskAgain]);
 
-  if (!visible) return null;
+  if (!visible || blocked) return null;
   const granted = Boolean(permission?.granted);
   const denied = permission && !permission.granted && !permission.canAskAgain;
   const scan = ({ data }) => {

@@ -3,8 +3,12 @@ import { currencyOf, dateLabel, formatAmount } from "./format.js";
 const csvCell = (value) => {
   const text = value == null ? "" : String(value);
   // Prevent spreadsheet formula execution from imported names or descriptions.
+  const leading = text.replace(/^[\s\uFEFF\u0000-\u001F]+/, "");
+  const numeric = /^-?\d+(?:\.\d+)?$/.test(leading);
   const safe =
-    /^[=+@\t\r]/.test(text) || /^-\D/.test(text) ? `'${text}` : text;
+    /^[=+@]/.test(leading) || (!numeric && leading.startsWith("-"))
+      ? `'${text}`
+      : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 

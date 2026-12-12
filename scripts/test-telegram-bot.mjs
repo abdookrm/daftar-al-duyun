@@ -128,6 +128,7 @@ const env = {
   BOT_TOKEN: "bot-token",
   TELEGRAM_WEBHOOK_SECRET: "hook-secret",
   BOT_USERNAME: "abdooledgerbot",
+  APP_ORIGIN: "*",
   DEV_TELEGRAM_USER_ID: "77, 99",
   GITHUB_REPO: "abdookrm/daftar-al-duyun",
   KV: new MemoryKV([
@@ -164,7 +165,10 @@ response = await worker.fetch(
   env,
 );
 assert.equal(response.status, 200);
-assert.equal(response.headers.get("access-control-allow-origin"), "*");
+assert.equal(
+  response.headers.get("access-control-allow-origin"),
+  "https://daftar-telegram-worker.abdookrm.workers.dev",
+);
 assert.equal(
   response.headers.get("access-control-expose-headers"),
   "content-disposition",
@@ -445,5 +449,34 @@ assert.equal(response.status, 200);
 assert.equal(env.KV.map.has(`chat:77:${linked.deviceToken}`), false);
 assert.equal(env.KV.map.has(`device:${linked.deviceToken}`), false);
 assert.ok(sent.some((message) => /تم فك ربط هذه المحادثة/.test(message.text)));
+
+const apiTokenA = "api-token-a";
+const apiTokenB = "api-token-b";
+for (const token of [apiTokenA, apiTokenB]) {
+  await env.KV.put(
+    `device:${token}`,
+    JSON.stringify({
+      chatId: "77",
+      userId: "77",
+      expiresAt: Date.now() + 60000,
+    }),
+  );
+  await env.KV.put(`chat:77:${token}`, "1");
+}
+response = await worker.fetch(
+  new Request("https://worker.test/api/unlink", {
+    method: "POST",
+    headers: { authorization: `Bearer ${apiTokenA}` },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const unlinked = await response.json();
+assert.equal(unlinked.unlinked, true);
+assert.equal(unlinked.revoked, 2);
+for (const token of [apiTokenA, apiTokenB]) {
+  assert.equal(env.KV.map.has(`device:${token}`), false);
+  assert.equal(env.KV.map.has(`chat:77:${token}`), false);
+}
 
 console.log("ok - Telegram bot stats are restricted to the linked private chat");

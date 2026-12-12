@@ -1,7 +1,8 @@
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { scopedKey } from "./build-info.js";
 
-const STORE_KEY = "daftar-al-duyun.sync-pairing";
+const STORE_KEY = scopedKey("daftar-al-duyun.sync-pairing");
 
 const webStorage = () => {
   try {

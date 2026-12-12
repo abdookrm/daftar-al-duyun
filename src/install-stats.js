@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { getDeviceInfo } from "./update.js";
 import { readSecret, writeSecret } from "./secret-store.js";
 import { telegramWorkerUrl } from "./telegram-worker.js";
+import { STORAGE_NAMESPACE, scopedKey } from "./build-info.js";
 
 const INSTALL_ID_KEY = "daftar-al-duyun.install-id";
 const PING_KEY = "daftar-al-duyun.install-ping";
@@ -13,7 +14,8 @@ const hex = (bytes) =>
 
 const newInstallId = () => hex(Crypto.getRandomBytes(24));
 
-const localKey = (key) => `daftar-al-duyun:install:${key}`;
+const localKey = (key) => `${STORAGE_NAMESPACE}:install:${key}`;
+const secretKey = (key) => scopedKey(key);
 
 const readLocal = (key) => {
   try {
@@ -30,13 +32,13 @@ const writeLocal = (key, value) => {
 };
 
 const readInstallValue = async (key) => {
-  const stored = String((await readSecret(key)) || "");
+  const stored = String((await readSecret(secretKey(key))) || "");
   return stored || readLocal(key);
 };
 
 const writeInstallValue = async (key, value) => {
   writeLocal(key, value);
-  await writeSecret(key, String(value));
+  await writeSecret(secretKey(key), String(value));
 };
 
 const platformKey = (device = {}) => {
@@ -77,9 +79,20 @@ export async function trackInstall({ workerUrl = "", lang = "ar" } = {}) {
     const body = JSON.stringify({
       installId,
       environment: installEnvironment(device),
+      channel: device.channel || device.identity?.channel || "stable",
+      distribution:
+        device.distribution || device.identity?.distribution || "",
       platform: device.platform || Platform.OS || "",
       arch: device.arch || "",
+      packageType:
+        device.packageType || device.identity?.packageType || "",
       version: device.appVersion || "",
+      versionCode: device.versionCode || device.identity?.versionCode || 0,
+      buildId: device.buildId || device.identity?.buildId || "",
+      identitySource:
+        device.identity?.identitySource ||
+        (device.buildId ? "manifest" : "runtime"),
+      identity: device.identity || null,
       locale: lang === "en" ? "en" : "ar",
     });
     const response = await fetch(

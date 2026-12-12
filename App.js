@@ -52,7 +52,11 @@ import {
 } from "./src/cloud";
 import { mergeTelegramFileHistory } from "./src/cloud-core";
 import { telegramWorkerUrl } from "./src/telegram-worker";
-import { backupProofFromLock } from "./src/backup-auth.js";
+import {
+  clearWebTelegramLoginParams,
+  completeTelegramLogin,
+  readTelegramLoginParams,
+} from "./src/telegram-login";
 import {
   completeDropboxAuth,
   completeDropboxAuthFromCurrentUrl,
@@ -88,6 +92,7 @@ import { GlassBackdrop } from "./src/ui/GlassBackdrop";
 import { useChartPages } from "./src/ui/useChartPages";
 import { ContactDebtCard } from "./src/ui/ContactDebtCard";
 import { UndoBanner } from "./src/ui/UndoBanner";
+import { ExperimentalBanner } from "./src/ui/ExperimentalBanner";
 import { DragOverlay } from "./src/ui/DragOverlay";
 import { SettingsOverlay } from "./src/ui/SettingsOverlay";
 import { AppModals } from "./src/ui/AppModals";
@@ -120,6 +125,7 @@ import {
   unifiedCatalog,
 } from "./src/extensions-unified.js";
 import { sectionById } from "./src/settings-registry";
+import { isExperimentalMacFeatureDisabled } from "./src/experimental";
 import { LockScreen } from "./src/ui/LockScreen";
 import {
   authenticateBiometric,
@@ -235,7 +241,10 @@ function AppContent() {
     () => liveStatsSettings(S),
     [S?.settings?.currency, S?.settings?.liveStats],
   );
-  const money = (value) => `\u200E${formatAmount(value, currency)}\u200E`;
+  const money = (value) =>
+    S?.settings?.hideAmounts
+      ? "••••"
+      : `\u200E${formatAmount(value, currency)}\u200E`;
   const parallelMoney = (value) => formatParallelAmount(value, parallelRate);
   const t = (text, vars) => translate(lang, text, vars);
   const dir = lang === "ar" ? "rtl" : "ltr";
@@ -255,6 +264,7 @@ function AppContent() {
   const undoRef = useRef(null);
   const saveErrorShown = useRef(false);
   const pendingDbUri = useRef(null);
+  const backupPinRef = useRef("");
   const initialUrlHandled = useRef(false);
   const importDbRef = useRef(null);
   const appReadyRef = useRef(false);
@@ -352,6 +362,14 @@ function AppContent() {
     const openUri = (url) => {
       const value = String(url || "");
       if (
+        Platform.OS !== "web" &&
+        /^daftaralduyun:\/\/auth\/telegram(?:[?#]|$)/i.test(value)
+      ) {
+        applyTelegramLogin(value);
+        return;
+      }
+      if (
+        !isExperimentalMacFeatureDisabled("dropbox") &&
         /^daftaralduyun:\/\//i.test(value) &&
         /[?&](code|error)=/.test(value)
       ) {
@@ -379,18 +397,24 @@ function AppContent() {
     return () => subscription?.remove?.();
   }, []);
   useEffect(() => {
+    if (isExperimentalMacFeatureDisabled("dropbox")) return;
     completeDropboxAuthFromCurrentUrl().catch((error) =>
       showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error)),
     );
   }, []);
   useEffect(() => {
+    if (isExperimentalMacFeatureDisabled("dropbox")) return undefined;
     const bridge = globalThis.daftarDesktop;
     if (!bridge?.onDropboxAuthUrl) return undefined;
-    const off = bridge.onDropboxAuthUrl((url) =>
+    const off = bridge.onDropboxAuthUrl((url) => {
+      if (/^daftaralduyun:\/\/auth\/telegram(?:[?#]|$)/i.test(String(url))) {
+        applyTelegramLogin(String(url));
+        return;
+      }
       completeDropboxAuth(url).catch((error) =>
         showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error)),
-      ),
-    );
+      );
+    });
     Promise.resolve(bridge.dropboxReady?.()).catch(() => {});
     return () => off?.();
   }, []);
@@ -443,6 +467,7 @@ function AppContent() {
   }, []);
   useEffect(() => {
     if (!S) return undefined;
+    if (isExperimentalMacFeatureDisabled("autoUpdate")) return undefined;
     const desktop = globalThis.daftarDesktop;
     if (Platform.OS !== "android" && !desktop?.isDesktop) return undefined;
     checkForUpdate().then((update) => {
@@ -473,6 +498,7 @@ function AppContent() {
                     const result = await downloadAndInstallUpdate({
                       url: update.recommended.url,
                       name: update.recommended.name,
+                      sha256: update.recommended.sha256 || "",
                       t,
                     });
                     if (result?.status === "flatpak-release")
@@ -548,6 +574,7 @@ function AppContent() {
       n: Math.ceil(remaining / 1000),
     });
   const acceptPin = async (pin) => {
+    backupPinRef.current = String(pin || "");
     try {
       let next = await clearPinFailures(lockConfig);
       await yieldToUi();
@@ -628,9 +655,11 @@ function AppContent() {
       setUnlockBusy(false);
     }
   };
-  const updateLockConfig = (next) => {
+  const updateLockConfig = (next, pin = "") => {
     setLockConfig(next);
+    if (pin) backupPinRef.current = String(pin);
     if (!next) {
+      backupPinRef.current = "";
       setLocked(false);
       setUnlockError("");
     }
@@ -642,6 +671,22 @@ function AppContent() {
       setPinPrompt({ title, message, resolve });
     });
   };
+  const requestLockSecret = (title, message) =>
+    new Promise((resolve) => {
+      setPinError("");
+      setPinPrompt({ title, message, resolve, returnPin: true });
+    });
+  const requestBackupSecret = (title, message) =>
+    new Promise((resolve) => {
+      setPinError("");
+      setPinPrompt({
+        title,
+        message,
+        resolve,
+        returnPin: true,
+        verify: false,
+      });
+    });
   const cancelLockPin = () => {
     if (pinBusy) return;
     const pending = pinPrompt;
@@ -651,7 +696,9 @@ function AppContent() {
   };
   const submitLockPin = async (pin) => {
     if (!pinPrompt || pinBusy) return;
-    const remaining = pinLockoutRemaining(lockConfig);
+    const requiresLock =
+      pinPrompt?.verify !== false && Boolean(lockConfig);
+    const remaining = requiresLock ? pinLockoutRemaining(lockConfig) : 0;
     if (remaining > 0) {
       setPinError(lockoutMessage(remaining));
       return;
@@ -660,10 +707,23 @@ function AppContent() {
     setPinError("");
     await yieldToUi();
     try {
+      if (
+        pinPrompt?.returnPin &&
+        (pinPrompt?.verify === false || !lockConfig)
+      ) {
+        if (!/^\d{4,8}$/.test(String(pin || ""))) {
+          setPinError(t("رمز PIN يجب أن يكون 4 إلى 8 أرقام."));
+          return;
+        }
+        const pending = pinPrompt;
+        setPinPrompt(null);
+        pending?.resolve(String(pin));
+        return;
+      }
       if (await verifyLockPin(pin, lockConfig)) {
         const pending = pinPrompt;
         setPinPrompt(null);
-        pending?.resolve(true);
+        pending?.resolve(pending?.returnPin ? String(pin) : true);
         acceptPin(pin).catch(() => {});
       } else {
         setPinError(await rejectPin());
@@ -735,6 +795,47 @@ function AppContent() {
           : t("تفعيل الإحصائيات الحية"),
       },
     );
+  const applyTelegramLogin = async (url = "") => {
+    const params = readTelegramLoginParams(url);
+    if (!params || !ref.current) return false;
+    try {
+      const result = await completeTelegramLogin(
+        telegramWorkerUrl(ref.current?.settings?.cloud?.telegramWorkerUrl),
+        params,
+      );
+      commit(
+        (x) => {
+          const cloud = x.settings?.cloud || {};
+          x.settings = {
+            ...x.settings,
+            cloud: {
+              ...cloud,
+              telegramAccount: result.account || null,
+              telegramAccountLinkedChat: Boolean(result.linkedChat),
+            },
+          };
+        },
+        { audit: false },
+      );
+      clearWebTelegramLoginParams();
+      showAlert(
+        t("تم تسجيل الدخول بحساب تيليجرام"),
+        t("تم ربط هوية تيليجرام بحسابك في دفتر الديون."),
+      );
+    } catch (error) {
+      clearWebTelegramLoginParams();
+      showAlert(
+        t("تعذّر تسجيل الدخول بحساب تيليجرام"),
+        translateError(lang, error),
+      );
+    }
+    return true;
+  };
+  useEffect(() => {
+    if (Platform.OS !== "web" || !S) return undefined;
+    applyTelegramLogin();
+    return undefined;
+  }, [Boolean(S)]);
   const cloneState = (state) =>
     state ? JSON.parse(JSON.stringify(state)) : null;
   const showUndo = (label, before, afterTs) => {
@@ -776,7 +877,10 @@ function AppContent() {
   }, [S?.settings?.auditName]);
   const syncTelegramRef = useRef(null);
   const syncInFlight = useRef(null);
-  const syncTelegramNow = () => {
+  useEffect(() => {
+    if (locked) backupPinRef.current = "";
+  }, [locked]);
+  const syncTelegramNow = (pinOverride = "") => {
     if (syncInFlight.current) return syncInFlight.current;
     const run = async () => {
       const current = ref.current;
@@ -790,17 +894,19 @@ function AppContent() {
         throw new Error(
           t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل المزامنة السحابية."),
         );
-      const proof = backupProofFromLock(lockConfig);
-      if (!proof)
+      const pin = String(pinOverride || backupPinRef.current || "");
+      if (!/^\d{4,8}$/.test(pin))
         throw new Error(
-          t("حدّث رمز PIN بفتح التطبيق مرة أخرى ثم أعد المحاولة."),
+          t(
+            "أدخل رمز PIN مرة واحدة بعد فتح التطبيق لتشفير النسخة الاحتياطية.",
+          ),
         );
       const [dbResult, statsResult] = await Promise.all([
         uploadTelegramBackup(current, {
           workerUrl,
           deviceToken,
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
-          proof,
+          pin,
         }),
         uploadTelegramStats(current, {
           workerUrl,
@@ -845,7 +951,6 @@ function AppContent() {
             fileId: String(dbDocument.file_id || ""),
             fileName: String(dbDocument.file_name || ""),
             date: uploadedAt,
-            proof,
           },
           {
             messageId: statsMessageId,
@@ -878,7 +983,7 @@ function AppContent() {
             telegramLastStatsMessageId: statsMessageId,
             telegramLastAutoSyncAt: uploadedAt,
             telegramFileHistory: history,
-            telegramBackupProof: proof,
+            telegramBackupProof: "",
             telegramStats: statsResult?.stats || undefined,
           },
         },
@@ -1039,6 +1144,8 @@ function AppContent() {
     return map;
   }, [S]);
   const syncDue = (state, ask = false) => {
+    if (isExperimentalMacFeatureDisabled("notifications"))
+      return Promise.resolve();
     const paid = {};
     (state.pays || []).forEach((p) => {
       paid[p.d] = (paid[p.d] || 0) + (Number(p.a) || 0);
@@ -1083,20 +1190,21 @@ function AppContent() {
     [S, PB, lastActivity],
   );
   useEffect(() => {
+    if (isExperimentalMacFeatureDisabled("notifications")) return;
     setupNotifications();
   }, []);
   useEffect(() => {
+    if (isExperimentalMacFeatureDisabled("notifications")) return;
     if (S) syncDue(S);
   }, [dueSignature, lang]);
-  useEffect(
-    () =>
-      subscribeNotificationResponses((debtId) => {
-        setSettingsOpen(false);
-        setSummaryOpen(false);
-        setSub({ k: "debt", id: debtId });
-      }),
-    [],
-  );
+  useEffect(() => {
+    if (isExperimentalMacFeatureDisabled("notifications")) return undefined;
+    return subscribeNotificationResponses((debtId) => {
+      setSettingsOpen(false);
+      setSummaryOpen(false);
+      setSub({ k: "debt", id: debtId });
+    });
+  }, []);
   useEffect(() => {
     if (extCatalog) return undefined;
     let alive = true;
@@ -1301,7 +1409,10 @@ function AppContent() {
     const settled = relevant.filter(
       (debt) => debt.settled || Math.abs(bal(debt)) < 0.005,
     ).length;
-    return { settled, active: relevant.length - settled };
+    const archived = (S?.contacts || []).filter(
+      (contact) => contact.archived && !contact.deletedAt,
+    ).length;
+    return { settled, active: relevant.length - settled, archived };
   }, [S, PB, dt]);
 
   const rows = useMemo(() => {
@@ -1312,13 +1423,14 @@ function AppContent() {
       paymentText = {};
       (S.pays || []).forEach((p) => {
         paymentText[p.d] =
-          `${paymentText[p.d] || ""} ${p.r || ""} ${p.n || ""}`;
+          `${paymentText[p.d] || ""} ${p.r || ""} ${p.n || ""} ${p.pm || ""}`;
       });
     }
     const matchesStatus = (d) => {
       const amount = bal(d);
       const open = !d.settled && Math.abs(amount) >= 0.005;
       const closed = d.settled || !open;
+      if (view === "archived") return true;
       if (view === "settled") {
         if (!closed) return false;
         if (filter === "settled") return d.settled;
@@ -1337,10 +1449,12 @@ function AppContent() {
     const g = {};
     allDebts.forEach((d) => {
       if (dt !== "all" && d.debtor !== (dt === "to" ? 1 : 0)) return;
+      const archived = Boolean(CM[d.c]?.archived);
+      if (view === "archived" ? !archived : archived) return;
       if (!matchesStatus(d)) return;
       if (query) {
         const customerText = `${CM[d.c]?.n || ""} ${CM[d.c]?.ph || ""}`;
-        const debtText = `${d.desc || ""} ${bal(d)} ${f(bal(d))} ${
+        const debtText = `${d.desc || ""} ${d.cat || ""} ${bal(d)} ${f(bal(d))} ${
           paymentText?.[d.id] || ""
         }`;
         const customerHit = customerText.toLowerCase().includes(query);
@@ -1354,6 +1468,7 @@ function AppContent() {
           c: d.c,
           name: String(CM[d.c]?.n || ""),
           ph: String(CM[d.c]?.ph || ""),
+          archived: Boolean(CM[d.c]?.archived),
           to: 0,
           by: 0,
           debts: [],
@@ -1720,9 +1835,14 @@ function AppContent() {
   const viewOptions = [
     ["active", t("النشطة"), accountCounts.active],
     ["settled", t("المسددة"), accountCounts.settled],
+    ...(accountCounts.archived
+      ? [["archived", t("المؤرشفة"), accountCounts.archived]]
+      : []),
   ];
   const filterOptions =
-    view === "settled"
+    view === "archived"
+      ? [["all", t("الكل")]]
+      : view === "settled"
       ? [
           ["all", t("الكل")],
           ["settled", t("مسدد")],
@@ -1931,6 +2051,7 @@ function AppContent() {
     setTheme,
     setThemeStyle,
     setFontScale,
+    setHideAmounts,
     saveCloud,
     setNotificationsEnabled,
     setAuditEnabled,
@@ -2077,6 +2198,8 @@ function AppContent() {
         restoreLanSync,
         restoreTelegramBackup,
         requestLockPin,
+        requestLockSecret,
+        requestBackupSecret,
         saveAuditName,
         saveCloud,
         secondaryCurrency: liveStats.secondaryCurrency,
@@ -2086,6 +2209,7 @@ function AppContent() {
         setAuditNameDraft,
         setCurrency,
         setFontScale,
+        setHideAmounts,
         setLiveStatsEnabled,
         setNotificationsEnabled,
         setSecondaryCurrency,
@@ -2163,6 +2287,7 @@ function AppContent() {
               alignSelf: "center",
             }}
           >
+            <ExperimentalBanner t={t} />
             {body}
           </View>
           <ToolsSheet

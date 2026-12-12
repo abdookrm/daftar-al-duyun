@@ -60,6 +60,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Download npm sources
         uses: actions/download-artifact@v4
@@ -86,6 +87,21 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Flatpak release: tag=$TAG version=$VERSION"
+
+      - name: Verify release tag commit
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          TAG_SHA=$(git rev-parse "${TAG}^{commit}")
+          if [ "$TAG_SHA" != "${{ github.sha }}" ]; then
+            echo "::error::Release tag $TAG points to $TAG_SHA, not ${{ github.sha }}."
+            echo "Refusing to publish a Flatpak built from a different commit."
+            exit 1
+          fi
+          echo "Release tag $TAG matches ${{ github.sha }}."
 
       - name: Prepare Flatpak metadata
         shell: bash
@@ -132,6 +148,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
       - name: Download Flatpak artifact
         uses: actions/download-artifact@v4
         with:
@@ -151,4 +170,32 @@ jobs:
             echo "::warning::No GitHub Release $TAG exists. Flatpak remains available as a workflow artifact."
             exit 0
           fi
+          TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq .sha)
+          if [ "$TAG_SHA" != "${{ github.sha }}" ]; then
+            echo "::error::Release tag $TAG points to $TAG_SHA, not ${{ github.sha }}."
+            echo "Refusing to attach a Flatpak built from a different commit."
+            exit 1
+          fi
           gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Refresh release manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.flatpak.outputs.tag }}
+          VERSION: ${{ needs.flatpak.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::warning::No GitHub Release $TAG exists; skipping manifest refresh."
+            exit 0
+          fi
+          rm -rf release-assets
+          mkdir -p release-assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release-assets --clobber
+          CHANNEL=stable
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = "true" ]; then
+            CHANNEL=beta
+          fi
+          node scripts/build-release-manifest.mjs --dir release-assets --version "$VERSION" --channel "$CHANNEL" --output release-manifest.json
+          gh release upload "$TAG" release-manifest.json --repo "$GITHUB_REPOSITORY" --clobber

@@ -85,7 +85,12 @@ export const AppModals = ({
                   q.id === p.id ? { ...q, ...v } : q,
                 );
               else
-                x.pays.push({ id: x.nid++, d: p.d, ...v, ty: v.a > 0 ? 3 : 0 });
+                x.pays.push({
+                  id: x.nid++,
+                  d: p.d,
+                  ...v,
+                  ty: v.a > 0 ? 3 : 0,
+                });
               if (p.d)
                 x.debts = x.debts.map((d) =>
                   d.id === p.d ? { ...d, settled: false, closed: "" } : d,
@@ -188,6 +193,40 @@ export const AppModals = ({
                 setSelectedContacts([contactAction.c]);
                 setContactAction(null);
                 setSub(null);
+              }}
+            />
+            <ActionButton
+              label={
+                contactAction.archived
+                  ? t("استعادة الزبون")
+                  : t("أرشفة الزبون")
+              }
+              variant="secondary"
+              onPress={() => {
+                const contact = contactAction;
+                const contactId = contact.c ?? contact.id;
+                const archived = !contact.archived;
+                commit(
+                  (x) => {
+                    x.contacts = x.contacts.map((entry) =>
+                      entry.id === contactId
+                        ? {
+                            ...entry,
+                            archived,
+                            archivedAt: archived ? new Date().toISOString() : "",
+                          }
+                        : entry,
+                    );
+                  },
+                  {
+                    action: "settings",
+                    details: archived
+                      ? t("أرشفة زبون")
+                      : t("استعادة زبون"),
+                  },
+                );
+                setContactAction(null);
+                if (archived) setSub(null);
               }}
             />
             <ActionButton

@@ -1,6 +1,6 @@
 import { normalizeAudit, normalizeTrash } from "./trash-core.js";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 9;
 
 const num = (value, fallback = 0) => {
   const n = Number(value);
@@ -165,6 +165,9 @@ export const normalizeState = (input) => {
         id,
         n: text(source.n),
         ph: text(source.ph || source.phone),
+        archived: flag(source.archived),
+        archivedAt: text(source.archivedAt || source.archived_at),
+        deletedAt: text(source.deletedAt || source.deleted_at),
         ...(source.u ? { u: source.u } : {}),
       };
     },
@@ -181,6 +184,7 @@ export const normalizeState = (input) => {
       c: num(source.c),
       debtor: isFalse(source.debtor) ? 0 : 1,
       desc: text(source.desc),
+      cat: text(source.cat || source.category),
       ao: num(source.ao),
       di: text(source.di),
       due: text(source.due),
@@ -205,6 +209,7 @@ export const normalizeState = (input) => {
       at: text(source.at),
       r: text(source.r),
       n: text(source.n),
+      pm: text(source.pm || source.paymentMethod || source.payment_method),
       ...(Number.isFinite(type) ? { ty: type } : {}),
     };
   });
@@ -356,6 +361,9 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
       id,
       n: name,
       ph: phone,
+      archived: booleanValue(c.archived ?? c.is_archived, false),
+      archivedAt: clean(c.archived_at ?? c.archivedAt),
+      deletedAt: clean(c.deleted_at ?? c.deletedAt),
       ...(uuid ? { u: uuid } : {}),
     });
     if (source === "debt") warnings.createdContacts += 1;
@@ -438,6 +446,7 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
       u: uuid || undefined,
       c: contactId,
       desc: clean(d.description ?? d.desc ?? d.note ?? d.memo),
+      cat: clean(d.category ?? d.cat ?? d.debt_category),
       debtor: booleanValue(d.debtor ?? d.is_debtor, true) ? 1 : 0,
       ao: amount,
       di: readDate(d.date_incurred ?? d.di ?? d.date ?? d.created_at),
@@ -494,6 +503,7 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
       at: isoDateTime(paymentDate),
       r: clean(p.reference ?? p.r ?? p.ref),
       n: system.test(description) ? "" : description,
+      pm: clean(p.method ?? p.payment_method ?? p.pm),
       ...(Number.isFinite(type) ? { ty: type } : {}),
     });
     paymentCount.set(debtId, (paymentCount.get(debtId) || 0) + 1);

@@ -1,11 +1,16 @@
+import { isExperimentalMacFeatureDisabled } from "./experimental";
+
 const desktopBridge = () =>
   typeof globalThis !== "undefined" && globalThis.daftarDesktop?.syncStart
     ? globalThis.daftarDesktop
     : null;
 
-export const canHostSync = () => Boolean(desktopBridge());
+export const canHostSync = () =>
+  !isExperimentalMacFeatureDisabled("lanSync") && Boolean(desktopBridge());
 
 export const startSyncHost = async (payload) => {
+  if (isExperimentalMacFeatureDisabled("lanSync"))
+    throw new Error("مزامنة الأجهزة معطلة في النسخة التجريبية لنظام macOS.");
   const bridge = desktopBridge();
   if (!bridge) throw new Error("بدء الاستقبال متاح في تطبيق سطح المكتب أو Android.");
   let info;

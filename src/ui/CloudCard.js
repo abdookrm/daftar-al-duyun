@@ -37,6 +37,7 @@ import { translateError } from "../i18n";
 import { formatAmount } from "../format";
 import { backupTimestamp, mergeTelegramFileHistory } from "../cloud-core";
 import { backupProofFromLock, verifyBackupPassword } from "../backup-auth.js";
+import { isExperimentalMacFeatureDisabled } from "../experimental";
 
 const appVersion = () => String(Constants.expoConfig?.version || "");
 
@@ -71,6 +72,7 @@ export const CloudCard = ({
   onRestore,
   onSyncNow,
   requestLockPin,
+  requestLockSecret,
   t,
   lang,
 }) => {
@@ -96,6 +98,7 @@ export const CloudCard = ({
   const [linkCandidate, setLinkCandidate] = useState(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const qrCameraDisabled = isExperimentalMacFeatureDisabled("qrCamera");
   const linkPollRef = useRef(null);
   const linkAppliedRef = useRef(false);
   const [chatTitle, setChatTitle] = useState(
@@ -305,6 +308,8 @@ export const CloudCard = ({
     telegramLastAutoSyncAt: lastAutoSyncAt,
     telegramFileHistory: fileHistory,
     telegramStats: stats || undefined,
+    telegramAccount: cloud.telegramAccount || null,
+    telegramAccountLinkedChat: Boolean(cloud.telegramAccountLinkedChat),
   });
   const save = () => {
     if (busyRef.current || cleanupRef.current) return;
@@ -594,6 +599,27 @@ export const CloudCard = ({
     setQrOpen(false);
     setStatus(t("تم رفض ربط المحادثة."));
   };
+  const confirmOldBackupDeletion = (previous) =>
+    new Promise((resolve) => {
+      if (!deleteOld || !previous) {
+        resolve(true);
+        return;
+      }
+      showAlert(
+        t("حذف النسخة السحابية القديمة"),
+        t(
+          "سيتم حذف النسخة القديمة بعد نجاح الرفع الجديد. هل تريد المتابعة؟",
+        ),
+        [
+          { text: t("إلغاء"), style: "cancel", onPress: () => resolve(false) },
+          {
+            text: t("حذف القديمة"),
+            style: "destructive",
+            onPress: () => resolve(true),
+          },
+        ],
+      );
+    });
   const run = async (kind) => {
     if (busyRef.current || cleanupRef.current) return;
     const isCleanup = kind === "cleanup";
@@ -738,17 +764,22 @@ export const CloudCard = ({
           throw new Error(
             t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل إنشاء نسخة سحابية."),
           );
-        const proof = backupProofFromLock(lockConfig);
-        if (!proof)
-          throw new Error(
-            t("حدّث رمز PIN بفتح التطبيق مرة أخرى ثم أعد المحاولة."),
-          );
+        if (!requestLockSecret)
+          throw new Error(t("أدخل رمز PIN لتشفير النسخة الاحتياطية."));
+        const pin = await requestLockSecret(
+          t("تشفير النسخة الاحتياطية"),
+          t(
+            "أدخل رمز PIN لتشفير النسخة قبل رفعها. لن تتمكن من استعادتها على جهاز آخر بدون هذا الرمز.",
+          ),
+        );
+        if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
+        if (!(await confirmOldBackupDeletion(dbMessageId))) return;
         const id = await ensureChat();
         const result = await uploadTelegramBackup(state, {
           workerUrl,
           deviceToken,
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
-          proof,
+          pin,
         });
         const document = result?.document || {};
         const uploadedAt = new Date().toISOString();
@@ -766,7 +797,6 @@ export const CloudCard = ({
               fileId,
               fileName,
               date: uploadedAt,
-              proof,
             },
           ],
           deleteOld && previous && previous !== messageId ? [previous] : [],
@@ -780,7 +810,6 @@ export const CloudCard = ({
               fileId,
               fileName,
               date: uploadedAt,
-              proof,
             },
           ]),
         );
@@ -801,7 +830,7 @@ export const CloudCard = ({
           telegramLastDbUploadedAt: uploadedAt,
           telegramLastDbMessageId: messageId,
           telegramFileHistory: nextHistory,
-          telegramBackupProof: proof,
+          telegramBackupProof: "",
         });
         if (deleteOld && previous && previous !== messageId)
           deleteTelegramMessage({
@@ -815,6 +844,7 @@ export const CloudCard = ({
           throw new Error(
             t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل إنشاء نسخة سحابية."),
           );
+        if (!(await confirmOldBackupDeletion(statsMessageId))) return;
         const id = await ensureChat();
         const result = await uploadTelegramStats(state, {
           workerUrl,
@@ -878,22 +908,8 @@ export const CloudCard = ({
           throw new Error(
             t("هذه النسخة لا تحتوي معرف ملف. أعد اكتشاف النسخ ثم حاول."),
           );
-        const backupProof =
-          selectedBackup.proof || backupProofFromLock(lockConfig);
-        if (!backupProof)
-          throw new Error(
-            t("حدّث رمز PIN بفتح التطبيق مرة أخرى ثم أعد المحاولة."),
-          );
         if (!/^\d{4,8}$/.test(syncPassword))
-          throw new Error(t("أدخل كلمة سر قفل التطبيق للنسخة السحابية."));
-        const passwordOk = await verifyBackupPassword(
-          syncPassword,
-          backupProof,
-        );
-        if (!passwordOk) {
-          setSyncPassword("");
-          throw new Error(t("كلمة السر غير صحيحة. لم تتم المزامنة."));
-        }
+          throw new Error(t("أدخل رمز PIN الخاص بالنسخة السحابية."));
         await ensureChat();
         const result = await downloadTelegramBackup({
           workerUrl,
@@ -901,19 +917,36 @@ export const CloudCard = ({
           messageId: selectedBackup.messageId,
           fileId: selectedBackup.fileId,
           fileName: selectedBackup.fileName,
+          pin: syncPassword,
         });
-        const storedProof =
-          result?.state?.settings?.cloud?.telegramBackupProof || null;
-        if (
-          selectedBackup.proof &&
-          (!storedProof ||
-            String(storedProof.hash || "") !==
-              String(selectedBackup.proof.hash))
-        ) {
-          setSyncPassword("");
-          throw new Error(
-            t("النسخة المحددة لا تحتوي قفلًا مطابقًا. اختر نسخة أخرى."),
+        if (!result.encrypted) {
+          const backupProof =
+            selectedBackup.proof || backupProofFromLock(lockConfig);
+          if (!backupProof)
+            throw new Error(
+              t("هذه نسخة قديمة غير مشفرة. أعد رفع نسخة جديدة لتأمينها."),
+            );
+          const passwordOk = await verifyBackupPassword(
+            syncPassword,
+            backupProof,
           );
+          if (!passwordOk) {
+            setSyncPassword("");
+            throw new Error(t("كلمة السر غير صحيحة. لم تتم المزامنة."));
+          }
+          const storedProof =
+            result?.state?.settings?.cloud?.telegramBackupProof || null;
+          if (
+            selectedBackup.proof &&
+            (!storedProof ||
+              String(storedProof.hash || "") !==
+                String(selectedBackup.proof.hash))
+          ) {
+            setSyncPassword("");
+            throw new Error(
+              t("النسخة المحددة لا تحتوي قفلًا مطابقًا. اختر نسخة أخرى."),
+            );
+          }
         }
         const restored = await onRestore({ ...result, verified: true });
         if (restored) {
@@ -950,7 +983,14 @@ export const CloudCard = ({
           throw new Error(
             t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل المزامنة السحابية."),
           );
-        const result = await onSyncNow();
+        if (!requestLockSecret)
+          throw new Error(t("أدخل رمز PIN لتشفير النسخة الاحتياطية."));
+        const pin = await requestLockSecret(
+          t("تشفير النسخة الاحتياطية"),
+          t("أدخل رمز PIN لتشفير النسخة قبل مزامنتها."),
+        );
+        if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
+        const result = await onSyncNow(pin);
         if (result?.db) {
           setDbFileId(String(result.db.fileId || ""));
           setDbFileName(String(result.db.fileName || ""));
@@ -1070,9 +1110,11 @@ export const CloudCard = ({
           throw new Error(
             t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة."),
           );
-        await unlinkTelegramWorker({ workerUrl, deviceToken }).catch(
-          () => null,
-        );
+        try {
+          await unlinkTelegramWorker({ workerUrl, deviceToken });
+        } catch (error) {
+          if (error?.status !== 401) throw error;
+        }
         setDeviceToken("");
         setTelegram("");
         setBotName("");
@@ -1388,13 +1430,23 @@ export const CloudCard = ({
                 disabled={!!busy}
                 style={{ marginTop: 8 }}
               />
-              <ActionButton
-                label={t("مسح رمز QR بالكاميرا")}
-                variant="secondary"
-                onPress={() => setScannerOpen(true)}
-                disabled={!!busy}
-                style={{ marginTop: 8 }}
-              />
+              {!qrCameraDisabled && (
+                <ActionButton
+                  label={t("مسح رمز QR بالكاميرا")}
+                  variant="secondary"
+                  onPress={() => setScannerOpen(true)}
+                  disabled={!!busy}
+                  style={{ marginTop: 8 }}
+                />
+              )}
+              {qrCameraDisabled && (
+                <M
+                  t={t(
+                    "مسح QR بالكاميرا معطّل في النسخة التجريبية لنظام macOS. استخدم رمز QR أو أمر الربط.",
+                  )}
+                  s={{ fontSize: 10, marginTop: 8 }}
+                />
+              )}
               <CopyCode
                 value={`/start ${linkCode}`}
                 t={t}
@@ -1464,15 +1516,32 @@ export const CloudCard = ({
 
           {openPanel === "backup" && (
             <View style={panelStyle}>
-              <Text style={{ fontWeight: "700", color: C.tx }}>
-                {t("النسخ والاستعادة")}
-              </Text>
+              <Row s={{ gap: 6, alignItems: "center" }}>
+                <Icon name="lock" size={14} color={C.pri} />
+                <Text style={{ fontWeight: "700", color: C.tx }}>
+                  {t("النسخ والاستعادة")}
+                </Text>
+              </Row>
               <M
                 t={t(
                   "كل زر يرفع ملفًا منفصلًا: قاعدة البيانات الكاملة، أو الإحصائيات المجمعة فقط. الاستعادة تستخدم آخر ملف من النوع المحدد.",
                 )}
                 s={{ fontSize: 10, marginTop: 6, color: C.mut }}
               />
+              <Row s={{ marginTop: 6, gap: 6, alignItems: "flex-start" }}>
+                <Icon
+                  name="lock"
+                  size={12}
+                  color={C.pri}
+                  style={{ marginTop: 2 }}
+                />
+                <M
+                  t={t(
+                    "نسخة قاعدة البيانات تُشفّر بـPIN قبل الرفع. احتفظ بالرمز للاستعادة على جهاز آخر.",
+                  )}
+                  s={{ flex: 1, fontSize: 10, color: C.pri }}
+                />
+              </Row>
               <ButtonRow style={{ marginTop: 8 }}>
                 <ActionButton
                   label={busy === "upload-db" ? t("جارٍ…") : t("نسخ قاعدة البيانات")}
@@ -1501,13 +1570,19 @@ export const CloudCard = ({
                   disabled={!!busy}
                 />
               </ButtonRow>
+              <M
+                t={t(
+                  "المشاركة اليدوية تصدّر ملفًا غير مشفر. شاركه فقط مع جهة موثوقة.",
+                )}
+                s={{ marginTop: 4, fontSize: 10, color: C.mut }}
+              />
               <View style={{ ...panelStyle, marginTop: 10 }}>
                 <Text style={{ fontWeight: "700", color: C.tx }}>
                   {t("النسخ السحابية المكتشفة")}
                 </Text>
                 <M
                   t={t(
-                    "اختر النسخة التي تريد مزامنتها. ستظهر كلمة السر المطلوبة قبل الاستعادة.",
+                    "اختر النسخة التي تريد مزامنتها، ثم أدخل رمز PIN الخاص بها قبل الاستعادة.",
                   )}
                   s={{ marginVertical: 6, fontSize: 11 }}
                 />
@@ -1583,7 +1658,7 @@ export const CloudCard = ({
                 {!!selectedBackup && (
                   <>
                     <M
-                      t={t("كلمة سر قفل التطبيق لهذه النسخة")}
+                      t={t("رمز PIN الخاص بالنسخة")}
                       s={{ marginTop: 8, fontSize: 11, fontWeight: "700" }}
                     />
                     <In
@@ -1595,19 +1670,17 @@ export const CloudCard = ({
                             .slice(0, 8),
                         )
                       }
-                      placeholder={t("كلمة سر قفل التطبيق")}
+                      placeholder={t("رمز PIN")}
                       secureTextEntry
                       keyboardType="number-pad"
                       editable={!busy}
                     />
-                    {!selectedBackup.proof && (
-                      <M
-                        t={t(
-                          "هذه النسخة قديمة ولا تحتوي قفلًا مضمّنًا. ستُتحقق كلمة السر مقابل قفل التطبيق الحالي.",
-                        )}
-                        s={{ marginTop: 4, fontSize: 10, color: C.danger }}
-                      />
-                    )}
+                    <M
+                      t={t(
+                        "النسخ الجديدة مشفرة برمز PIN. النسخ القديمة غير المشفرة تُتحقق مقابل قفل التطبيق الحالي.",
+                      )}
+                      s={{ marginTop: 4, fontSize: 10, color: C.mut }}
+                    />
                   </>
                 )}
               </View>
@@ -1880,12 +1953,14 @@ export const CloudCard = ({
           />
         </Sheet>
       )}
-      <QrScanner
-        visible={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        onScanned={useScannedLink}
-        t={t}
-      />
+      {!qrCameraDisabled && (
+        <QrScanner
+          visible={scannerOpen}
+          onClose={() => setScannerOpen(false)}
+          onScanned={useScannedLink}
+          t={t}
+        />
+      )}
     </Card>
   );
 };

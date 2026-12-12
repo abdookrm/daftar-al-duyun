@@ -54,15 +54,17 @@ id = "PUT_KV_NAMESPACE_ID_HERE"
 
 ```toml
 BOT_USERNAME = "abdooledgerbot"
-APP_ORIGIN = "*"
+APP_ORIGIN = "https://daftar-telegram-worker.abdookrm.workers.dev"
 GITHUB_REPO = "abdookrm/daftar-al-duyun"
 ```
 
-`APP_ORIGIN` يمكن أن يكون `*`، أو أصل تطبيق الويب فقط، مثل:
+`APP_ORIGIN` هو أصل تطبيق الويب/لوحة الإحصاءات المسموح له باستدعاء الـWorker. لا تستخدم `*` في الإنتاج. ضع أصل التطبيق الفعلي فقط، مثل:
 
 ```toml
 APP_ORIGIN = "https://app.example.com"
 ```
+
+طلبات التطبيقات الأصلية (Android/iOS) لا تحتاج CORS، لكنها تتحقق من HTTPS. عناوين `http://localhost` مسموحة للتطوير فقط.
 
 `GITHUB_REPO` هو المستودع الذي تُقرأ منه أعداد تنزيلات ملفات الإصدارات. غيّره عند استخدام نسخة متفرعة.
 
@@ -96,7 +98,7 @@ openssl rand -hex 32
   "environment": "linux-rpm",
   "platform": "linux",
   "arch": "x64",
-  "version": "1.3.9",
+  "version": "1.3.10",
   "locale": "ar"
 }
 ```
@@ -386,3 +388,32 @@ npm run sync:bot
 - الاتصال بتيليجرام ليس تشفيرًا طرفًا لطرف. لا تعرض تفاصيل مالية إلا في المحادثة الخاصة، ويمكنك استخدام وضع الخصوصية.
 - هواتف العملاء تظهر مقنّعة في اللوحة (`+••••••••5678`)، ويصدّر CSV البيانات المتاحة دون كشف الرقم الكامل.
 - إذا تسرب جهاز، أزل ربط المحادثة من التطبيق؛ عندها يتوقف وصول اللوحة فورًا.
+
+## Beta Mini App
+
+- Set `BETA_TELEGRAM_USER_IDS` to a comma-separated list of Telegram user IDs.
+- Beta users can open `/app-beta` or send `/beta` to the bot.
+- Beta backups use the `beta:` KV prefix when `KV_BETA` is not bound. Bind a
+  separate `KV_BETA` namespace to keep beta data physically isolated.
+- Beta upload/list/download/status/cloud endpoints live under `/api/beta/*` and return `403 beta_not_allowed` for users outside `BETA_TELEGRAM_USER_IDS`.
+
+## Cloud v2 (optional D1 + archive channel)
+
+**The archive channel is not required to build the app or to use normal
+Telegram backups.** Normal backups use KV plus each user's private chat with
+the bot. The channel is only needed when you enable the optional v2 archive.
+
+1. Create a D1 database and bind it as `DB` in `wrangler.toml`.
+2. Apply `schema.sql` with `wrangler d1 execute <database> --file=schema.sql --remote`.
+3. Set `ARCHIVE_CHAT_ID` to a private channel where the bot is an admin. Files
+   are stored there, while metadata is indexed in D1.
+4. If `DB` or `ARCHIVE_CHAT_ID` is missing, the worker falls back to the
+   existing KV + user-chat behavior.
+
+For a private channel, use the numeric ID starting with `-100...`. One way to
+find it is to copy a message link: `https://t.me/c/1234567890/45` means the
+channel ID is `-1001234567890`. Add the bot as an administrator with permission
+to post messages; users do not need to join the channel.
+
+Endpoints: `POST /api/cloud/v2/snapshot`, `GET /api/cloud/v2/snapshots`,
+`GET /api/cloud/v2/snapshot/latest`, and the same paths under `/api/beta/...`.

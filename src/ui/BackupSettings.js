@@ -15,8 +15,11 @@ import {
 } from "../dropbox";
 import { clearSyncPairing, readSyncPairing } from "../sync-pairing";
 import { CloudCard } from "./CloudCard";
+import { TelegramAccountCard } from "./TelegramAccountCard";
 import { DropboxCard } from "./DropboxCard";
 import { SyncCard } from "./SyncCard";
+import { ExperimentalFeatureNotice } from "./ExperimentalFeatureNotice";
+import { isExperimentalMacFeatureDisabled } from "../experimental";
 
 const StatusDot = ({ linked }) => (
   <View
@@ -40,8 +43,9 @@ const ServiceRow = ({
   onNamePress,
   hint,
   showDot = true,
+  disabled = false,
 }) => {
-  const open = onNamePress || onPress;
+  const open = disabled ? undefined : onNamePress || onPress;
   return (
     <Row
       s={{
@@ -98,6 +102,7 @@ const ServiceRow = ({
         variant={linked ? "secondary" : "primary"}
         size="sm"
         onPress={onPress}
+        disabled={disabled}
         style={{
           minWidth: 76,
           flexGrow: 0,
@@ -122,6 +127,8 @@ export const BackupSettings = ({
   onRestoreLanSync,
   onRestoreTelegramBackup,
   requestLockPin,
+  requestLockSecret,
+  requestBackupSecret,
   onSaveCloud,
   onSyncTelegramNow,
   onImportDatabase,
@@ -158,6 +165,8 @@ export const BackupSettings = ({
   }, []);
 
   const openService = (id) => {
+    if (id === "dropbox" && isExperimentalMacFeatureDisabled("dropbox")) return;
+    if (id === "lan" && isExperimentalMacFeatureDisabled("lanSync")) return;
     setService(id);
     if (id === "lan") refreshLanPairing();
     if (id === "local") onRefreshBackups?.();
@@ -231,29 +240,38 @@ export const BackupSettings = ({
   );
   const telegramDetail = telegramLinked
     ? cloud.telegramChatTitle || t("محادثة تيليجرام")
-    : t("اربط البوت لرفع النسخ اليومية.");
+    : t("اربط البوت لرفع نسخ مشفرة يوميًا.");
 
+  const dropboxDisabled = isExperimentalMacFeatureDisabled("dropbox");
+  const lanDisabled = isExperimentalMacFeatureDisabled("lanSync");
   const dropboxAccount = dropboxSession?.account || {};
   const dropboxLinked = Boolean(dropboxSession?.refreshToken);
-  const dropboxDetail = dropboxLinked
-    ? dropboxAccount.name || dropboxAccount.email || t("حساب Dropbox")
-    : t("اربط حسابك لرفع نسخة سحابية.");
+  const dropboxDetail = dropboxDisabled
+    ? t("Dropbox معطّل في النسخة التجريبية لنظام macOS.")
+    : dropboxLinked
+      ? dropboxAccount.name || dropboxAccount.email || t("حساب Dropbox")
+      : t("اربط حسابك لرفع نسخة سحابية مشفرة.");
 
   const lanLinked = Boolean(lanPairing?.pairing);
-  const lanDetail = lanLinked
-    ? t("{host}:{port} · {role}", {
-        host: lanPairing.host,
-        port: lanPairing.port,
-        role:
-          lanPairing.role === "host"
-            ? t("جهاز مضيف")
-            : t("جهاز ضيف"),
-      })
-    : t("ابدأ من أحد الجهازين ثم امسح رمز الاقتران.");
+  const lanDetail = lanDisabled
+    ? t("مزامنة الأجهزة معطّلة في النسخة التجريبية لنظام macOS.")
+    : lanLinked
+      ? t("{host}:{port} · {role}", {
+          host: lanPairing.host,
+          port: lanPairing.port,
+          role:
+            lanPairing.role === "host"
+              ? t("جهاز مضيف")
+              : t("جهاز ضيف"),
+        })
+      : t("ابدأ من أحد الجهازين ثم امسح رمز الاقتران.");
 
-  const linkedCount = [dropboxLinked, telegramLinked, lanLinked].filter(
-    Boolean,
-  ).length;
+  const availableServices = [
+    { linked: dropboxLinked, disabled: dropboxDisabled },
+    { linked: telegramLinked, disabled: false },
+    { linked: lanLinked, disabled: lanDisabled },
+  ].filter((item) => !item.disabled);
+  const linkedCount = availableServices.filter((item) => item.linked).length;
   const actionLabel = (id, linked) =>
     busy === id ? t("جارٍ…") : linked ? t("إلغاء الربط") : t("ربط");
 
@@ -266,12 +284,30 @@ export const BackupSettings = ({
   }[service];
 
   const renderService = () => {
+    if (service === "dropbox" && dropboxDisabled)
+      return (
+        <ExperimentalFeatureNotice
+          t={t}
+          title="Dropbox معطّل في النسخة التجريبية"
+          message="تم تعطيل ربط Dropbox مؤقتًا لتجنب مشاكل العودة إلى التطبيق وتسجيل الدخول على macOS."
+        />
+      );
+    if (service === "lan" && lanDisabled)
+      return (
+        <ExperimentalFeatureNotice
+          t={t}
+          title="مزامنة الأجهزة معطّلة في النسخة التجريبية"
+          message="تم تعطيل استقبال المزامنة المحلية مؤقتًا لتجنب مشاكل صلاحيات الشبكة والجدار الناري على macOS."
+        />
+      );
     if (service === "dropbox")
       return (
         <DropboxCard
           state={state}
           onRestore={onRestoreDropboxBackup}
           requestLockPin={requestLockPin}
+          requestLockSecret={requestLockSecret}
+          requestBackupSecret={requestBackupSecret}
           t={t}
           lang={lang}
         />
@@ -285,6 +321,7 @@ export const BackupSettings = ({
           onSave={onSaveCloud}
           onRestore={onRestoreTelegramBackup}
           requestLockPin={requestLockPin}
+          requestLockSecret={requestLockSecret}
           onSyncNow={onSyncTelegramNow}
           t={t}
           lang={lang}
@@ -400,7 +437,7 @@ export const BackupSettings = ({
           <M
             t={t("{n} من {total} مرتبطة", {
               n: linkedCount,
-              total: 3,
+              total: availableServices.length,
             })}
             s={{ fontWeight: "700" }}
           />
@@ -414,10 +451,18 @@ export const BackupSettings = ({
         <ServiceRow
           linked={dropboxLinked}
           name={t("Dropbox")}
-          status={dropboxLinked ? t("مرتبط") : t("غير مرتبط")}
+          status={
+            dropboxDisabled
+              ? t("معطّل")
+              : dropboxLinked
+                ? t("مرتبط")
+                : t("غير مرتبط")
+          }
           detail={dropboxDetail}
-          hint={dropboxLinked ? t("عرض الإعدادات") : ""}
-          action={actionLabel("dropbox", dropboxLinked)}
+          hint={!dropboxDisabled && dropboxLinked ? t("عرض الإعدادات") : ""}
+          action={dropboxDisabled ? t("غير متاح") : actionLabel("dropbox", dropboxLinked)}
+          disabled={dropboxDisabled}
+          showDot={!dropboxDisabled}
           onPress={
             dropboxLinked
               ? () => disconnectService("dropbox")
@@ -442,10 +487,18 @@ export const BackupSettings = ({
         <ServiceRow
           linked={lanLinked}
           name={t("مزامنة الأجهزة")}
-          status={lanLinked ? t("مرتبط") : t("غير مرتبط")}
+          status={
+            lanDisabled
+              ? t("معطّل")
+              : lanLinked
+                ? t("مرتبط")
+                : t("غير مرتبط")
+          }
           detail={lanDetail}
-          hint={lanLinked ? t("عرض الإعدادات") : ""}
-          action={actionLabel("lan", lanLinked)}
+          hint={!lanDisabled && lanLinked ? t("عرض الإعدادات") : ""}
+          action={lanDisabled ? t("غير متاح") : actionLabel("lan", lanLinked)}
+          disabled={lanDisabled}
+          showDot={!lanDisabled}
           onPress={
             lanLinked
               ? () => disconnectService("lan")
@@ -484,6 +537,13 @@ export const BackupSettings = ({
           onPress={() => openService("transfer")}
         />
       </Card>
+
+      <TelegramAccountCard
+        state={state}
+        onSaveCloud={onSaveCloud}
+        t={t}
+        lang={lang}
+      />
 
       {service ? (
         <Sheet

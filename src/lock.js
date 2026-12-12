@@ -12,8 +12,9 @@ import {
   pinHashNeedsUpgrade,
   verifyPinHash,
 } from "./pin-crypto.js";
+import { scopedKey } from "./build-info.js";
 
-const STORE_KEY = "daftar-al-duyun.app-lock";
+const STORE_KEY = scopedKey("daftar-al-duyun.app-lock");
 const PIN_RE = /^\d{4,8}$/;
 
 export const isValidPin = (pin) => PIN_RE.test(String(pin || ""));
@@ -69,14 +70,10 @@ const readStored = async () => {
   const bridge = desktopBridge();
   if (bridge?.secureStore?.get) {
     try {
-      const value = await bridge.secureStore.get(STORE_KEY);
-      if (value != null) {
-        try {
-          webStorage()?.setItem(STORE_KEY, value);
-        } catch (error) {}
-        return value;
-      }
-    } catch (error) {}
+      return (await bridge.secureStore.get(STORE_KEY)) ?? null;
+    } catch (error) {
+      return null;
+    }
   }
   if (Platform.OS === "web") return webStorage()?.getItem(STORE_KEY) ?? null;
   return SecureStore.getItemAsync(STORE_KEY);
@@ -85,17 +82,8 @@ const readStored = async () => {
 const writeStored = async (raw) => {
   const bridge = desktopBridge();
   if (bridge?.secureStore?.set) {
-    let saved = false;
-    try {
-      await bridge.secureStore.set(STORE_KEY, raw);
-      saved = true;
-    } catch (error) {}
-    if (saved) {
-      try {
-        webStorage()?.setItem(STORE_KEY, raw);
-      } catch (error) {}
-      return;
-    }
+    await bridge.secureStore.set(STORE_KEY, raw);
+    return;
   }
   if (Platform.OS === "web") {
     const storage = webStorage();

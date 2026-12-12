@@ -81,6 +81,18 @@ const injectionCsv = buildContactStatementCsv(injectionState, 1, {
 });
 assert.ok(injectionCsv.includes("'=HYPERLINK("));
 
+const leadingSpaceInjection = buildContactStatementCsv(
+  {
+    ...state,
+    contacts: state.contacts.map((contact) =>
+      Number(contact.id) === 1 ? { ...contact, n: "  =1+1" } : contact,
+    ),
+  },
+  1,
+  { lang: "en" },
+);
+assert.ok(leadingSpaceInjection.includes("'  =1+1"));
+
 const missing = (() => {
   try {
     buildContactStatementCsv(state, 99);

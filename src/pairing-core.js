@@ -58,9 +58,15 @@ export function applyPairingSettingsPackage(settings, payload) {
     throw new Error("حزمة اقتران الأجهزة غير صالحة.");
   const current = settings?.cloud || {};
   const nextCloud = { ...current };
+  const hasDeviceToken = Boolean(current.telegramDeviceToken);
   for (const key of TELEGRAM_KEYS) {
     const value = payload.telegram[key];
     if (value === undefined || value === null || value === "") continue;
+    // A pairing package is controlled by the host. A guest that already has
+    // its own Telegram session must keep that identity and Worker target;
+    // otherwise the host could point the guest's token at its own chat or a
+    // different Worker.
+    if (hasDeviceToken && key !== "whatsapp") continue;
     nextCloud[key] = clone(value);
   }
   return {

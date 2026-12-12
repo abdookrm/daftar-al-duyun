@@ -11,6 +11,11 @@
 - Flatpak: `flatpak/`.
 - سير العمل: `.github/workflows/`.
 
+## حالة المنصات
+
+- **macOS:** إنتاج الحزم موقوف مؤقتًا. لا توجد وظيفة macOS في `.github/workflows/desktop-release.yml`، ولا تُرفع حزم macOS جديدة إلى الإصدارات.
+- تبقى إعدادات `electron-builder` الخاصة بـmacOS وأوامر البناء المحلية للتطوير فقط، وليست جزءًا من مسار الإصدار.
+
 ## أوامر العمل
 
 - `npm run test:ci` — lint + format + كل الاختبارات.
@@ -25,7 +30,7 @@
 ## حالة Worker الحالية
 
 - Worker منشور على `https://daftar-telegram-worker.abdookrm.workers.dev`.
-- الإصدار الحالي: `1.3.9`.
+- الإصدار الحالي: `1.4.0-beta` (قناة `beta` اختيارية، ومخطط البيانات `9`).
 - البوت يعمل في المحادثات الخاصة فقط؛ رسائل المجموعات/القنوات تُتجاهل.
 - `/dev` مخفي من `/help`، ومقيّد بـ`DEV_TELEGRAM_USER_ID`، ويعمل فقط في المحادثة الخاصة للمطور.
 - `/dev` يعرض: التثبيتات حسب البيئة والإصدار والمنصة/المعمارية، وتنزيلات GitHub Releases لآخر 5 إصدارات.
@@ -155,3 +160,87 @@ Mini App (المرحلة الأولى)
 4. ترقية UUID للزبائن والديون والدفعات.
 5. إضافة Change Log وTombstones وCompaction.
 6. إبقاء Mini App Read-only في المرحلة الأولى.
+
+## هوية البناء والإحصاءات — مجدول للتنفيذ
+
+**الحالة: نُفّذ أساسه في `1.3.10-beta`، وتُستكمل عليه ميزات 1.4.0. التفاصيل الكاملة في `docs/telemetry-build-identity.md`.**
+
+الهدف: منع خلط بيانات Web وAndroid وسطح المكتب، وجعل إحصاءات المطور والنسخة المثبتة دقيقة.
+
+القواعد الأساسية:
+
+- لكل حزمة `build-identity.json` مولّد وقت البناء، وليس قيمة ثابتة في الكود.
+- فصل `appVersion` و`versionCode`/`buildNumber` و`buildId` و`schemaVersion` و`syncFormatVersion`.
+- فصل `platform` و`arch` و`environment` و`packageType` و`distribution` و`channel`.
+- `workerVersion` منفصل عن `appVersion`.
+- حزمة الويب واحدة لكل المعماريات؛ لا يُثبّت `arch` فيها، ويُستخدم `unknown` عند تعذر معرفته.
+- Android AAB/APK: `packageType` وقت البناء، و`arch` وقت التشغيل من `supportedCpuArchitectures`.
+- Electron: `distribution=electron`، و`platform/arch/packageType` دقيقة لكل هدف.
+- مفتاح التثبيت يجب أن يكون `install:<installId>` لا `install:<environment>:<installId>`، حتى لا يتكرر الجهاز عند تغيير نوع الحزمة.
+- النشاط أيضًا `active:<installId>`، مع تخزين البيئة كحقل لا كمفتاح.
+- Worker يتحقق من `identity` بقوائم مسموحة، ويحفظ `identitySource` و`unknown` و`identity_conflict`.
+- التحقق من التحديث يستخدم `release-manifest.json` مع `sha256`، ويختار الأصل حسب هوية البناء، لا حسب اسم الملف.
+- التحقق من `SHA256` إلزامي قبل التثبيت، وأي اختلاف يوقف التثبيت.
+- لا تُسمّى الأرقام «مستخدمين»؛ هي «تثبيتات/تخزينات» حتى يوجد حساب موحّد يربط الأجهزة.
+- «آخر إصدار مُبلغ» ليس بالضرورة «الإصدار المثبت الآن»؛ يجب عرض `lastSeen` و`buildId`.
+- لا تُبنى الإحصاءات على `User-Agent` وحده، ولا على اسم ملف التحديث وحده.
+
+الاختبارات المطلوبة عند التنفيذ:
+
+- نفس `installId` بعد تغيير البيئة لا يزيد `totalInstalls` ولا `totalActive`.
+- تطبيق arm64 لا يختار أصل x64.
+- بصمة `SHA256` الخاطئة تمنع التثبيت.
+- كل حزمة Electron تحتوي هوية تطابق معماريتها ونوعها.
+- حزمة الويب لا تحتوي `arch` ثابتًا.
+- العميل القديم بلا هوية يُحسب مع `identitySource=legacy`.
+
+
+## خطة 1.4.0-beta
+
+### النطاق المنفذ
+
+- عزل تخزين بيتا عبر `src/build-info.js`: `STORAGE_NAMESPACE`, `scopedKey`, `storageName`, `buildIdentity`.
+- عزل AsyncStorage/localStorage/SecureStore/analytics/update/lock/sync-pairing.
+- عزل Electron `userData` عند `DAFTAR_CHANNEL=beta`.
+- إحصاءات تثبيت موحّدة: `install:<installId>` و`active:<installId>` مع `channel` و`identity`.
+- `release-manifest.json` مع `sha256`، واختيار أصل التحديث حسب الهوية لا اسم الملف.
+- قناة تحديث بيتا من GitHub prereleases.
+- Mini App بيتا: `/app-beta`, `/beta`, allowlist `BETA_TELEGRAM_USER_IDS`, ومسارات `/api/beta/*`.
+- سحابة v2 اختيارية: D1 (`DB`) + قناة أرشيف (`ARCHIVE_CHAT_ID`) + Full Snapshot، مع fallback إلى KV.
+- نسخ قاعدة البيانات السحابية مشفرة بـPIN عبر `src/backup-crypto.js` (PBKDF2-SHA256 + XChaCha20-Poly1305)؛ النسخ القديمة غير المشفرة تُقبل للاستعادة فقط.
+- لكل نسخة مفتاحها المشتق من PIN وقت الرفع. تغيير PIN لا يعيد تشفير النسخ القديمة؛ استعادتها تحتاج PIN القديم، والنسخ الجديدة تستخدم PIN الجديد.
+- استعادة Dropbox تستخدم `requestBackupSecret` (تحقق فك التشفير فقط) لا `requestLockSecret` (يتحقق من قفل التطبيق الحالي)، حتى تعمل النسخ القديمة بعد تغيير PIN.
+- عنوان Worker يجب أن يكون HTTPS (باستثناء localhost للتطوير)، و`APP_ORIGIN` في Worker أصل محدد لا `*`.
+- أسرار سطح المكتب والويب fail-closed: Electron يرفض الكتابة بدون `safeStorage`، والويب يستخدم AES-GCM بمفتاح غير قابل للاستخراج في IndexedDB.
+- رابط تيليجرام يتطلب كتابة الكود داخل Mini App، مع حدود معدل للطلبات، ويُبطل الربط إذا حُذف الجهاز.
+- `versionCode` = `major*1000000 + minor*1000 + patch*10 + 1` لتفادي التعادل بين `1.3.10` و`1.3.100`.
+
+### أخطاء متوقعة يجب تجنبها قبل أي تعديل
+
+1. **لا تقرأ مفاتيح الإنتاج من نسخة بيتا.** أي مفتاح جديد يجب أن يمر عبر `scopedKey` أو `storageName` أو `STORAGE_NAMESPACE`.
+2. **لا تعتمد على `process.env` داخل كود React Native بعد البناء.** قناة البيتا تُحزم وقت البناء عبر `EXPO_PUBLIC_CHANNEL`; Electron يحتاج `DAFTAR_CHANNEL` محليًا، أو `channel` في `desktop/electron/package.json` للحزم المنشورة.
+3. **لا تخلط `install:<env>:<id>` مع `install:<id>`.** Worker يجب أن يقرأ المفتاح القديم للترحيل ثم يكتب المفتاح الجديد فقط.
+4. **لا تحسب التثبيتات من مفاتيح KV مباشرة.** استخدم dedupe بـ`installId`، لأن المفتاح القديم قد يبقى بعد تغيير البيئة.
+5. **لا تثق باسم ملف التحديث.** استخدم manifest أولًا، وfallback للاسم فقط عند غياب manifest.
+6. **لا تتجاهل `sha256`.** Android يتحقق بعد التنزيل عبر `Crypto.digest`، وElectron داخل main process. الويب لا يستطيع التحقق قبل تنزيل المتصفح.
+7. **لا تنشر إصدار بيتا عبر `/releases/latest`.** استخدم `/releases` واختر `prerelease=true`.
+8. **لا تفتح Mini App بيتا لكل المستخدمين.** `/app-beta` صفحة ثابتة، لكن كل `/api/beta/*` يجب أن يتحقق من allowlist قبل أي قراءة.
+9. **لا تخلط بيانات بيتا في KV.** استخدم `beta:` prefix عند غياب `KV_BETA`، أو اربط `KV_BETA` منفصلًا.
+10. **D1 اختياري.** إذا لم يُضبط `DB` أو لم يُطبق `schema.sql`، يجب أن يعمل Worker عبر KV بدل الانهيار.
+11. **قناة الأرشيف تحتاج البوت Admin.** إذا لم تُضبط `ARCHIVE_CHAT_ID`، ابقَ على محادثة المستخدم.
+12. **بعد تعديل `miniapp.html` أعد توليد الصفحات.** شغّل `npm run sync:bot` أو `node scripts/build-miniapp-page.mjs` قبل الاختبار.
+13. **لا تضف macOS إلى manifest أو workflow.** حزم macOS موقوفة، والـmanifest يتجاهل `.dmg/.pkg/.zip`.
+14. **لا ترفع `release-manifest.json` داخل نفسه.** سكربت البناء يتجاهله، لكن أي تعديل يجب أن يحافظ على ذلك.
+15. **لا تنسَ bump `app.json` و`versionCode`** قبل بناء بيتا؛ اختبارات `release:check` تتحقق من الاتساق.
+16. **مفتاح آمن جديد في Electron يحتاج `SECURE_FILES`.** أضفه إلى `desktop/electron/main.js`؛ `canonicalSecureKey` يطبع لاحقة `.beta` إلى المفتاح الأساسي.
+
+### اختبارات إلزامية قبل الدمج
+
+- `npm run lint`
+- `npm run test:update`
+- `npm run test:manifest`
+- `npm run test:telegram-miniapp`
+- `npm run test:telegram-worker`
+- `npm run test:desktop`
+- `npm run release:check`
+- `npm run test:all` عند لمس التخزين أو التحديث أو Worker.

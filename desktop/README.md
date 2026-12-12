@@ -11,8 +11,8 @@ desktop/electron/
   main.js                 # نافذة Electron، بروتوكول app://bundle، IPC
   preload.js              # جسر آمن للواجهة: التخزين المشفّر، الملفات، الإشعارات
   sync-server.js          # سيرفر HTTP محلي لمزامنة LAN، يعرض لقطة مشفرة فقط
-  package.json            # إعداد electron-builder وأهداف Linux/Windows
-  build/icon.png|ico      # أيقونات التطبيق الأصلية
+  package.json            # إعداد electron-builder وأهداف Linux/Windows (macOS موقوف)
+  build/icon.png|ico|icns # أيقونات التطبيق الأصلية
   build/icons/            # مجموعة أحجام PNG لتكامل Linux (hicolor)
   web/                    # ناتج expo export، لا يُرفع للمستودع
 ```
@@ -38,6 +38,8 @@ desktop/electron/
 
 البصمة أو الوجه ليست متاحة في كل الأنظمة، ولذلك تعرض شاشة القفل PIN فقط على سطح المكتب والويب، وتُخفى مفاتيح البصمة. لا يُطلب من المستخدم تفعيل ميزة غير موجودة.
 
+> **macOS:** توقف إنتاج نسخة macOS مؤقتًا. تبقى إعدادات البناء في `desktop/electron/package.json` للتطوير المحلي فقط، ولا تُبنى أو تُرفع حزم macOS في الإصدارات.
+
 ## المتطلبات
 
 - Node.js 22 وnpm.
@@ -48,8 +50,17 @@ desktop/electron/
 - Windows:
   - `windows-latest` في GitHub Actions، أو Windows مع Node.js 22.
   - NSIS يُنزّل تلقائيًا بواسطة electron-builder.
+حزم Linux وWindows تُبنى لمعمارية `x64`.
 
-الحزم الحالية تُبنى لمعمارية `x64`. دعم `arm64` يحتاج إضافة صريحة إلى أهداف electron-builder واختبارًا مستقلًا.
+## قناة البيتا
+
+شغّل سطح المكتب بقناة منفصلة عبر:
+
+```bash
+EXPO_PUBLIC_CHANNEL=beta DAFTAR_CHANNEL=beta npm run desktop:start
+```
+
+تستخدم النسخة مجلد `userData` منفصلًا ولا تقرأ بيانات الإنتاج.
 
 ## أوامر محلية
 
@@ -77,7 +88,7 @@ npm run test:desktop         # فحص إعدادات سطح المكتب وال�
 
 - رقم الإصدار الوحيد هو `app.json → expo.version`.
 - `scripts/sync-desktop-version.mjs` ينسخ الرقم إلى `desktop/electron/package.json` قبل كل بناء.
-- بعد نجاح بناء Android ينفّذ `.github/workflows/desktop-release.yml` بناء لينكس وويندوز، ثم يرفق الملفات إلى **نفس GitHub Release** وبنفس رقم الإصدار.
+- بعد نجاح بناء Android ينفّذ `.github/workflows/desktop-release.yml` بناء لينكس وويندوز فقط، ثم يرفق الملفات إلى **نفس GitHub Release** وبنفس رقم الإصدار. إنتاج macOS موقوف مؤقتًا.
 - إذا لم يوجد Release مطابق، تبقى ملفات سطح المكتب كـworkflow artifacts ولا يُنشأ Release جديد.
 - إذا فشل بناء Android، لا تبدأ وظائف سطح المكتب.
 - لا يُنشأ Release منفصل لسطح المكتب، ولا يُرفع أي ملف إلى Android keystore.
@@ -96,5 +107,5 @@ npm run test:desktop         # فحص إعدادات سطح المكتب وال�
 - Windows Hello وبصمة Linux غير منفّذتين؛ PIN هو المسار المدعوم.
 - ربط امتدادات `.db` و`.sqlite` بفتح التطبيق تلقائيًا غير مفعّل بعد، رغم وجود جسر `pickDatabase` و`readDatabase`.
 - التحديث التلقائي غير مفعّل. عند إضافته يجب أن يكون مستقلاً عن Play Store ومفتاح Android.
-- توقيع Windows يحتاج شهادة Authenticode منفصلة. حزم Linux غير موقّعة افتراضيًا.
+- توقيع Windows يحتاج شهادة Authenticode منفصلة. حزم Linux غير موقّعة افتراضيًا. إنتاج macOS موقوف مؤقتًا.
 - لا تُنشر أي نسخة من سطح المكتب ضمن هذا العمل الحالي؛ البناء والنشر يحدثان فقط عند دفع إصدار جديد بعد المراجعة.

@@ -20,8 +20,6 @@ const DEBT_TABLES = [
   "account",
   "loans",
   "loan",
-  "invoices",
-  "invoice",
 ];
 const PAYMENT_TABLES = [
   "payments",

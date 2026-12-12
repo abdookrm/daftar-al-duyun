@@ -317,4 +317,87 @@ export default {
   "هذه آخر نسخة احتياطية. سيتم حذفها نهائيًا.":
     "This is the last backup. It will be permanently deleted.",
 
+  // Encrypted cloud backups
+  "تشفير النسخة الاحتياطية": "Encrypt backup",
+  "أدخل رمز PIN لتشفير النسخة الاحتياطية.":
+    "Enter a PIN to encrypt the backup.",
+  "أدخل رمز PIN لتشفير النسخة قبل رفعها. لن تتمكن من استعادتها على جهاز آخر بدون هذا الرمز.":
+    "Enter a PIN to encrypt the backup before uploading. You cannot restore it on another device without this PIN.",
+  "أدخل رمز PIN لتشفير النسخة قبل مزامنتها.":
+    "Enter a PIN to encrypt the backup before syncing.",
+  "أدخل رمز PIN لتشفير النسخة قبل رفعها إلى Dropbox. لن تتمكن من استعادتها بدون هذا الرمز.":
+    "Enter a PIN to encrypt the backup before uploading it to Dropbox. You cannot restore it without this PIN.",
+  "تم إلغاء إدخال رمز PIN.": "PIN entry was cancelled.",
+  "فك تشفير النسخة الاحتياطية": "Decrypt backup",
+  "أدخل رمز PIN لفك تشفير النسخة الاحتياطية.":
+    "Enter a PIN to decrypt the backup.",
+  "أدخل رمز PIN الخاص بالنسخة الاحتياطية لاستعادتها.":
+    "Enter the backup PIN to restore it.",
+  "أدخل رمز PIN الخاص بالنسخة السحابية.":
+    "Enter the cloud backup PIN.",
+  "النسخ الجديدة مشفرة برمز PIN. النسخ القديمة غير المشفرة تُتحقق مقابل قفل التطبيق الحالي.":
+    "New backups are encrypted with a PIN. Older unencrypted backups are checked against the current app lock.",
+  "هذه نسخة قديمة غير مشفرة. أعد رفع نسخة جديدة لتأمينها.":
+    "This is an old unencrypted backup. Upload a new encrypted backup to secure it.",
+  "نسخة قاعدة البيانات تُشفّر بـPIN قبل الرفع. احتفظ بالرمز للاستعادة على جهاز آخر.":
+    "The database backup is encrypted with a PIN before upload. Keep the PIN to restore it on another device.",
+  "نسخة قاعدة البيانات تُشفّر بـPIN قبل رفعها إلى Dropbox. احتفظ بالرمز للاستعادة على جهاز آخر.":
+    "The database backup is encrypted with a PIN before uploading to Dropbox. Keep the PIN to restore it on another device.",
+  "المشاركة اليدوية تصدّر ملفًا غير مشفر. شاركه فقط مع جهة موثوقة.":
+    "Manual sharing exports an unencrypted file. Share it only with a trusted party.",
+  "اختر النسخة التي تريد مزامنتها، ثم أدخل رمز PIN الخاص بها قبل الاستعادة.":
+    "Select the backup to sync, then enter its PIN before restoring.",
+  "رمز PIN الخاص بالنسخة": "Backup PIN",
+  "اربط البوت لرفع نسخ مشفرة يوميًا.":
+    "Link the bot to upload encrypted backups daily.",
+  "اربط حسابك لرفع نسخة سحابية مشفرة.":
+    "Link your account to upload an encrypted cloud backup.",
+
+
+  "حساب تيليجرام": "Telegram account",
+  "سجّل الدخول عبر Telegram Login Widget لربط هويتك بدفتر الديون. لا نرى كلمة مرورك.":
+    "Sign in with the Telegram Login Widget to link your identity to the debt ledger. We never see your password.",
+  "مرتبط": "Linked",
+  "غير مرتبط": "Not linked",
+  "الحساب مرتبط أيضًا بمحادثة تيليجرام للنسخ السحابي.":
+    "The account is also linked to a Telegram chat for cloud backups.",
+  "الحساب مرتبط. اربط محادثة البوت لتفعيل النسخ السحابي.":
+    "The account is linked. Link the bot chat to enable cloud backups.",
+  "تسجيل الخروج": "Sign out",
+  "الدخول بحساب تيليجرام": "Sign in with Telegram",
+  "تم تسجيل الدخول بحساب تيليجرام.":
+    "Signed in with Telegram.",
+  "أكمل تسجيل الدخول في نافذة تيليجرام ثم عد إلى التطبيق.":
+    "Complete sign-in in the Telegram window, then return to the app.",
+  "تسجيل الخروج من حساب تيليجرام": "Sign out of Telegram",
+  "هل تريد تسجيل الخروج؟": "Do you want to sign out?",
+  "تم تسجيل الخروج من حساب تيليجرام.":
+    "Signed out of Telegram.",
+  "تم تسجيل الدخول بحساب تيليجرام": "Signed in with Telegram",
+  "تم ربط هوية تيليجرام بحسابك في دفتر الديون.":
+    "Your Telegram identity is linked to your debt ledger account.",
+  "تعذّر تسجيل الدخول بحساب تيليجرام":
+    "Could not sign in with Telegram",
+
+
+  "نقدًا": "Cash",
+  "بنك": "Bank",
+  "محفظة": "Wallet",
+  "أخرى": "Other",
+  "بضاعة": "Goods",
+  "سلفة": "Loan",
+  "خدمة": "Service",
+  "طريقة الدفع": "Payment method",
+  "تصنيف الدين": "Debt category",
+
+  "المؤرشفة": "Archived",
+  "أرشفة الزبون": "Archive customer",
+  "استعادة الزبون": "Restore customer",
+  "أرشفة زبون": "Archive customer",
+  "استعادة زبون": "Restore customer",
+
+  "حذف النسخة السحابية القديمة": "Delete old cloud backup",
+  "سيتم حذف النسخة القديمة بعد نجاح الرفع الجديد. هل تريد المتابعة؟":
+    "The old backup will be deleted after the new upload succeeds. Continue?",
+  "حذف القديمة": "Delete old",
 };

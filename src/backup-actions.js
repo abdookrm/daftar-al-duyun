@@ -154,13 +154,18 @@ export function createBackupActions({
       { skipPin: verified },
     );
   };
-  const restoreDropboxBackup = ({ state: incoming, name } = {}) =>
-    restoreTelegramBackup({ state: incoming, name, source: "Dropbox" });
+  const restoreDropboxBackup = ({ state: incoming, name, verified = false } = {}) =>
+    restoreTelegramBackup({
+      state: incoming,
+      name,
+      source: "Dropbox",
+      verified,
+    });
   const restoreLanSync = async ({ state: incoming, telegram, name } = {}) => {
     if (!incoming) throw new Error("لقطة المزامنة غير صالحة.");
     const normalized = normalizeState(incoming);
     const cloudPatch = telegram
-      ? applyPairingSettingsPackage({}, telegram).cloud
+      ? applyPairingSettingsPackage(ref.current?.settings || {}, telegram).cloud
       : null;
     return confirmRestoreState(
       incoming,

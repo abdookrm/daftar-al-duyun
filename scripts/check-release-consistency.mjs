@@ -9,7 +9,7 @@ const app = readJson("app.json").expo;
 const version = String(app.version || "");
 const expectedCode = (() => {
   const [major, minor, patch] = version.split(".").map(Number);
-  return major * 1000000 + minor * 1000 + patch + 1;
+  return major * 1000000 + minor * 1000 + patch * 10 + 1;
 })();
 const configuredCode = Number(app.android?.versionCode || 0);
 const workerVersion = fs

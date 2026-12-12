@@ -1,4 +1,5 @@
 import { hasBackupData } from "./backup-import.js";
+import { TELEGRAM_MAX_BACKUP_BYTES } from "./cloud-config.js";
 import { localDateKey } from "./format.js";
 import { parseStatsSnapshot } from "./stats-core.js";
 import { assertStateIntegrity } from "./state.js";
@@ -113,19 +114,34 @@ export function telegramErrorText(status, payload) {
 }
 
 
-export const redactBackupState = (state, proof) => ({
-  ...state,
-  settings: {
-    ...(state?.settings || {}),
-    cloud: {
-      ...(state?.settings?.cloud || {}),
-      telegramToken: "",
-      telegramDeviceToken: "",
-      telegramChatAvatar: "",
-      telegramBackupProof: proof || "",
+const stripHistoryProofs = (history) =>
+  Array.isArray(history)
+    ? history.map((entry) => {
+        if (!entry || typeof entry !== "object") return entry;
+        const { proof: _proof, ...rest } = entry;
+        return rest;
+      })
+    : [];
+
+export const redactBackupState = (state, proof) => {
+  const history = state?.settings?.cloud?.telegramFileHistory;
+  return {
+    ...state,
+    settings: {
+      ...(state?.settings || {}),
+      cloud: {
+        ...(state?.settings?.cloud || {}),
+        telegramToken: "",
+        telegramDeviceToken: "",
+        telegramChatAvatar: "",
+        telegramBackupProof: proof || "",
+        ...(Array.isArray(history)
+          ? { telegramFileHistory: stripHistoryProofs(history) }
+          : null),
+      },
     },
-  },
-});
+  };
+};
 
 const isJsonDocument = (item) =>
   /\.json$/i.test(item.fileName) || item.mimeType === "application/json";
@@ -382,6 +398,8 @@ const readTelegramFile = async (token, target) => {
   const info = await infoResponse.json();
   if (!infoResponse.ok || !info.ok)
     throw new Error(telegramErrorText(infoResponse.status, info));
+  if (Number(info.result?.file_size || 0) > TELEGRAM_MAX_BACKUP_BYTES)
+    throw new Error("النسخة الاحتياطية أكبر من الحد المسموح.");
   const path = String(info.result?.file_path || "");
   if (!path) throw new Error("تعذّر تجهيز الملف من تيليجرام.");
   const url = `https://api.telegram.org/file/bot${String(token).trim()}/${path
@@ -390,8 +408,14 @@ const readTelegramFile = async (token, target) => {
     .join("/")}`;
   const response = await fetch(url);
   if (!response.ok) throw new Error("تعذّر تحميل الملف من تيليجرام.");
+  const declared = Number(response.headers?.get?.("content-length") || 0);
+  if (declared > TELEGRAM_MAX_BACKUP_BYTES)
+    throw new Error("النسخة الاحتياطية أكبر من الحد المسموح.");
+  const text = await response.text();
+  if (text.length > TELEGRAM_MAX_BACKUP_BYTES)
+    throw new Error("النسخة الاحتياطية أكبر من الحد المسموح.");
   return {
-    text: await response.text(),
+    text,
     name: target.fileName || path.split("/").pop() || "backup.json",
     fileId: target.fileId,
   };

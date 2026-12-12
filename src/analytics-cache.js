@@ -1,6 +1,8 @@
+import { STORAGE_NAMESPACE } from "./build-info.js";
+
 const MEMORY_LIMIT = 24;
 const PERSIST_LIMIT = 8;
-const STORAGE_KEY = "daftar-al-duyun:analytics-cache:v2";
+const STORAGE_KEY = `${STORAGE_NAMESPACE}:analytics-cache:v2`;
 
 const memory = new Map();
 

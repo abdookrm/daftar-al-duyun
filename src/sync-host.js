@@ -110,7 +110,12 @@ export const startSyncHost = async ({
     throw new Error("لقطة المزامنة غير صالحة");
 
   const state = { code: pairingCode, envelope, incoming: null, incomingAt: 0 };
-  const guard = createSyncGuard();
+  const guards = new Map();
+  const guardFor = (socket) => {
+    const key = String(socket?.remoteAddress || "unknown");
+    if (!guards.has(key)) guards.set(key, createSyncGuard());
+    return guards.get(key);
+  };
   const statusText = {
     200: "OK",
     202: "Accepted",
@@ -137,8 +142,8 @@ export const startSyncHost = async ({
       ].join("\r\n"),
     );
   };
-  const checkCode = (query) =>
-    guard.verify(String(query.get("code") || "") === state.code);
+  const checkCode = (query, socket) =>
+    guardFor(socket).verify(String(query.get("code") || "") === state.code);
 
   const handle = (socket) => {
     let buffer = "";
@@ -171,7 +176,7 @@ export const startSyncHost = async ({
       const body = buffer.slice(bodyStart, bodyStart + length);
       const { pathname, query } = parseTarget(target);
       if (method === "OPTIONS") return send(socket, 200, { ok: true });
-      const codeStatus = checkCode(query);
+      const codeStatus = checkCode(query, socket);
       if (codeStatus === "limited")
         return send(socket, 429, { ok: false, error: "too many attempts" });
       if (codeStatus === "rejected")
@@ -257,7 +262,7 @@ export const startSyncHost = async ({
         if (!/^\d{4,12}$/.test(clean))
           throw new Error("رمز مزامنة غير صالح");
         state.code = clean;
-        guard.reset();
+        guards.clear();
       }
       return controller.info();
     },

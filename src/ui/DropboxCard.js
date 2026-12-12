@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { ActionButton, ButtonRow } from "./ActionButton";
 import { Card, In, M, Row } from "./components";
+import { Icon } from "./Icon";
 import { C, Text } from "./theme";
 import { showAlert } from "./dialogs";
 import { translateError } from "../i18n";
@@ -18,6 +19,7 @@ import {
   subscribeDropboxSession,
   uploadDropboxBackup,
 } from "../dropbox";
+import { decryptBackupState, isEncryptedBackup } from "../backup-crypto.js";
 
 const formatDate = (value) => {
   const date = new Date(value || "");
@@ -35,7 +37,15 @@ const formatBytes = (value) => {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-export const DropboxCard = ({ state, onRestore, requestLockPin, t, lang }) => {
+export const DropboxCard = ({
+  state,
+  onRestore,
+  requestLockPin,
+  requestLockSecret,
+  requestBackupSecret,
+  t,
+  lang,
+}) => {
   const [appKey, setAppKey] = useState(dropboxEnvAppKey);
   const [session, setSession] = useState(null);
   const [backups, setBackups] = useState([]);
@@ -118,7 +128,16 @@ export const DropboxCard = ({ state, onRestore, requestLockPin, t, lang }) => {
     setBusy("upload");
     setStatus("");
     try {
-      await uploadDropboxBackup(state);
+      if (!requestLockSecret)
+        throw new Error(t("أدخل رمز PIN لتشفير النسخة الاحتياطية."));
+      const pin = await requestLockSecret(
+        t("تشفير النسخة الاحتياطية"),
+        t(
+          "أدخل رمز PIN لتشفير النسخة قبل رفعها إلى Dropbox. لن تتمكن من استعادتها بدون هذا الرمز.",
+        ),
+      );
+      if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
+      await uploadDropboxBackup(state, { pin });
       setStatus(t("تم رفع النسخة إلى Dropbox."));
       await loadBackups();
     } catch (error) {
@@ -132,11 +151,21 @@ export const DropboxCard = ({ state, onRestore, requestLockPin, t, lang }) => {
     setBusy(`restore:${entry.path_lower || entry.name}`);
     setStatus("");
     try {
+      const askBackupPin = requestBackupSecret || requestLockSecret;
+      if (!askBackupPin)
+        throw new Error(t("أدخل رمز PIN لفك تشفير النسخة الاحتياطية."));
+      const pin = await askBackupPin(
+        t("فك تشفير النسخة الاحتياطية"),
+        t("أدخل رمز PIN الخاص بالنسخة الاحتياطية لاستعادتها."),
+      );
+      if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
       const raw = await downloadDropboxBackup(
         entry.path_lower || entry.path_display,
       );
-      const incoming = JSON.parse(raw);
-      await onRestore({ state: incoming, name: entry.name });
+      const incoming = isEncryptedBackup(raw)
+        ? await decryptBackupState(raw, pin)
+        : JSON.parse(raw);
+      await onRestore({ state: incoming, name: entry.name, verified: true });
     } catch (error) {
       showAlert(t("تعذّر الاستعادة من Dropbox"), translateError(lang, error));
     } finally {
@@ -213,6 +242,15 @@ export const DropboxCard = ({ state, onRestore, requestLockPin, t, lang }) => {
         )}
         s={{ marginVertical: 6 }}
       />
+      <Row s={{ marginTop: 2, gap: 6, alignItems: "flex-start" }}>
+        <Icon name="lock" size={12} color={C.pri} style={{ marginTop: 2 }} />
+        <M
+          t={t(
+            "نسخة قاعدة البيانات تُشفّر بـPIN قبل رفعها إلى Dropbox. احتفظ بالرمز للاستعادة على جهاز آخر.",
+          )}
+          s={{ flex: 1, fontSize: 10, color: C.pri }}
+        />
+      </Row>
       {!appKey ? (
         <M
           t={t(

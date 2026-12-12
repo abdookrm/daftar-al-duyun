@@ -1,4 +1,5 @@
 import { hasBackupData } from "./backup-import.js";
+import { decryptBackupState, isEncryptedBackup } from "./backup-crypto.js";
 import { TELEGRAM_MAX_BACKUP_BYTES } from "./cloud-config.js";
 import { parseStatsSnapshot } from "./stats-core.js";
 import { assertStateIntegrity } from "./state.js";
@@ -10,12 +11,41 @@ import {
 export const DEFAULT_TELEGRAM_WORKER_URL =
   "https://daftar-telegram-worker.abdookrm.workers.dev";
 
-export const telegramWorkerUrl = (value) => {
-  const raw = String(value || "").trim();
-  if (!raw) return DEFAULT_TELEGRAM_WORKER_URL;
-  const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-  return url.replace(/\/+$/, "");
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+const parseTelegramWorkerUrl = (value) => {
+  const raw = String(value || "").trim() || DEFAULT_TELEGRAM_WORKER_URL;
+  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw)
+    ? raw
+    : `https://${raw}`;
+  let url;
+  try {
+    url = new URL(candidate);
+  } catch (error) {
+    throw new Error("عنوان خادم تيليجرام غير صالح.");
+  }
+  if (url.username || url.password)
+    throw new Error("عنوان خادم تيليجرام غير صالح.");
+  if (
+    url.protocol !== "https:" &&
+    !(url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname))
+  )
+    throw new Error(
+      "يجب استخدام اتصال HTTPS لخادم تيليجرام، باستثناء localhost للاختبار.",
+    );
+  return url.toString().replace(/\/+$/, "");
 };
+
+export const telegramWorkerUrl = (value) => {
+  try {
+    return parseTelegramWorkerUrl(value);
+  } catch (error) {
+    return DEFAULT_TELEGRAM_WORKER_URL;
+  }
+};
+
+export const requireTelegramWorkerUrl = (value) =>
+  parseTelegramWorkerUrl(value);
 
 const errorText = (status, payload) => {
   const text = String(payload?.error || payload?.description || "").trim();
@@ -25,12 +55,16 @@ const errorText = (status, payload) => {
   return "تعذّر الاتصال بخادم النسخ السحابي.";
 };
 
+// Beta builds use the production endpoints. The beta-only Worker paths remain
+// available for explicit developer tests, but the app never selects them.
+export const apiPath = (path) => path;
+
 const request = async (
   workerUrl,
   path,
   { deviceToken = "", method = "GET", body, headers = {} } = {},
 ) => {
-  const response = await fetch(`${telegramWorkerUrl(workerUrl)}${path}`, {
+  const response = await fetch(`${requireTelegramWorkerUrl(workerUrl)}${path}`, {
     method,
     headers: {
       ...(deviceToken ? { Authorization: `Bearer ${deviceToken}` } : null),
@@ -152,7 +186,7 @@ export async function validateTelegramWorker(workerUrl, deviceToken) {
 export async function getTelegramStatus(workerUrl, deviceToken) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
-  const payload = await request(workerUrl, "/api/status", { deviceToken });
+  const payload = await request(workerUrl, apiPath("/api/status"), { deviceToken });
   return {
     chat: chatProfile(payload.chat),
     database: payload.database || null,
@@ -181,7 +215,7 @@ export async function uploadWorkerFile({
   form.append("fileName", name);
   form.append("kind", kind === "stats" ? "stats" : "database");
   if (caption) form.append("caption", caption);
-  const payload = await request(workerUrl, "/api/backup", {
+  const payload = await request(workerUrl, apiPath("/api/backup"), {
     deviceToken,
     method: "POST",
     body: form,
@@ -199,6 +233,79 @@ export async function uploadWorkerFile({
   };
 }
 
+
+export async function uploadWorkerSnapshot({
+  workerUrl,
+  deviceToken,
+  file,
+  fileName,
+  schemaVersion = 1,
+  appVersion = "",
+  deviceId = "",
+  sha256 = "",
+  caption = "",
+} = {}) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  if (!file) throw new Error("ملف اللقطة غير صالح.");
+  if (Number(file.size || 0) > TELEGRAM_MAX_BACKUP_BYTES)
+    throw new Error(
+      "حجم اللقطة أكبر من 8 ميجابايت. احذف بعض السجلات القديمة ثم أعد المحاولة.",
+    );
+  const name = String(fileName || file.name || "daftar-al-duyun-full.json");
+  const form = new FormData();
+  form.append("file", file, name);
+  form.append("fileName", name);
+  form.append("schemaVersion", String(Math.max(1, Number(schemaVersion) || 1)));
+  if (appVersion) form.append("appVersion", String(appVersion));
+  if (deviceId) form.append("deviceId", String(deviceId));
+  if (sha256) form.append("sha256", String(sha256));
+  if (caption) form.append("caption", String(caption));
+  const payload = await request(workerUrl, apiPath("/api/cloud/v2/snapshot"), {
+    deviceToken,
+    method: "POST",
+    body: form,
+  });
+  return {
+    snapshot: payload.snapshot || null,
+    backup: payload.backup || null,
+    storage: String(payload.storage || ""),
+    sha256: String(payload.sha256 || ""),
+  };
+}
+
+export async function listTelegramSnapshots({
+  workerUrl,
+  deviceToken,
+} = {}) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  const payload = await request(workerUrl, apiPath("/api/cloud/v2/snapshots"), {
+    deviceToken,
+  });
+  return {
+    snapshots: Array.isArray(payload.snapshots) ? payload.snapshots : [],
+    storage: String(payload.storage || ""),
+  };
+}
+
+export async function latestTelegramSnapshot({
+  workerUrl,
+  deviceToken,
+} = {}) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  const payload = await request(
+    workerUrl,
+    apiPath("/api/cloud/v2/snapshot/latest"),
+    { deviceToken },
+  );
+  return {
+    snapshot: payload.snapshot || null,
+    storage: String(payload.storage || ""),
+  };
+}
+
 export async function listTelegramBackups({
   workerUrl,
   deviceToken,
@@ -207,7 +314,7 @@ export async function listTelegramBackups({
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
   const query = kind ? `?kind=${encodeURIComponent(kind)}` : "";
-  const payload = await request(workerUrl, `/api/backups${query}`, {
+  const payload = await request(workerUrl, apiPath(`/api/backups${query}`), {
     deviceToken,
   });
   return (Array.isArray(payload.backups) ? payload.backups : [])
@@ -260,8 +367,8 @@ const downloadWorkerFile = async ({
     target = found;
   }
   const response = await fetch(
-    `${telegramWorkerUrl(workerUrl)}/api/backup/${encodeURIComponent(
-      target.messageId,
+    `${requireTelegramWorkerUrl(workerUrl)}${apiPath(
+      `/api/backup/${encodeURIComponent(target.messageId)}`,
     )}`,
     { headers: { Authorization: `Bearer ${deviceToken}` } },
   );
@@ -269,8 +376,14 @@ const downloadWorkerFile = async ({
     const payload = await response.json().catch(() => null);
     throw new Error(errorText(response.status, payload));
   }
+  const declared = Number(response.headers?.get?.("content-length") || 0);
+  if (declared > TELEGRAM_MAX_BACKUP_BYTES)
+    throw new Error("النسخة الاحتياطية أكبر من الحد المسموح.");
+  const text = await response.text();
+  if (text.length > TELEGRAM_MAX_BACKUP_BYTES)
+    throw new Error("النسخة الاحتياطية أكبر من الحد المسموح.");
   return {
-    text: await response.text(),
+    text,
     name: target.fileName || "backup.json",
     fileId: target.fileId,
     messageId: target.messageId,
@@ -283,6 +396,7 @@ export async function downloadTelegramBackup({
   messageId,
   fileId,
   fileName,
+  pin = "",
 } = {}) {
   const file = await downloadWorkerFile({
     workerUrl,
@@ -292,16 +406,27 @@ export async function downloadTelegramBackup({
     fileName,
     kind: "database",
   });
+  const encrypted = isEncryptedBackup(file.text);
   let state;
-  try {
-    state = JSON.parse(file.text);
-  } catch (error) {
-    throw new Error("الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.");
+  if (encrypted) {
+    state = await decryptBackupState(file.text, pin);
+  } else {
+    try {
+      state = JSON.parse(file.text);
+    } catch (error) {
+      throw new Error("الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.");
+    }
   }
   if (!hasBackupData(state))
     throw new Error("الملف المرفوع في تيليجرام لا يحتوي بيانات دفتر الديون.");
   assertStateIntegrity(state);
-  return { state, name: file.name, fileId: file.fileId, messageId: file.messageId };
+  return {
+    state,
+    encrypted,
+    name: file.name,
+    fileId: file.fileId,
+    messageId: file.messageId,
+  };
 }
 
 export async function downloadTelegramStats({
@@ -340,7 +465,7 @@ export async function deleteTelegramMessage({
     throw new Error("اربط محادثة تيليجرام أولًا.");
   if (!messageId) throw new Error("بيانات الرسالة غير مكتملة.");
   try {
-    await request(workerUrl, `/api/backup/${encodeURIComponent(messageId)}`, {
+    await request(workerUrl, apiPath(`/api/backup/${encodeURIComponent(messageId)}`), {
       deviceToken,
       method: "DELETE",
     });

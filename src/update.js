@@ -3,15 +3,23 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 import { isNewerVersion, selectReleaseAssets } from "./update-core.js";
+import {
+  BUILD_CHANNEL,
+  BUILD_ID,
+  STORAGE_NAMESPACE,
+  buildIdentity,
+  storageName,
+} from "./build-info.js";
 
 const REPO = "abdookrm/daftar-al-duyun";
 const CURRENT_RELEASE_TAG =
   Constants.expoConfig?.extra?.releaseTag ||
   Constants.expoConfig?.version ||
   "1.0.1";
-const STATE_URI = `${FS.documentDirectory || ""}update-state.json`;
-const STATE_KEY = "daftar-al-duyun:update-state:v1";
+const STATE_URI = `${FS.documentDirectory || ""}${storageName("update-state.json")}`;
+const STATE_KEY = `${STORAGE_NAMESPACE}:update-state:v1`;
 const API_URI = `https://api.github.com/repos/${REPO}/releases/latest`;
+const API_RELEASES_URI = `https://api.github.com/repos/${REPO}/releases?per_page=20`;
 const webStorage = () => {
   try {
     return typeof globalThis !== "undefined" ? globalThis.localStorage : null;
@@ -40,6 +48,54 @@ async function fetchLatestRelease() {
   } catch (e) {
     return null;
   }
+}
+
+async function fetchReleaseForChannel(channel) {
+  if (channel !== "beta") return fetchLatestRelease();
+  try {
+    const response = await fetch(API_RELEASES_URI, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) return fetchLatestRelease();
+    const releases = await response.json();
+    const beta = (Array.isArray(releases) ? releases : []).find(
+      (release) => release?.prerelease && !release?.draft,
+    );
+    return beta ? releaseFromApi(beta) : fetchLatestRelease();
+  } catch (e) {
+    return fetchLatestRelease();
+  }
+}
+
+async function fetchReleaseManifest(release) {
+  const asset = (release?.assets || []).find(
+    (item) => item.name === "release-manifest.json",
+  );
+  if (!asset?.browser_download_url) return null;
+  try {
+    const response = await fetch(asset.browser_download_url, {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+async function updateCandidate() {
+  const [release, device] = await Promise.all([
+    fetchReleaseForChannel(BUILD_CHANNEL),
+    getDeviceInfo(),
+  ]);
+  if (!release?.tag) return { release: null, device, manifest: null };
+  const manifest = await fetchReleaseManifest(release);
+  return {
+    release,
+    device,
+    manifest,
+    selected: selectReleaseAssets(release, device, manifest),
+  };
 }
 
 async function readState() {
@@ -73,6 +129,23 @@ async function writeState(state) {
   }
 }
 
+const webArch = async (nav, ua) => {
+  try {
+    const data = await nav.userAgentData?.getHighEntropyValues?.([
+      "architecture",
+      "bitness",
+    ]);
+    if (data?.architecture === "arm")
+      return data.bitness === "64" ? "arm64" : "arm";
+    if (data?.architecture === "x86")
+      return data.bitness === "64" ? "x64" : "x86";
+  } catch (e) {}
+  if (/arm64|aarch64/i.test(ua)) return "arm64";
+  if (/x86_64|Win64|x64|amd64/i.test(ua)) return "x64";
+  if (/armv7|arm/i.test(ua)) return "arm";
+  return "";
+};
+
 const platformLabel = (platform) => {
   const key = String(platform || "").toLowerCase();
   if (key === "win32" || key === "windows") return "Windows";
@@ -92,19 +165,35 @@ export async function getDeviceInfo() {
       info = await desktop.appInfo?.();
     } catch (e) {}
     const platform = desktop.platform || info?.platform || "";
+    const arch = desktop.arch || info?.arch || "";
+    const portable = Boolean(desktop.portable || info?.portable);
+    const packageType =
+      info?.packageType ||
+      desktop.packageType ||
+      (portable ? "portable" : "installer");
     return {
       platform,
       platformLabel: platformLabel(platform),
-      arch: desktop.arch || info?.arch || "",
+      arch,
       osName: platformLabel(platform),
       osVersion: info?.osVersion || "",
       model: info?.model || "",
       appVersion: CURRENT_RELEASE_TAG,
       buildVersion: info?.version || "",
       desktop: true,
-      portable: Boolean(desktop.portable || info?.portable),
+      portable,
       flatpak: Boolean(desktop.flatpak || info?.flatpak),
-      packageType: info?.packageType || desktop.packageType || "",
+      packageType,
+      distribution: "electron",
+      channel: BUILD_CHANNEL,
+      buildId: BUILD_ID,
+      identity: buildIdentity({
+        platform,
+        arch,
+        packageType,
+        distribution: "electron",
+        buildId: info?.version || "",
+      }),
     };
   }
 
@@ -120,11 +209,7 @@ export async function getDeviceInfo() {
           : /Linux|X11/i.test(ua)
             ? "Linux"
             : "Web";
-    const arch = /arm64|aarch64/i.test(ua)
-      ? "arm64"
-      : /x86_64|Win64|x64|amd64/i.test(ua)
-        ? "x64"
-        : "";
+    const arch = await webArch(nav, ua);
     return {
       platform: "web",
       platformLabel: "Web",
@@ -135,6 +220,16 @@ export async function getDeviceInfo() {
       appVersion: CURRENT_RELEASE_TAG,
       buildVersion: "",
       web: true,
+      packageType: "web",
+      distribution: "web",
+      channel: BUILD_CHANNEL,
+      buildId: BUILD_ID,
+      identity: buildIdentity({
+        platform: "web",
+        arch,
+        packageType: "web",
+        distribution: "web",
+      }),
     };
   }
 
@@ -148,32 +243,47 @@ export async function getDeviceInfo() {
     .filter(Boolean)
     .join(" ")
     .trim();
+  const arch = supportedArchitectures[0] || "";
+  const versionCode = Number(
+    Constants.nativeBuildVersion ||
+      Constants.expoConfig?.android?.versionCode ||
+      0,
+  );
+  const packageType = Platform.OS === "android" ? "apk" : "native";
   return {
     platform: Platform.OS,
     platformLabel: platformLabel(Platform.OS),
-    arch: supportedArchitectures[0] || "",
+    arch,
     supportedArchitectures,
     osName: Device.osName || platformLabel(Platform.OS),
     osVersion: Device.osVersion || String(Platform.Version || ""),
     model: model || Device.deviceName || "",
     appVersion: CURRENT_RELEASE_TAG,
+    versionCode,
     buildVersion:
       Constants.nativeBuildVersion ||
       String(Constants.expoConfig?.android?.versionCode || "") ||
       String(Constants.expoConfig?.ios?.buildNumber || ""),
     deviceType: Device.deviceType || "",
+    packageType,
+    distribution: Platform.OS,
+    channel: BUILD_CHANNEL,
+    buildId: BUILD_ID,
+    identity: buildIdentity({
+      platform: Platform.OS,
+      arch,
+      packageType,
+      distribution: Platform.OS,
+      versionCode,
+    }),
   };
 }
 
 export async function checkForUpdateDetails() {
-  const [release, device] = await Promise.all([
-    fetchLatestRelease(),
-    getDeviceInfo(),
-  ]);
+  const { release, device, manifest, selected } = await updateCandidate();
   if (!release?.tag) {
     return { status: "error", current: CURRENT_RELEASE_TAG, device };
   }
-  const selected = selectReleaseAssets(release, device);
   return {
     status: isNewerVersion(release.tag, CURRENT_RELEASE_TAG)
       ? "available"
@@ -182,13 +292,14 @@ export async function checkForUpdateDetails() {
     latest: release.tag,
     release,
     device,
+    manifestVersion: manifest?.version || "",
     ...selected,
   };
 }
 
 export async function checkForUpdate() {
   try {
-    const release = await fetchLatestRelease();
+    const { release, device, manifest, selected } = await updateCandidate();
     const tag = release?.tag;
     if (!tag || !isNewerVersion(tag, CURRENT_RELEASE_TAG)) return null;
 
@@ -196,15 +307,16 @@ export async function checkForUpdate() {
     if (state.lastNotifiedTag === tag) return null;
     await writeState({ ...state, lastNotifiedTag: tag });
 
-    const device = await getDeviceInfo();
-    const selected = selectReleaseAssets(release, device);
     return {
       tag,
       name: release.name || tag,
       notes: release.notes || "",
       url: release.url,
-      recommended: selected.recommended || null,
-      platform: selected.platform || "",
+      recommended: selected?.recommended || null,
+      platform: selected?.platform || "",
+      selectionSource: selected?.selectionSource || "filename",
+      sha256: selected?.recommended?.sha256 || "",
+      manifestVersion: manifest?.version || "",
       flatpak: Boolean(device.flatpak),
       portable: Boolean(device.portable),
     };

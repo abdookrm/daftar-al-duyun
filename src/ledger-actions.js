@@ -52,6 +52,7 @@ export function createLedgerActions({
         c,
         debtor: v.debtor,
         desc: v.desc,
+        cat: v.cat || "",
         ao: v.ao,
         di: v.di,
         due: v.due,

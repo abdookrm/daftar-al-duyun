@@ -13,6 +13,7 @@ const {
   shell,
 } = require("electron");
 const { realpathSync } = require("node:fs");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
@@ -30,6 +31,7 @@ const LOCK_KEY = "daftar-al-duyun.app-lock";
 const SYNC_PAIRING_KEY = "daftar-al-duyun.sync-pairing";
 const TELEGRAM_TOKEN_KEY = "daftar-al-duyun.telegram-token";
 const TELEGRAM_DEVICE_TOKEN_KEY = "daftar-al-duyun.telegram-device-token";
+const TELEGRAM_ACCOUNT_TOKEN_KEY = "daftar-al-duyun.telegram-account-token";
 const DROPBOX_SESSION_KEY = "daftar-al-duyun.dropbox-session";
 const DROPBOX_PKCE_KEY = "daftar-al-duyun.dropbox-pkce";
 const DROPBOX_APP_KEY = "daftar-al-duyun.dropbox-app-key";
@@ -38,13 +40,20 @@ const SECURE_FILES = {
   [SYNC_PAIRING_KEY]: "sync-pairing.bin",
   [TELEGRAM_TOKEN_KEY]: "telegram-token.bin",
   [TELEGRAM_DEVICE_TOKEN_KEY]: "telegram-device-token.bin",
+  [TELEGRAM_ACCOUNT_TOKEN_KEY]: "telegram-account-token.bin",
   [DROPBOX_SESSION_KEY]: "dropbox-session.bin",
   [DROPBOX_PKCE_KEY]: "dropbox-pkce.bin",
   [DROPBOX_APP_KEY]: "dropbox-app-key.bin",
 };
 const SECURE_KEYS = new Set(Object.keys(SECURE_FILES));
+const canonicalSecureKey = (key) => {
+  const value = String(key || "");
+  return value.startsWith("daftar-al-duyun.beta.")
+    ? value.replace("daftar-al-duyun.beta.", "daftar-al-duyun.")
+    : value;
+};
 const secureFile = (key) =>
-  path.join(app.getPath("userData"), SECURE_FILES[key]);
+  path.join(app.getPath("userData"), SECURE_FILES[canonicalSecureKey(key)]);
 const MAX_DATABASE_BYTES = 50 * 1024 * 1024;
 const UPDATE_URL_PREFIX =
   "https://github.com/abdookrm/daftar-al-duyun/releases/download/";
@@ -116,10 +125,13 @@ const contentTypes = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-const isTrustedSender = (event) => {
-  const url = event.senderFrame?.url || "";
+const isAppUrl = (value) => {
+  const url = String(value || "");
   return url === APP_ORIGIN || url.startsWith(`${APP_ORIGIN}/`);
 };
+
+const isTrustedSender = (event) =>
+  isAppUrl(event.senderFrame?.url || "");
 
 const assertTrusted = (event) => {
   if (!isTrustedSender(event)) throw new Error("Untrusted desktop IPC sender");
@@ -191,26 +203,32 @@ const readSecureValue = async (key) => {
       return null;
     }
   }
-  if (data[0] === 0) return data.subarray(1).toString("utf8");
+  if (data[0] === 0) {
+    const text = data.subarray(1).toString("utf8");
+    if (encryptionAvailable())
+      await writeSecureValue(key, text).catch(() => {});
+    return text;
+  }
   return null;
 };
 
 const writeSecureValue = async (key, value) => {
+  if (!encryptionAvailable())
+    throw new Error(
+      "التخزين الآمن غير متاح على هذا الجهاز. لن تُحفظ الأسرار بدون تشفير.",
+    );
   const text = String(value ?? "");
-  let header = 0;
-  let body = Buffer.from(text, "utf8");
+  let body;
   try {
-    if (encryptionAvailable()) {
-      header = 1;
-      body = safeStorage.encryptString(text);
-    }
+    body = safeStorage.encryptString(text);
   } catch (error) {
-    header = 0;
-    body = Buffer.from(text, "utf8");
+    throw new Error(
+      "تعذّر تشفير السر. لن تُحفظ الأسرار بدون تشفير.",
+    );
   }
   const file = secureFile(key);
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, Buffer.concat([Buffer.from([header]), body]), {
+  await fs.writeFile(file, Buffer.concat([Buffer.from([1]), body]), {
     mode: 0o600,
   });
   await fs.chmod(file, 0o600).catch(() => {});
@@ -226,7 +244,7 @@ const safeUpdateName = (name, fallback) => {
   return base || fallback;
 };
 
-const downloadUpdateAsset = async (url, name) => {
+const downloadUpdateAsset = async (url, name, sha256 = "") => {
   if (!isAllowedUpdateUrl(url)) throw new Error("رابط التحديث غير صالح");
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "daftar-update-"));
   const file = path.join(directory, safeUpdateName(name, "update"));
@@ -236,6 +254,11 @@ const downloadUpdateAsset = async (url, name) => {
   if (size > MAX_UPDATE_BYTES) throw new Error("حجم التحديث غير مناسب");
   const data = Buffer.from(await response.arrayBuffer());
   if (data.length > MAX_UPDATE_BYTES) throw new Error("حجم التحديث غير مناسب");
+  const expected = String(sha256 || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(expected))
+    throw new Error("بصمة التحديث غير متاحة");
+  const actual = createHash("sha256").update(data).digest("hex");
+  if (actual !== expected) throw new Error("بصمة التحديث غير مطابقة");
   await fs.writeFile(file, data, { mode: 0o700 });
   return file;
 };
@@ -291,10 +314,41 @@ const launchUpdateInstaller = async (file, name) => {
     child.unref();
     return { status: "installer-opened", file, mode: "appimage" };
   }
+  if (
+    process.platform === "darwin" &&
+    [".dmg", ".pkg", ".zip"].includes(extension)
+  ) {
+    const error = await shell.openPath(file);
+    if (!error)
+      return {
+        status: "installer-opened",
+        file,
+        mode: extension === ".dmg" ? "dmg" : extension === ".pkg" ? "pkg" : "zip",
+      };
+    shell.showItemInFolder(file);
+    return { status: "downloaded", file, mode: "file" };
+  }
   const error = await shell.openPath(file);
   if (!error) return { status: "installer-opened", file, mode: "file" };
   shell.showItemInFolder(file);
   return { status: "downloaded", file, mode: "file" };
+};
+
+const packagedChannel = () => {
+  let manifestChannel = "";
+  try {
+    manifestChannel = require("./package.json").channel || "";
+  } catch (error) {
+    manifestChannel = "";
+  }
+  const value = String(
+    process.env.DAFTAR_CHANNEL ||
+      process.env.EXPO_PUBLIC_CHANNEL ||
+      manifestChannel,
+  ).toLowerCase();
+  return value === "beta" || app.getVersion().includes("-beta")
+    ? "beta"
+    : "stable";
 };
 
 const registerIpc = () => {
@@ -302,6 +356,7 @@ const registerIpc = () => {
     assertTrusted(event);
     return {
       version: app.getVersion(),
+      channel: packagedChannel(),
       platform: process.platform,
       arch: process.arch,
       osVersion: os.release(),
@@ -322,11 +377,12 @@ const registerIpc = () => {
     assertTrusted(event);
     const url = String(payload?.url || "");
     const name = String(payload?.name || "update");
+    const sha256 = String(payload?.sha256 || "");
     if (process.env.FLATPAK_ID) {
       await openExternal(url);
       return { status: "flatpak-release" };
     }
-    const file = await downloadUpdateAsset(url, name);
+    const file = await downloadUpdateAsset(url, name, sha256);
     return launchUpdateInstaller(file, name);
   });
 
@@ -462,21 +518,27 @@ const registerIpc = () => {
 
   ipcMain.handle("secure-store:get", async (event, key) => {
     assertTrusted(event);
-    if (!SECURE_KEYS.has(key)) throw new Error("Unsupported secure-store key");
-    return readSecureValue(key);
+    const canonical = canonicalSecureKey(key);
+    if (!SECURE_KEYS.has(canonical))
+      throw new Error("Unsupported secure-store key");
+    return readSecureValue(canonical);
   });
 
   ipcMain.handle("secure-store:set", async (event, key, value) => {
     assertTrusted(event);
-    if (!SECURE_KEYS.has(key)) throw new Error("Unsupported secure-store key");
-    await writeSecureValue(key, value);
+    const canonical = canonicalSecureKey(key);
+    if (!SECURE_KEYS.has(canonical))
+      throw new Error("Unsupported secure-store key");
+    await writeSecureValue(canonical, value);
     return true;
   });
 
   ipcMain.handle("secure-store:delete", async (event, key) => {
     assertTrusted(event);
-    if (!SECURE_KEYS.has(key)) throw new Error("Unsupported secure-store key");
-    await fs.rm(secureFile(key), { force: true });
+    const canonical = canonicalSecureKey(key);
+    if (!SECURE_KEYS.has(canonical))
+      throw new Error("Unsupported secure-store key");
+    await fs.rm(secureFile(canonical), { force: true });
     return true;
   });
 
@@ -493,10 +555,49 @@ const registerIpc = () => {
 };
 
 const createMenu = () => {
+  const isMac = process.platform === "darwin";
   const template = [
+    ...(isMac
+      ? [
+          {
+            label: desktopAppName(),
+            submenu: [
+              { role: "about", label: "حول التطبيق" },
+              { type: "separator" },
+              { role: "services", label: "الخدمات" },
+              { type: "separator" },
+              { role: "hide", label: "إخفاء" },
+              { role: "hideOthers", label: "إخفاء الآخرين" },
+              { role: "unhide", label: "إظهار الكل" },
+              { type: "separator" },
+              { role: "quit", label: "خروج" },
+            ],
+          },
+        ]
+      : []),
     {
       label: "ملف",
-      submenu: [{ role: "quit", label: "خروج" }],
+      submenu: [
+        { role: "close", label: "إغلاق النافذة" },
+        ...(isMac
+          ? []
+          : [
+              { type: "separator" },
+              { role: "quit", label: "خروج" },
+            ]),
+      ],
+    },
+    {
+      label: "تعديل",
+      submenu: [
+        { role: "undo", label: "تراجع" },
+        { role: "redo", label: "إعادة" },
+        { type: "separator" },
+        { role: "cut", label: "قص" },
+        { role: "copy", label: "نسخ" },
+        { role: "paste", label: "لصق" },
+        { role: "selectAll", label: "تحديد الكل" },
+      ],
     },
     {
       label: "عرض",
@@ -513,6 +614,19 @@ const createMenu = () => {
         { role: "togglefullscreen", label: "ملء الشاشة" },
       ],
     },
+    ...(isMac
+      ? [
+          {
+            label: "نافذة",
+            submenu: [
+              { role: "minimize", label: "تصغير" },
+              { role: "zoom", label: "تكبير النافذة" },
+              { type: "separator" },
+              { role: "front", label: "إحضار الكل إلى الأمام" },
+            ],
+          },
+        ]
+      : []),
     {
       label: "مساعدة",
       submenu: [
@@ -607,13 +721,25 @@ if (!gotLock) {
       applicationVersion: app.getVersion(),
       copyright: desktopAppName(),
     });
+    const mediaAllowed = (contents, details) => {
+      if (!isAppUrl(contents?.getURL?.() || "")) return false;
+      const types = Array.isArray(details?.mediaTypes) ? details.mediaTypes : [];
+      return !types.includes("audio");
+    };
     session.defaultSession.setPermissionRequestHandler(
-      (_contents, permission, callback) => {
-        callback(permission === "printing" || permission === "media");
+      (contents, permission, callback, details) => {
+        callback(
+          isAppUrl(contents?.getURL?.() || "") &&
+            (permission === "printing" ||
+              (permission === "media" && mediaAllowed(contents, details))),
+        );
       },
     );
     session.defaultSession.setPermissionCheckHandler(
-      (_contents, permission) => permission === "printing" || permission === "media",
+      (contents, permission, _origin, details) =>
+        isAppUrl(contents?.getURL?.() || "") &&
+        (permission === "printing" ||
+          (permission === "media" && mediaAllowed(contents, details))),
     );
     registerAppProtocol();
     registerIpc();

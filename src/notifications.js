@@ -1,11 +1,15 @@
 import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { dateLabel, localDateKey } from "./format.js";
+import { isExperimentalMacFeatureDisabled } from "./experimental";
 
 const CHANNEL_ID = "due-dates";
 let setupPromise = null;
 
+const disabled = () => isExperimentalMacFeatureDisabled("notifications");
+
 export const setupNotifications = () => {
+  if (disabled()) return Promise.resolve();
   if (Platform.OS === "web") return Promise.resolve();
   if (setupPromise) return setupPromise;
   setupPromise = (async () => {
@@ -32,14 +36,14 @@ export const setupNotifications = () => {
 };
 
 export const notificationPermissionStatus = async () => {
-  if (Platform.OS === "web") return "unavailable";
+  if (disabled() || Platform.OS === "web") return "unavailable";
   await setupNotifications();
   const current = await Notifications.getPermissionsAsync();
   return current.status;
 };
 
 export const requestNotificationPermission = async () => {
-  if (Platform.OS === "web") return "unavailable";
+  if (disabled() || Platform.OS === "web") return "unavailable";
   await setupNotifications();
   const current = await Notifications.getPermissionsAsync();
   if (current.status === "granted") return "granted";
@@ -53,6 +57,8 @@ export const openNotificationSettings = async () => {
 };
 
 export const sendTestNotification = async (t) => {
+  if (disabled())
+    throw new Error(t("الإشعارات معطلة في النسخة التجريبية لنظام macOS."));
   if (Platform.OS === "web") throw new Error(t("الإشعارات غير متاحة على هذا الجهاز."));
   await setupNotifications();
   if ((await notificationPermissionStatus()) !== "granted")
@@ -77,7 +83,7 @@ export const debtIdFromNotificationResponse = (response) => {
 };
 
 export const subscribeNotificationResponses = (handler) => {
-  if (Platform.OS === "web") return () => {};
+  if (disabled() || Platform.OS === "web") return () => {};
   const handle = (response) => {
     const debtId = debtIdFromNotificationResponse(response);
     if (debtId !== null) handler(debtId);
@@ -231,6 +237,7 @@ const runSync = async ({
 let syncQueue = Promise.resolve();
 
 export const syncDueNotifications = (options) => {
+  if (disabled()) return Promise.resolve();
   syncQueue = syncQueue.then(() => runSync(options)).catch(() => {});
   return syncQueue;
 };

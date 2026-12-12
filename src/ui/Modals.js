@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import { TouchableOpacity as T } from "react-native";
 import { showAlert } from "./dialogs";
 import { ActionButton } from "./ActionButton";
-import { Acts, In, M, Sheet, Tog } from "./components";
+import { Acts, Dropdown, In, M, Sheet, Tog } from "./components";
 import { DateField } from "./DatePicker";
 import { C, Text } from "./theme";
 import {
@@ -20,7 +20,14 @@ export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
     [r, setR] = useState(String(init.r || "")),
     [d, setD] = useState(String(init.dt || today())),
     [at] = useState(String(init.at || nowIso())),
-    [n, setN] = useState(String(init.n || ""));
+    [n, setN] = useState(String(init.n || "")),
+    [pm, setPm] = useState(String(init.pm || "cash"));
+  const paymentMethods = [
+    ["cash", t("نقدًا")],
+    ["bank", t("بنك")],
+    ["wallet", t("محفظة")],
+    ["other", t("أخرى")],
+  ];
   return (
     <Sheet
       onClose={onClose}
@@ -43,6 +50,7 @@ export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
               dt: d,
               at: stampForDate(d, at),
               n: n.trim(),
+              pm,
             });
           }}
           del={onDel}
@@ -69,6 +77,14 @@ export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
         placeholder={t("رقم العملية (اختياري)")}
         value={r}
         onChangeText={setR}
+      />
+      <Dropdown
+        label={paymentMethods.find(([key]) => key === pm)?.[1] || t("نقدًا")}
+        options={paymentMethods}
+        onSelect={setPm}
+        showChevron
+        accessibilityLabel={t("طريقة الدفع")}
+        s={{ marginBottom: 8 }}
       />
       <DateField
         value={d}
@@ -150,7 +166,14 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
     [desc, setDesc] = useState(String(init.desc || "")),
     [ao, setAo] = useState(init.ao ? String(init.ao) : ""),
     [di, setDi] = useState(String(init.di || today())),
-    [due, setDue] = useState(String(init.due || ""));
+    [due, setDue] = useState(String(init.due || "")),
+    [cat, setCat] = useState(String(init.cat || "goods"));
+  const categories = [
+    ["goods", t("بضاعة")],
+    ["loan", t("سلفة")],
+    ["service", t("خدمة")],
+    ["other", t("أخرى")],
+  ];
   const hits =
     !cid && q
       ? contacts
@@ -199,6 +222,7 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
               ao: parseFloat(ao) || 0,
               di,
               due: due.trim(),
+              cat,
             });
           }}
           close={onClose}
@@ -255,6 +279,14 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
         onPress={chooseContact}
       />
       <In placeholder={t("وصف الدين")} value={desc} onChangeText={setDesc} />
+      <Dropdown
+        label={categories.find(([key]) => key === cat)?.[1] || t("بضاعة")}
+        options={categories}
+        onSelect={setCat}
+        showChevron
+        accessibilityLabel={t("تصنيف الدين")}
+        s={{ marginBottom: 8 }}
+      />
       <In
         placeholder={t("المبلغ الابتدائي (اختياري)")}
         keyboardType="decimal-pad"

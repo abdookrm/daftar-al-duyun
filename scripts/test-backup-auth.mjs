@@ -87,5 +87,12 @@ const history = mergeTelegramFileHistory([], [
 ]);
 assert.deepEqual(history[0].proof, proof);
 
+const historyRedacted = redactBackupState(
+  { settings: { cloud: { telegramFileHistory: history } } },
+  proof,
+);
+assert.equal(historyRedacted.settings.cloud.telegramFileHistory[0].proof, undefined);
+assert.equal(historyRedacted.settings.cloud.telegramFileHistory[0].messageId, "99");
+
 console.log("ok - app-lock backup proofs, password verification, captions, and redaction");
 console.log("19/19 passed");

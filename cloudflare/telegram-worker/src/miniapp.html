@@ -122,6 +122,9 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
 .insight.bad { background: var(--red-soft); border-color: rgba(185,28,28,.2); color: #7f1d1d; }
 .insight.good { background: var(--green-soft); border-color: rgba(21,128,61,.2); color: #14532d; }
 .meta { color: var(--muted); font-size: 11px; line-height: 1.7; }
+.link-code-input { display: block; width: min(320px, 100%); margin: 0 auto 12px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px; text-align: center; letter-spacing: 2px; outline: none; }
+.link-code-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(21,128,61,.12); }
+.link-error { color: var(--red); }
 .footer-note { color: var(--muted); font-size: 11px; text-align: center; margin: 20px 0 0; line-height: 1.7; }
 .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.42); display: none; align-items: flex-end; justify-content: center; z-index: 50; padding: 0; }
 .sheet.open { display: flex; }
@@ -244,8 +247,10 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
       linkedTitle: "تم ربط المحادثة",
       linkedBody: "ارجع إلى تطبيق دفتر الديون، راجع اسم الحساب، ثم اضغط «ربط الحساب» لإكمال الربط.",
       linkConfirmTitle: "تأكيد ربط المحادثة",
-      linkConfirmBody: "هل توافق على ربط دفتر الديون بهذا الحساب؟ سيتمكن هذا الحساب من قراءة النسخة الاحتياطية المرفوعة في هذه المحادثة فقط. بعد الموافقة يجب تأكيد الربط داخل التطبيق أيضًا.",
+      linkConfirmBody: "لا توافق إلا إذا بدأت أنت عملية الربط من تطبيق دفتر الديون وكان الكود مطابقًا. سيتمكن هذا الحساب من قراءة النسخة الاحتياطية المرفوعة في هذه المحادثة فقط.",
       linkConfirmCode: "كود الربط: {code}",
+      linkConfirmCodePrompt: "اكتب كود الربط الظاهر في تطبيقك لتأكيد أنك بدأت العملية:",
+      linkCodeMismatch: "الكود غير مطابق. لا توافق إلا إذا بدأت الربط من تطبيقك.",
       linkConfirmAccount: "الحساب: {name} {username}",
       linkApprove: "✅ موافقة وربط",
       linkReject: "❌ رفض",
@@ -374,8 +379,10 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
       linkedTitle: "Chat linked",
       linkedBody: "Return to the Daftar Al-Duyun app, review the account, then tap Link account to finish linking.",
       linkConfirmTitle: "Confirm chat linking",
-      linkConfirmBody: "Do you agree to link Daftar Al-Duyun to this account? This account will be able to read only the backup uploaded in this chat. After approval, the link must also be confirmed inside the app.",
+      linkConfirmBody: "Only approve if you started this link from the Daftar Al-Duyun app and the code matches. This account will be able to read only the backup uploaded in this chat.",
       linkConfirmCode: "Link code: {code}",
+      linkConfirmCodePrompt: "Type the link code shown in your app to confirm you started this request:",
+      linkCodeMismatch: "The code does not match. Only approve a link you started from your app.",
       linkConfirmAccount: "Account: {name} {username}",
       linkApprove: "✅ Approve and link",
       linkReject: "❌ Reject",
@@ -888,12 +895,12 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
     const items = [];
     const overdueShare = s.owedToMe > 0 ? (s.overdueToMe / s.owedToMe) * 100 : 0;
     if (s.overdueToMe > 0) {
-      items.push(`<div class="insight ${overdueShare >= 35 ? "bad" : "warn"}">${state.lang === "ar" ? `المتأخرات تمثل ${fmtPercent(overdueShare)} من الأرصدة المستحقة لك، بإجمالي ${fmtMoney(s.overdueToMe)}.` : `Overdue balances are ${fmtPercent(overdueShare)} of what you are owed, totaling ${fmtMoney(s.overdueToMe)}.`}</div>`);
+      items.push(`<div class="insight ${overdueShare >= 35 ? "bad" : "warn"}">${state.lang === "ar" ? `المتأخرات تمثل ${esc(fmtPercent(overdueShare))} من الأرصدة المستحقة لك، بإجمالي ${esc(fmtMoney(s.overdueToMe))}.` : `Overdue balances are ${esc(fmtPercent(overdueShare))} of what you are owed, totaling ${esc(fmtMoney(s.overdueToMe))}.`}</div>`);
     } else if (s.owedToMe > 0) {
       items.push(`<div class="insight good">${state.lang === "ar" ? "لا توجد متأخرات مستحقة لك حاليًا." : "No overdue balances right now."}</div>`);
     }
     if (s.collectionRate > 0) {
-      items.push(`<div class="insight ${s.collectionRate >= 60 ? "good" : "warn"}">${state.lang === "ar" ? `نسبة التحصيل ${fmtPercent(s.collectionRate)} من إجمالي الديون.` : `Collection rate is ${fmtPercent(s.collectionRate)} of total principal.`}</div>`);
+      items.push(`<div class="insight ${s.collectionRate >= 60 ? "good" : "warn"}">${state.lang === "ar" ? `نسبة التحصيل ${esc(fmtPercent(s.collectionRate))} من إجمالي الديون.` : `Collection rate is ${esc(fmtPercent(s.collectionRate))} of total principal.`}</div>`);
     }
     if (c.dueSoon > 0) {
       items.push(`<div class="insight warn">${state.lang === "ar" ? `${fmtNum(c.dueSoon)} دين يستحق خلال 7 أيام.` : `${fmtNum(c.dueSoon)} debts are due within 7 days.`}</div>`);
@@ -960,7 +967,9 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
 
   function csvCell(value) {
     const text = String(value == null ? "" : value);
-    const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    const leading = text.replace(/^[\s\uFEFF\u0000-\u001F]+/, "");
+    const numeric = /^-?\d+(?:\.\d+)?$/.test(leading);
+    const safe = /^[=+@]/.test(leading) || (!numeric && leading.startsWith("-")) ? `'${text}` : text;
     return '"' + safe.replace(/"/g, '""') + '"';
   }
 
@@ -998,6 +1007,17 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
   }
 
   async function confirmLink() {
+    const typed = String(document.getElementById("link-code-input")?.value || "")
+      .trim()
+      .toUpperCase();
+    if (!typed || typed !== startParam) {
+      state.linkConfirm = true;
+      state.linkRejected = false;
+      state.linkError = new Error(t("linkCodeMismatch"));
+      state.loading = false;
+      render();
+      return;
+    }
     state.linkConfirm = false;
     state.linkRejected = false;
     state.linkError = null;
@@ -1055,6 +1075,9 @@ select { border: 1px solid var(--line); background: var(--card); color: var(--in
       <p class="meta" style="margin:0 auto 16px;max-width:560px">${esc(t("linkConfirmBody"))}</p>
       <p class="meta" style="margin:0 auto 8px;max-width:560px">${esc(t("linkConfirmAccount").replace("{name}", linkAccountName).replace("{username}", linkAccountUsername).trim())}</p>
       <p class="meta" style="margin:0 auto 16px;max-width:560px"><bdi dir="ltr">${esc(t("linkConfirmCode").replace("{code}", startParam))}</bdi></p>
+      <label class="meta" style="display:block;margin:0 auto 8px;max-width:560px;text-align:start" for="link-code-input">${esc(t("linkConfirmCodePrompt"))}</label>
+      <input id="link-code-input" class="link-code-input" type="text" dir="ltr" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" aria-label="${esc(t("linkConfirmCodePrompt"))}" />
+      ${state.linkError ? `<p class="meta link-error" style="margin:0 auto 12px;max-width:560px">${esc(linkErrorText(state.linkError))}</p>` : ""}
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
         <button class="chip active" data-action="link-approve">${esc(t("linkApprove"))}</button>
         <button class="chip" data-action="link-reject">${esc(t("linkReject"))}</button>

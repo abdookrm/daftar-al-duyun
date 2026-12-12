@@ -4,14 +4,22 @@ import * as Crypto from "expo-crypto";
 import * as FileSystem from "expo-file-system/legacy";
 import { assertStateIntegrity } from "./state.js";
 import { redactBackupState } from "./cloud-core.js";
+import { encryptBackupState } from "./backup-crypto.js";
 import { readSecret, writeSecret, deleteSecret } from "./secret-store.js";
+import { isExperimentalMacFeatureDisabled } from "./experimental";
+import { scopedKey } from "./build-info.js";
+
+const assertDropboxEnabled = () => {
+  if (isExperimentalMacFeatureDisabled("dropbox"))
+    throw new Error("Dropbox معطّل في النسخة التجريبية لنظام macOS.");
+};
 
 const TOKEN_URL = "https://api.dropboxapi.com/oauth2/token";
 const API_URL = "https://api.dropboxapi.com/2";
 const CONTENT_URL = "https://content.dropboxapi.com/2";
-const SESSION_KEY = "daftar-al-duyun.dropbox-session";
-const PKCE_KEY = "daftar-al-duyun.dropbox-pkce";
-const APP_KEY_SECRET = "daftar-al-duyun.dropbox-app-key";
+const SESSION_KEY = scopedKey("daftar-al-duyun.dropbox-session");
+const PKCE_KEY = scopedKey("daftar-al-duyun.dropbox-pkce");
+const APP_KEY_SECRET = scopedKey("daftar-al-duyun.dropbox-app-key");
 const FOLDER = "/backups";
 const SCOPES = [
   "account_info.read",
@@ -169,6 +177,7 @@ export const currentDropboxAccount = async () => {
 };
 
 export async function beginDropboxAuth() {
+  assertDropboxEnabled();
   const appKey = await getDropboxAppKey();
   if (!appKey)
     throw new Error(
@@ -233,6 +242,7 @@ const performDropboxAuth = async (url) => {
 };
 
 export function completeDropboxAuth(url) {
+  assertDropboxEnabled();
   if (!authInFlight) {
     authInFlight = performDropboxAuth(url).finally(() => {
       authInFlight = null;
@@ -242,6 +252,7 @@ export function completeDropboxAuth(url) {
 }
 
 export async function completeDropboxAuthFromCurrentUrl() {
+  assertDropboxEnabled();
   if (Platform.OS !== "web" || typeof location === "undefined") return null;
   const url = location.href;
   if (!/[?&](code|error)=/.test(url)) return null;
@@ -255,6 +266,7 @@ export async function completeDropboxAuthFromCurrentUrl() {
 }
 
 export async function completeDropboxAuthFromInitialUrl() {
+  assertDropboxEnabled();
   if (Platform.OS === "web") return null;
   const url = await Linking.getInitialURL();
   return url ? completeDropboxAuth(url) : null;
@@ -373,6 +385,7 @@ const content = async (
 };
 
 export async function getCurrentAccount(token) {
+  assertDropboxEnabled();
   const bearer = token || (await accessToken());
   const response = await fetch(`${API_URL}/users/get_current_account`, {
     method: "POST",
@@ -479,7 +492,8 @@ const uploadFetch = async (arg, json) => {
   return response.json();
 };
 
-export async function uploadDropboxBackup(state) {
+export async function uploadDropboxBackup(state, { pin = "" } = {}) {
+  assertDropboxEnabled();
   assertStateIntegrity(state);
   const name = backupName();
   const arg = {
@@ -489,7 +503,11 @@ export async function uploadDropboxBackup(state) {
     mute: false,
     strict_conflict: false,
   };
-  const json = JSON.stringify(redactBackupState(state));
+  const encrypted = await encryptBackupState(redactBackupState(state), pin, {
+    salt: Crypto.getRandomBytes(16),
+    nonce: Crypto.getRandomBytes(24),
+  });
+  const json = JSON.stringify(encrypted);
   try {
     await ensureFolder();
     if (Platform.OS === "web" || !FileSystem.uploadAsync)
@@ -515,6 +533,7 @@ export async function uploadDropboxBackup(state) {
 }
 
 export async function listDropboxBackups() {
+  assertDropboxEnabled();
   try {
     let payload = await api("files/list_folder", {
       path: FOLDER,
@@ -545,11 +564,13 @@ export async function listDropboxBackups() {
 }
 
 export async function downloadDropboxBackup(path) {
+  assertDropboxEnabled();
   const response = await content("files/download", { path });
   return response.text();
 }
 
 export async function deleteDropboxBackup(path) {
+  assertDropboxEnabled();
   const target = String(path || "").trim();
   if (!target) throw new Error("مسار النسخة الاحتياطية غير صالح.");
   try {

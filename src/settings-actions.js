@@ -126,6 +126,19 @@ export function createSettingsActions({
       },
       { action: "settings", details: t("حجم الخط") },
     );
+  const setHideAmounts = (enabled) =>
+    commit(
+      (x) => {
+        x.settings = {
+          ...(x.settings || {}),
+          hideAmounts: Boolean(enabled),
+        };
+      },
+      {
+        action: "settings",
+        details: enabled ? t("إخفاء المبالغ") : t("إظهار المبالغ"),
+      },
+    );
   const saveCloud = (cloud) =>
     commit((x) => {
       x.settings = { ...(x.settings || {}), cloud };
@@ -246,6 +259,7 @@ export function createSettingsActions({
     setTheme,
     setThemeStyle,
     setFontScale,
+    setHideAmounts,
     saveCloud,
     setNotificationsEnabled,
     setAuditEnabled,

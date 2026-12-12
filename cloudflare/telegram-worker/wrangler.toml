@@ -5,9 +5,26 @@ workers_dev = true
 
 [vars]
 BOT_USERNAME = "abdooledgerbot"
-APP_ORIGIN = "*"
+APP_ORIGIN = "https://daftar-telegram-worker.abdookrm.workers.dev"
 GITHUB_REPO = "abdookrm/daftar-al-duyun"
+BETA_TELEGRAM_USER_IDS = ""
+# Optional Cloud v2 archive channel. Leave empty to store backups in each
+# user's private chat (KV mode). If set, the bot must be an admin in this
+# private channel. This is not required to build the app.
+ARCHIVE_CHAT_ID = "-1005629819724"
 
 [[kv_namespaces]]
 binding = "KV"
 id = "PUT_KV_NAMESPACE_ID_HERE"
+
+# Optional separate namespace for beta data. Without it, beta keys use the
+# "beta:" prefix inside KV.
+# [[kv_namespaces]]
+# binding = "KV_BETA"
+# id = "PUT_BETA_KV_NAMESPACE_ID_HERE"
+
+# Optional v2 cloud storage. Uncomment and set the D1 database id.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "daftar-al-duyun-cloud"
+# database_id = "PUT_D1_DATABASE_ID_HERE"

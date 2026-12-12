@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { ActionButton, ButtonRow } from "./ActionButton";
-import { M, Panel, Row } from "./components";
+import { Dropdown, M, Panel, Row } from "./components";
 import { C, G, R, Text } from "./theme";
 import { Segmented } from "./Segmented";
 import { showAlert } from "./dialogs";
@@ -52,12 +52,41 @@ export const ReportsCard = ({ state, t, lang, money }) => {
   const [period, setPeriod] = useState("month");
   const [anchor, setAnchor] = useState(() => localDateKey());
   const [side, setSide] = useState("all");
+  const [contactId, setContactId] = useState("all");
   const [topLimit, setTopLimit] = useState(7);
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
+  const contactOptions = useMemo(
+    () => [
+      ["all", t("كل الزبائن")],
+      ...(state?.contacts || [])
+        .filter((contact) => !contact.archived && !contact.deletedAt)
+        .map((contact) => [String(contact.id), String(contact.n || "")]),
+    ],
+    [state, t],
+  );
+  const filteredState = useMemo(() => {
+    if (contactId === "all") return state;
+    const id = Number(contactId);
+    const debts = (state?.debts || []).filter((debt) => debt.c === id);
+    const debtIds = new Set(debts.map((debt) => debt.id));
+    return {
+      ...state,
+      contacts: (state?.contacts || []).filter((contact) => contact.id === id),
+      debts,
+      pays: (state?.pays || []).filter((payment) => debtIds.has(payment.d)),
+    };
+  }, [state, contactId]);
   const report = useMemo(
-    () => buildPeriodReport(state, { period, anchor, lang, topLimit, side }),
-    [state, period, anchor, lang, topLimit, side],
+    () =>
+      buildPeriodReport(filteredState, {
+        period,
+        anchor,
+        lang,
+        topLimit,
+        side,
+      }),
+    [filteredState, period, anchor, lang, topLimit, side],
   );
   const nextDisabled = report.end >= localDateKey();
   const periodLabel = t(
@@ -85,10 +114,10 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         t,
       };
       if (kind === "csv") {
-        await shareReportCsv(state, options);
+        await shareReportCsv(filteredState, options);
         setStatus(t("تم تجهيز تقرير CSV."));
       } else {
-        const result = await shareReportPdf(state, options);
+        const result = await shareReportPdf(filteredState, options);
         if (result?.saved === false) setStatus("");
         else if (result?.saved)
           setStatus(t("تم حفظ تقرير PDF في الجهاز."));
@@ -188,6 +217,22 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         disabled={!!busy}
         size="lg"
         style={{ marginTop: 8 }}
+      />
+
+      <Dropdown
+        label={
+          contactOptions.find(([key]) => key === contactId)?.[1] ||
+          t("كل الزبائن")
+        }
+        options={contactOptions}
+        onSelect={(value) => {
+          setContactId(value);
+          setStatus("");
+        }}
+        searchable
+        showChevron
+        accessibilityLabel={t("تصفية حسب الزبون")}
+        s={{ marginTop: 8 }}
       />
 
       <View

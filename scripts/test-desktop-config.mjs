@@ -12,6 +12,7 @@ const workflow = read(".github/workflows/desktop-release.yml");
 
 assert.match(app.version, /^\d+\.\d+\.\d+$/);
 assert.equal(pkg.version, app.version);
+assert.equal(pkg.channel, "stable");
 assert.equal(pkg.main, "main.js");
 assert.ok(fs.existsSync("desktop/electron/main.js"));
 assert.ok(fs.existsSync("desktop/electron/preload.js"));
@@ -53,6 +54,8 @@ assert.match(main, /sandbox:\s*true/);
 assert.match(main, /protocol\.handle\("app"/);
 assert.match(main, /app:\/\/bundle/);
 assert.match(main, /safeStorage/);
+assert.match(main, /packagedChannel/);
+assert.match(main, /canonicalSecureKey/);
 assert.match(main, /desktop:save-pdf/);
 assert.match(main, /loadFile\(tempHtml\)/);
 assert.match(main, /unlink\(tempHtml\)/);
@@ -63,5 +66,9 @@ assert.match(lock, /isDesktopApp/);
 assert.match(lock, /globalThis\.daftarDesktop/);
 assert.match(workflow, /workflow_run:/);
 assert.match(workflow, /gh release upload/);
+assert.match(workflow, /Resolve desktop channel/);
+assert.match(workflow, /EXPO_PUBLIC_CHANNEL/);
+assert.match(workflow, /Verify release tag matches workflow commit/);
+assert.match(workflow, /commits\/\$\{VERSION\}/);
 
 console.log("ok - desktop config, version, security defaults, platform targets, and release workflow");

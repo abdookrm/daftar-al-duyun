@@ -12,6 +12,84 @@ assert.equal(APP_VERSION, appVersion);
 
 const BOT_TOKEN = "123456:test-bot-token";
 
+class MemoryDBStatement {
+  constructor(db, sql) {
+    this.db = db;
+    this.sql = sql;
+    this.params = [];
+  }
+  bind(...params) {
+    this.params = params;
+    return this;
+  }
+  async run() {
+    if (/INSERT INTO cloud_snapshots/.test(this.sql)) {
+      const p = this.params;
+      const row = {
+        id: this.db.rows.length + 1,
+        chat_id: p[0],
+        message_id: p[1],
+        kind: p[2],
+        file_id: p[3],
+        file_name: p[4],
+        file_size: p[5],
+        sha256: p[6],
+        schema_version: p[7],
+        app_version: p[8],
+        device_id: p[9],
+        channel: p[10],
+        telegram_chat_id: p[11],
+        created_at: p[12],
+        updated_at: p[13],
+      };
+      const existing = this.db.rows.find(
+        (item) =>
+          item.chat_id === row.chat_id && item.message_id === row.message_id,
+      );
+      if (existing) Object.assign(existing, row);
+      else this.db.rows.push(row);
+    }
+    if (/DELETE FROM cloud_snapshots/.test(this.sql)) {
+      const [chatId, messageId, channel] = this.params;
+      this.db.rows = this.db.rows.filter(
+        (row) =>
+          !(
+            row.chat_id === chatId &&
+            row.message_id === messageId &&
+            row.channel === channel
+          ),
+      );
+    }
+    return { success: true };
+  }
+  async first() {
+    const [chatId, messageId] = this.params;
+    return (
+      this.db.rows.find(
+        (row) => row.chat_id === chatId && row.message_id === messageId,
+      ) || null
+    );
+  }
+  async all() {
+    const [chatId, channel, limit] = this.params;
+    return {
+      results: this.db.rows
+        .filter((row) => row.chat_id === chatId && row.channel === channel)
+        .sort((left, right) => right.created_at - left.created_at)
+        .slice(0, limit),
+    };
+  }
+}
+
+class MemoryDB {
+  constructor() {
+    this.rows = [];
+  }
+  prepare(sql) {
+    return new MemoryDBStatement(this, sql);
+  }
+}
+
 class MemoryKV {
   constructor(entries = []) {
     this.map = new Map(entries);
@@ -22,7 +100,7 @@ class MemoryKV {
   }
   async put(key, value, options) {
     this.map.set(key, String(value));
-    this.puts.push({ key, options });
+    this.puts.push({ key, value: String(value), options });
   }
   async delete(key) {
     this.map.delete(key);
@@ -156,6 +234,7 @@ assert.equal(dataset.debts.find((debt) => debt.id === "12").status, "settled");
 const files = new Map([
   ["file-77", { path: "backup-77.json", state: backup77 }],
   ["file-88", { path: "backup-88.json", state: backup88 }],
+  ["file-beta-9", { path: "backup-77.json", state: backup77 }],
 ]);
 const sent = [];
 let getFileCalls = 0;
@@ -180,6 +259,23 @@ globalThis.fetch = async (url, options = {}) => {
       JSON.stringify({ ok: true, result: { photos: [] } }),
       { headers: { "content-type": "application/json" } },
     );
+  if (target.includes("/sendDocument")) {
+    const body = options.body;
+    const fileName =
+      (body && typeof body.get === "function" && body.get("document")?.name) ||
+      "daftar-al-duyun-db-beta.json";
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        result: {
+          message_id: 9,
+          date: 1765200009,
+          document: { file_id: "file-beta-9", file_name: fileName },
+        },
+      }),
+      { headers: { "content-type": "application/json" } },
+    );
+  }
   if (target.includes("/sendMessage")) {
     const body = JSON.parse(options.body || "{}");
     sent.push(body);
@@ -206,8 +302,11 @@ const env = {
   BOT_TOKEN,
   TELEGRAM_WEBHOOK_SECRET: "hook-secret",
   SETUP_KEY: "setup-key",
+  DEV_TELEGRAM_USER_ID: "77",
+  BETA_TELEGRAM_USER_IDS: "77",
   BOT_USERNAME: "abdooledgerbot",
   APP_ORIGIN: "*",
+  DB: new MemoryDB(),
   KV: new MemoryKV([
     ["chat:77:token-77", "1"],
     ["device:token-77", JSON.stringify({ chatId: "77", userId: "77", title: "Test User" })],
@@ -233,6 +332,17 @@ const env = {
         fileId: "stats-77",
         fileName: "daftar-al-duyun-stats-2026-12-07.json",
         date: "1765200001",
+      }),
+    ],
+    [
+      "beta:msg:77:3",
+      JSON.stringify({
+        messageId: "3",
+        chatId: "77",
+        kind: "database",
+        fileId: "file-77",
+        fileName: "daftar-al-duyun-db-beta-2026-12-07.json",
+        date: "1765200003",
       }),
     ],
     [
@@ -265,6 +375,16 @@ assert.match(page, /لوحة دفتر الديون/);
 assert.match(page, /\/api\/miniapp\/summary/);
 assert.match(page, new RegExp(`v${appVersion.replaceAll(".", "\\.")}`));
 
+response = await worker.fetch(
+  new Request("https://worker.test/app-beta"),
+  env,
+);
+assert.equal(response.status, 200);
+const betaPage = await response.text();
+assert.match(betaPage, /\/api\/beta\/miniapp\/summary/);
+assert.match(betaPage, /نسخة بيتا/);
+assert.match(betaPage, /Beta/);
+
 response = await worker.fetch(summaryRequest(""), env);
 assert.equal(response.status, 401);
 assert.equal((await response.json()).code, "missing_init_data");
@@ -291,6 +411,175 @@ assert.equal(payload.data.summary.owedToMe, 700);
 assert.equal(payload.data.contacts.length, 2);
 assert.equal(payload.data.source.messageId, "1");
 assert.ok(env.KV.map.has("miniapp:77:1"));
+
+const betaSummaryRequest = (initData) =>
+  new Request("https://worker.test/api/beta/miniapp/summary", {
+    headers: initData ? { "x-telegram-init-data": initData } : {},
+  });
+response = await worker.fetch(betaSummaryRequest(init77), env);
+assert.equal(response.status, 200);
+const betaPayload = await response.json();
+assert.equal(betaPayload.viewer.beta, true);
+assert.equal(betaPayload.data.source.messageId, "3");
+assert.equal(betaPayload.data.source.fileName, "daftar-al-duyun-db-beta-2026-12-07.json");
+assert.ok(env.KV.map.has("beta:miniapp-beta:77:3"));
+assert.ok(!env.KV.map.has("miniapp-beta:77:3"));
+
+const betaForm = new FormData();
+betaForm.append(
+  "file",
+  new File([JSON.stringify(backup77)], "daftar-al-duyun-db-beta.json", {
+    type: "application/json",
+  }),
+);
+betaForm.append("kind", "database");
+betaForm.append("fileName", "daftar-al-duyun-db-beta.json");
+response = await worker.fetch(
+  new Request("https://worker.test/api/beta/backup", {
+    method: "POST",
+    headers: { Authorization: "Bearer token-77" },
+    body: betaForm,
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.ok(env.KV.map.has("beta:msg:77:9"));
+assert.ok(!env.KV.map.has("msg:77:9"));
+
+const v2Form = new FormData();
+v2Form.append(
+  "file",
+  new File([JSON.stringify(backup77)], "daftar-al-duyun-full.json", {
+    type: "application/json",
+  }),
+);
+v2Form.append("fileName", "daftar-al-duyun-full.json");
+v2Form.append("schemaVersion", "1");
+v2Form.append("appVersion", appVersion);
+v2Form.append("deviceId", "device-77");
+response = await worker.fetch(
+  new Request("https://worker.test/api/beta/cloud/v2/snapshot", {
+    method: "POST",
+    headers: { Authorization: "Bearer token-77" },
+    body: v2Form,
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const v2Upload = await response.json();
+assert.equal(v2Upload.storage, "d1");
+assert.equal(v2Upload.snapshot.sha256.length, 64);
+assert.equal(v2Upload.snapshot.channel, "beta");
+assert.equal(env.DB.rows.length, 1);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/beta/cloud/v2/snapshots", {
+    headers: { Authorization: "Bearer token-77" },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const v2List = await response.json();
+assert.equal(v2List.storage, "d1");
+assert.equal(v2List.snapshots.length, 1);
+assert.equal(v2List.snapshots[0].messageId, "9");
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/beta/cloud/v2/snapshot/latest", {
+    headers: { Authorization: "Bearer token-77" },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const v2Latest = await response.json();
+assert.equal(v2Latest.snapshot.sha256, v2Upload.snapshot.sha256);
+
+const badHashForm = new FormData();
+badHashForm.append(
+  "file",
+  new File([JSON.stringify(backup77)], "daftar-al-duyun-full.json", {
+    type: "application/json",
+  }),
+);
+badHashForm.append("sha256", "0".repeat(64));
+response = await worker.fetch(
+  new Request("https://worker.test/api/beta/cloud/v2/snapshot", {
+    method: "POST",
+    headers: { Authorization: "Bearer token-77" },
+    body: badHashForm,
+  }),
+  env,
+);
+assert.equal(response.status, 400);
+assert.equal((await response.json()).code, "snapshot_checksum_mismatch");
+
+env.KV.map.delete("beta:msg:77:9");
+env.KV.map.delete("beta:msg:77:3");
+env.KV.map.delete("beta:miniapp-beta:77:9");
+response = await worker.fetch(betaSummaryRequest(init77), env);
+assert.equal(response.status, 200);
+const betaFromD1 = await response.json();
+assert.equal(betaFromD1.data.source.messageId, "9");
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/beta/backup/9", {
+    method: "DELETE",
+    headers: { Authorization: "Bearer token-77" },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal((await response.json()).deleted, true);
+assert.equal(env.DB.rows.length, 0, "deleting a backup must remove its D1 index");
+assert.ok(!env.KV.map.has("beta:msg:77:9"));
+
+const deleteForm = new FormData();
+deleteForm.append(
+  "file",
+  new File([JSON.stringify(backup77)], "daftar-al-duyun-full.json", {
+    type: "application/json",
+  }),
+);
+deleteForm.append("fileName", "daftar-al-duyun-full.json");
+response = await worker.fetch(
+  new Request("https://worker.test/api/beta/cloud/v2/snapshot", {
+    method: "POST",
+    headers: { Authorization: "Bearer token-77" },
+    body: deleteForm,
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal(env.DB.rows.length, 1);
+response = await worker.fetch(
+  new Request("https://worker.test/api/beta/backup/9", {
+    method: "DELETE",
+    headers: { Authorization: "Bearer token-77" },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal(env.DB.rows.length, 0, "D1 index must be deleted with the KV entry");
+
+const init88Beta = await signInitData(88);
+response = await worker.fetch(betaSummaryRequest(init88Beta), env);
+assert.equal(response.status, 403);
+assert.equal((await response.json()).code, "beta_not_allowed");
+
+for (const path of [
+  "/api/beta/status",
+  "/api/beta/backups",
+  "/api/beta/cloud/v2/snapshots",
+]) {
+  response = await worker.fetch(
+    new Request(`https://worker.test${path}`, {
+      headers: { Authorization: "Bearer token-88" },
+    }),
+    env,
+  );
+  assert.equal(response.status, 403, `${path} must reject non-beta users`);
+  assert.equal((await response.json()).code, "beta_not_allowed");
+}
 
 const callsAfterFirst = getFileCalls;
 response = await worker.fetch(summaryRequest(init77), env);
@@ -461,6 +750,19 @@ assert.equal(response.status, 200);
 assert.match(sent[0].text, /غير مرتبطة/);
 
 sent.length = 0;
+response = await worker.fetch(webhook("/beta"), env);
+assert.equal(response.status, 200);
+assert.equal(
+  sent[0].reply_markup.inline_keyboard[0][0].web_app.url,
+  "https://worker.test/app-beta",
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/beta", 88), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /غير متاحة/);
+
+sent.length = 0;
 response = await worker.fetch(webhook("/help"), env);
 assert.equal(response.status, 200);
 assert.match(sent[0].text, /\/app/);
@@ -488,10 +790,61 @@ response = await worker.fetch(
 );
 assert.equal(response.status, 200);
 const installPut = env.KV.puts
-  .filter((entry) => entry.key === "install:android:testinstall1234")
+  .filter((entry) => entry.key === "install:testinstall1234")
   .at(-1);
 assert.ok(installPut);
 assert.ok(installPut.options.expirationTtl <= 365 * 24 * 60 * 60);
+const activePut = env.KV.puts
+  .filter((entry) => entry.key === "active:testinstall1234")
+  .at(-1);
+assert.ok(activePut);
+assert.equal(JSON.parse(installPut.value).channel, "stable");
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/install", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      installId: "testinstall1234",
+      environment: "web",
+      channel: "beta",
+      distribution: "web",
+      platform: "web",
+      arch: "x64",
+      packageType: "web",
+      version: appVersion,
+      versionCode: 0,
+      buildId: "test-beta-build",
+      identitySource: "manifest",
+      locale: "ar",
+    }),
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const betaInstallPut = env.KV.puts
+  .filter((entry) => entry.key === "install:testinstall1234")
+  .at(-1);
+assert.equal(JSON.parse(betaInstallPut.value).channel, "beta");
+assert.equal(JSON.parse(betaInstallPut.value).environment, "web");
+env.KV.map.set(
+  "install:android:testinstall1234",
+  JSON.stringify({
+    environment: "android",
+    channel: "stable",
+    platform: "android",
+    arch: "arm64",
+    version: appVersion,
+    firstSeen: 1,
+    lastSeen: 1,
+  }),
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/dev"), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /إجمالي التثبيتات: 1/);
+assert.match(sent[0].text, /بيتا: 1 تثبيت/);
 
 const oversized = new File(
   [new Uint8Array(8 * 1024 * 1024 + 1)],
@@ -536,5 +889,5 @@ assert.equal((await response.json()).deleted, true);
 assert.equal(env.KV.map.has("msg:77:404"), false);
 
 console.log(
-  "ok - Mini App validates Telegram initData, isolates chats, caches data, and serves /app",
+  "ok - Mini App validates initData, isolates beta data, caches, serves /app and /app-beta, and indexes D1 snapshots",
 );

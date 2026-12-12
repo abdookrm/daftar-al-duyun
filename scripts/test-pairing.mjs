@@ -45,14 +45,25 @@ const merged = applyPairingSettingsPackage(target, pairing);
 assert.equal(merged.lang, "en");
 assert.equal(merged.cloud.telegramToken, "old:token");
 assert.equal(merged.cloud.telegramDeviceToken, "old-device");
-assert.equal(merged.cloud.telegramWorkerUrl, "https://worker.test");
-assert.equal(merged.cloud.telegramChatId, "77");
-assert.equal(merged.cloud.telegramStats.version, 1);
+assert.equal(
+  merged.cloud.telegramWorkerUrl,
+  undefined,
+  "pairing must not redirect an existing device token to another Worker URL",
+);
+assert.equal(merged.cloud.telegramChatId, undefined);
+assert.equal(merged.cloud.telegramStats, undefined);
 assert.equal(target.cloud.telegramToken, "old:token");
+
+const unlinked = applyPairingSettingsPackage({ cloud: {} }, pairing);
+assert.equal(
+  unlinked.cloud.telegramWorkerUrl,
+  "https://worker.test",
+  "a device without a token may adopt the host Worker URL",
+);
 
 assert.throws(
   () => applyPairingSettingsPackage({}, { format: "other", version: 1 }),
   /اقتران/,
 );
 
-console.log("ok - pairing package excludes Telegram secrets and includes the Worker URL");
+console.log("ok - pairing package excludes Telegram secrets and preserves an existing Telegram session");

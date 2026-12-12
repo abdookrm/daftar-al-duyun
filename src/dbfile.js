@@ -14,11 +14,14 @@ const ms = x => {
   return Number.isNaN(d.getTime()) ? null : String(d.getTime());
 };
 const SCHEMA = `CREATE TABLE android_metadata (locale TEXT);INSERT INTO android_metadata VALUES('en_SD');
-CREATE TABLE debts(_id integer primary key autoincrement, uuid TEXT, contact_uuid TEXT, name TEXT, description TEXT, currency TEXT, amount_owed TEXT, amount_paid TEXT, balance TEXT, date_incurred TEXT, date_due TEXT, event_id INTEGER, date_closed TEXT, debtor TEXT, settled TEXT );
-CREATE TABLE contacts( _id integer primary key autoincrement, contact_uuid TEXT, image_uri TEXT, name TEXT, phone TEXT );
-CREATE TABLE payments(payment_id TEXT primary key, debt_id_fk TEXT, payment_date TEXT, amount TEXT, description TEXT, type TEXT);
+CREATE TABLE debts(_id integer primary key autoincrement, uuid TEXT, contact_uuid TEXT, name TEXT, description TEXT, category TEXT, currency TEXT, amount_owed TEXT, amount_paid TEXT, balance TEXT, date_incurred TEXT, date_due TEXT, event_id INTEGER, date_closed TEXT, debtor TEXT, settled TEXT );
+CREATE TABLE contacts( _id integer primary key autoincrement, contact_uuid TEXT, image_uri TEXT, name TEXT, phone TEXT, archived TEXT, deleted_at TEXT );
+CREATE TABLE payments(payment_id TEXT primary key, debt_id_fk TEXT, payment_date TEXT, amount TEXT, description TEXT, type TEXT, method TEXT);
 CREATE TABLE namePivot( _id integer primary key autoincrement, name TEXT, contact_uuid_fk TEXT, currency TEXT, amount_owed_to_me TEXT, amount_owed_by_me TEXT, amount_difference TEXT );
-PRAGMA user_version=8;`;
+CREATE TABLE installments( _id integer primary key autoincrement, debt_uuid TEXT, due_date TEXT, amount TEXT, paid TEXT, created_at TEXT );
+CREATE TABLE attachments( _id integer primary key autoincrement, debt_uuid TEXT, name TEXT, mime_type TEXT, size INTEGER, path TEXT, created_at TEXT );
+CREATE TABLE invoices( _id integer primary key autoincrement, invoice_uuid TEXT, contact_uuid TEXT, currency TEXT, total TEXT, status TEXT, issued_at TEXT, due_at TEXT );
+PRAGMA user_version=9;`;
 
 const toB64 = bytes => {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -123,7 +126,7 @@ export async function exportDb(input, dialogTitle = 'تصدير قاعدة بي�
       for (const contact of state.contacts) {
         const uuid = contact.u || id();
         contactUuids[contact.id] = uuid;
-        await db.runAsync('INSERT INTO contacts(contact_uuid,name,phone) VALUES(?,?,?)', [uuid, contact.n, contact.ph || null]);
+        await db.runAsync('INSERT INTO contacts(contact_uuid,name,phone,archived,deleted_at) VALUES(?,?,?,?,?)', [uuid, contact.n, contact.ph || null, contact.archived ? '1' : '0', contact.deletedAt || null]);
       }
       for (const debt of state.debts) {
         const uuid = debt.u || id();
@@ -132,12 +135,12 @@ export async function exportDb(input, dialogTitle = 'تصدير قاعدة بي�
         const pivot = pivots[debt.c] || (pivots[debt.c] = { to: 0, by: 0 });
         if (debt.debtor) pivot.to += balance; else pivot.by += balance;
         await db.runAsync(
-          "INSERT INTO debts(uuid,contact_uuid,description,currency,amount_owed,date_incurred,date_due,date_closed,debtor,settled) VALUES(?,?,?,?,?,?,?,?,?,?)",
-          [uuid, contactUuids[debt.c], debt.desc || null, currency, String(debt.ao || 0), ms(debt.di), ms(debt.due), ms(debt.closed), debt.debtor ? '1' : '0', debt.settled ? '1' : '0']
+          "INSERT INTO debts(uuid,contact_uuid,description,category,currency,amount_owed,date_incurred,date_due,date_closed,debtor,settled) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          [uuid, contactUuids[debt.c], debt.desc || null, debt.cat || null, currency, String(debt.ao || 0), ms(debt.di), ms(debt.due), ms(debt.closed), debt.debtor ? '1' : '0', debt.settled ? '1' : '0']
         );
       }
       for (const payment of state.pays) {
-        if (debtUuids[payment.d]) await db.runAsync('INSERT INTO payments VALUES(?,?,?,?,?,?)', [id(), debtUuids[payment.d], ms(payment.at || payment.dt), String(payment.a), payment.n || payment.r || '', String(payment.ty ?? (payment.a > 0 ? 3 : 0))]);
+        if (debtUuids[payment.d]) await db.runAsync('INSERT INTO payments VALUES(?,?,?,?,?,?,?)', [id(), debtUuids[payment.d], ms(payment.at || payment.dt), String(payment.a), payment.n || payment.r || '', String(payment.ty ?? (payment.a > 0 ? 3 : 0)), payment.pm || null]);
       }
       for (const contact of state.contacts) {
         const pivot = pivots[contact.id];
@@ -149,7 +152,7 @@ export async function exportDb(input, dialogTitle = 'تصدير قاعدة بي�
       throw new Error('قاعدة البيانات الناتجة تحتوي تلفًا، ولم يتم تصديرها');
     const bytes = await step('تجهيز الملف', () => db.serializeAsync());
     if (!bytes?.length) throw new Error('ملف قاعدة البيانات فارغ');
-    const name = `DebtDB-v8--${new Date().toISOString().slice(2, 19).replace('T', '_').replace(/:/g, '-')}.db`;
+    const name = `DebtDB-v9--${new Date().toISOString().slice(2, 19).replace('T', '_').replace(/:/g, '-')}.db`;
     const uri = `${FS.cacheDirectory}${name}`;
     await step('حفظ الملف', () => FS.writeAsStringAsync(uri, toB64(bytes), { encoding: B64 }));
     const info = await step('التحقق من الملف', () => FS.getInfoAsync(uri));

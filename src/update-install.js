@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import * as Crypto from "expo-crypto";
 import { Linking, Platform } from "react-native";
 
 const RELEASE_URL =
@@ -13,6 +14,51 @@ const safeFileName = (name, fallback) => {
     .pop()
     .replace(/[^\w.\-]+/g, "-");
   return base || fallback;
+};
+
+const base64ToBytes = (value) => {
+  const text = String(value || "").replace(/\s+/g, "");
+  if (globalThis.atob) {
+    const binary = globalThis.atob(text);
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  }
+  const alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const output = [];
+  let buffer = 0;
+  let bits = 0;
+  for (const char of text) {
+    if (char === "=") break;
+    const index = alphabet.indexOf(char);
+    if (index < 0) continue;
+    buffer = (buffer << 6) | index;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      output.push((buffer >> bits) & 0xff);
+    }
+  }
+  return Uint8Array.from(output);
+};
+
+const hex = (bytes) =>
+  Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+const verifySha256 = async (uri, expected) => {
+  const wanted = String(expected || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(wanted))
+    throw new Error("بصمة التحديث غير متاحة. لم يتم تثبيت الملف.");
+  const FS = await import("expo-file-system/legacy");
+  const base64 = await FS.readAsStringAsync(uri, {
+    encoding: FS.EncodingType.Base64,
+  });
+  const digest = await Crypto.digest(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    base64ToBytes(base64),
+  );
+  if (hex(new Uint8Array(digest)) !== wanted)
+    throw new Error("بصمة التحديث غير مطابقة. لم يتم تثبيت الملف.");
+  return true;
 };
 
 const desktopBridge = () => {
@@ -38,6 +84,7 @@ export const getUpdateInstallTarget = (device = {}) => {
     ).toLowerCase();
     if (platform === "win32" || platform === "windows") return "windows";
     if (platform === "linux") return "linux";
+    if (platform === "darwin" || platform === "macos") return "macos";
     return "desktop";
   }
   const platform = String(device.platform || Platform.OS || "").toLowerCase();
@@ -53,6 +100,18 @@ export const updateInstallNotice = (result, asset, t = (value) => value) => {
       if (result?.mode === "appimage")
         return t(
           "تم تنزيل التحديث وتشغيل النسخة الجديدة. استبدل ملف AppImage القديم بالجديد عند الحاجة.",
+        );
+      if (result?.mode === "dmg")
+        return t(
+          "تم تنزيل التحديث وفتح ملف DMG. اسحب التطبيق إلى مجلد Applications ثم أعد فتحه.",
+        );
+      if (result?.mode === "pkg")
+        return t(
+          "تم تنزيل التحديث وفتح مثبّت macOS. أكمل خطوات التثبيت.",
+        );
+      if (result?.mode === "zip")
+        return t(
+          "تم تنزيل التحديث وفتح الأرشيف. استخرج التطبيق واستبدل النسخة القديمة في Applications.",
         );
       return t(
         "تم تنزيل التحديث وفتح المثبّت. أكمل التثبيت من نافذة النظام.",
@@ -88,7 +147,7 @@ const browserDownload = (url) => {
   return true;
 };
 
-const androidInstall = async (url, name, t) => {
+const androidInstall = async (url, name, sha256, t) => {
   const FS = await import("expo-file-system/legacy");
   const IntentLauncher = await import("expo-intent-launcher");
   const base = FS.cacheDirectory || FS.documentDirectory;
@@ -100,6 +159,12 @@ const androidInstall = async (url, name, t) => {
   const result = await FS.downloadAsync(url, target);
   if (!result?.uri || (result.status && result.status >= 400))
     throw new Error(t("تعذّر تنزيل التحديث."));
+  try {
+    await verifySha256(result.uri, sha256);
+  } catch (error) {
+    await FS.deleteAsync(result.uri, { idempotent: true }).catch(() => {});
+    throw error;
+  }
   const contentUri = await FS.getContentUriAsync(result.uri);
   try {
     await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
@@ -117,7 +182,12 @@ const androidInstall = async (url, name, t) => {
   return { status: "installer-opened" };
 };
 
-export async function downloadAndInstallUpdate({ url, name, t = (v) => v }) {
+export async function downloadAndInstallUpdate({
+  url,
+  name,
+  sha256 = "",
+  t = (v) => v,
+}) {
   if (!isAllowedUpdateUrl(url))
     throw new Error(t("رابط التحديث غير صالح."));
 
@@ -129,6 +199,7 @@ export async function downloadAndInstallUpdate({ url, name, t = (v) => v }) {
       const result = await desktop.installUpdate({
         url,
         name: safeFileName(name, "update"),
+        sha256,
       });
       return result || { status: "installer-opened" };
     }
@@ -141,7 +212,8 @@ export async function downloadAndInstallUpdate({ url, name, t = (v) => v }) {
     return { status: "browser-download" };
   }
 
-  if (Platform.OS === "android") return androidInstall(url, name, t);
+  if (Platform.OS === "android")
+    return androidInstall(url, name, sha256, t);
 
   await openUrl(url);
   return { status: "browser-download" };
