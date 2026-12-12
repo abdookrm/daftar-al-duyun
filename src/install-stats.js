@@ -80,12 +80,10 @@ export async function trackInstall({ workerUrl = "", lang = "ar" } = {}) {
       installId,
       environment: installEnvironment(device),
       channel: device.channel || device.identity?.channel || "stable",
-      distribution:
-        device.distribution || device.identity?.distribution || "",
+      distribution: device.distribution || device.identity?.distribution || "",
       platform: device.platform || Platform.OS || "",
       arch: device.arch || "",
-      packageType:
-        device.packageType || device.identity?.packageType || "",
+      packageType: device.packageType || device.identity?.packageType || "",
       version: device.appVersion || "",
       versionCode: device.versionCode || device.identity?.versionCode || 0,
       buildId: device.buildId || device.identity?.buildId || "",
@@ -95,18 +93,25 @@ export async function trackInstall({ workerUrl = "", lang = "ar" } = {}) {
       identity: device.identity || null,
       locale: lang === "en" ? "en" : "ar",
     });
+    const web = Platform.OS === "web";
     const response = await fetch(
       `${telegramWorkerUrl(workerUrl)}/api/install`,
       {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        // A no-cors text/plain request avoids a CORS preflight when the app is
+        // served from localhost or a packaged desktop origin. The Worker only
+        // needs the JSON body, not a readable response.
+        mode: web ? "no-cors" : "cors",
+        headers: {
+          "content-type": web ? "text/plain;charset=UTF-8" : "application/json",
+        },
         body,
         cache: "no-store",
       },
     );
-    if (!response.ok) return null;
+    if (!web && !response.ok) return null;
     await writeInstallValue(PING_KEY, String(Date.now()));
-    return response.json().catch(() => null);
+    return web ? null : response.json().catch(() => null);
   } catch (error) {
     // Installation counts are optional telemetry and must never affect startup.
     return null;
