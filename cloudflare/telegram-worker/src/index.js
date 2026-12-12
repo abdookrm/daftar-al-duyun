@@ -25,6 +25,8 @@ const HTML_HEADERS = {
 const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 const INSTALL_TTL_SECONDS = 365 * 24 * 60 * 60;
 const MINIAPP_CACHE_SECONDS = 7 * 24 * 60 * 60;
+const GITHUB_RELEASES_CACHE_SECONDS = 15 * 60;
+const DEFAULT_GITHUB_REPO = "abdookrm/daftar-al-duyun";
 
 class HttpError extends Error {
   constructor(message, status = 400, code = "") {
@@ -114,6 +116,22 @@ const listKvKeys = async (env, prefix) => {
   return keys;
 };
 
+const mapLimit = async (items, limit, mapper) => {
+  const results = new Array(items.length);
+  let next = 0;
+  const workers = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (next < items.length) {
+        const index = next++;
+        results[index] = await mapper(items[index], index);
+      }
+    },
+  );
+  await Promise.all(workers);
+  return results;
+};
+
 const tg = async (env, method, payload) => {
   const response = await fetch(
     `https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,
@@ -143,6 +161,23 @@ const reply = async (env, chatId, text, options = {}) => {
   } catch {
     // Linking must not fail just because Telegram could not deliver a notice.
   }
+};
+
+const replyDevLines = async (env, chatId, lines) => {
+  const maxLength = 3900;
+  const chunks = [];
+  let current = "";
+  for (const line of lines) {
+    const next = current ? `${current}\n${line}` : line;
+    if (next.length > maxLength && current) {
+      chunks.push(current);
+      current = line;
+    } else {
+      current = next;
+    }
+  }
+  if (current) chunks.push(current);
+  for (const chunk of chunks) await reply(env, chatId, chunk);
 };
 
 const editMessage = async (env, chatId, messageId, text) => {
@@ -548,11 +583,21 @@ const devUserIds = (env) =>
     .map((value) => value.trim())
     .filter(Boolean);
 
+const devDate = (value) => {
+  const time = Number(value);
+  if (!Number.isFinite(time) || time <= 0) return "—";
+  return new Date(time).toISOString().slice(0, 10);
+};
+
 const collectInstallStats = async (env) => {
   const installKeys = await listKvKeys(env, "install:");
   const activeKeys = await listKvKeys(env, "active:");
+  const activeSet = new Set(activeKeys);
   const installed = {};
   const active = {};
+  const versions = new Map();
+  const platforms = new Map();
+
   for (const key of installKeys) {
     const environment = key.split(":")[1] || "unknown";
     installed[environment] = (installed[environment] || 0) + 1;
@@ -561,8 +606,58 @@ const collectInstallStats = async (env) => {
     const environment = key.split(":")[1] || "unknown";
     active[environment] = (active[environment] || 0) + 1;
   }
-  const environments = [...new Set([...Object.keys(installed), ...Object.keys(active)])]
-    .sort((left, right) => (installed[right] || 0) - (installed[left] || 0));
+
+  const records = await mapLimit(installKeys, 25, async (key) => {
+    let record = null;
+    try {
+      const value = await env.KV.get(key);
+      record = value ? JSON.parse(value) : null;
+    } catch (error) {}
+    return { key, record };
+  });
+
+  for (const { key, record } of records) {
+    if (!record || typeof record !== "object") continue;
+    const parts = key.split(":");
+    const environment = parts[1] || "unknown";
+    const installId = parts.slice(2).join(":");
+    const isActive = activeSet.has(`active:${environment}:${installId}`);
+    const lastSeen = Number(record.lastSeen) || 0;
+    const version = String(record.version || "غير معروف").slice(0, 32);
+    const versionEntry = versions.get(version) || {
+      version,
+      installs: 0,
+      active: 0,
+      lastSeen: 0,
+    };
+    versionEntry.installs += 1;
+    if (isActive) versionEntry.active += 1;
+    versionEntry.lastSeen = Math.max(versionEntry.lastSeen, lastSeen);
+    versions.set(version, versionEntry);
+
+    const platform = `${record.platform || "unknown"}/${record.arch || "unknown"}`.slice(
+      0,
+      48,
+    );
+    const platformEntry = platforms.get(platform) || {
+      platform,
+      installs: 0,
+      active: 0,
+      lastSeen: 0,
+    };
+    platformEntry.installs += 1;
+    if (isActive) platformEntry.active += 1;
+    platformEntry.lastSeen = Math.max(platformEntry.lastSeen, lastSeen);
+    platforms.set(platform, platformEntry);
+  }
+
+  const environments = [
+    ...new Set([...Object.keys(installed), ...Object.keys(active)]),
+  ].sort(
+    (left, right) =>
+      (installed[right] || 0) - (installed[left] || 0) ||
+      left.localeCompare(right),
+  );
   return {
     totalInstalls: installKeys.length,
     totalActive: activeKeys.length,
@@ -572,20 +667,97 @@ const collectInstallStats = async (env) => {
       installs: installed[environment] || 0,
       active: active[environment] || 0,
     })),
+    versions: [...versions.values()].sort(
+      (left, right) =>
+        right.installs - left.installs ||
+        right.lastSeen - left.lastSeen ||
+        left.version.localeCompare(right.version),
+    ),
+    platforms: [...platforms.values()].sort(
+      (left, right) =>
+        right.installs - left.installs ||
+        right.lastSeen - left.lastSeen ||
+        left.platform.localeCompare(right.platform),
+    ),
   };
+};
+
+const fetchGithubReleaseDownloads = async (env) => {
+  const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO)
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo))
+    throw new Error("invalid GitHub repository");
+
+  const cacheKey = `dev:github:${repo}`;
+  const cached = await env.KV.get(cacheKey);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (parsed && Array.isArray(parsed.releases))
+        return { ...parsed, cached: true };
+    } catch (error) {}
+  }
+
+  const headers = {
+    accept: "application/vnd.github+json",
+    "user-agent": "daftar-al-duyun-worker",
+  };
+  if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
+
+  const response = await fetch(
+    `https://api.github.com/repos/${repo}/releases?per_page=10`,
+    { headers },
+  );
+  if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
+  const data = await response.json().catch(() => []);
+  const releases = (Array.isArray(data) ? data : [])
+    .filter((release) => release && !release.draft)
+    .slice(0, 5)
+    .map((release) => {
+      const assets = (Array.isArray(release.assets) ? release.assets : [])
+        .map((asset) => ({
+          name: String(asset?.name || "ملف").slice(0, 48),
+          downloads: Number(asset?.download_count) || 0,
+        }))
+        .sort((left, right) => right.downloads - left.downloads);
+      return {
+        tag: String(release.tag_name || release.name || "—").slice(0, 40),
+        prerelease: Boolean(release.prerelease),
+        publishedAt: release.published_at || release.created_at || "",
+        downloads: assets.reduce((sum, asset) => sum + asset.downloads, 0),
+        assets: assets.slice(0, 3),
+        assetCount: assets.length,
+      };
+    });
+
+  const payload = { repo, fetchedAt: Date.now(), releases };
+  await env.KV.put(cacheKey, JSON.stringify(payload), {
+    expirationTtl: GITHUB_RELEASES_CACHE_SECONDS,
+  });
+  return payload;
 };
 
 const handleDevCommand = async (env, message) => {
   const chatId = String(message.chat.id);
   const senderId = String(message.from?.id || "");
-  if (!devUserIds(env).includes(senderId)) {
+  const isDeveloperPrivateChat =
+    message.chat?.type === "private" &&
+    chatId === senderId &&
+    devUserIds(env).includes(senderId);
+  if (!isDeveloperPrivateChat) {
     await reply(env, chatId, "الأمر غير متاح.");
     return;
   }
-  const stats = await collectInstallStats(env);
+
+  const [stats, downloads] = await Promise.all([
+    collectInstallStats(env),
+    fetchGithubReleaseDownloads(env).catch(() => null),
+  ]);
   const lines = [
     "🛠 إحصائيات التطبيق",
     "",
+    "📥 التثبيتات (من التطبيق)",
     `إجمالي التثبيتات: ${stats.totalInstalls}`,
     `المستخدمون النشطون (30 يومًا): ${stats.totalActive}`,
     "",
@@ -596,10 +768,58 @@ const handleDevCommand = async (env, message) => {
             `• ${item.label}: ${item.installs} تثبيت · ${item.active} نشط`,
         )
       : ["• لا توجد بيانات بعد."]),
-    "",
-    `إصدار Worker: ${APP_VERSION}`,
   ];
-  await reply(env, chatId, lines.join("\n"));
+
+  if (stats.versions.length) {
+    lines.push("", "حسب الإصدار:");
+    for (const item of stats.versions.slice(0, 8)) {
+      lines.push(
+        `• ${item.version}: ${item.installs} تثبيت · ${item.active} نشط · آخر نشاط ${devDate(item.lastSeen)}`,
+      );
+    }
+    if (stats.versions.length > 8)
+      lines.push(`• ... و${stats.versions.length - 8} إصدارًا آخر`);
+  }
+
+  if (stats.platforms.length) {
+    lines.push("", "حسب المنصة/المعمارية:");
+    for (const item of stats.platforms.slice(0, 8)) {
+      lines.push(
+        `• ${item.platform}: ${item.installs} تثبيت · ${item.active} نشط`,
+      );
+    }
+    if (stats.platforms.length > 8)
+      lines.push(`• ... و${stats.platforms.length - 8} أخرى`);
+  }
+
+  lines.push("", "⬇️ تنزيلات GitHub (آخر 5 إصدارات)");
+  if (!downloads) {
+    lines.push("• تعذر جلب بيانات التنزيلات الآن.");
+  } else if (!downloads.releases.length) {
+    lines.push("• لا توجد إصدارات منشورة.");
+  } else {
+    const totalDownloads = downloads.releases.reduce(
+      (sum, release) => sum + release.downloads,
+      0,
+    );
+    lines.push(`الإجمالي: ${totalDownloads} تنزيل`);
+    for (const release of downloads.releases) {
+      lines.push(
+        `• ${release.tag}${release.prerelease ? " (تجريبي)" : ""}: ${release.downloads} تنزيل`,
+      );
+      for (const asset of release.assets) {
+        lines.push(`  - ${asset.name}: ${asset.downloads}`);
+      }
+      if (release.assetCount > release.assets.length)
+        lines.push(
+          `  - ... و${release.assetCount - release.assets.length} ملفًا آخر`,
+        );
+    }
+    lines.push(`آخر تحديث للتنزيلات: ${devDate(downloads.fetchedAt)}`);
+  }
+
+  lines.push("", `إصدار Worker: ${APP_VERSION}`);
+  await replyDevLines(env, chatId, lines);
 };
 
 const handleBackupCommand = async (env, message) => {

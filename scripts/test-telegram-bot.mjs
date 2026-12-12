@@ -47,8 +47,43 @@ const stats = {
   counts: { contacts: 4, debts: 6, payments: 3, openDebts: 5, overdueDebts: 1 },
 };
 
+let githubFetches = 0;
+
 globalThis.fetch = async (url, options = {}) => {
   const target = String(url);
+  if (target.startsWith("https://api.github.com/repos/")) {
+    githubFetches += 1;
+    return new Response(
+      JSON.stringify([
+        {
+          tag_name: "1.3.9",
+          name: "1.3.9",
+          prerelease: false,
+          published_at: "2026-12-11T23:00:00Z",
+          assets: [
+            {
+              name: "daftar-al-duyun-1.3.9-arm64-v8a.apk",
+              download_count: 12,
+            },
+            {
+              name: "daftar-al-duyun-1.3.9.AppImage",
+              download_count: 3,
+            },
+            { name: "daftar-al-duyun-1.3.9.deb", download_count: 2 },
+            { name: "daftar-al-duyun-1.3.9.rpm", download_count: 1 },
+          ],
+        },
+        {
+          tag_name: "1.3.8",
+          name: "1.3.8",
+          prerelease: false,
+          published_at: "2026-12-10T00:00:00Z",
+          assets: [{ name: "daftar-al-duyun-1.3.8.apk", download_count: 5 }],
+        },
+      ]),
+      { headers: { "content-type": "application/json" } },
+    );
+  }
   if (target.includes("/sendMessage")) {
     const body = JSON.parse(options.body || "{}");
     sent.push({
@@ -93,7 +128,8 @@ const env = {
   BOT_TOKEN: "bot-token",
   TELEGRAM_WEBHOOK_SECRET: "hook-secret",
   BOT_USERNAME: "abdooledgerbot",
-  DEV_TELEGRAM_USER_ID: "77",
+  DEV_TELEGRAM_USER_ID: "77, 99",
+  GITHUB_REPO: "abdookrm/daftar-al-duyun",
   KV: new MemoryKV([
     ["chat:77:device-token", "1"],
     [
@@ -135,7 +171,11 @@ assert.equal(
 );
 await response.arrayBuffer();
 
-const webhook = (text, chatId = 77) =>
+const webhook = (
+  text,
+  chatId = 77,
+  { fromId = chatId, chatType = "private" } = {},
+) =>
   new Request("https://worker.test/telegram/webhook", {
     method: "POST",
     headers: {
@@ -146,8 +186,8 @@ const webhook = (text, chatId = 77) =>
       message: {
         message_id: 1,
         date: 1765200000,
-        chat: { id: chatId, type: "private" },
-        from: { id: chatId, first_name: "Test" },
+        chat: { id: chatId, type: chatType },
+        from: { id: fromId, first_name: "Test" },
         text,
       },
     }),
@@ -195,6 +235,7 @@ assert.equal(sent.length, 1);
 assert.match(sent[0].text, /\/stats/);
 assert.match(sent[0].text, /\/status/);
 assert.match(sent[0].text, /\/privacy/);
+assert.doesNotMatch(sent[0].text, /\/dev/);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/status"), env);
@@ -216,6 +257,9 @@ assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
 assert.match(sent[0].text, /إحصائيات التطبيق/);
 assert.match(sent[0].text, /لا توجد بيانات بعد/);
+assert.match(sent[0].text, /تنزيلات GitHub/);
+assert.match(sent[0].text, /1\.3\.9: 18 تنزيل/);
+assert.equal(githubFetches, 1);
 
 response = await worker.fetch(
   new Request("https://worker.test/api/install", {
@@ -240,6 +284,22 @@ response = await worker.fetch(webhook("/dev"), env);
 assert.equal(response.status, 200);
 assert.match(sent[0].text, /إجمالي التثبيتات: 1/);
 assert.match(sent[0].text, /Linux \(RPM\): 1 تثبيت · 1 نشط/);
+assert.match(sent[0].text, /1\.3\.6: 1 تثبيت · 1 نشط/);
+assert.match(sent[0].text, /linux\/x64: 1 تثبيت · 1 نشط/);
+assert.match(sent[0].text, /daftar-al-duyun-1\.3\.9-arm64-v8a\.apk: 12/);
+assert.equal(githubFetches, 1);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/dev", 99), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /إحصائيات التطبيق/);
+assert.equal(githubFetches, 1);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/dev", 77, { chatType: "group" }), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 0);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/dev", 88), env);

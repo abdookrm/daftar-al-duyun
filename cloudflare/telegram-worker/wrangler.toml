@@ -6,6 +6,7 @@ workers_dev = true
 [vars]
 BOT_USERNAME = "abdooledgerbot"
 APP_ORIGIN = "*"
+GITHUB_REPO = "abdookrm/daftar-al-duyun"
 
 [[kv_namespaces]]
 binding = "KV"
