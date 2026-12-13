@@ -21,13 +21,33 @@ const JSON_HEADERS = {
   "cache-control": "no-store",
 };
 
+const htmlCsp = (scriptSrc) =>
+  `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://t.me https://*.telegram.org; connect-src 'self'; frame-src 'self' https://oauth.telegram.org https://t.me https://*.telegram.org; frame-ancestors 'self' https://telegram.org https://*.telegram.org https://web.telegram.org https://*.t.me`;
+
 const HTML_HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "cache-control": "no-store",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
-  "content-security-policy":
-    "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://t.me https://*.telegram.org; connect-src 'self'; frame-src 'self' https://oauth.telegram.org https://t.me https://*.telegram.org; frame-ancestors 'self' https://telegram.org https://*.telegram.org https://web.telegram.org https://*.t.me",
+  "content-security-policy": htmlCsp("'self' https://telegram.org"),
+};
+
+const miniAppNonce = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+const miniAppResponse = (html) => {
+  const nonce = miniAppNonce();
+  return new Response(html.replace("<script>", `<script nonce="${nonce}">`), {
+    status: 200,
+    headers: {
+      ...HTML_HEADERS,
+      "content-security-policy": htmlCsp(
+        `'self' 'nonce-${nonce}' https://telegram.org`,
+      ),
+    },
+  });
 };
 
 const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
@@ -2642,18 +2662,12 @@ const handleRequest = async (request, env) => {
       (url.pathname === "/app" || url.pathname === "/app/") &&
       request.method === "GET"
     )
-      return new Response(MINIAPP_HTML, {
-        status: 200,
-        headers: HTML_HEADERS,
-      });
+      return miniAppResponse(MINIAPP_HTML);
     if (
       (url.pathname === "/app-beta" || url.pathname === "/app-beta/") &&
       request.method === "GET"
     )
-      return new Response(MINIAPP_BETA_HTML, {
-        status: 200,
-        headers: HTML_HEADERS,
-      });
+      return miniAppResponse(MINIAPP_BETA_HTML);
     if (url.pathname === "/auth/telegram" && request.method === "GET")
       return await telegramLoginPage(request, env);
     if (url.pathname === "/api/auth/telegram" && request.method === "POST")

@@ -371,6 +371,12 @@ let response = await worker.fetch(
 assert.equal(response.status, 200);
 assert.match(response.headers.get("content-type"), /text\/html/);
 const page = await response.text();
+const pageCsp = response.headers.get("content-security-policy") || "";
+const pageNonce = pageCsp.match(/'nonce-([a-f0-9]+)'/)?.[1];
+assert.ok(pageNonce, "Mini App CSP must carry a script nonce");
+assert.match(pageCsp, /script-src 'self' 'nonce-/);
+assert.doesNotMatch(pageCsp, /script-src[^;]*'unsafe-inline'/);
+assert.match(page, new RegExp(`<script nonce="${pageNonce}">`));
 assert.match(page, /لوحة دفتر الديون/);
 assert.match(page, /\/api\/miniapp\/summary/);
 assert.match(page, new RegExp(`v${appVersion.replaceAll(".", "\\.")}`));
@@ -381,6 +387,10 @@ response = await worker.fetch(
 );
 assert.equal(response.status, 200);
 const betaPage = await response.text();
+const betaCsp = response.headers.get("content-security-policy") || "";
+const betaNonce = betaCsp.match(/'nonce-([a-f0-9]+)'/)?.[1];
+assert.ok(betaNonce, "Beta Mini App CSP must carry a script nonce");
+assert.match(betaPage, new RegExp(`<script nonce="${betaNonce}">`));
 assert.match(betaPage, /\/api\/beta\/miniapp\/summary/);
 assert.match(betaPage, /نسخة بيتا/);
 assert.match(betaPage, /Beta/);
