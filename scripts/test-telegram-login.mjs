@@ -51,7 +51,9 @@ const loginUser = (overrides = {}) => {
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
   const secret = createHash("sha256").update(BOT_TOKEN).digest();
-  user.hash = createHmac("sha256", secret).update(dataCheckString).digest("hex");
+  user.hash = createHmac("sha256", secret)
+    .update(dataCheckString)
+    .digest("hex");
   return user;
 };
 
@@ -69,7 +71,16 @@ let response = await worker.fetch(
   env,
 );
 assert.equal(response.status, 200);
-assert.match(await response.text(), /telegram-widget/);
+const loginPage = await response.text();
+assert.match(loginPage, /telegram-widget/);
+assert.match(
+  loginPage,
+  /data-auth-url="\/api\/auth\/telegram\/callback\?state=/,
+);
+assert.doesNotMatch(loginPage, /data-onauth/);
+const loginCsp = response.headers.get("content-security-policy") || "";
+assert.doesNotMatch(loginCsp, /unsafe-eval/);
+assert.match(loginCsp, /script-src 'self' https:\/\/telegram\.org/);
 
 response = await worker.fetch(
   post("/api/auth/telegram", { state, user: loginUser() }),
@@ -130,6 +141,36 @@ response = await worker.fetch(
 );
 assert.equal(response.status, 401);
 
+const callbackState = "callback_state_1234567890";
+response = await worker.fetch(
+  new Request(
+    `https://worker.test/auth/telegram?state=${callbackState}&return=${encodeURIComponent("daftaralduyun://auth/telegram")}`,
+  ),
+  env,
+);
+assert.equal(response.status, 200);
+const callbackUser = loginUser();
+const callbackQuery = new URLSearchParams({
+  ...callbackUser,
+  state: callbackState,
+});
+response = await worker.fetch(
+  new Request(
+    `https://worker.test/api/auth/telegram/callback?${callbackQuery.toString()}`,
+  ),
+  env,
+);
+assert.equal(response.status, 302);
+const callbackRedirect = new URL(response.headers.get("location"));
+assert.equal(callbackRedirect.protocol, "daftaralduyun:");
+const callbackCode = callbackRedirect.searchParams.get("tg_login_code");
+assert.match(callbackCode, /^[a-f0-9]{64}$/);
+response = await worker.fetch(
+  post("/api/auth/telegram/exchange", { code: callbackCode }),
+  env,
+);
+assert.equal(response.status, 200);
+
 response = await worker.fetch(
   new Request(
     `https://worker.test/auth/telegram?state=${state}&return=${encodeURIComponent("https://evil.test/callback")}`,
@@ -138,10 +179,12 @@ response = await worker.fetch(
 );
 assert.equal(response.status, 400);
 
-response = await worker.fetch(
-  post("/api/account/logout", {}),
-  { ...env, KV: env.KV },
-);
+response = await worker.fetch(post("/api/account/logout", {}), {
+  ...env,
+  KV: env.KV,
+});
 assert.equal(response.status, 200);
 
-console.log("ok - Telegram Login Widget verification, exchange, session, and replay protection");
+console.log(
+  "ok - Telegram Login Widget verification, exchange, session, and replay protection",
+);

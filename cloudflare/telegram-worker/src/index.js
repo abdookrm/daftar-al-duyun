@@ -27,7 +27,7 @@ const HTML_HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "content-security-policy":
-    "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://t.me https://*.telegram.org; connect-src 'self'; frame-src 'self' https://oauth.telegram.org https://t.me https://*.telegram.org; frame-ancestors 'self' https://telegram.org https://*.telegram.org https://web.telegram.org https://*.t.me",
+    "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://t.me https://*.telegram.org; connect-src 'self'; frame-src 'self' https://oauth.telegram.org https://t.me https://*.telegram.org; frame-ancestors 'self' https://telegram.org https://*.telegram.org https://web.telegram.org https://*.t.me",
 };
 
 const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
@@ -159,7 +159,9 @@ const saveAccount = async (env, user) => {
   if (db) {
     try {
       const existing = await db
-        .prepare("SELECT created_at FROM telegram_accounts WHERE telegram_user_id = ?")
+        .prepare(
+          "SELECT created_at FROM telegram_accounts WHERE telegram_user_id = ?",
+        )
         .bind(account.id)
         .first();
       if (existing?.created_at) account.createdAt = Number(existing.created_at);
@@ -719,9 +721,7 @@ const latestEntryFrom = async (store, prefix, kind) => {
 const latestEntry = (env, chatId, kind, beta = false) =>
   latestEntryFrom(
     beta ? betaStore(env) : env.KV,
-    beta
-      ? betaPrefix(env, `msg:${String(chatId)}:`)
-      : `msg:${String(chatId)}:`,
+    beta ? betaPrefix(env, `msg:${String(chatId)}:`) : `msg:${String(chatId)}:`,
     kind,
   );
 
@@ -1078,10 +1078,11 @@ const collectInstallStats = async (env) => {
     versionEntry.lastSeen = Math.max(versionEntry.lastSeen, lastSeen);
     versions.set(version, versionEntry);
 
-    const platform = `${record.platform || "unknown"}/${record.arch || "unknown"}`.slice(
-      0,
-      48,
-    );
+    const platform =
+      `${record.platform || "unknown"}/${record.arch || "unknown"}`.slice(
+        0,
+        48,
+      );
     const platformEntry = platforms.get(platform) || {
       platform,
       installs: 0,
@@ -1314,13 +1315,20 @@ const handleUnlinkCommand = async (env, message) => {
 };
 
 const handleLinkDecision = async (env, callback, action, code) => {
-  const chatId = String(callback?.message?.chat?.id || callback?.from?.id || "");
+  const chatId = String(
+    callback?.message?.chat?.id || callback?.from?.id || "",
+  );
   const fromId = String(callback?.from?.id || "");
   const messageId = callback?.message?.message_id;
   const raw = await env.KV.get(`link:${code}`);
   if (!raw) {
     await answerCallbackQuery(env, callback.id, "انتهت صلاحية طلب الربط");
-    await editMessage(env, chatId, messageId, "⌛ انتهت صلاحية طلب الربط. أنشئ كودًا جديدًا من التطبيق.");
+    await editMessage(
+      env,
+      chatId,
+      messageId,
+      "⌛ انتهت صلاحية طلب الربط. أنشئ كودًا جديدًا من التطبيق.",
+    );
     return;
   }
   const link = JSON.parse(raw);
@@ -1377,7 +1385,9 @@ const handleLinkDecision = async (env, callback, action, code) => {
 };
 
 const handleCallbackQuery = async (env, callback) => {
-  const chatId = String(callback?.message?.chat?.id || callback?.from?.id || "");
+  const chatId = String(
+    callback?.message?.chat?.id || callback?.from?.id || "",
+  );
   const data = String(callback?.data || "");
   if (!chatId) return;
   const linkDecision = data.match(/^link:(approve|reject):([A-Z0-9]{4,16})$/);
@@ -1585,9 +1595,10 @@ const deviceFromRequest = async (request, env) => {
     return { token, ...device };
   }
   const sessionHash = await sha256Hex(token);
-  const sessionRaw = await env.KV.get(`${ACCOUNT_SESSION_PREFIX}${sessionHash}`);
-  if (!sessionRaw)
-    throw new HttpError("جلسة الربط غير صالحة. أعد الربط.", 401);
+  const sessionRaw = await env.KV.get(
+    `${ACCOUNT_SESSION_PREFIX}${sessionHash}`,
+  );
+  if (!sessionRaw) throw new HttpError("جلسة الربط غير صالحة. أعد الربط.", 401);
   const session = JSON.parse(sessionRaw);
   if (session.expiresAt && Number(session.expiresAt) < Date.now()) {
     await env.KV.delete(`${ACCOUNT_SESSION_PREFIX}${sessionHash}`);
@@ -1724,9 +1735,11 @@ const handleWebhook = async (request, env) => {
       }
     }
   }
-  const command = text.match(
-    /^\/(stats|help|app|status|settings|backup|privacy|unlink|dev|beta)(?:@[A-Za-z0-9_]+)?\s*$/i,
-  )?.[1]?.toLowerCase();
+  const command = text
+    .match(
+      /^\/(stats|help|app|status|settings|backup|privacy|unlink|dev|beta)(?:@[A-Za-z0-9_]+)?\s*$/i,
+    )?.[1]
+    ?.toLowerCase();
   if (command === "stats") await handleStatsCommand(env, message);
   if (command === "app")
     await handleAppCommand(env, message, new URL(request.url).origin);
@@ -1815,10 +1828,7 @@ const linkMiniApp = async (request, env) => {
     throw new HttpError("تم رفض كود الربط هذا مسبقًا.", 409, "rejected");
   if (link.chatId && String(link.chatId) !== String(auth.userId))
     throw new HttpError("كود الربط مرتبط بمحادثة أخرى.", 409, "code_used");
-  if (
-    link.pending &&
-    String(link.pending.chatId) !== String(auth.userId)
-  )
+  if (link.pending && String(link.pending.chatId) !== String(auth.userId))
     throw new HttpError(
       "هذا الكود قيد تأكيد الربط من محادثة أخرى.",
       409,
@@ -1913,10 +1923,7 @@ const linkCancel = async (request, env) => {
   }
   if (link.chatId) {
     if (!link.clientSecretHash)
-      throw new HttpError(
-        "تم تأكيد الربط بالفعل ولا يمكن إلغاؤه من هنا.",
-        409,
-      );
+      throw new HttpError("تم تأكيد الربط بالفعل ولا يمكن إلغاؤه من هنا.", 409);
     if (link.deviceToken) {
       await env.KV.delete(`device:${link.deviceToken}`);
       await env.KV.delete(`chat:${link.chatId}:${link.deviceToken}`);
@@ -1948,7 +1955,9 @@ const recordInstall = async (request, env) => {
   if (!INSTALL_ENVIRONMENTS.has(environment))
     throw new HttpError("بيئة التثبيت غير صالحة.", 400, "invalid_environment");
   const channel =
-    String(body?.channel || "stable").trim().toLowerCase() === "beta"
+    String(body?.channel || "stable")
+      .trim()
+      .toLowerCase() === "beta"
       ? "beta"
       : "stable";
   const now = Date.now();
@@ -2355,7 +2364,12 @@ const listBackups = async (request, env, url, { beta = false } = {}) => {
   return ok({ backups }, env);
 };
 
-const downloadBackup = async (request, env, messageId, { beta = false } = {}) => {
+const downloadBackup = async (
+  request,
+  env,
+  messageId,
+  { beta = false } = {},
+) => {
   const device = await deviceFromRequest(request, env);
   if (beta) requireBetaAccess(env, device);
   const store = beta ? betaStore(env) : env.KV;
@@ -2440,8 +2454,7 @@ const telegramLoginPage = async (request, env) => {
   let state = String(url.searchParams.get("state") || "").trim();
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(state)) state = randomToken();
   const returnTo = allowedLoginReturn(env, url.searchParams.get("return"));
-  if (!returnTo)
-    return new Response("رابط العودة غير مسموح.", { status: 400 });
+  if (!returnTo) return new Response("رابط العودة غير مسموح.", { status: 400 });
   await env.KV.put(
     `auth:state:${state}`,
     JSON.stringify({ returnTo, createdAt: Date.now() }),
@@ -2457,13 +2470,11 @@ const telegramLoginPage = async (request, env) => {
   );
 };
 
-const telegramLogin = async (request, env) => {
-  await rateLimit(env, request, "telegram-login", 12, 60);
-  const body = await request.json().catch(() => null);
-  const state = String(body?.state || "").trim();
-  if (!/^[A-Za-z0-9_-]{16,128}$/.test(state))
+const completeTelegramLogin = async (env, { state, user }) => {
+  const cleanState = String(state || "").trim();
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(cleanState))
     throw new HttpError("جلسة تسجيل الدخول غير صالحة.", 400, "invalid_state");
-  const stateRaw = await env.KV.get(`auth:state:${state}`);
+  const stateRaw = await env.KV.get(`auth:state:${cleanState}`);
   if (!stateRaw)
     throw new HttpError(
       "انتهت جلسة تسجيل الدخول. أعد فتح الصفحة.",
@@ -2476,15 +2487,15 @@ const telegramLogin = async (request, env) => {
   } catch (error) {
     throw new HttpError("جلسة تسجيل الدخول غير صالحة.", 400);
   }
-  let user;
+  let validated;
   try {
-    user = await validateTelegramLogin(body?.user, env.BOT_TOKEN);
+    validated = await validateTelegramLogin(user, env.BOT_TOKEN);
   } catch (error) {
     if (error instanceof TelegramLoginError)
       throw new HttpError(error.message, error.status, error.code);
     throw error;
   }
-  const account = await saveAccount(env, user);
+  const account = await saveAccount(env, validated);
   const code = randomToken();
   await env.KV.put(
     `auth:code:${await sha256Hex(code)}`,
@@ -2496,14 +2507,41 @@ const telegramLogin = async (request, env) => {
     }),
     { expirationTtl: LOGIN_CODE_TTL_SECONDS },
   );
-  await env.KV.delete(`auth:state:${state}`);
-  return ok(
-    {
-      redirect: appendLoginParams(stateRecord.returnTo, { code, state }),
-      account: accountPayload(account),
+  await env.KV.delete(`auth:state:${cleanState}`);
+  return {
+    redirect: appendLoginParams(stateRecord.returnTo, {
+      code,
+      state: cleanState,
+    }),
+    account: accountPayload(account),
+  };
+};
+
+const telegramLogin = async (request, env) => {
+  await rateLimit(env, request, "telegram-login", 12, 60);
+  const body = await request.json().catch(() => null);
+  const result = await completeTelegramLogin(env, {
+    state: body?.state,
+    user: body?.user,
+  });
+  return ok(result, env);
+};
+
+const telegramLoginCallback = async (request, env) => {
+  await rateLimit(env, request, "telegram-login-callback", 20, 60);
+  const url = new URL(request.url);
+  const user = Object.fromEntries(url.searchParams.entries());
+  const state = user.state;
+  delete user.state;
+  const result = await completeTelegramLogin(env, { state, user });
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: result.redirect,
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
     },
-    env,
-  );
+  });
 };
 
 const telegramLoginExchange = async (request, env) => {
@@ -2604,7 +2642,10 @@ export default {
         (url.pathname === "/app" || url.pathname === "/app/") &&
         request.method === "GET"
       )
-        return new Response(MINIAPP_HTML, { status: 200, headers: HTML_HEADERS });
+        return new Response(MINIAPP_HTML, {
+          status: 200,
+          headers: HTML_HEADERS,
+        });
       if (
         (url.pathname === "/app-beta" || url.pathname === "/app-beta/") &&
         request.method === "GET"
@@ -2618,6 +2659,11 @@ export default {
       if (url.pathname === "/api/auth/telegram" && request.method === "POST")
         return await telegramLogin(request, env);
       if (
+        url.pathname === "/api/auth/telegram/callback" &&
+        request.method === "GET"
+      )
+        return await telegramLoginCallback(request, env);
+      if (
         url.pathname === "/api/auth/telegram/exchange" &&
         request.method === "POST"
       )
@@ -2627,11 +2673,11 @@ export default {
       if (url.pathname === "/api/account/logout" && request.method === "POST")
         return await accountLogout(request, env);
       if (url.pathname === "/api/health")
-        return ok({ service: "daftar-telegram-worker", version: APP_VERSION }, env);
-      if (
-        url.pathname === "/api/miniapp/summary" &&
-        request.method === "GET"
-      )
+        return ok(
+          { service: "daftar-telegram-worker", version: APP_VERSION },
+          env,
+        );
+      if (url.pathname === "/api/miniapp/summary" && request.method === "GET")
         return await handleMiniAppSummary(request, env);
       if (
         url.pathname === "/api/beta/miniapp/summary" &&
@@ -2668,10 +2714,7 @@ export default {
         return await linkStart(request, env);
       if (url.pathname === "/api/link/status" && request.method === "GET")
         return await linkStatus(request, env);
-      if (
-        url.pathname === "/api/link/miniapp" &&
-        request.method === "POST"
-      )
+      if (url.pathname === "/api/link/miniapp" && request.method === "POST")
         return await linkMiniApp(request, env);
       if (url.pathname === "/api/link/reject" && request.method === "POST")
         return await linkReject(request, env);
@@ -2727,11 +2770,7 @@ export default {
         return await uploadBackup(request, env);
       const match = url.pathname.match(/^\/api\/backup\/([^/]+)$/);
       if (match && request.method === "GET")
-        return await downloadBackup(
-          request,
-          env,
-          decodeURIComponent(match[1]),
-        );
+        return await downloadBackup(request, env, decodeURIComponent(match[1]));
       if (match && request.method === "DELETE")
         return await deleteBackup(request, env, decodeURIComponent(match[1]));
       if (url.pathname === "/api/unlink" && request.method === "POST")

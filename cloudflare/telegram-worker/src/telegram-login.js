@@ -52,8 +52,7 @@ export async function validateTelegramLogin(
   const account = normalizeTelegramLoginUser(user);
   const hash = String(user?.hash || "");
   const signature = hexToBytes(hash);
-  if (!signature)
-    throw new TelegramLoginError("توقيع تسجيل الدخول غير صالح.");
+  if (!signature) throw new TelegramLoginError("توقيع تسجيل الدخول غير صالح.");
 
   const dataCheckString = Object.entries(user)
     .filter(([key, value]) => key !== "hash" && value != null && value !== "")
@@ -78,8 +77,7 @@ export async function validateTelegramLogin(
     signature,
     encoder.encode(dataCheckString),
   );
-  if (!valid)
-    throw new TelegramLoginError("توقيع تسجيل الدخول غير صالح.");
+  if (!valid) throw new TelegramLoginError("توقيع تسجيل الدخول غير صالح.");
 
   const authDate = Number(user.auth_date);
   const nowSeconds = Math.floor(now / 1000);
@@ -106,7 +104,9 @@ export const allowedLoginReturn = (env, raw) => {
   try {
     candidate = new URL(value);
     configured = new URL(
-      String(env.APP_ORIGIN || "https://daftar-telegram-worker.abdookrm.workers.dev"),
+      String(
+        env.APP_ORIGIN || "https://daftar-telegram-worker.abdookrm.workers.dev",
+      ),
     );
   } catch (error) {
     return "";
@@ -123,16 +123,10 @@ export const appendLoginParams = (returnTo, { code, state }) => {
   return target.toString();
 };
 
-export const loginPageHtml = ({
-  botUsername,
-  state,
-  returnTo,
-  error = "",
-}) => {
+export const loginPageHtml = ({ botUsername, state, returnTo, error = "" }) => {
   const bot = String(botUsername || "").replace(/^@+/, "");
   const safeState = escapeHtml(state);
   const safeError = escapeHtml(error);
-  const payload = JSON.stringify({ state: String(state || "") });
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -160,28 +154,7 @@ small{display:block;color:#7b8c82;margin-top:18px;line-height:1.6}
   data-size="large"
   data-userpic="true"
   data-request-access="write"
-  data-onauth="onTelegramAuth(user)"></script>
-<script>
-const loginState = ${payload};
-function onTelegramAuth(user) {
-  const status = document.getElementById("status");
-  status.textContent = "جارٍ التحقق…";
-  fetch("/api/auth/telegram", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ user, state: loginState.state })
-  })
-    .then(async (response) => {
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !data || !data.ok) throw new Error(data?.error || "تعذّر تسجيل الدخول.");
-      if (!data.redirect) throw new Error("تعذّر إكمال تسجيل الدخول.");
-      window.location.href = data.redirect;
-    })
-    .catch((error) => {
-      status.textContent = error.message || "تعذّر تسجيل الدخول.";
-    });
-}
-</script>
+  data-auth-url="/api/auth/telegram/callback?state=${encodeURIComponent(String(state || ""))}"></script>
 </body>
 </html>`;
 };
