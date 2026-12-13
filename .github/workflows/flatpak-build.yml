@@ -105,6 +105,10 @@ jobs:
           echo "source_rev=$TAG_SHA" >> "$GITHUB_OUTPUT"
           echo "Release tag $TAG points to $TAG_SHA."
 
+      - name: Use current Flatpak build recipe
+        shell: bash
+        run: git show "${{ github.sha }}:flatpak/manifest.template.yml" > flatpak/manifest.template.yml
+
       - name: Prepare Flatpak metadata
         shell: bash
         run: |

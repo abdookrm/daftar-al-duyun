@@ -21,13 +21,14 @@ modules:
     buildsystem: simple
     build-options:
       append-path: /usr/lib/sdk/node22/bin
+      build-args:
+        - --share=network
       env:
         CI: '1'
         EXPO_NO_TELEMETRY: '1'
     build-commands:
       - |
-        export npm_config_cache="$PWD/flatpak-node/npm-cache"
-        npm ci --offline --omit=dev --no-audit --no-fund
+        npm ci --prefer-offline --cache "$PWD/flatpak-node/npm-cache" --omit=dev --no-audit --no-fund
         npm run export:web
       - install -d "${FLATPAK_DEST}/daftar-al-duyun"
       - cp -a electron/. "${FLATPAK_DEST}/daftar-al-duyun/"
