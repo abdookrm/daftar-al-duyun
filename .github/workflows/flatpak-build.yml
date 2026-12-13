@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -55,6 +57,7 @@ jobs:
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       version: ${{ steps.release.outputs.version }}
+      source_rev: ${{ steps.verify.outputs.source_rev }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -89,19 +92,18 @@ jobs:
           echo "Flatpak release: tag=$TAG version=$VERSION"
 
       - name: Verify release tag commit
+        id: verify
         shell: bash
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch --tags --force
           TAG_SHA=$(git rev-parse "${TAG}^{commit}")
-          if [ "$TAG_SHA" != "${{ github.sha }}" ]; then
-            echo "::error::Release tag $TAG points to $TAG_SHA, not ${{ github.sha }}."
-            echo "Refusing to publish a Flatpak built from a different commit."
-            exit 1
-          fi
-          echo "Release tag $TAG matches ${{ github.sha }}."
+          git checkout --force "$TAG_SHA"
+          echo "source_rev=$TAG_SHA" >> "$GITHUB_OUTPUT"
+          echo "Release tag $TAG points to $TAG_SHA."
 
       - name: Prepare Flatpak metadata
         shell: bash
@@ -109,7 +111,7 @@ jobs:
           set -euo pipefail
           VERSION="${{ steps.release.outputs.version }}"
           TAG="${{ steps.release.outputs.tag }}"
-          SOURCE_REV="${{ github.sha }}"
+          SOURCE_REV="${{ steps.verify.outputs.source_rev }}"
           URL="https://github.com/${{ github.repository }}/archive/${SOURCE_REV}.tar.gz"
           curl -L --fail --retry 3 --retry-delay 5 -o /tmp/source.tar.gz "$URL"
           SHA=$(sha256sum /tmp/source.tar.gz | cut -d' ' -f1)
@@ -130,7 +132,7 @@ jobs:
         with:
           bundle: daftar-al-duyun-${{ steps.release.outputs.version }}.flatpak
           manifest-path: flatpak/io.github.abdookrm.daftar_al_duyun.yml
-          cache-key: flatpak-${{ steps.release.outputs.version }}-${{ github.sha }}
+          cache-key: flatpak-${{ steps.release.outputs.version }}-${{ steps.verify.outputs.source_rev }}
 
       - name: Upload Flatpak artifact
         uses: actions/upload-artifact@v4
@@ -171,8 +173,8 @@ jobs:
             exit 0
           fi
           TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq .sha)
-          if [ "$TAG_SHA" != "${{ github.sha }}" ]; then
-            echo "::error::Release tag $TAG points to $TAG_SHA, not ${{ github.sha }}."
+          if [ "$TAG_SHA" != "${{ needs.flatpak.outputs.source_rev }}" ]; then
+            echo "::error::Release tag $TAG points to $TAG_SHA, not ${{ needs.flatpak.outputs.source_rev }}."
             echo "Refusing to attach a Flatpak built from a different commit."
             exit 1
           fi
