@@ -223,6 +223,13 @@ Mini App (المرحلة الأولى)
 - **اختبر `test:telegram-miniapp` بعد أي تغيير في مسار البيانات.** الاختبار يغطي حقل `miniApp` و`POST /api/miniapp/dataset` واستخدام Dataset في `/api/miniapp/summary`.
 - **قبل دفع بيتا، استخدم `[skip release]` ثم شغّل `Android GitHub Build` يدويًا بـ`publish=true` و`prerelease=true`.** أي push عادي إلى `main` ينشر إصدارًا مستقرًا.
 - **شغّل `npm run sync:bot` قبل الـpush.** وإلا قد ينشئ workflow `telegram-worker-sync` commit إضافيًا بدون `[skip release]`، فيطلق إصدارًا مستقرًا بالخطأ.
+- **أي تغيير في نص واجهة يظهر في لقطات الشاشة يحتاج تحديث `scripts/capture-docs-screenshots.mjs`.** وإلا يفشل `Sync Screenshots` عند انتظار النص القديم.
+
+### حالة الإصدار
+
+- نُشر `1.4.1-beta` كـGitHub prerelease مع APK/AAB وLinux/Windows، وعنوانه: `https://github.com/abdookrm/daftar-al-duyun/releases/tag/1.4.1`.
+- Worker المنشور يرجع `version: "1.4.1"` من `/api/health`.
+- Quality Gate وSync Screenshots نجحا بعد النشر.
 
 ## خطة 1.4.0-beta
 
