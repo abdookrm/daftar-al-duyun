@@ -114,7 +114,7 @@ openssl rand -hex 32
 يعرض `/dev`:
 
 - إجمالي التثبيتات والنشطين آخر 30 يومًا.
-- التثبيتات حسب البيئة: Android وiOS وWeb وWindows وLinux (RPM/DEB/AppImage/Flatpak) وmacOS.
+- التثبيتات حسب البيئة: Android وiOS وWeb وWindows وLinux (RPM/DEB/AppImage/Flatpak).
 - التثبيتات حسب الإصدار، مع آخر نشاط لكل إصدار.
 - التثبيتات حسب المنصة/المعمارية، مثل `android/arm64-v8a`.
 - أعداد تنزيلات ملفات GitHub Releases لآخر 5 إصدارات، مع أعلى 3 ملفات لكل إصدار.

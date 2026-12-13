@@ -151,6 +151,15 @@ const manifest = {
       channel: "beta",
       sha256: "b".repeat(64),
     },
+    {
+      name: "daftar-al-duyun-1.4.0-linux-x86_64.rpm",
+      platform: "linux",
+      arch: "x64",
+      packageType: "rpm",
+      distribution: "electron",
+      channel: "beta",
+      sha256: "c".repeat(64),
+    },
   ],
 };
 const manifestAndroid = selectReleaseAssets(
@@ -174,5 +183,20 @@ const manifestStableFallback = selectReleaseAssets(
   manifest,
 );
 assert.equal(manifestStableFallback.selectionSource, "filename");
+assert.equal(manifestStableFallback.recommended.sha256, "a".repeat(64));
+
+const manifestStableRpm = selectReleaseAssets(
+  release,
+  {
+    platform: "linux",
+    arch: "x64",
+    packageType: "rpm",
+    channel: "stable",
+  },
+  manifest,
+);
+assert.equal(manifestStableRpm.selectionSource, "filename");
+assert.match(manifestStableRpm.recommended.name, /\.rpm$/);
+assert.equal(manifestStableRpm.recommended.sha256, "c".repeat(64));
 
 console.log("ok - update versions, device platforms, and release asset matching");

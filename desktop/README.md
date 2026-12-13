@@ -11,7 +11,7 @@ desktop/electron/
   main.js                 # نافذة Electron، بروتوكول app://bundle، IPC
   preload.js              # جسر آمن للواجهة: التخزين المشفّر، الملفات، الإشعارات
   sync-server.js          # سيرفر HTTP محلي لمزامنة LAN، يعرض لقطة مشفرة فقط
-  package.json            # إعداد electron-builder وأهداف Linux/Windows (macOS موقوف)
+  package.json            # إعداد electron-builder وأهداف Linux/Windows فقط
   build/icon.png|ico|icns # أيقونات التطبيق الأصلية
   build/icons/            # مجموعة أحجام PNG لتكامل Linux (hicolor)
   web/                    # ناتج expo export، لا يُرفع للمستودع
@@ -38,7 +38,7 @@ desktop/electron/
 
 البصمة أو الوجه ليست متاحة في كل الأنظمة، ولذلك تعرض شاشة القفل PIN فقط على سطح المكتب والويب، وتُخفى مفاتيح البصمة. لا يُطلب من المستخدم تفعيل ميزة غير موجودة.
 
-> **macOS:** توقف إنتاج نسخة macOS مؤقتًا. تبقى إعدادات البناء في `desktop/electron/package.json` للتطوير المحلي فقط، ولا تُبنى أو تُرفع حزم macOS في الإصدارات.
+> **macOS:** الدعم موقوف نهائيًا. لا توجد أهداف بناء أو حزم macOS في هذا المجلد.
 
 ## المتطلبات
 
@@ -88,7 +88,7 @@ npm run test:desktop         # فحص إعدادات سطح المكتب وال�
 
 - رقم الإصدار الوحيد هو `app.json → expo.version`.
 - `scripts/sync-desktop-version.mjs` ينسخ الرقم إلى `desktop/electron/package.json` قبل كل بناء.
-- بعد نجاح بناء Android ينفّذ `.github/workflows/desktop-release.yml` بناء لينكس وويندوز فقط، ثم يرفق الملفات إلى **نفس GitHub Release** وبنفس رقم الإصدار. إنتاج macOS موقوف مؤقتًا.
+- بعد نجاح بناء Android ينفّذ `.github/workflows/desktop-release.yml` بناء لينكس وويندوز فقط، ثم يرفق الملفات إلى **نفس GitHub Release** وبنفس رقم الإصدار. macOS غير مدعوم.
 - إذا لم يوجد Release مطابق، تبقى ملفات سطح المكتب كـworkflow artifacts ولا يُنشأ Release جديد.
 - إذا فشل بناء Android، لا تبدأ وظائف سطح المكتب.
 - لا يُنشأ Release منفصل لسطح المكتب، ولا يُرفع أي ملف إلى Android keystore.
@@ -107,5 +107,5 @@ npm run test:desktop         # فحص إعدادات سطح المكتب وال�
 - Windows Hello وبصمة Linux غير منفّذتين؛ PIN هو المسار المدعوم.
 - ربط امتدادات `.db` و`.sqlite` بفتح التطبيق تلقائيًا غير مفعّل بعد، رغم وجود جسر `pickDatabase` و`readDatabase`.
 - التحديث التلقائي غير مفعّل. عند إضافته يجب أن يكون مستقلاً عن Play Store ومفتاح Android.
-- توقيع Windows يحتاج شهادة Authenticode منفصلة. حزم Linux غير موقّعة افتراضيًا. إنتاج macOS موقوف مؤقتًا.
+- توقيع Windows يحتاج شهادة Authenticode منفصلة. حزم Linux غير موقّعة افتراضيًا. macOS غير مدعوم.
 - لا تُنشر أي نسخة من سطح المكتب ضمن هذا العمل الحالي؛ البناء والنشر يحدثان فقط عند دفع إصدار جديد بعد المراجعة.

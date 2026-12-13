@@ -34,6 +34,7 @@ class MemoryKV {
 
 const sent = [];
 const edits = [];
+const webhookCalls = [];
 const files = new Map([
   ["stats-file", { file_path: "stats.json" }],
   ["avatar-file", { file_path: "avatar.jpg" }],
@@ -106,6 +107,20 @@ globalThis.fetch = async (url, options = {}) => {
   }
   if (target.includes("/answerCallbackQuery"))
     return new Response(JSON.stringify({ ok: true, result: true }));
+  if (target.includes("/getWebhookInfo"))
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        result: {
+          url: "https://worker.test/telegram/webhook",
+          allowed_updates: ["message"],
+        },
+      }),
+    );
+  if (target.includes("/setWebhook")) {
+    webhookCalls.push(JSON.parse(options.body || "{}"));
+    return new Response(JSON.stringify({ ok: true, result: true }));
+  }
   if (target.includes("/editMessageText")) {
     const body = JSON.parse(options.body || "{}");
     edits.push({ chatId: String(body.chat_id), text: String(body.text) });
@@ -343,6 +358,11 @@ assert.equal(
 assert.equal(
   sent[0].reply_markup.inline_keyboard[1][0].callback_data,
   "notify:versions",
+);
+assert.ok(
+  webhookCalls.some((call) =>
+    (call.allowed_updates || []).includes("callback_query"),
+  ),
 );
 
 sent.length = 0;

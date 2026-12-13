@@ -201,7 +201,9 @@ export async function beginDropboxAuth() {
     scope: SCOPES,
     state,
   });
-  await openUrl(`https://www.dropbox.com/oauth2/authorize?${params.toString()}`);
+  await openUrl(
+    `https://www.dropbox.com/oauth2/authorize?${params.toString()}`,
+  );
   return { redirectUri };
 }
 
@@ -212,18 +214,14 @@ const performDropboxAuth = async (url) => {
   const code = params.get("code");
   if (!code) {
     if (params.get("error"))
-      throw new Error(
-        params.get("error_description") || params.get("error"),
-      );
+      throw new Error(params.get("error_description") || params.get("error"));
     return null;
   }
   const pending = await readPending();
   if (!pending) {
     const existing = await readSession();
     if (existing) return existing;
-    throw new Error(
-      "انتهت جلسة ربط Dropbox. اضغط «ربط Dropbox» من جديد.",
-    );
+    throw new Error("انتهت جلسة ربط Dropbox. اضغط «ربط Dropbox» من جديد.");
   }
   if (pending.state && params.get("state") !== pending.state)
     throw new Error("استجابة Dropbox غير مطابقة. أعد المحاولة.");
@@ -274,8 +272,7 @@ export async function completeDropboxAuthFromInitialUrl() {
 
 const refreshAccessToken = async () => {
   const session = await readSession();
-  if (!session)
-    throw new Error("اربط حساب Dropbox أولًا من الإعدادات.");
+  if (!session) throw new Error("اربط حساب Dropbox أولًا من الإعدادات.");
   const token = await requestToken({
     grant_type: "refresh_token",
     refresh_token: session.refreshToken,
@@ -293,8 +290,7 @@ const refreshAccessToken = async () => {
 
 const accessToken = async () => {
   const session = await readSession();
-  if (!session)
-    throw new Error("اربط حساب Dropbox أولًا من الإعدادات.");
+  if (!session) throw new Error("اربط حساب Dropbox أولًا من الإعدادات.");
   if (session.accessToken && session.expiresAt > Date.now() + 60000)
     return session.accessToken;
   return refreshAccessToken();
@@ -371,7 +367,7 @@ const content = async (
       throw new Error(
         payload?.error_summary ||
           payload?.error_description ||
-          `Dropbox HTTP ${response.status}`,
+          `Dropbox HTTP ${response.status} (${path})`,
       );
     }
     return response;
@@ -381,6 +377,56 @@ const content = async (
       return await content(path, arg, body, attempt + 1, contentType);
     }
     throw error;
+  }
+};
+
+const MAX_SINGLE_UPLOAD_BYTES = 100 * 1024 * 1024;
+const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
+
+const uploadLargeFile = async (path, text, { mode = "add", rev } = {}) => {
+  if (Platform.OS !== "web" || typeof TextEncoder === "undefined") return null;
+  if (text.length <= MAX_SINGLE_UPLOAD_BYTES / 4) return null;
+  const bytes = new TextEncoder().encode(text);
+  if (bytes.length <= MAX_SINGLE_UPLOAD_BYTES) return null;
+  const commit = {
+    path,
+    mode,
+    autorename: false,
+    mute: true,
+    ...(mode === "add" ? { strict_conflict: true } : null),
+  };
+  if (mode === "update" && rev) commit.rev = rev;
+  const start = await content(
+    "files/upload_session/start",
+    { close: false },
+    bytes.slice(0, UPLOAD_CHUNK_BYTES),
+    0,
+    "application/octet-stream",
+  );
+  const sessionId = String((await start.json())?.session_id || "");
+  if (!sessionId) throw new Error("تعذّر بدء رفع النسخة الكبيرة إلى Dropbox.");
+  let offset = Math.min(UPLOAD_CHUNK_BYTES, bytes.length);
+  for (;;) {
+    const end = Math.min(offset + UPLOAD_CHUNK_BYTES, bytes.length);
+    const chunk = bytes.slice(offset, end);
+    if (end >= bytes.length) {
+      const finish = await content(
+        "files/upload_session/finish",
+        { cursor: { session_id: sessionId, offset }, commit },
+        chunk,
+        0,
+        "application/octet-stream",
+      );
+      return finish.json();
+    }
+    await content(
+      "files/upload_session/append_v2",
+      { cursor: { session_id: sessionId, offset }, close: false },
+      chunk,
+      0,
+      "application/octet-stream",
+    );
+    offset = end;
   }
 };
 
@@ -427,18 +473,18 @@ const retryable = (error) => {
   );
 };
 
-const dropboxError = (status, text) => {
+const dropboxError = (status, text, path = "") => {
   let payload = null;
   try {
     payload = text ? JSON.parse(text) : null;
   } catch (error) {
     payload = null;
   }
-  return new Error(
+  const detail =
     payload?.error_summary ||
-      payload?.error_description ||
-      `Dropbox HTTP ${status}`,
-  );
+    payload?.error_description ||
+    `Dropbox HTTP ${status}`;
+  return new Error(path ? `${detail} (${path})` : detail);
 };
 
 const uploadNative = async (arg, json, attempt = 0) => {
@@ -605,13 +651,14 @@ export const dropboxTransport = {
       include_mounted_folders: false,
       limit: 2000,
     }),
-  listContinue: (cursor) =>
-    api("files/list_folder/continue", { cursor }),
+  listContinue: (cursor) => api("files/list_folder/continue", { cursor }),
   download: async (path) => {
     const response = await content("files/download", { path });
     return response.text();
   },
   upload: async (path, text, { mode = "add", rev } = {}) => {
+    const large = await uploadLargeFile(path, text, { mode, rev });
+    if (large) return large;
     const arg = {
       path,
       mode,
@@ -634,7 +681,8 @@ export const dropboxTransport = {
     try {
       return await api("files/get_metadata", { path });
     } catch (error) {
-      if (/not_found|not found/i.test(String(error?.message || ""))) return null;
+      if (/not_found|not found/i.test(String(error?.message || "")))
+        return null;
       throw error;
     }
   },

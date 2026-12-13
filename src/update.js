@@ -73,6 +73,10 @@ async function fetchReleaseManifest(release) {
   );
   if (!asset?.browser_download_url) return null;
   try {
+    const desktop = globalThis.daftarDesktop;
+    if (desktop?.fetchUpdateManifest) {
+      return await desktop.fetchUpdateManifest(asset.browser_download_url);
+    }
     const response = await fetch(asset.browser_download_url, {
       headers: { Accept: "application/json" },
     });

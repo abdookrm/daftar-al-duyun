@@ -17,6 +17,11 @@ const isConflict = (error) =>
     String(error?.message || error?.error_summary || error || ""),
   );
 
+const isBadRequest = (error) =>
+  /HTTP 400|bad_request|malformed/i.test(
+    String(error?.message || error?.error_summary || error || ""),
+  );
+
 const join = (...parts) =>
   `/${parts
     .flatMap((part) => String(part || "").split("/"))
@@ -83,7 +88,11 @@ export const createDropboxLog = ({
     try {
       return await transport.upload(path, text, { mode, rev });
     } catch (error) {
-      if (mode === "add" && returnExisting && isConflict(error)) {
+      if (
+        mode === "add" &&
+        returnExisting &&
+        (isConflict(error) || isBadRequest(error))
+      ) {
         const existing = await transport.getMetadata(path).catch(() => null);
         if (existing) return existing;
       }
@@ -154,18 +163,26 @@ export const createDropboxLog = ({
   };
 
   const readManifest = async () => {
-    const value = await read(manifestPath);
-    if (!value) return null;
-    const metadata = await transport
-      .getMetadata?.(manifestPath)
-      .catch(() => null);
+    let metadata = null;
+    try {
+      metadata = await transport.getMetadata?.(manifestPath);
+    } catch (error) {}
+    let value = null;
+    try {
+      value = await read(manifestPath);
+    } catch (error) {
+      value = null;
+    }
+    if (!value)
+      return metadata?.rev ? { rev: metadata.rev, unreadable: true } : null;
     return { ...value, rev: metadata?.rev || value.rev };
   };
 
   const writeManifest = async (manifest, { expectedRev } = {}) => {
     await ensure(ledgerRoot);
+    const { unreadable: _unreadable, ...manifestData } = manifest || {};
     const next = {
-      ...manifest,
+      ...manifestData,
       ledgerId,
       updatedAt: new Date(now()).toISOString(),
     };
@@ -176,6 +193,28 @@ export const createDropboxLog = ({
         returnExisting: false,
       });
     } catch (error) {
+      if (manifest.unreadable && (isConflict(error) || isBadRequest(error))) {
+        let metadata = null;
+        try {
+          metadata = await transport.getMetadata?.(manifestPath);
+        } catch (error) {}
+        if (metadata?.rev) {
+          try {
+            return await upload(manifestPath, next, {
+              mode: "update",
+              rev: metadata.rev,
+              returnExisting: false,
+            });
+          } catch (retryError) {
+            if (isConflict(retryError) || isBadRequest(retryError))
+              throw new SyncConflictError(
+                "تغيّر Manifest أثناء الكتابة. أعد المحاولة.",
+                "manifest_conflict",
+              );
+            throw retryError;
+          }
+        }
+      }
       if (isConflict(error))
         throw new SyncConflictError(
           "تغيّر Manifest أثناء الكتابة. أعد المحاولة.",

@@ -11,6 +11,7 @@ import {
 import {
   downloadAndInstallUpdate,
   getUpdateInstallTarget,
+  openUpdateDownloadFolder,
   updateInstallNotice,
 } from "../update-install";
 import { isExperimentalMacFeatureDisabled } from "../experimental";
@@ -39,6 +40,7 @@ export const AboutSheet = ({ onClose, t, lang }) => {
     installing: false,
     installError: "",
     installNotice: "",
+    installResult: null,
   });
   const aliveRef = useRef(true);
   const installTarget = getUpdateInstallTarget(about.device || {});
@@ -75,6 +77,7 @@ export const AboutSheet = ({ onClose, t, lang }) => {
       updateError: "",
       installError: "",
       installNotice: "",
+      installResult: null,
     }));
     try {
       const update = await checkForUpdateDetails();
@@ -124,6 +127,7 @@ export const AboutSheet = ({ onClose, t, lang }) => {
       installing: true,
       installError: "",
       installNotice: "",
+      installResult: null,
     }));
     try {
       const result = await downloadAndInstallUpdate({
@@ -136,6 +140,7 @@ export const AboutSheet = ({ onClose, t, lang }) => {
       setAbout((prev) => ({
         ...prev,
         installing: false,
+        installResult: result,
         installNotice: updateInstallNotice(result, asset, t),
       }));
     } catch (error) {
@@ -143,9 +148,27 @@ export const AboutSheet = ({ onClose, t, lang }) => {
       setAbout((prev) => ({
         ...prev,
         installing: false,
+        installResult: null,
         installError: t(error?.message || error || ""),
       }));
     }
+  };
+
+  const openDownloadFolder = async () => {
+    const result = await openUpdateDownloadFolder({
+      file: about.installResult?.file,
+      uri: about.installResult?.uri,
+      mimeType: about.installResult?.mimeType,
+    });
+    if (result?.ok) return;
+    const message =
+      result?.reason === "web"
+        ? "المتصفح لا يسمح بفتح مجلد التنزيل. استخدم مدير التنزيلات في المتصفح."
+        : result?.reason === "missing-file"
+          ? "نزّل التحديث أولًا ثم اضغط زر فتح مجلد التنزيل."
+          : "تعذّر فتح مجلد التنزيل على هذا الجهاز.";
+    if (!aliveRef.current) return;
+    setAbout((prev) => ({ ...prev, installNotice: t(message) }));
   };
 
   const aboutDevice = about.device;
@@ -177,20 +200,16 @@ export const AboutSheet = ({ onClose, t, lang }) => {
           "لا يمكن لتطبيق Flatpak تثبيت نفسه. ستُفتح صفحة الإصدار؛ نزّل الحزمة ثم ثبّتها عبر Flatpak.",
         )
       : installTarget === "android"
-        ? t(
-            "سيطلب Android تأكيد التثبيت. اسمح بالتثبيت من هذا المصدر إذا لزم.",
-          )
+        ? t("سيطلب Android تأكيد التثبيت. اسمح بالتثبيت من هذا المصدر إذا لزم.")
         : installTarget === "windows"
           ? aboutDevice?.portable
             ? t(
                 "سيُعرض ملف التحديث في المجلد. استبدل نسخة Windows المحمولة يدويًا.",
               )
-            : t(
-                "سيُفتح مثبّت Windows بعد التنزيل. قد يظهر تحذير SmartScreen.",
-              )
+            : t("سيُفتح مثبّت Windows بعد التنزيل. قد يظهر تحذير SmartScreen.")
           : installTarget === "linux"
             ? t(
-                "سيُفتح الملف أو مثبّت الحزمة بعد التنزيل. قد تحتاج إلى تأكيد التثبيت.",
+                "سيطلب النظام تأكيدًا لتثبيت الحزمة. إذا لم يبدأ التثبيت، افتح مجلد التنزيل وثبّت الملف يدويًا.",
               )
             : installTarget === "web"
               ? t("سيبدأ التنزيل في المتصفح. افتح الملف بعد اكتماله.")
@@ -231,9 +250,7 @@ export const AboutSheet = ({ onClose, t, lang }) => {
                 }}
               >
                 {aboutDevice.model ||
-                  (aboutDevice.desktop
-                    ? t("سطح المكتب")
-                    : t("غير معروف"))}
+                  (aboutDevice.desktop ? t("سطح المكتب") : t("غير معروف"))}
               </Text>
             </Row>
             <Row>
@@ -313,6 +330,12 @@ export const AboutSheet = ({ onClose, t, lang }) => {
                   s={{ color: G, marginTop: 6, fontSize: 11 }}
                 />
               )}
+              <Btn
+                t={t("فتح مجلد التنزيل")}
+                c={C.mut}
+                on={openDownloadFolder}
+                s={{ marginTop: 8 }}
+              />
             </>
           ) : (
             <>

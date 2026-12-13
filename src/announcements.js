@@ -45,7 +45,7 @@ export const fetchAnnouncements = async ({
     headers: { accept: "application/json" },
     cache: "no-store",
   });
-  if (!response.ok) return [];
+  if (!response.ok) throw new Error("تعذّر جلب الإشعارات");
   const payload = await response.json().catch(() => null);
   return Array.isArray(payload?.announcements) ? payload.announcements : [];
 };
@@ -109,18 +109,18 @@ export const syncAnnouncements = async ({
     const checked = await readNumber(CHECK_KEY);
     if (now - checked < CHECK_INTERVAL_MS) return [];
   }
-  await writeNumber(CHECK_KEY, now);
-
   const storedCursor = await readSecret(CURSOR_KEY).catch(() => null);
   const since =
     Number(storedCursor) > 0
       ? Number(storedCursor)
       : Date.now() - 24 * 60 * 60 * 1000;
-  const announcements = await fetchAnnouncements({
-    workerUrl,
-    version,
-    since,
-  }).catch(() => []);
+  let announcements;
+  try {
+    announcements = await fetchAnnouncements({ workerUrl, version, since });
+  } catch (error) {
+    return [];
+  }
+  await writeNumber(CHECK_KEY, now);
   let cursor = since;
   let fallbackShown = false;
   for (const announcement of announcements) {

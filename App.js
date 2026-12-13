@@ -1167,13 +1167,14 @@ function AppContent() {
     const version = String(Constants.expoConfig?.version || "");
     const enabled = S.settings?.notificationsEnabled !== false;
     let active = true;
-    const run = () => {
+    const run = (force = false) => {
       if (!active) return;
       syncAnnouncements({
         workerUrl,
         version,
         lang,
         enabled,
+        force,
         onFallback: (announcement) => {
           if (!active) return;
           showAlert(
@@ -1183,10 +1184,10 @@ function AppContent() {
         },
       }).catch(() => {});
     };
-    run();
-    const timer = setInterval(run, 15 * 60 * 1000);
+    run(true);
+    const timer = setInterval(() => run(true), 5 * 60 * 1000);
     const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") run();
+      if (next === "active") run(true);
     });
     return () => {
       active = false;
@@ -2066,6 +2067,18 @@ function AppContent() {
     [txStamp(p), p.r ? t("رقم {r}", { r: p.r }) : "", p.n ? t(p.n) : ""]
       .filter(Boolean)
       .join(" · ");
+  const toggleTheme = () => {
+    const nextTheme = C.isDark ? "light" : "dark";
+    commit(
+      (x) => {
+        x.settings = { ...(x.settings || {}), theme: nextTheme };
+      },
+      {
+        action: "settings",
+        details: t(nextTheme === "dark" ? "الوضع الداكن" : "الوضع الفاتح"),
+      },
+    );
+  };
   const Debts = (
     <DebtsScreen
       ctx={{
@@ -2089,6 +2102,7 @@ function AppContent() {
           setSummaryOpen(false);
           setSettingsOpen(true);
         },
+        onToggleTheme: toggleTheme,
         onTools: () => openTools("summary"),
         parallelMoney,
         q,

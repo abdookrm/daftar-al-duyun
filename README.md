@@ -1,7 +1,7 @@
 
 # دفتر الديون
 
-تطبيق متعدد المنصات لإدارة حسابات الديون والمعاملات مع العملاء، يعمل على Android وLinux وWindows والويب. بُني بواجهة React Native وExpo، مع غلاف Electron لسطح المكتب، ويدعم العربية والإنجليزية مع اتجاهي RTL وLTR، ويحفظ البيانات محليًا في SQLite أو تخزين المتصفح/سطح المكتب حسب المنصة. توقف إنتاج نسخة macOS مؤقتًا.
+تطبيق متعدد المنصات لإدارة حسابات الديون والمعاملات مع العملاء، يعمل على Android وLinux وWindows والويب. بُني بواجهة React Native وExpo، مع غلاف Electron لسطح المكتب، ويدعم العربية والإنجليزية مع اتجاهي RTL وLTR، ويحفظ البيانات محليًا في SQLite أو تخزين المتصفح/سطح المكتب حسب المنصة. أُوقف دعم نسخة macOS نهائيًا، ولا تُبنى لها حزم أو تُضاف خطط مستقبلية.
 
 
 ## التثبيت
@@ -43,7 +43,7 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 - **Linux:** نزّل `.AppImage` أو `.deb` أو `.rpm` من صفحة الإصدارات، أو استخدم حزمة Copr أعلاه على Fedora.
 - **Windows:** نزّل مثبّت NSIS أو النسخة المحمولة `portable` من صفحة الإصدارات.
 
-> توقف إنتاج نسخة macOS مؤقتًا، ولا تُرفع حزم macOS جديدة إلى الإصدارات.
+> أُوقف دعم macOS نهائيًا، ولا تُرفع حزم macOS جديدة إلى الإصدارات.
 
 ### بناء بيتا
 
@@ -117,7 +117,7 @@ EXPO_PUBLIC_CHANNEL=beta EXPO_PUBLIC_BUILD_ID=1.4.0-beta+local npm start
 - كتالوج إضافات للعملات والأسهم والسلع والمؤشرات وأسعار USDT الموازية، مع تحديث فردي أو جماعي.
 
 ### المنصات والتحديث
-- تطبيق واحد على Android والويب وLinux وWindows. إنتاج نسخة macOS متوقف مؤقتًا.
+- تطبيق واحد على Android والويب وLinux وWindows. macOS غير مدعوم.
 - حزم APK لكل معمارية، وAppImage/deb/rpm، وNSIS/portable، وFlatpak.
 - فحص تحديث GitHub وتنزيله وتثبيته من داخل التطبيق.
 
@@ -192,7 +192,7 @@ npm run desktop:dist:linux
 npm run desktop:dist:win
 ```
 
-> إنتاج نسخة macOS متوقف مؤقتًا. تبقى أوامر البناء المحلية في `desktop/electron/package.json` للتطوير فقط، ولا تُستخدم في الإصدارات.
+> macOS غير مدعوم. لا توجد أوامر بناء أو أهداف إصدار خاصة به.
 
 البصمة أو الوجه غير متاحة على سطح المكتب؛ يستخدم التطبيق PIN فقط. استعادة JSON متاحة على سطح المكتب والويب، بينما استيراد SQLite متاح على Android فقط. التفاصيل والقيود في `desktop/README.md`.
 
@@ -265,7 +265,7 @@ Dropbox يحتاج **App Key** عامًا وقت البناء. لا تضع **App
 
 يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.1.0` و`1.2.2`.
 
-بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android. أما Flatpak فيُبنى يدويًا من نفس الالتزام عبر `.github/workflows/flatpak-build.yml` ثم يُرفع إلى الإصدار نفسه. إنتاج macOS موقوف مؤقتًا ولا يُبنى في سير العمل.
+بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android. أما Flatpak فيُبنى يدويًا من نفس الالتزام عبر `.github/workflows/flatpak-build.yml` ثم يُرفع إلى الإصدار نفسه. macOS غير مدعوم ولا يُبنى في سير العمل.
 
 عند إنشاء إصدار جديد:
 
@@ -402,7 +402,7 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 - `src/reports*` و`src/statement*`: التقارير وكشوف الحساب.
 - `src/extensions*` و`extensions/catalog.json`: كتالوج الإضافات ومحللاتها.
 - `src/notifications.js` و`src/lock.js`: الإشعارات وقفل التطبيق.
-- `desktop/electron/`: غلاف Electron وبناء Linux/Windows. إنتاج macOS موقوف مؤقتًا.
+- `desktop/electron/`: غلاف Electron وبناء Linux/Windows. macOS غير مدعوم.
 - `cloudflare/telegram-worker/`: وسيط تيليجرام.
 - `flatpak/` و`.github/workflows/`: حزم Flatpak والبناء والإصدار.
 - `scripts/`: اختبارات الوحدات والتحقق من البناء.

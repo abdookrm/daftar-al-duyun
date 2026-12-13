@@ -14,10 +14,7 @@
     "pack:linux": "electron-builder --linux dir --publish never",
     "dist:linux": "electron-builder --linux AppImage deb rpm --publish never",
     "pack:win": "electron-builder --win dir --publish never",
-    "dist:win": "electron-builder --win nsis portable --publish never",
-    "pack:mac": "electron-builder --mac dir --x64 --arm64 --publish never",
-    "dist:mac": "electron-builder --mac dmg zip --x64 --arm64 --publish never",
-    "dist:mac:zip": "electron-builder --mac zip --x64 --arm64 --publish never"
+    "dist:win": "electron-builder --win nsis portable --publish never"
   },
   "devDependencies": {
     "electron": "^45.6.1",
@@ -88,43 +85,6 @@
         }
       ],
       "icon": "build/icon.ico"
-    },
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        }
-      ],
-      "category": "public.app-category.finance",
-      "icon": "build/icon.icns",
-      "hardenedRuntime": true,
-      "gatekeeperAssess": false,
-      "identity": "-",
-      "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist",
-      "extendInfo": {
-        "NSCameraUsageDescription": "يُستخدم ماسح رمز QR لكاميرا الجهاز لربط نسخة الهاتف عند الحاجة."
-      }
-    },
-    "dmg": {
-      "title": "دفتر الديون ${version}",
-      "artifactName": "daftar-al-duyun-${version}-macos-${arch}.${ext}",
-      "backgroundColor": "#f6f7f9",
-      "window": {
-        "width": 540,
-        "height": 380
-      }
     },
     "nsis": {
       "oneClick": false,

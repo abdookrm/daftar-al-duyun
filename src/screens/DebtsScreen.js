@@ -37,6 +37,7 @@ export const DebtsScreen = ({ ctx }) => {
     money,
     newDebt,
     onSettings,
+    onToggleTheme,
     onTools,
     parallelMoney,
     q,
@@ -230,6 +231,24 @@ export const DebtsScreen = ({ ctx }) => {
               />
             </T>
           </View>
+          <T
+            onPress={onToggleTheme}
+            accessibilityRole="button"
+            accessibilityLabel={t(C.isDark ? "الوضع الفاتح" : "الوضع الداكن")}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 9,
+              borderWidth: 1,
+              borderColor: C.bd,
+              backgroundColor: C.card,
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <Icon name={C.isDark ? "sun" : "moon"} size={18} color={C.pri} />
+          </T>
           <T
             onPress={onSettings}
             accessibilityRole="button"

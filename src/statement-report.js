@@ -22,6 +22,14 @@ const dayGap = (from, to) => {
   return Math.round((right - left) / 86400000);
 };
 
+const weekStartKey = (iso) => {
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "";
+  const offset = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - offset);
+  return date.toISOString().slice(0, 10);
+};
+
 const roundReport = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
 const debtTitle = (debt, lang) => {
@@ -72,6 +80,17 @@ const labelsFor = (ar) =>
         waterfall: "مخطط حركة الرصيد",
         chartHint:
           "يبدأ المخطط بالرصيد في البداية، ثم الإضافات والخصومات بالترتيب حتى الرصيد الحالي أو الصفر.",
+        weekly: "الإحصائيات الأسبوعية",
+        weeklyHint:
+          "كل أسبوع في صف مستقل: الإضافات والخصومات وصافي الحركة والرصيد التراكمي.",
+        paymentsGrid: "شبكة الدفعات",
+        paymentsGridHint:
+          "كل الدفعات في شبكة مكثفة على صفحة واحدة، مرتبة من الأحدث إلى الأقدم.",
+        week: "الأسبوع",
+        net: "الصافي",
+        balanceAfterWeek: "الرصيد بعد الأسبوع",
+        period: "المدة",
+        density: "الكثافة",
         opening: "الرصيد في البداية",
         closing: "الرصيد النهائي",
         addition: "إضافة",
@@ -126,6 +145,17 @@ const labelsFor = (ar) =>
         waterfall: "Balance movement",
         chartHint:
           "The chart starts with the opening balance, then additions and deductions in order until the current balance or zero.",
+        weekly: "Weekly statistics",
+        weeklyHint:
+          "Each week gets its own row: additions, deductions, net movement, and cumulative balance.",
+        paymentsGrid: "Payments grid",
+        paymentsGridHint:
+          "All payments in one dense grid on a single page, newest first.",
+        week: "Week",
+        net: "Net",
+        balanceAfterWeek: "Balance after week",
+        period: "Period",
+        density: "Density",
         opening: "Opening balance",
         closing: "Closing balance",
         addition: "Addition",
@@ -184,7 +214,6 @@ export function buildContactStatementReport(
   );
   if (!contact)
     throw new Error(lang === "ar" ? "الزبون غير موجود" : "Customer not found");
-  const langLabels = labelsFor(lang === "ar");
 
   const debts = (state?.debts || [])
     .filter((item) => Number(item.c) === Number(contactId))
@@ -347,20 +376,7 @@ export function buildContactStatementReport(
   const openingEntry = timeline.find((entry) => entry.type === "debt") || null;
   const opening = roundReport(openingEntry ? openingEntry.amount : 0);
   const events = timeline.filter((entry) => entry !== openingEntry);
-  const maxChartEvents = 8;
-  const chartEvents = events.slice(0, maxChartEvents);
-  if (events.length > maxChartEvents) {
-    const rest = events.slice(maxChartEvents);
-    const amount = rest.reduce(
-      (sum, entry) => sum + (Number(entry.amount) || 0),
-      0,
-    );
-    chartEvents.push({
-      date: "",
-      description: langLabels.other,
-      amount: roundReport(amount),
-    });
-  }
+  const chartEvents = events;
   let running = opening;
   const waterfallSteps = [
     { kind: "opening", value: opening, start: 0, end: opening },
@@ -389,6 +405,57 @@ export function buildContactStatementReport(
     closing: running,
     steps: waterfallSteps,
   };
+
+  const weeklyMap = new Map();
+  for (const entry of timeline) {
+    if (!entry.date) continue;
+    const key = weekStartKey(entry.date);
+    if (!key) continue;
+    const bucket = weeklyMap.get(key) || {
+      start: key,
+      end: addDaysKey(key, 6),
+      additions: 0,
+      deductions: 0,
+      net: 0,
+      payments: 0,
+      debts: 0,
+    };
+    const amount = Number(entry.amount) || 0;
+    if (amount >= 0) bucket.additions += amount;
+    else bucket.deductions += -amount;
+    bucket.net += amount;
+    if (entry.type === "payment") bucket.payments += 1;
+    if (entry.type === "debt") bucket.debts += 1;
+    weeklyMap.set(key, bucket);
+  }
+  const weeklyKeys = [...weeklyMap.keys()].sort();
+  const weekly = [];
+  if (weeklyKeys.length) {
+    const firstWeek = weeklyKeys[0];
+    const lastWeek = weeklyKeys[weeklyKeys.length - 1];
+    let cumulative = 0;
+    let cursor = firstWeek;
+    for (let guard = 0; cursor <= lastWeek && guard < 5200; guard += 1) {
+      const bucket = weeklyMap.get(cursor) || {
+        start: cursor,
+        end: addDaysKey(cursor, 6),
+        additions: 0,
+        deductions: 0,
+        net: 0,
+        payments: 0,
+        debts: 0,
+      };
+      cumulative = roundReport(cumulative + bucket.net);
+      weekly.push({
+        ...bucket,
+        additions: roundReport(bucket.additions),
+        deductions: roundReport(bucket.deductions),
+        net: roundReport(bucket.net),
+        balance: cumulative,
+      });
+      cursor = addDaysKey(cursor, 7);
+    }
+  }
 
   const net = roundReport(to - by);
   const outstanding = roundReport(to + by);
@@ -437,6 +504,7 @@ export function buildContactStatementReport(
     debts: prepared.map(({ entries, ...debt }) => debt),
     payments,
     waterfall,
+    weekly,
   };
 }
 
@@ -456,43 +524,49 @@ const truncateText = (value, max = 18) => {
 const buildWaterfallSvg = (report, labels, money, date, ar) => {
   const steps = report.waterfall?.steps || [];
   if (!steps.length) return "";
-  const chartSteps = ar ? [...steps].reverse() : steps;
-  const width = 760;
-  const height = 310;
-  const left = 20;
-  const right = 20;
-  const top = 42;
-  const plotHeight = 170;
-  const values = chartSteps
-    .flatMap((step) => [Number(step.start) || 0, Number(step.end) || 0])
-    .concat([0]);
-  let min = Math.min(...values);
-  let max = Math.max(...values);
+  const width = 720;
+  const rowHeight =
+    steps.length > 160
+      ? 14
+      : steps.length > 80
+        ? 20
+        : steps.length > 40
+          ? 26
+          : steps.length > 20
+            ? 32
+            : 40;
+  const top = 30;
+  const bottom = 10;
+  const barX = 300;
+  const barWidth = 280;
+  let min = 0;
+  let max = 0;
+  for (const step of steps) {
+    min = Math.min(min, Number(step.start) || 0, Number(step.end) || 0);
+    max = Math.max(max, Number(step.start) || 0, Number(step.end) || 0);
+  }
   if (max - min < 0.005) {
     min -= 1;
     max += 1;
   }
-  const padding = (max - min) * 0.18;
+  const padding = (max - min) * 0.08;
   min -= padding;
   max += padding;
-  const y = (value) => top + ((max - value) / (max - min)) * plotHeight;
-  const slot = (width - left - right) / chartSteps.length;
-  const barWidth = Math.min(64, slot * 0.58);
-  const zeroY = y(0);
+  const x = (value) =>
+    barX + (((Number(value) || 0) - min) / (max - min)) * barWidth;
+  const zeroX = x(0);
+  const height = top + steps.length * rowHeight + bottom;
   const zeroLine =
     min < 0 && max > 0
-      ? `<line x1="${left}" y1="${zeroY}" x2="${width - right}" y2="${zeroY}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 4" />`
+      ? `<line x1="${zeroX}" y1="${top}" x2="${zeroX}" y2="${height - bottom}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 4" />`
       : "";
-  const bars = chartSteps
+  const rows = steps
     .map((step, index) => {
-      const value = Number(step.value) || 0;
-      const start = Number(step.start) || 0;
-      const end = Number(step.end) || 0;
-      const x = left + slot * index + slot / 2;
-      const startY = y(start);
-      const endY = y(end);
-      const barTop = Math.min(startY, endY);
-      const barHeight = Math.max(2, Math.abs(endY - startY));
+      const y = top + index * rowHeight;
+      const startX = x(step.start);
+      const endX = x(step.end);
+      const left = Math.min(startX, endX);
+      const bar = Math.max(2, Math.abs(endX - startX));
       const color =
         step.kind === "addition"
           ? "#15803d"
@@ -505,22 +579,56 @@ const buildWaterfallSvg = (report, labels, money, date, ar) => {
           : step.kind === "closing"
             ? labels.closing
             : step.label || "";
-      const valueLabel =
-        step.kind === "addition" && value > 0
-          ? `+${money(value)}`
-          : money(value);
-      const valueY = value >= 0 ? barTop - 7 : barTop + barHeight + 15;
-      const labelY = top + plotHeight + 20;
-      const dateY = labelY + 14;
-      const connector =
-        index > 0
-          ? `<line x1="${left + slot * (index - 1) + slot / 2}" y1="${y(start)}" x2="${x}" y2="${y(start)}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3" />`
-          : "";
-      return `${connector}<rect x="${x - barWidth / 2}" y="${barTop}" width="${barWidth}" height="${barHeight}" rx="3" fill="${color}" opacity="0.92" /><text x="${x}" y="${valueY}" text-anchor="middle" font-size="10" font-weight="700" fill="${color}" direction="ltr" unicode-bidi="isolate">${escapeHtml(valueLabel)}</text><text x="${x}" y="${labelY}" text-anchor="middle" font-size="9" fill="#1c2430">${escapeHtml(truncateText(label))}</text>${step.date ? `<text x="${x}" y="${dateY}" text-anchor="middle" font-size="8" fill="#6b7686">${escapeHtml(date(step.date))}</text>` : ""}`;
+      const value =
+        step.kind === "addition" && Number(step.value) > 0
+          ? `+${money(step.value)}`
+          : money(step.value);
+      const labelX = ar ? width - 10 : 10;
+      const dateAnchor = ar ? "end" : "start";
+      const amountX = ar ? 10 : barX + barWidth + 8;
+      return `<g><text x="${labelX}" y="${y + 15}" text-anchor="start" font-size="10" font-weight="700" fill="#1c2430" direction="${ar ? "rtl" : "ltr"}">${escapeHtml(truncateText(label, 24))}</text>${step.date ? `<text x="${labelX}" y="${y + 28}" text-anchor="${dateAnchor}" font-size="8" fill="#6b7686" direction="ltr">${escapeHtml(date(step.date))}</text>` : ""}<rect x="${left}" y="${y + 8}" width="${bar}" height="14" rx="3" fill="${color}" opacity="0.92" /><text x="${amountX}" y="${y + 19}" text-anchor="start" font-size="10" font-weight="700" fill="${color}" direction="ltr" unicode-bidi="isolate">${escapeHtml(value)}</text></g>`;
     })
     .join("");
-  const legend = `<g font-size="9" fill="#475569" direction="ltr"><rect x="${left}" y="10" width="8" height="8" rx="2" fill="#1d4ed8" /><text x="${left + 12}" y="17">${escapeHtml(labels.balance)}</text><rect x="${left + 80}" y="10" width="8" height="8" rx="2" fill="#15803d" /><text x="${left + 92}" y="17">${escapeHtml(labels.addition)}</text><rect x="${left + 160}" y="10" width="8" height="8" rx="2" fill="#dc2626" /><text x="${left + 172}" y="17">${escapeHtml(labels.deduction)}</text></g>`;
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(labels.waterfall)}" style="width:100%;height:auto;display:block">${legend}${zeroLine}${bars}</svg>`;
+  const legend = `<g font-size="9" fill="#475569" direction="ltr"><rect x="10" y="8" width="8" height="8" rx="2" fill="#1d4ed8" /><text x="22" y="15">${escapeHtml(labels.balance)}</text><rect x="90" y="8" width="8" height="8" rx="2" fill="#15803d" /><text x="102" y="15">${escapeHtml(labels.addition)}</text><rect x="170" y="8" width="8" height="8" rx="2" fill="#dc2626" /><text x="182" y="15">${escapeHtml(labels.deduction)}</text></g>`;
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(labels.waterfall)}" style="width:100%;height:auto;display:block">${legend}${zeroLine}${rows}</svg>`;
+};
+
+const buildWeeklySvg = (report, labels, money, date, ar) => {
+  const weeks = report.weekly || [];
+  if (!weeks.length) return "";
+  const width = 720;
+  const rowHeight = weeks.length > 60 ? 18 : weeks.length > 30 ? 22 : 28;
+  const top = 28;
+  const bottom = 10;
+  const barX = 170;
+  const barWidth = 360;
+  let maxValue = 1;
+  for (const week of weeks) {
+    maxValue = Math.max(
+      maxValue,
+      Number(week.additions) || 0,
+      Number(week.deductions) || 0,
+    );
+  }
+  const height = top + weeks.length * rowHeight + bottom;
+  const rows = weeks
+    .map((week, index) => {
+      const y = top + index * rowHeight;
+      const additionWidth =
+        ((Number(week.additions) || 0) / maxValue) * barWidth;
+      const deductionWidth =
+        ((Number(week.deductions) || 0) / maxValue) * barWidth;
+      const labelX = ar ? width - 10 : 10;
+      const anchor = ar ? "end" : "start";
+      const netX = ar ? barX - 10 : barX + barWidth + 10;
+      const netAnchor = ar ? "end" : "start";
+      const balanceX = ar ? 10 : width - 10;
+      const balanceAnchor = ar ? "start" : "end";
+      return `<g><text x="${labelX}" y="${y + 12}" text-anchor="${anchor}" font-size="8" fill="#1c2430" direction="ltr">${escapeHtml(date(week.start))} — ${escapeHtml(date(week.end))}</text><rect x="${barX}" y="${y + 3}" width="${additionWidth}" height="6" rx="2" fill="#15803d" opacity="0.9" /><rect x="${barX}" y="${y + 10}" width="${deductionWidth}" height="6" rx="2" fill="#dc2626" opacity="0.9" /><text x="${netX}" y="${y + 12}" text-anchor="${netAnchor}" font-size="9" font-weight="700" fill="${week.net >= 0 ? "#15803d" : "#dc2626"}" direction="ltr" unicode-bidi="isolate">${escapeHtml(money(week.net))}</text><text x="${balanceX}" y="${y + 12}" text-anchor="${balanceAnchor}" font-size="9" fill="#1d4ed8" direction="ltr" unicode-bidi="isolate">${escapeHtml(money(week.balance))}</text></g>`;
+    })
+    .join("");
+  const legend = `<g font-size="9" fill="#475569" direction="ltr"><rect x="10" y="8" width="8" height="8" rx="2" fill="#15803d" /><text x="22" y="15">${escapeHtml(labels.addition)}</text><rect x="90" y="8" width="8" height="8" rx="2" fill="#dc2626" /><text x="102" y="15">${escapeHtml(labels.deduction)}</text><text x="170" y="15" fill="#1d4ed8">${escapeHtml(labels.balanceAfterWeek)}</text></g>`;
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(labels.weekly)}" style="width:100%;height:auto;display:block">${legend}${rows}</svg>`;
 };
 
 export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
@@ -530,21 +638,6 @@ export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
   const money = (value) => formatAmount(value, report.currency);
   const date = (value) => (value ? dateLabel(value) : labels.none);
   const status = (key) => labels.statuses[key] || key;
-  const table = (head, rows) =>
-    `<table><thead><tr>${head
-      .map((cell) => `<th>${escapeHtml(cell)}</th>`)
-      .join("")}</tr></thead><tbody>${
-      rows.length
-        ? rows
-            .map(
-              (row) =>
-                `<tr>${row
-                  .map((cell) => `<td>${escapeHtml(cell)}</td>`)
-                  .join("")}</tr>`,
-            )
-            .join("")
-        : `<tr><td colspan="${head.length}">${escapeHtml(labels.none)}</td></tr>`
-    }</tbody></table>`;
   const boxes = [
     [labels.to, money(summary.to), "good"],
     [labels.by, money(summary.by), "bad"],
@@ -569,6 +662,39 @@ export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
         : `${summary.averagePaymentInterval} days`;
   const onTime =
     summary.onTimeRate == null ? labels.none : `${summary.onTimeRate}%`;
+  const maxPayment = report.payments.reduce(
+    (max, payment) => Math.max(max, Math.abs(Number(payment.amount) || 0)),
+    1,
+  );
+  const paymentColumns =
+    report.payments.length > 80
+      ? 5
+      : report.payments.length > 45
+        ? 4
+        : report.payments.length > 20
+          ? 3
+          : 2;
+  const debtCards = report.debts.length
+    ? report.debts
+        .map(
+          (debt) =>
+            `<article class="data-card"><div class="card-head"><strong>${escapeHtml(debt.description)}</strong><span class="badge ${escapeHtml(debt.status)}">${escapeHtml(status(debt.status))}</span></div><div class="kv"><span>${escapeHtml(labels.date)}</span><b>${escapeHtml(date(debt.date))}</b></div><div class="kv"><span>${escapeHtml(labels.due)}</span><b>${escapeHtml(date(debt.due))}</b></div><div class="kv"><span>${escapeHtml(labels.principal)}</span><b>${escapeHtml(money(debt.principal))}</b></div><div class="kv"><span>${escapeHtml(labels.paid)}</span><b>${escapeHtml(money(debt.paid))}</b></div><div class="kv"><span>${escapeHtml(labels.remaining)}</span><b>${escapeHtml(money(debt.balance))}</b></div></article>`,
+        )
+        .join("")
+    : `<div class="empty">${escapeHtml(labels.none)}</div>`;
+  const paymentCards = report.payments.length
+    ? report.payments
+        .map((payment) => {
+          const width = Math.max(
+            4,
+            Math.round(
+              (Math.abs(Number(payment.amount) || 0) / maxPayment) * 100,
+            ),
+          );
+          return `<article class="payment-card"><div class="payment-top"><b>${escapeHtml(date(payment.date))}</b><strong>${escapeHtml(money(Math.abs(payment.amount)))}</strong></div><div class="payment-desc">${escapeHtml(payment.description)}</div><div class="kv"><span>${escapeHtml(labels.balanceAfter)}</span><b>${escapeHtml(money(payment.balance))}</b></div><div class="payment-bar"><span style="width:${width}%"></span></div></article>`;
+        })
+        .join("")
+    : `<div class="empty">${escapeHtml(labels.none)}</div>`;
 
   return `<!doctype html>
 <html lang="${ar ? "ar" : "en"}" dir="${ar ? "rtl" : "ltr"}">
@@ -582,20 +708,44 @@ export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
   h2 { font-size: 15px; margin: 18px 0 6px; }
   .muted { color: #6b7686; }
   .meta { margin: 8px 0 14px; line-height: 1.8; }
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .box { border: 1px solid #e3e6eb; border-radius: 8px; padding: 9px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .box { border: 1px solid #e3e6eb; border-radius: 8px; padding: 8px; page-break-inside: avoid; }
   .box span { display: block; font-size: 10px; }
-  .box strong { display: block; font-size: 16px; margin-top: 4px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
-  thead { display: table-header-group; }
-  tr { page-break-inside: avoid; }
+  .box strong { display: block; font-size: 15px; margin-top: 3px; }
   h2 { page-break-after: avoid; }
-  th, td { border-bottom: 1px solid #e3e6eb; padding: 6px 4px; text-align: start; }
-  th { background: #f5f6f8; font-weight: 700; }
   .good { color: #15803d; }
   .bad { color: #dc2626; }
-  .chart { margin-top: 4px; border: 1px solid #e3e6eb; border-radius: 8px; padding: 6px; }
-  .chart-hint { font-size: 10px; margin-top: 4px; }
+  .chart-card { margin-top: 4px; border: 1px solid #e3e6eb; border-radius: 8px; padding: 8px; page-break-inside: avoid; }
+  .chart-block + .chart-block { border-top: 1px solid #e3e6eb; margin-top: 10px; padding-top: 8px; }
+  .chart-title { font-size: 11px; font-weight: 800; margin-bottom: 4px; }
+  .chart-hint { font-size: 9px; margin-top: 4px; color: #6b7686; }
+  .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 6px; }
+  .data-card { border: 1px solid #e3e6eb; border-radius: 8px; padding: 8px; page-break-inside: avoid; break-inside: avoid; }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+  .card-head strong { font-size: 11px; line-height: 1.35; }
+  .badge { border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 8px; padding: 1px 5px; white-space: nowrap; }
+  .badge.overdue { background: #fee2e2; color: #b91c1c; }
+  .badge.dueSoon { background: #fef3c7; color: #92400e; }
+  .badge.settled { background: #dcfce7; color: #166534; }
+  .badge.writtenOff { background: #e2e8f0; color: #475569; }
+  .kv { display: flex; justify-content: space-between; gap: 8px; font-size: 9px; padding: 2px 0; border-bottom: 1px dashed #eef0f3; }
+  .kv:last-child { border-bottom: 0; }
+  .kv span { color: #6b7686; }
+  .kv b { font-weight: 700; }
+  .empty { border: 1px dashed #cbd5e1; border-radius: 8px; padding: 10px; text-align: center; color: #6b7686; }
+  .payments-page { page-break-before: always; }
+  .payment-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 5px; page-break-inside: avoid; break-inside: avoid; }
+  .payment-card { border: 1px solid #e3e6eb; border-radius: 7px; padding: 6px; font-size: 9px; page-break-inside: avoid; break-inside: avoid; }
+  .payment-top { display: flex; justify-content: space-between; gap: 6px; }
+  .payment-desc { margin: 3px 0; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .payment-bar { height: 3px; background: #e2e8f0; border-radius: 2px; margin-top: 4px; }
+  .payment-bar span { display: block; height: 100%; background: #15803d; border-radius: 2px; }
+  .payment-grid.dense { gap: 3px; }
+  .payment-grid.dense .payment-card { padding: 4px; font-size: 8px; }
+  .payment-grid.dense .payment-top { font-size: 8px; }
+  .payment-grid.dense .payment-desc { font-size: 7px; margin: 2px 0; }
+  .payment-grid.dense .kv { font-size: 7px; padding: 1px 0; }
+  .payment-grid.dense .payment-bar { height: 2px; margin-top: 3px; }
   .note { margin-top: 18px; color: #6b7686; font-size: 10px; line-height: 1.7; }
 </style>
 </head>
@@ -608,43 +758,31 @@ export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
   ${escapeHtml(labels.currency)}: ${escapeHtml(report.currency)}<br />
   ${escapeHtml(labels.paymentsCount)}: ${summary.paymentCount} · ${escapeHtml(labels.debtsCount)}: ${summary.debtCount}<br />
   ${escapeHtml(labels.lastPayment)}: ${escapeHtml(date(summary.lastPaymentDate))} · ${escapeHtml(labels.averageInterval)}: ${escapeHtml(interval)}<br />
-  ${escapeHtml(labels.onTimeRate)}: ${escapeHtml(onTime)} · ${escapeHtml(labels.nextDue)}: ${escapeHtml(date(summary.nextDue))}
+  ${escapeHtml(labels.onTimeRate)}: ${escapeHtml(onTime)} · ${escapeHtml(labels.nextDue)}: ${escapeHtml(date(summary.nextDue))}<br />
+  ${escapeHtml(labels.period)}: ${escapeHtml(date(summary.firstDate))} — ${escapeHtml(date(summary.lastActivityDate))} · ${escapeHtml(labels.density)}: ${summary.debtCount + summary.paymentCount}
 </div>
 <div class="grid">${boxes}</div>
 <h2>${escapeHtml(labels.waterfall)}</h2>
-<div class="chart">${buildWaterfallSvg(report, labels, money, date, ar)}</div>
-<div class="muted chart-hint">${escapeHtml(labels.chartHint)}</div>
+<div class="chart-card">
+  <div class="chart-block">
+    <div class="chart-title">${escapeHtml(labels.waterfall)}</div>
+    ${buildWaterfallSvg(report, labels, money, date, ar)}
+    <div class="chart-hint">${escapeHtml(labels.chartHint)}</div>
+  </div>
+  <div class="chart-block">
+    <div class="chart-title">${escapeHtml(labels.weekly)}</div>
+    ${buildWeeklySvg(report, labels, money, date, ar)}
+    <div class="chart-hint">${escapeHtml(labels.weeklyHint)}</div>
+  </div>
+</div>
 <h2>${escapeHtml(labels.debts)}</h2>
-${table(
-  [
-    labels.date,
-    labels.due,
-    labels.description,
-    labels.principal,
-    labels.paid,
-    labels.remaining,
-    labels.status,
-  ],
-  report.debts.map((debt) => [
-    date(debt.date),
-    date(debt.due),
-    debt.description,
-    money(debt.principal),
-    money(debt.paid),
-    money(debt.balance),
-    status(debt.status),
-  ]),
-)}
-<h2>${escapeHtml(labels.payments)}</h2>
-${table(
-  [labels.date, labels.description, labels.amount, labels.balanceAfter],
-  report.payments.map((payment) => [
-    date(payment.date),
-    payment.description,
-    money(Math.abs(payment.amount)),
-    money(payment.balance),
-  ]),
-)}
+<div class="card-grid">${debtCards}</div>
+<section class="${report.payments.length ? "payments-page" : ""}">
+  <h2>${escapeHtml(labels.payments)}</h2>
+  <div class="chart-title">${escapeHtml(labels.paymentsGrid)}</div>
+  <div class="chart-hint">${escapeHtml(labels.paymentsGridHint)}</div>
+  <div class="payment-grid${paymentColumns > 2 ? " dense" : ""}" style="grid-template-columns:repeat(${paymentColumns},minmax(0,1fr))">${paymentCards}</div>
+</section>
 <div class="note">${escapeHtml(labels.note)}</div>
 </body>
 </html>`;

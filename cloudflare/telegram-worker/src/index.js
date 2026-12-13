@@ -1544,6 +1544,21 @@ const notifyVersionChooser = async (env, chatId) => {
   );
 };
 
+const ensureCallbackUpdates = async (env) => {
+  try {
+    const info = await tg(env, "getWebhookInfo");
+    const allowed = Array.isArray(info?.allowed_updates)
+      ? info.allowed_updates
+      : [];
+    if (allowed.includes("callback_query") || !info?.url) return;
+    await tg(env, "setWebhook", {
+      url: info.url,
+      secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+      allowed_updates: [...new Set([...allowed, "message", "callback_query"])],
+    });
+  } catch (error) {}
+};
+
 const notifyChooser = async (env, chatId) => {
   await reply(env, chatId, "اختر مستهدفي الإشعار الجماعي:", {
     reply_markup: {
@@ -1562,6 +1577,7 @@ const handleNotifyCommand = async (env, message, body = "") => {
     await reply(env, chatId, "الأمر غير متاح.");
     return;
   }
+  await ensureCallbackUpdates(env);
   const raw = String(body || "").trim();
   if (!raw) {
     await notifyChooser(env, chatId);

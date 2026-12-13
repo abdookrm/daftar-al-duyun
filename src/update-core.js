@@ -91,12 +91,18 @@ const archOfAsset = (name) => {
   return "";
 };
 
-const assetInfo = (asset) => ({
-  name: asset.name,
-  url: asset.browser_download_url,
-  size: Number(asset.size) || 0,
-  format: String(asset.name || "").split(".").pop().toLowerCase(),
-});
+const assetInfo = (asset, manifest = null) => {
+  const entry = (manifest?.assets || []).find(
+    (item) => item?.name === asset.name,
+  );
+  return {
+    name: asset.name,
+    url: asset.browser_download_url,
+    size: Number(asset.size) || 0,
+    format: String(asset.name || "").split(".").pop().toLowerCase(),
+    sha256: String(entry?.sha256 || "").trim().toLowerCase(),
+  };
+};
 
 const rankByArch = (assets, device) => {
   const supported = [
@@ -250,7 +256,9 @@ const pickFromManifest = (assets, device, manifest) => {
 };
 
 export const selectReleaseAssets = (release, device = {}, manifest = null) => {
-  const assets = (release?.assets || []).map(assetInfo);
+  const assets = (release?.assets || []).map((asset) =>
+    assetInfo(asset, manifest),
+  );
   const platform = normalizePlatform(device.platform);
   if (!assets.length) return { platform, recommended: null, alternatives: [] };
   const fromManifest = pickFromManifest(assets, device, manifest || release?.manifest);

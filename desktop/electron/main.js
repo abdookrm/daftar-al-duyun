@@ -13,7 +13,11 @@ const {
   session,
   shell,
 } = require("electron");
-const { realpathSync } = require("node:fs");
+const {
+  accessSync,
+  constants: fsConstants,
+  realpathSync,
+} = require("node:fs");
 const { createHash } = require("node:crypto");
 const fs = require("node:fs/promises");
 const os = require("node:os");
@@ -65,6 +69,7 @@ const MAX_DATABASE_BYTES = 50 * 1024 * 1024;
 const UPDATE_URL_PREFIX =
   "https://github.com/abdookrm/daftar-al-duyun/releases/download/";
 const MAX_UPDATE_BYTES = 300 * 1024 * 1024;
+let lastUpdateFile = "";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -264,12 +269,13 @@ const downloadUpdateAsset = async (url, name, sha256 = "") => {
   const expected = String(sha256 || "")
     .trim()
     .toLowerCase();
-  if (!/^[a-f0-9]{64}$/.test(expected))
-    throw new Error("بصمة التحديث غير متاحة");
-  const actual = createHash("sha256").update(data).digest("hex");
-  if (actual !== expected) throw new Error("بصمة التحديث غير مطابقة");
+  const verified = /^[a-f0-9]{64}$/.test(expected);
+  if (verified) {
+    const actual = createHash("sha256").update(data).digest("hex");
+    if (actual !== expected) throw new Error("بصمة التحديث غير مطابقة");
+  }
   await fs.writeFile(file, data, { mode: 0o700 });
-  return file;
+  return { file, verified };
 };
 
 const queryPackageOwner = (command, args) => {
@@ -304,7 +310,47 @@ const linuxPackageType = () => {
   return (detectedPackageType = "");
 };
 
-const launchUpdateInstaller = async (file, name) => {
+const findCommand = (name) => {
+  const dirs = String(process.env.PATH || "").split(path.delimiter);
+  for (const dir of dirs) {
+    if (!dir) continue;
+    const candidate = path.join(dir, name);
+    try {
+      accessSync(candidate, fsConstants.X_OK);
+      return candidate;
+    } catch (error) {}
+  }
+  return "";
+};
+
+const manualUpdate = (file, mode) => {
+  lastUpdateFile = file;
+  shell.showItemInFolder(file);
+  return { status: "manual-install-required", file, mode };
+};
+
+const launchLinuxPackage = (file, extension) => {
+  const pkexec = findCommand("pkexec");
+  if (!pkexec) return manualUpdate(file, extension.slice(1));
+  const isDeb = extension === ".deb";
+  const manager = isDeb ? findCommand("dpkg") : findCommand("dnf");
+  const fallback = findCommand(isDeb ? "dpkg" : "rpm");
+  const command = manager || fallback;
+  if (!command) return manualUpdate(file, extension.slice(1));
+  const args = isDeb
+    ? [command, "-i", file]
+    : manager
+      ? [command, "install", "-y", "--nogpgcheck", file]
+      : [command, "-Uvh", "--replacepkgs", file];
+  const child = spawn(pkexec, args, { detached: true, stdio: "ignore" });
+  child.unref();
+  lastUpdateFile = file;
+  return { status: "installer-opened", file, mode: extension.slice(1) };
+};
+
+const launchUpdateInstaller = async (file, name, { verified = true } = {}) => {
+  lastUpdateFile = file;
+  if (!verified) return manualUpdate(file, "unverified");
   const extension = path.extname(file).toLowerCase();
   const portable =
     Boolean(process.env.PORTABLE_EXECUTABLE_FILE) && /portable/i.test(name);
@@ -317,6 +363,11 @@ const launchUpdateInstaller = async (file, name) => {
     child.unref();
     return { status: "installer-opened", file, mode: "installer" };
   }
+  if (
+    process.platform === "linux" &&
+    (extension === ".rpm" || extension === ".deb")
+  )
+    return launchLinuxPackage(file, extension);
   if (process.platform === "linux" && extension === ".appimage") {
     await fs.chmod(file, 0o755);
     const child = spawn(file, [], { detached: true, stdio: "ignore" });
@@ -335,13 +386,11 @@ const launchUpdateInstaller = async (file, name) => {
         mode:
           extension === ".dmg" ? "dmg" : extension === ".pkg" ? "pkg" : "zip",
       };
-    shell.showItemInFolder(file);
-    return { status: "downloaded", file, mode: "file" };
+    return manualUpdate(file, "file");
   }
   const error = await shell.openPath(file);
   if (!error) return { status: "installer-opened", file, mode: "file" };
-  shell.showItemInFolder(file);
-  return { status: "downloaded", file, mode: "file" };
+  return manualUpdate(file, "file");
 };
 
 const packagedChannel = () => {
@@ -392,8 +441,32 @@ const registerIpc = () => {
       await openExternal(url);
       return { status: "flatpak-release" };
     }
-    const file = await downloadUpdateAsset(url, name, sha256);
-    return launchUpdateInstaller(file, name);
+    const { file, verified } = await downloadUpdateAsset(url, name, sha256);
+    lastUpdateFile = file;
+    return launchUpdateInstaller(file, name, { verified });
+  });
+
+  ipcMain.handle("desktop:fetch-update-manifest", async (event, url) => {
+    assertTrusted(event);
+    if (!isAllowedUpdateUrl(url)) throw new Error("رابط التحديث غير صالح");
+    const response = await net.fetch(String(url), { redirect: "follow" });
+    if (!response.ok) return null;
+    const size = Number(response.headers.get("content-length")) || 0;
+    if (size > 2 * 1024 * 1024) return null;
+    return await response.json();
+  });
+
+  ipcMain.handle("desktop:show-update-file", async (event) => {
+    assertTrusted(event);
+    if (lastUpdateFile) {
+      try {
+        await fs.access(lastUpdateFile);
+        shell.showItemInFolder(lastUpdateFile);
+        return true;
+      } catch (error) {}
+    }
+    const error = await shell.openPath(app.getPath("downloads"));
+    return !error;
   });
 
   ipcMain.handle("desktop:copy-text", (event, text) => {

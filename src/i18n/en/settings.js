@@ -103,6 +103,23 @@ export default {
     "The Windows installer will open after download. A SmartScreen warning may appear.",
   "سيُفتح الملف أو مثبّت الحزمة بعد التنزيل. قد تحتاج إلى تأكيد التثبيت.":
     "The file or package installer will open after download. You may need to confirm the installation.",
+  "سيطلب النظام تأكيدًا لتثبيت الحزمة. إذا لم يبدأ التثبيت، افتح مجلد التنزيل وثبّت الملف يدويًا.":
+    "The system will ask you to confirm the package installation. If it does not start, open the download folder and install the file manually.",
+  "تم تنزيل الحزمة وبدأ مثبّت النظام. أكمل المصادقة واتبع خطوات التثبيت.":
+    "The package was downloaded and the system installer started. Complete the authentication and installation steps.",
+  "تم تنزيل التحديث لكن تعذّر التحقق من بصمته. افتح مجلد التنزيل وثبّته يدويًا.":
+    "The update was downloaded but its checksum could not be verified. Open the download folder and install it manually.",
+  "تم تنزيل الحزمة، لكن لم يبدأ التثبيت التلقائي. افتح مجلد التنزيل وثبّتها يدويًا.":
+    "The package was downloaded, but automatic installation did not start. Open the download folder and install it manually.",
+  "تم تنزيل التحديث. افتح مجلد التنزيل وثبّته يدويًا.":
+    "The update was downloaded. Open the download folder and install it manually.",
+  "فتح مجلد التنزيل": "Open download folder",
+  "المتصفح لا يسمح بفتح مجلد التنزيل. استخدم مدير التنزيلات في المتصفح.":
+    "The browser does not allow opening the download folder. Use the browser download manager.",
+  "نزّل التحديث أولًا ثم اضغط زر فتح مجلد التنزيل.":
+    "Download the update first, then press Open download folder.",
+  "تعذّر فتح مجلد التنزيل على هذا الجهاز.":
+    "Could not open the download folder on this device.",
   "سيبدأ التنزيل في المتصفح. افتح الملف بعد اكتماله.":
     "The download will start in the browser. Open the file when it finishes.",
   "سيُفتح ملف التحديث بعد التنزيل.": "The update file will open after download.",

@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld("daftarDesktop", {
   openExternal: (url) => invoke("desktop:open-external", url),
   copyText: (text) => invoke("desktop:copy-text", text),
   installUpdate: (payload) => invoke("desktop:install-update", payload),
+  fetchUpdateManifest: (url) =>
+    invoke("desktop:fetch-update-manifest", url),
+  showUpdateFile: () => invoke("desktop:show-update-file"),
   notify: (title, body) => invoke("desktop:notify", { title, body }),
   pickDatabase: () => invoke("desktop:pick-database"),
   readDatabase: (filePath) => invoke("desktop:read-database", filePath),

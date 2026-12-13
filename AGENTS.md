@@ -13,8 +13,7 @@
 
 ## حالة المنصات
 
-- **macOS:** إنتاج الحزم موقوف مؤقتًا. لا توجد وظيفة macOS في `.github/workflows/desktop-release.yml`، ولا تُرفع حزم macOS جديدة إلى الإصدارات.
-- تبقى إعدادات `electron-builder` الخاصة بـmacOS وأوامر البناء المحلية للتطوير فقط، وليست جزءًا من مسار الإصدار.
+- **macOS:** الدعم والإنتاج موقوفان نهائيًا. لا توجد أهداف أوامر أو حزم macOS في `electron-builder` أو workflows الإصدار، ولا تُضاف خطط macOS مستقبلًا.
 
 ## أوامر العمل
 
@@ -30,7 +29,7 @@
 ## حالة Worker الحالية
 
 - Worker منشور على `https://daftar-telegram-worker.abdookrm.workers.dev`.
-- الإصدار الحالي: `1.4.1-beta` (قناة `beta` اختيارية، ومخطط البيانات `9`).
+- الإصدار الحالي: `1.4.1` (قناة `beta` اختيارية، ومخطط البيانات `9`).
 - البوت يعمل في المحادثات الخاصة فقط؛ رسائل المجموعات/القنوات تُتجاهل.
 - `/dev` مخفي من `/help`، ومقيّد بـ`DEV_TELEGRAM_USER_ID`، ويعمل فقط في المحادثة الخاصة للمطور.
 - `/dev` يعرض: التثبيتات حسب البيئة والإصدار والمنصة/المعمارية، وتنزيلات GitHub Releases لآخر 5 إصدارات.
@@ -266,7 +265,7 @@ Mini App (المرحلة الأولى)
 10. **D1 اختياري.** إذا لم يُضبط `DB` أو لم يُطبق `schema.sql`، يجب أن يعمل Worker عبر KV بدل الانهيار.
 11. **قناة الأرشيف تحتاج البوت Admin.** إذا لم تُضبط `ARCHIVE_CHAT_ID`، ابقَ على محادثة المستخدم.
 12. **بعد تعديل `miniapp.html` أعد توليد الصفحات.** شغّل `npm run sync:bot` أو `node scripts/build-miniapp-page.mjs` قبل الاختبار.
-13. **لا تضف macOS إلى manifest أو workflow.** حزم macOS موقوفة، والـmanifest يتجاهل `.dmg/.pkg/.zip`.
+13. **لا تضف macOS إلى manifest أو workflow.** دعم macOS موقوف نهائيًا، والـmanifest يتجاهل `.dmg/.pkg/.zip` كأصول تاريخية فقط.
 14. **لا ترفع `release-manifest.json` داخل نفسه.** سكربت البناء يتجاهله، لكن أي تعديل يجب أن يحافظ على ذلك.
 15. **لا تنسَ bump `app.json` و`versionCode`** قبل بناء بيتا؛ اختبارات `release:check` تتحقق من الاتساق.
 16. **مفتاح آمن جديد في Electron يحتاج `SECURE_FILES`.** أضفه إلى `desktop/electron/main.js`؛ `canonicalSecureKey` يطبع لاحقة `.beta` إلى المفتاح الأساسي.

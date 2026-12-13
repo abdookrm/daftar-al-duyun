@@ -121,6 +121,14 @@ assert.equal(report.waterfall.opening, 1000);
 assert.equal(report.waterfall.closing, 200);
 assert.equal(report.waterfall.steps[0].kind, "opening");
 assert.equal(report.waterfall.steps.at(-1).kind, "closing");
+assert.equal(report.weekly.length, 1);
+assert.equal(report.weekly[0].start, "2026-11-30");
+assert.equal(report.weekly[0].additions, 1000);
+assert.equal(report.weekly[0].deductions, 800);
+assert.equal(report.weekly[0].net, 200);
+assert.equal(report.weekly[0].balance, 200);
+assert.equal(report.weekly.at(-1).balance, report.summary.net);
+assert.equal(report.waterfall.steps.length, 5);
 
 const html = buildContactStatementHtml(report, { lang: "ar" });
 assert.ok(html.startsWith("<!doctype html>"));
@@ -132,6 +140,12 @@ assert.ok(html.includes("1,000 USD"));
 assert.ok(html.includes("<svg"));
 assert.ok(html.includes("الرصيد في البداية"));
 assert.ok(html.includes("الرصيد النهائي"));
+assert.ok(html.includes('class="card-grid"'));
+assert.ok(html.includes('class="payment-grid"'));
+assert.ok(html.includes('class="payments-page"'));
+assert.ok(html.includes("الإحصائيات الأسبوعية"));
+assert.ok(html.includes("شبكة الدفعات"));
+assert.ok(!html.includes("<table"));
 assert.ok(!html.includes("<script"));
 
 const htmlEn = buildContactStatementHtml(

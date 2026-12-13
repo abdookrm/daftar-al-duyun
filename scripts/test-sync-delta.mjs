@@ -286,12 +286,40 @@ assert.equal(pulledByB.deltas[0].deviceId, "d_A");
 
 const base = await logA.pushBase(initial, { revision: 1 });
 assert.ok(base.path.includes("/bases/"));
+const originalUpload = transport.upload;
+transport.upload = async (path, text, options) => {
+  if (path === base.path) throw new Error("Dropbox HTTP 400");
+  return originalUpload(path, text, options);
+};
+const reusedBase = await logA.pushBase(initial, { revision: 1 });
+transport.upload = originalUpload;
+assert.equal(reusedBase.path, base.path);
 const manifest = await logA.writeManifest({
   basePath: base.path,
   revision: 1,
   latestRevision: 1,
 });
 assert.ok(manifest);
+
+transport.files.set(logA.manifestPath.toLowerCase(), {
+  ".tag": "file",
+  path_lower: logA.manifestPath.toLowerCase(),
+  path_display: logA.manifestPath,
+  name: logA.manifestPath.split("/").pop(),
+  size: 3,
+  rev: "rev-broken",
+  server_modified: at,
+  text: "not-json",
+});
+const unreadable = await logA.readManifest();
+assert.equal(unreadable.unreadable, true);
+assert.equal(unreadable.rev, "rev-broken");
+const repaired = await logA.writeManifest(
+  { basePath: base.path, revision: 1, latestRevision: 1 },
+  { expectedRev: unreadable.rev },
+);
+assert.ok(repaired);
+assert.equal((await logA.readManifest()).basePath, base.path);
 await logB.createLease(base.path, { ttlMs: 60000 });
 await assert.rejects(
   () => logA.deleteBackupSafe(base.path, { force: false }),

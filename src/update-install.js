@@ -45,7 +45,9 @@ const hex = (bytes) =>
   Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 const verifySha256 = async (uri, expected) => {
-  const wanted = String(expected || "").trim().toLowerCase();
+  const wanted = String(expected || "")
+    .trim()
+    .toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(wanted))
     throw new Error("بصمة التحديث غير متاحة. لم يتم تثبيت الملف.");
   const FS = await import("expo-file-system/legacy");
@@ -106,16 +108,26 @@ export const updateInstallNotice = (result, asset, t = (value) => value) => {
           "تم تنزيل التحديث وفتح ملف DMG. اسحب التطبيق إلى مجلد Applications ثم أعد فتحه.",
         );
       if (result?.mode === "pkg")
-        return t(
-          "تم تنزيل التحديث وفتح مثبّت macOS. أكمل خطوات التثبيت.",
-        );
+        return t("تم تنزيل التحديث وفتح مثبّت macOS. أكمل خطوات التثبيت.");
       if (result?.mode === "zip")
         return t(
           "تم تنزيل التحديث وفتح الأرشيف. استخرج التطبيق واستبدل النسخة القديمة في Applications.",
         );
-      return t(
-        "تم تنزيل التحديث وفتح المثبّت. أكمل التثبيت من نافذة النظام.",
-      );
+      if (result?.mode === "rpm" || result?.mode === "deb")
+        return t(
+          "تم تنزيل الحزمة وبدأ مثبّت النظام. أكمل المصادقة واتبع خطوات التثبيت.",
+        );
+      return t("تم تنزيل التحديث وفتح المثبّت. أكمل التثبيت من نافذة النظام.");
+    case "manual-install-required":
+      if (result?.mode === "unverified")
+        return t(
+          "تم تنزيل التحديث لكن تعذّر التحقق من بصمته. افتح مجلد التنزيل وثبّته يدويًا.",
+        );
+      if (result?.mode === "rpm" || result?.mode === "deb")
+        return t(
+          "تم تنزيل الحزمة، لكن لم يبدأ التثبيت التلقائي. افتح مجلد التنزيل وثبّتها يدويًا.",
+        );
+      return t("تم تنزيل التحديث. افتح مجلد التنزيل وثبّته يدويًا.");
     case "downloaded":
       if (result?.mode === "portable")
         return t(
@@ -129,9 +141,7 @@ export const updateInstallNotice = (result, asset, t = (value) => value) => {
       );
     case "browser-download":
     default:
-      return t(
-        "بدأ تنزيل التحديث في المتصفح. افتح الملف بعد اكتمال التنزيل.",
-      );
+      return t("بدأ تنزيل التحديث في المتصفح. افتح الملف بعد اكتمال التنزيل.");
   }
 };
 
@@ -173,13 +183,20 @@ const androidInstall = async (url, name, sha256, t) => {
       type: "application/vnd.android.package-archive",
     });
   } catch (error) {
-    throw new Error(
-      t(
-        "تعذّر فتح مثبّت التطبيق. اسمح بتثبيت التطبيقات من هذا المصدر ثم أعد المحاولة.",
-      ),
-    );
+    return {
+      status: "manual-install-required",
+      file: result.uri,
+      uri: result.uri,
+      mimeType: "application/vnd.android.package-archive",
+      mode: "apk",
+    };
   }
-  return { status: "installer-opened" };
+  return {
+    status: "installer-opened",
+    file: result.uri,
+    uri: result.uri,
+    mimeType: "application/vnd.android.package-archive",
+  };
 };
 
 export async function downloadAndInstallUpdate({
@@ -188,8 +205,7 @@ export async function downloadAndInstallUpdate({
   sha256 = "",
   t = (v) => v,
 }) {
-  if (!isAllowedUpdateUrl(url))
-    throw new Error(t("رابط التحديث غير صالح."));
+  if (!isAllowedUpdateUrl(url)) throw new Error(t("رابط التحديث غير صالح."));
 
   // Electron runs the web bundle, so Platform.OS is "web" there too. The
   // desktop bridge must be checked first or the installer IPC never runs.
@@ -212,8 +228,7 @@ export async function downloadAndInstallUpdate({
     return { status: "browser-download" };
   }
 
-  if (Platform.OS === "android")
-    return androidInstall(url, name, sha256, t);
+  if (Platform.OS === "android") return androidInstall(url, name, sha256, t);
 
   await openUrl(url);
   return { status: "browser-download" };
@@ -222,3 +237,34 @@ export async function downloadAndInstallUpdate({
 export const updateInstallPlatform = Platform.OS;
 export const updatePackageName =
   Constants.expoConfig?.android?.package || "com.abdookrm.debtsledger";
+
+export async function openUpdateDownloadFolder(result = {}) {
+  const desktop = desktopBridge();
+  if (desktop?.showUpdateFile) {
+    try {
+      const opened = await desktop.showUpdateFile();
+      if (opened) return { ok: true, target: "desktop" };
+    } catch (error) {}
+  }
+
+  const target = String(result?.uri || result?.file || "");
+  if (!target) return { ok: false, reason: "missing-file" };
+
+  if (Platform.OS === "android" || Platform.OS === "ios") {
+    try {
+      const Sharing = await import("expo-sharing");
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(target, {
+          mimeType: result?.mimeType || "application/octet-stream",
+          dialogTitle: result?.dialogTitle || "Open update file",
+        });
+        return { ok: true, target: "share" };
+      }
+    } catch (error) {
+      return { ok: false, reason: "unsupported" };
+    }
+  }
+
+  if (Platform.OS === "web") return { ok: false, reason: "web" };
+  return { ok: false, reason: "unsupported" };
+}
