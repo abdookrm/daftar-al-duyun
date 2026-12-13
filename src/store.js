@@ -22,9 +22,7 @@ async function read(uri) {
   const info = await FS.getInfoAsync(uri);
   if (!info.exists) return { exists: false };
   try {
-    const state = normalizeState(JSON.parse(await FS.readAsStringAsync(uri)));
-    if (fatalIntegrityIssues(state).length) return { exists: true, ok: false };
-    return { exists: true, ok: true, state };
+    return { exists: true, ok: true, state: normalizeState(JSON.parse(await FS.readAsStringAsync(uri))) };
   } catch (e) {
     return { exists: true, ok: false };
   }
