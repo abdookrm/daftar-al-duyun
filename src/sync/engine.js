@@ -5,6 +5,7 @@ import {
   ensureRecordUuids,
 } from "./delta-core.js";
 import { detectConflicts, summarizeConflicts } from "./conflicts.js";
+import { sanitizeStateForStorage } from "../secret-sanitize.js";
 
 const clone = (value) =>
   value && typeof value === "object"
@@ -17,6 +18,13 @@ const maxRevision = (deltas, fallback = 0) =>
   list(deltas).reduce(
     (max, delta) => Math.max(max, Number(delta?.revision) || 0),
     Math.max(0, Number(fallback) || 0),
+  );
+
+const blockingConflict = (entry) =>
+  entry?.severity === "money" ||
+  entry?.severity === "delete" ||
+  ["missing-contact", "missing-debt", "missing-record", "deleted-record"].includes(
+    entry?.reason,
   );
 
 const filterRemoteOps = (ops, conflicts) => {
@@ -51,6 +59,8 @@ export const createSyncEngine = ({
   setState,
   pin = async () => "",
   onMeta = () => {},
+  baseRevision: initialBaseRevision = 0,
+  initialConflicts = [],
   now = () => new Date().toISOString(),
 } = {}) => {
   if (!ledgerId) throw new Error("ledgerId مطلوب.");
@@ -60,8 +70,23 @@ export const createSyncEngine = ({
 
   let cursor = "";
   let lastRevision = Math.max(0, Number(outbox.lastRevision) || 0);
-  let conflicts = [];
+  let baseRevision = Math.max(0, Number(initialBaseRevision) || 0);
+  let conflicts = list(initialConflicts);
   const seen = new Set();
+
+  const adoptState = (value) => {
+    const next = sanitizeStateForStorage(clone(value));
+    if (!next || typeof next !== "object") return;
+    next.settings = {
+      ...(next.settings || {}),
+      sync: {
+        ...(next.settings?.sync || {}),
+        ledgerId,
+        deviceId,
+      },
+    };
+    setState(next);
+  };
 
   const persistMeta = () => {
     onMeta({
@@ -69,8 +94,10 @@ export const createSyncEngine = ({
       deviceId,
       cursor,
       lastRevision,
+      baseRevision,
       pending: outbox.count,
       conflicts: summarizeConflicts(conflicts),
+      conflictDetails: conflicts,
     });
   };
 
@@ -90,8 +117,29 @@ export const createSyncEngine = ({
 
   const pull = async () => {
     const payload = await log.pull({ cursor, seen });
+    const bases = list(payload.bases)
+      .filter((base) => base?.state && Number(base.revision) > 0)
+      .sort((left, right) => Number(left.revision) - Number(right.revision));
+    const newestBase = bases[bases.length - 1] || null;
+    const local = getState?.();
+    const hasLocalRecords = ["contacts", "debts", "pays"].some(
+      (key) => Array.isArray(local?.[key]) && local[key].length > 0,
+    );
+    if (
+      newestBase &&
+      !hasLocalRecords &&
+      Math.max(lastRevision, Number(outbox.lastRevision) || 0) <=
+        Number(newestBase.revision)
+    ) {
+      adoptState(newestBase.state);
+      baseRevision = Number(newestBase.revision) || 0;
+      lastRevision = Math.max(lastRevision, baseRevision);
+      outbox.setLastRevision(lastRevision);
+    }
     const remoteDeltas = list(payload.deltas).filter(
-      (delta) => String(delta.deviceId) !== String(deviceId),
+      (delta) =>
+        String(delta.deviceId) !== String(deviceId) &&
+        Number(delta.revision) > baseRevision,
     );
     const pending = outbox.pending({
       limit: 5000,
@@ -111,6 +159,11 @@ export const createSyncEngine = ({
           found.push(
             ...result.conflicts.map((entry) => ({
               ...entry,
+              entityUuid: entry.op?.entityUuid || "",
+              fields: [],
+              local: null,
+              remote: entry.op || null,
+              severity: blockingConflict(entry) ? "delete" : "money",
               deltaDeviceId: delta.deviceId,
               deltaRevision: delta.revision,
             })),
@@ -169,7 +222,7 @@ export const createSyncEngine = ({
 
   const sync = async ({ pin: pinOverride } = {}) => {
     const pulled = await pull({ pin: pinOverride });
-    const pushed = await push();
+    const pushed = conflicts.some(blockingConflict) ? null : await push();
     await log.heartbeat({ lastBaseRevision: lastRevision, lastRevision });
     return {
       pulled,
@@ -181,11 +234,7 @@ export const createSyncEngine = ({
 
   const backup = async ({ pin: pinOverride } = {}) => {
     await sync({ pin: pinOverride });
-    if (
-      conflicts.some(
-        (entry) => entry.severity === "money" || entry.severity === "delete",
-      )
-    ) {
+    if (conflicts.some(blockingConflict)) {
       const error = new Error(
         "توجد تعارضات مالية أو حذف لم تُحل. راجع التعارضات قبل إنشاء نسخة.",
       );
@@ -246,8 +295,39 @@ export const createSyncEngine = ({
       error.code = "manifest_conflict";
       throw error;
     }
+    baseRevision = revision;
+    persistMeta();
     await log.heartbeat({ lastBaseRevision: revision, lastRevision });
     return { ...base, manifest };
+  };
+
+  const restoreBase = async (path) => {
+    const base = await log.readBase(path);
+    adoptState(base.state);
+    outbox.clear();
+    baseRevision = Math.max(0, Number(base.revision) || 0);
+    lastRevision = Math.max(lastRevision, baseRevision);
+    outbox.setLastRevision(lastRevision);
+    cursor = "";
+    seen.clear();
+    conflicts = [];
+    persistMeta();
+    return {
+      path,
+      revision: Number(base.revision) || 0,
+      state: base.state,
+    };
+  };
+
+  const reset = () => {
+    outbox.clear();
+    outbox.setLastRevision(0);
+    lastRevision = 0;
+    baseRevision = 0;
+    cursor = "";
+    seen.clear();
+    conflicts = [];
+    persistMeta();
   };
 
   const resolveConflict = async (conflict, choice = "local") => {
@@ -289,6 +369,8 @@ export const createSyncEngine = ({
     push,
     sync,
     backup,
+    restoreBase,
+    reset,
     deleteBackup,
     resolveConflict,
     createLease,
@@ -303,6 +385,9 @@ export const createSyncEngine = ({
     get lastRevision() {
       return lastRevision;
     },
+    get baseRevision() {
+      return baseRevision;
+    },
     get conflicts() {
       return summarizeConflicts(conflicts);
     },
@@ -314,8 +399,10 @@ export const createSyncEngine = ({
       deviceId,
       cursor,
       lastRevision,
+      baseRevision,
       pending: outbox.count,
       conflicts: summarizeConflicts(conflicts),
+      conflictDetails: conflicts,
     }),
   };
 };

@@ -46,6 +46,9 @@
   </screenshots>
 
   <releases>
+    <release version="1.4.2" date="2026-12-13">
+      <description><p>Profile and account linking, Dropbox sync base restore, persisted conflict resolution, safer storage and restore flows, write-off SQLite export, and notification and developer-reply fixes.</p></description>
+    </release>
     <release version="1.4.1" date="2026-12-13">
       <description><p>Beta stabilization: Mini App now loads encrypted PIN backups through a separate masked dataset, developer announcements appear in the Mini App, Dropbox sync conflict and lease handling is hardened, and the bot supports version-targeted developer announcements.</p></description>
     </release>

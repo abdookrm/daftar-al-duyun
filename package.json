@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -44,6 +44,7 @@
     "test:update": "node scripts/test-update.mjs",
     "test:trash": "node scripts/test-trash.mjs",
     "test:settings": "node scripts/test-settings.mjs",
+    "test:notifications": "node scripts/test-notifications.mjs",
     "test:themes": "node scripts/test-themes.mjs",
     "test:analytics": "node scripts/test-analytics.mjs",
     "test:analytics-cache": "node scripts/test-analytics-cache.mjs",

@@ -35,6 +35,13 @@ export const AppModals = ({
   setAboutOpen,
 }) => {
   const p = m?.k === "tx" && m.p;
+  const contactIdOf = (contact) => contact?.c ?? contact?.id;
+  const contactForAction = (contact) => ({
+    ...contact,
+    id: contactIdOf(contact),
+    n: String(contact?.n ?? contact?.name ?? ""),
+    ph: String(contact?.ph ?? ""),
+  });
   return (
     <>
       {m?.k === "debt" && (
@@ -170,7 +177,7 @@ export const AppModals = ({
               label={t("سداد الدين الكلي")}
               variant="success"
               onPress={() => {
-                const contact = contactAction;
+                const contact = contactForAction(contactAction);
                 setContactAction(null);
                 settleContact(contact);
               }}
@@ -179,7 +186,7 @@ export const AppModals = ({
               label={t("تعديل البيانات")}
               variant="secondary"
               onPress={() => {
-                setM({ k: "name", c: contactAction });
+                setM({ k: "name", c: contactForAction(contactAction) });
                 setContactAction(null);
               }}
             />
@@ -233,7 +240,7 @@ export const AppModals = ({
               label={t("حذف الزبون")}
               variant="danger"
               onPress={() => {
-                const contact = contactAction;
+                const contact = contactForAction(contactAction);
                 setContactAction(null);
                 removeContact(contact, () => setSub(null));
               }}

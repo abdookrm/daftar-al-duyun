@@ -15,7 +15,6 @@ import {
 } from "../dropbox";
 import { clearSyncPairing, readSyncPairing } from "../sync-pairing";
 import { CloudCard } from "./CloudCard";
-import { TelegramAccountCard } from "./TelegramAccountCard";
 import { DropboxCard } from "./DropboxCard";
 import { SyncCard } from "./SyncCard";
 import { ExperimentalFeatureNotice } from "./ExperimentalFeatureNotice";
@@ -141,6 +140,8 @@ export const BackupSettings = ({
   onSyncDropboxNow,
   onCreateDropboxBackup,
   onDeleteDropboxBackup,
+  onListDropboxSyncBases,
+  onRestoreDropboxSyncBase,
   onLeaseDropboxBackup,
   onReleaseDropboxBackup,
   onResolveDropboxConflict,
@@ -250,7 +251,7 @@ export const BackupSettings = ({
 
   const telegramLinked = Boolean(
     cloud.telegramDeviceToken &&
-      (cloud.telegramChatId || cloud.telegramChatTitle),
+    (cloud.telegramChatId || cloud.telegramChatTitle),
   );
   const telegramDetail = telegramLinked
     ? cloud.telegramChatTitle || t("محادثة تيليجرام")
@@ -273,10 +274,7 @@ export const BackupSettings = ({
       ? t("{host}:{port} · {role}", {
           host: lanPairing.host,
           port: lanPairing.port,
-          role:
-            lanPairing.role === "host"
-              ? t("جهاز مضيف")
-              : t("جهاز ضيف"),
+          role: lanPairing.role === "host" ? t("جهاز مضيف") : t("جهاز ضيف"),
         })
       : t("ابدأ من أحد الجهازين ثم امسح رمز الاقتران.");
 
@@ -322,6 +320,8 @@ export const BackupSettings = ({
           onSyncNow={onSyncDropboxNow}
           onCreateBackup={onCreateDropboxBackup}
           onDeleteBackup={onDeleteDropboxBackup}
+          onListSyncBases={onListDropboxSyncBases}
+          onRestoreSyncBase={onRestoreDropboxSyncBase}
           onLeaseBackup={onLeaseDropboxBackup}
           onReleaseBackup={onReleaseDropboxBackup}
           onResolveConflict={onResolveDropboxConflict}
@@ -410,9 +410,7 @@ export const BackupSettings = ({
           />
           <Btn
             t={
-              webImport
-                ? t("اختيار ملف JSON")
-                : t("اختيار ملف قاعدة البيانات")
+              webImport ? t("اختيار ملف JSON") : t("اختيار ملف قاعدة البيانات")
             }
             on={() => onImportDatabase()}
             s={{ alignSelf: "stretch", maxWidth: "100%" }}
@@ -484,7 +482,11 @@ export const BackupSettings = ({
             "مزامنة مشفرة بين الأجهزة عبر حساب Dropbox. تحتاج إنترنت ورمز PIN، ولا تعمل دون ربط الحساب.",
           )}
           hint={!dropboxDisabled && dropboxLinked ? t("عرض الإعدادات") : ""}
-          action={dropboxDisabled ? t("غير متاح") : actionLabel("dropbox", dropboxLinked)}
+          action={
+            dropboxDisabled
+              ? t("غير متاح")
+              : actionLabel("dropbox", dropboxLinked)
+          }
           disabled={dropboxDisabled}
           showDot={!dropboxDisabled}
           onPress={
@@ -515,11 +517,7 @@ export const BackupSettings = ({
           linked={lanLinked}
           name={t("مزامنة الأجهزة")}
           status={
-            lanDisabled
-              ? t("معطّل")
-              : lanLinked
-                ? t("مرتبط")
-                : t("غير مرتبط")
+            lanDisabled ? t("معطّل") : lanLinked ? t("مرتبط") : t("غير مرتبط")
           }
           detail={lanDetail}
           description={t(
@@ -543,9 +541,7 @@ export const BackupSettings = ({
           {t("النسخ المحلي")}
         </Text>
         <M
-          t={t(
-            "نسخ تلقائية يومية، واستيراد أو تصدير يدوي للبيانات.",
-          )}
+          t={t("نسخ تلقائية يومية، واستيراد أو تصدير يدوي للبيانات.")}
           s={{ marginTop: 4, marginBottom: 4 }}
         />
         <ServiceRow
@@ -554,7 +550,9 @@ export const BackupSettings = ({
           name={t("النسخ التلقائية")}
           status={t("محلي")}
           detail={t("آخر 7 نسخ محفوظة محليًا.")}
-          description={t("نسخ يومية على هذا الجهاز فقط. لا تنتقل تلقائيًا إلى جهاز آخر.")}
+          description={t(
+            "نسخ يومية على هذا الجهاز فقط. لا تنتقل تلقائيًا إلى جهاز آخر.",
+          )}
           action={t("إدارة")}
           onPress={() => openService("local")}
         />
@@ -564,18 +562,13 @@ export const BackupSettings = ({
           name={t("الاستيراد والتصدير")}
           status={webImport ? t("JSON") : t("JSON وSQLite")}
           detail={t("نسخ احتياطي يدوي للبيانات.")}
-          description={t("نقل يدوي عبر JSON أو SQLite. الاستعادة تستبدل البيانات الحالية بعد نسخة أمان.")}
+          description={t(
+            "نقل يدوي عبر JSON أو SQLite. الاستعادة تستبدل البيانات الحالية بعد نسخة أمان.",
+          )}
           action={t("إدارة")}
           onPress={() => openService("transfer")}
         />
       </Card>
-
-      <TelegramAccountCard
-        state={state}
-        onSaveCloud={onSaveCloud}
-        t={t}
-        lang={lang}
-      />
 
       {service ? (
         <Sheet

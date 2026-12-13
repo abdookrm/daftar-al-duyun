@@ -1,12 +1,72 @@
 const text = (ar, en) => ({ ar, en });
 
 export const SETTINGS_GROUPS = [
+  { id: "account", order: 5, title: text("الحساب", "Account") },
   { id: "preferences", order: 10, title: text("التفضيلات", "Preferences") },
   { id: "data", order: 20, title: text("البيانات والنسخ", "Data & backup") },
   { id: "more", order: 30, title: text("المزيد", "More") },
 ];
 
 export const SETTINGS_SECTIONS = [
+  {
+    id: "profile",
+    group: "account",
+    order: 5,
+    badge: "user",
+    title: text("الملف الشخصي", "Profile"),
+    subtitle: text(
+      "تسجيل الدخول بتيليجرام وربط Dropbox",
+      "Telegram sign-in and Dropbox linking",
+    ),
+    items: [
+      {
+        id: "telegramAccount",
+        order: 10,
+        control: "button",
+        scope: "account",
+        title: text("تسجيل الدخول بتيليجرام", "Telegram sign-in"),
+        description: text(
+          "اربط هوية تيليجرام بحسابك. هذا ربط الحساب فقط، وليس مزامنة النسخ.",
+          "Link your Telegram identity. This is account linking only, not backup sync.",
+        ),
+        keywords: [
+          "تيليجرام",
+          "تلغرام",
+          "telegram",
+          "تسجيل",
+          "دخول",
+          "login",
+          "sign",
+          "account",
+          "حساب",
+          "ملف",
+          "profile",
+        ],
+      },
+      {
+        id: "dropboxAccount",
+        order: 20,
+        control: "button",
+        scope: "account",
+        title: text("ربط Dropbox", "Dropbox linking"),
+        description: text(
+          "اربط حساب Dropbox مرة واحدة. المزامنة تبقى منفصلة في قسم النسخ والمزامنة.",
+          "Link Dropbox once. Sync stays separate in Backup & sync.",
+        ),
+        keywords: [
+          "دروب بوكس",
+          "درايبوكس",
+          "dropbox",
+          "ربط",
+          "link",
+          "account",
+          "حساب",
+          "ملف",
+          "profile",
+        ],
+      },
+    ],
+  },
   {
     id: "appearance",
     group: "preferences",

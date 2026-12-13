@@ -102,6 +102,7 @@ import { StatsCenter } from "./src/ui/StatsCenter";
 import { addTrashEntry, appendAudit } from "./src/trash-core";
 import { createLedgerActions } from "./src/ledger-actions.js";
 import { createDropboxSync } from "./src/sync/dropbox-sync.js";
+import { ensureRecordUuids } from "./src/sync/delta-core.js";
 import { ensureSyncIdentity, getDeviceId } from "./src/sync/identity.js";
 import { createSettingsActions } from "./src/settings-actions.js";
 import { buildContactBehavior } from "./src/analytics-core.js";
@@ -294,10 +295,12 @@ function AppContent() {
         ...hydratedBase,
         settings: migrateExtensionSettings(hydratedBase.settings),
       };
+      ensureRecordUuids(hydrated);
       const loadedLang = hydrated.settings?.lang === "en" ? "en" : "ar";
       const tt = (text) => translate(loadedLang, text);
       ref.current = hydrated;
       setS(hydrated);
+      persistSafe(hydrated);
       getDeviceId()
         .then(async (deviceId) => {
           ensureSyncIdentity(hydrated, deviceId);
@@ -895,10 +898,12 @@ function AppContent() {
       ts: Date.now(),
       dirty: true,
     };
+    ensureRecordUuids(s);
     ref.current = s;
     setS(s);
     persistSafe(s);
     scheduleAutoBackup(s);
+    syncRef.current?.resetForStateReplace?.()?.catch?.(() => {});
   };
   useEffect(() => {
     if (!undo) return undefined;
@@ -935,6 +940,16 @@ function AppContent() {
     const sync = syncRef.current;
     if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
     return sync.deleteBackup(path, options);
+  };
+  const listDropboxSyncBases = async () => {
+    const sync = syncRef.current;
+    if (!sync) return [];
+    return sync.listBackups();
+  };
+  const restoreDropboxSyncBase = async (path, pin) => {
+    const sync = syncRef.current;
+    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
+    return sync.restoreBase(path, pin);
   };
   const resolveDropboxConflict = (conflict, choice) =>
     syncRef.current?.resolveConflict(conflict, choice);
@@ -2256,6 +2271,11 @@ function AppContent() {
     );
     setExtBusy("");
   }
+  const resetDropboxSyncState = async () => {
+    const sync = syncRef.current;
+    if (!sync?.resetForStateReplace) return;
+    await sync.resetForStateReplace();
+  };
   const {
     refreshBackups,
     restoreBackup,
@@ -2284,6 +2304,7 @@ function AppContent() {
     autoBackupNow,
     importDb,
     translateError,
+    resetSyncState: resetDropboxSyncState,
   });
   importDbRef.current = importDatabase;
 
@@ -2383,6 +2404,8 @@ function AppContent() {
         dropboxSyncNow,
         createDropboxBackup,
         deleteDropboxBackup,
+        listDropboxSyncBases,
+        restoreDropboxSyncBase,
         leaseDropboxBackup,
         releaseDropboxBackup,
         resolveDropboxConflict,

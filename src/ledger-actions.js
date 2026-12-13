@@ -204,7 +204,7 @@ export function createLedgerActions({
     );
   };
 
-  const settleContact = (c) => settleContacts([c.id]);
+  const settleContact = (c) => settleContacts([c.id ?? c.c]);
 
   const delDebt = (d) =>
     showAlert(t("حذف هذا الدين وكل معاملاته؟"), "", [
@@ -308,7 +308,7 @@ export function createLedgerActions({
     );
   };
 
-  const removeContact = (c, after) => removeContacts([c.id], after);
+  const removeContact = (c, after) => removeContacts([c.id ?? c.c], after);
 
   const toggleContactSelection = (id) =>
     setSelectedContacts((previous) =>

@@ -292,7 +292,8 @@ export const DebtsScreen = ({ ctx }) => {
             compact
             dense
             fit
-            countFormat="paren"
+            accent
+            countFormat="badge"
             style={{ height: 34, padding: 2, flexShrink: 1, minWidth: 0 }}
           />
           <Dropdown

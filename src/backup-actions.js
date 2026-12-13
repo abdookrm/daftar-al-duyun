@@ -1,5 +1,6 @@
 import { dateLabel, formatAmount } from "./format";
 import { normalizeState } from "./state.js";
+import { ensureRecordUuids } from "./sync/delta-core.js";
 import { applyPairingSettingsPackage } from "./pairing-core";
 
 export function createBackupActions({
@@ -19,6 +20,7 @@ export function createBackupActions({
   autoBackupNow,
   importDb,
   translateError,
+  resetSyncState,
 }) {
   const refreshBackups = () =>
     listAutoBackups()
@@ -29,6 +31,17 @@ export function createBackupActions({
     trash: Array.isArray(incoming?.trash) ? incoming.trash : previous?.trash || [],
     audit: Array.isArray(incoming?.audit) ? incoming.audit : previous?.audit || [],
   });
+  const settingsForRestore = (previous, incoming, cloudPatch = null) => {
+    const settings = { ...(previous?.settings || {}) };
+    const currency = incoming?.settings?.currency;
+    if (currency) settings.currency = currency;
+    if (cloudPatch)
+      settings.cloud = {
+        ...(previous?.settings?.cloud || {}),
+        ...cloudPatch,
+      };
+    return settings;
+  };
   const restoreBackup = (item) =>
     showAlert(
       t("استعادة نسخة احتياطية"),
@@ -54,12 +67,14 @@ export function createBackupActions({
               assertStateIntegrity(restored);
               const next = normalizeState({
                 ...withLocalMetadata(restored, previous),
-                settings: previous.settings,
+                settings: settingsForRestore(previous, restored),
               });
+              ensureRecordUuids(next);
               await persist(next);
               ref.current = next;
               setS(next);
               setDataRevision((v) => v + 1);
+              await resetSyncState?.();
               autoBackupNow(next);
               setBackups(await listAutoBackups().catch(() => []));
               showAlert(
@@ -107,17 +122,14 @@ export function createBackupActions({
       await backup(previous, "before-restore");
       const next = normalizeState({
         ...withLocalMetadata(incoming, previous),
-        settings: cloudPatch
-          ? {
-              ...previous.settings,
-              cloud: { ...(previous.settings?.cloud || {}), ...cloudPatch },
-            }
-          : previous.settings,
+        settings: settingsForRestore(previous, incoming, cloudPatch),
       });
+      ensureRecordUuids(next);
       await persist(next);
       ref.current = next;
       setS(next);
       setDataRevision((v) => v + 1);
+      await resetSyncState?.();
       autoBackupNow(next);
       setBackups(await listAutoBackups().catch(() => []));
       showAlert(
@@ -242,12 +254,14 @@ export function createBackupActions({
                 const { warnings, adapter, ...imported } = d;
                 const next = normalizeState({
                   ...withLocalMetadata(imported, previous),
-                  settings: previous.settings,
+                  settings: settingsForRestore(previous, imported),
                 });
+                ensureRecordUuids(next);
                 await persist(next);
                 ref.current = next;
                 setS(next);
                 setDataRevision((v) => v + 1);
+                await resetSyncState?.();
                 autoBackupNow(next);
                 showAlert(
                   t("تم الاستيراد"),

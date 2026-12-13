@@ -1,7 +1,8 @@
 import * as Crypto from "expo-crypto";
 import { decryptBackupState, encryptBackupState } from "../backup-crypto.js";
 import { dropboxTransport } from "../dropbox.js";
-import { createDropboxLog } from "./dropbox-log.js";
+import { createDropboxLog, discoverRemoteLedger } from "./dropbox-log.js";
+import { ensureRecordUuids } from "./delta-core.js";
 import { createSyncEngine } from "./engine.js";
 import {
   ensureSyncIdentity,
@@ -25,7 +26,21 @@ export const createDropboxSync = async ({
 } = {}) => {
   const deviceId = await getDeviceId();
   const identity = ensureSyncIdentity(state, deviceId);
-  const ledgerId = identity.ledgerId;
+  if (state) {
+    ensureRecordUuids(state);
+    setState?.(state);
+  }
+  let ledgerId = identity.ledgerId;
+  const remoteLedgerId = await discoverRemoteLedger({
+    transport: dropboxTransport,
+    currentLedgerId: ledgerId,
+  }).catch(() => null);
+  if (remoteLedgerId && remoteLedgerId !== ledgerId) {
+    ledgerId = remoteLedgerId;
+    identity.ledgerId = ledgerId;
+    updateSyncSettings(state, { ledgerId });
+    setState?.(state);
+  }
   const persistedOutbox =
     (await readOutbox(ledgerId).catch(() => null)) ||
     state?.settings?.sync?.pending ||
@@ -64,6 +79,10 @@ export const createDropboxSync = async ({
     log,
     getState,
     setState,
+    baseRevision: Number(meta.baseRevision) || 0,
+    initialConflicts: Array.isArray(meta.conflictDetails)
+      ? meta.conflictDetails
+      : [],
     pin: async () => currentPin,
     onMeta: (value) => {
       writeSyncMeta(ledgerId, value).catch(() => {});
@@ -71,6 +90,7 @@ export const createDropboxSync = async ({
     },
   });
   engine.cursor = String(meta.cursor || "");
+  onStatus(engine.status());
 
   const persist = async () => {
     await writeOutbox(ledgerId, outbox.toJSON());
@@ -83,6 +103,7 @@ export const createDropboxSync = async ({
     updateSyncSettings(current, {
       pending: outbox.toJSON(),
       lastRevision: engine.lastRevision,
+      baseRevision: engine.baseRevision,
       cursor: engine.cursor,
     });
     setState?.(current);
@@ -118,6 +139,18 @@ export const createDropboxSync = async ({
       await persist();
       reflect();
       return result;
+    },
+    restoreBase: async (path, nextPin = "") => {
+      setPin(nextPin || currentPin);
+      const result = await engine.restoreBase(path);
+      await persist();
+      reflect();
+      return result;
+    },
+    resetForStateReplace: async () => {
+      engine.reset();
+      await persist();
+      reflect();
     },
     resolveConflict: async (conflict, choice) => {
       const result = await engine.resolveConflict(conflict, choice);

@@ -1,5 +1,5 @@
 import * as FS from 'expo-file-system/legacy';
-import { empty, normalizeState } from './state';
+import { empty, fatalIntegrityIssues, normalizeState } from './state';
 import { sanitizeStateForStorage } from './secret-sanitize';
 import { localDateKey } from './format';
 import { storageName } from './build-info';
@@ -22,7 +22,9 @@ async function read(uri) {
   const info = await FS.getInfoAsync(uri);
   if (!info.exists) return { exists: false };
   try {
-    return { exists: true, ok: true, state: normalizeState(JSON.parse(await FS.readAsStringAsync(uri))) };
+    const state = normalizeState(JSON.parse(await FS.readAsStringAsync(uri)));
+    if (fatalIntegrityIssues(state).length) return { exists: true, ok: false };
+    return { exists: true, ok: true, state };
   } catch (e) {
     return { exists: true, ok: false };
   }
@@ -82,7 +84,7 @@ export async function backup(state, tag = 'before-import') {
 }
 
 export async function autoBackup(state) {
-  if (!DIR) return null;
+  if (!DIR || fatalIntegrityIssues(state).length) return null;
   const uri = `${DIR}${AUTO_PREFIX}${localDateKey()}.json`;
   await FS.writeAsStringAsync(uri, JSON.stringify(sanitizeStateForStorage(state)));
   const files = await FS.readDirectoryAsync(DIR).catch(() => []);

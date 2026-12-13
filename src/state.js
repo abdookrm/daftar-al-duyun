@@ -178,6 +178,16 @@ export const normalizeState = (input) => {
     const rawId = Number(source.id);
     const id = Number.isFinite(rawId) ? rawId : nextId++;
     if (Number.isFinite(rawId)) nextId = Math.max(nextId, rawId + 1);
+    const rawWriteOff =
+      source.writeOff &&
+      typeof source.writeOff === "object" &&
+      !Array.isArray(source.writeOff)
+        ? source.writeOff
+        : null;
+    const writeOffDate = text(rawWriteOff?.date);
+    const writeOff = rawWriteOff && validDate(writeOffDate)
+      ? { date: writeOffDate, reason: text(rawWriteOff.reason) }
+      : null;
     return {
       ...source,
       id,
@@ -190,6 +200,7 @@ export const normalizeState = (input) => {
       due: text(source.due),
       settled: flag(source.settled),
       closed: text(source.closed),
+      writeOff: writeOff || undefined,
       ...(source.u ? { u: source.u } : {}),
     };
   });
@@ -441,6 +452,12 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     );
     const balanceValue =
       rawBalance != null ? numberValue(rawBalance, Number.NaN) : Number.NaN;
+    const writeOffDate = readDate(
+      d.write_off_date ?? d.write_off?.date ?? d.writeOff?.date,
+    );
+    const writeOffReason = clean(
+      d.write_off_reason ?? d.write_off?.reason ?? d.writeOff?.reason,
+    );
     outDebts.push({
       id,
       u: uuid || undefined,
@@ -453,6 +470,9 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
       due: readDate(d.date_due ?? d.due ?? d.due_date),
       settled: booleanValue(d.settled, false),
       closed: readDate(d.date_closed ?? d.closed ?? d.closed_at),
+      ...(writeOffDate || writeOffReason
+        ? { writeOff: { date: writeOffDate, reason: writeOffReason } }
+        : {}),
     });
     debtMeta.set(id, {
       amountPaid,
@@ -646,6 +666,7 @@ export const inspectState = (input) => {
     .filter(
       (debt) =>
         debt.settled &&
+        !debt.writeOff &&
         Math.abs(debt.ao + (balances[String(debt.id)] || 0)) >= 0.005,
     )
     .map((debt) => ({

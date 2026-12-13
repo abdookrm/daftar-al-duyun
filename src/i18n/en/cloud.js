@@ -433,4 +433,12 @@ export default {
 
   "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا. تعمل على نفس شبكة Wi-Fi فقط، ولا تمر عبر الإنترنت.":
     "Pair the two devices once, then each device can send its copy or receive the other device's copy over Wi-Fi. An encrypted snapshot is transferred, and the pairing is saved for later unpairing. It works only on the same Wi-Fi network and does not go through the internet.",
+  "تعارضات معلقة: {n}": "Pending conflicts: {n}",
+  "حقل: {fields}": "Field: {fields}",
+  "غير محدد": "Not specified",
+  "إبقاء المحلي": "Keep local",
+  "اعتماد البعيد": "Use remote",
+  "تم حل التعارض.": "Conflict resolved.",
+  "تعذّر حل التعارض": "Could not resolve the conflict",
+  "حل التعارضات غير مهيأ بعد.": "Conflict resolution is not ready yet.",
 };

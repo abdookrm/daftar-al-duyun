@@ -1,4 +1,4 @@
-import { empty, normalizeState } from './state.js';
+import { empty, fatalIntegrityIssues, normalizeState } from './state.js';
 import { sanitizeStateForStorage } from './secret-sanitize.js';
 import { localDateKey } from './format.js';
 import { STORAGE_NAMESPACE } from './build-info.js';
@@ -23,6 +23,7 @@ export async function load() {
     }
     try {
       const state = normalizeState(JSON.parse(raw));
+      if (fatalIntegrityIssues(state).length) throw new Error('integrity');
       primaryOk = true;
       return { state, error: null, recovered: false };
     } catch (e) {
@@ -30,7 +31,9 @@ export async function load() {
       const bak = store?.getItem(BAK);
       if (bak) {
         try {
-          return { state: normalizeState(JSON.parse(bak)), error: 'primary', recovered: true };
+          const state = normalizeState(JSON.parse(bak));
+          if (fatalIntegrityIssues(state).length) throw new Error('integrity');
+          return { state, error: 'primary', recovered: true };
         } catch (e2) {}
       }
       return { state: empty(), error: 'unreadable', recovered: false };
@@ -76,7 +79,7 @@ export async function backup(state, tag = 'before-import') {
 
 export async function autoBackup(state) {
   const store = globalThis.localStorage;
-  if (!store) return null;
+  if (!store || fatalIntegrityIssues(state).length) return null;
   const key = `${AUTO_PREFIX}${localDateKey()}`;
   store.setItem(key, JSON.stringify(sanitizeStateForStorage(state)));
   const keys = Object.keys(store)

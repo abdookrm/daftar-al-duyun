@@ -269,4 +269,24 @@ export default {
   "إظهار المبالغ": "Show amounts",
   "إخفاء المبالغ يخفي الأرقام في الشاشات فقط، ولا يغيّر البيانات المحفوظة.":
     "Hiding amounts only masks numbers on screen; saved data is unchanged.",
+  "نسخ المزامنة (bases)": "Sync bases",
+  "هذه هي النسخ التي ينشئها زر «مزامنة الآن» داخل مجلد bases. استعادتها تعيد حالة المزامنة إلى تلك اللحظة.":
+    "These are the bases created by Sync now inside the bases folder. Restoring one returns sync state to that moment.",
+  "لم يكتشف التطبيق نسخة مزامنة في bases بعد.":
+    "The app has not detected a sync base in bases yet.",
+  "استعادة نسخة المزامنة": "Restore sync base",
+  "أدخل رمز PIN الخاص بهذه النسخة لاستعادتها.":
+    "Enter this base's PIN to restore it.",
+  "تمت استعادة نسخة المزامنة (bases).": "Sync base restored.",
+  "تعذّر استعادة نسخة المزامنة": "Could not restore the sync base",
+  "إصدار {rev}": "Revision {rev}",
+  "هذه الروابط تخص هويتك وحساباتك فقط. ربط الحساب لا يشغّل النسخ أو المزامنة تلقائيًا.":
+    "These links are only for your identity and accounts. Linking does not start backup or sync automatically.",
+  "أكمل تسجيل الدخول في المتصفح ثم عد إلى التطبيق.":
+    "Finish signing in in the browser, then return to the app.",
+  "إلغاء ربط Dropbox": "Unlink Dropbox",
+  "اربط حساب Dropbox مرة واحدة. الربط هنا لا يبدأ المزامنة؛ يمكنك تشغيلها لاحقًا من قسم النسخ والمزامنة.":
+    "Link Dropbox once. Linking here does not start sync; you can run it later from Backup & sync.",
+  "الملف الشخصي غير مرتبط": "Profile not linked",
+  "تيليجرام مرتبط": "Telegram linked",
 };

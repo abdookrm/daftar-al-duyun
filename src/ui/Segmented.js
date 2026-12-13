@@ -1,6 +1,6 @@
 import React, { useContext } from "react";
 import { Platform, TouchableOpacity as T, View } from "react-native";
-import { C, DirContext, Text, nativeRTL } from "./theme";
+import { C, DirContext, Text, nativeRTL, withAlpha } from "./theme";
 
 export const Segmented = ({
   items,
@@ -13,6 +13,7 @@ export const Segmented = ({
   countFormat = "dot",
   fit = false,
   dense = false,
+  accent = false,
 }) => {
   const dir = useContext(DirContext);
   const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
@@ -73,9 +74,17 @@ export const Segmented = ({
               borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: active ? C.elevated : "transparent",
+              backgroundColor: active
+                ? accent
+                  ? C.pri
+                  : C.elevated
+                : "transparent",
               borderWidth: active ? 1 : 0,
-              borderColor: active ? C.glassBorder : "transparent",
+              borderColor: active
+                ? accent
+                  ? C.pri
+                  : C.glassBorder
+                : "transparent",
               ...(active && C.frosted
                 ? {
                     ...(Platform.OS === "web"
@@ -93,25 +102,62 @@ export const Segmented = ({
                 : null),
             }}
           >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={large ? 0.86 : 0.72}
+            <View
               style={{
-                color: active ? C.pri : C.mut,
-                fontWeight: active ? "800" : "600",
-                fontSize,
-                lineHeight: fontSize + 4,
-                textAlign: "center",
+                flexDirection: rowDirection,
+                alignItems: "center",
+                justifyContent: "center",
+                gap: countFormat === "badge" ? 4 : 0,
               }}
             >
-              {label}
-              {count !== undefined
-                ? countFormat === "paren"
-                  ? ` (${count})`
-                  : ` · ${count}`
-                : ""}
-            </Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={large ? 0.86 : 0.72}
+                style={{
+                  color: active ? (accent ? C.onPri : C.pri) : C.mut,
+                  fontWeight: active ? "800" : "600",
+                  fontSize,
+                  lineHeight: fontSize + 4,
+                  textAlign: "center",
+                }}
+              >
+                {label}
+                {count !== undefined && countFormat !== "badge"
+                  ? countFormat === "paren"
+                    ? ` (${count})`
+                    : ` · ${count}`
+                  : ""}
+              </Text>
+              {count !== undefined && countFormat === "badge" ? (
+                <View
+                  style={{
+                    minWidth: 18,
+                    height: 18,
+                    paddingHorizontal: 5,
+                    borderRadius: 9,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: active
+                      ? withAlpha(accent ? C.onPri : C.pri, 0.18)
+                      : C.soft,
+                  }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: active ? (accent ? C.onPri : C.pri) : C.mut,
+                      fontSize: Math.max(8, fontSize - 2),
+                      lineHeight: Math.max(10, fontSize + 2),
+                      fontWeight: "800",
+                      textAlign: "center",
+                    }}
+                  >
+                    {count}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </T>
         );
       })}

@@ -8,7 +8,9 @@ import { isExperimentalMacFeatureDisabled } from "./experimental";
 
 const CURSOR_KEY = scopedKey("daftar-al-duyun.announcements.cursor");
 const CHECK_KEY = scopedKey("daftar-al-duyun.announcements.checked");
+const SEEN_KEY = scopedKey("daftar-al-duyun.announcements.seen");
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
+const SEEN_LIMIT = 100;
 
 const localNumber = (key) => {
   try {
@@ -30,6 +32,36 @@ const writeNumber = async (key, value) => {
     globalThis.localStorage?.setItem(key, text);
   } catch (error) {}
   await writeSecret(key, text).catch(() => {});
+};
+
+const readSeen = async () => {
+  let raw = null;
+  try {
+    raw = await readSecret(SEEN_KEY);
+  } catch (error) {}
+  if (!raw) {
+    try {
+      raw = globalThis.localStorage?.getItem(SEEN_KEY) || null;
+    } catch (error) {}
+  }
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    return new Set(
+      Array.isArray(parsed)
+        ? parsed.map((value) => String(value)).filter(Boolean)
+        : [],
+    );
+  } catch (error) {
+    return new Set();
+  }
+};
+
+const writeSeen = async (seen) => {
+  const values = [...seen].slice(-SEEN_LIMIT);
+  try {
+    globalThis.localStorage?.setItem(SEEN_KEY, JSON.stringify(values));
+  } catch (error) {}
+  await writeSecret(SEEN_KEY, JSON.stringify(values)).catch(() => {});
 };
 
 export const fetchAnnouncements = async ({
@@ -121,9 +153,17 @@ export const syncAnnouncements = async ({
     return [];
   }
   await writeNumber(CHECK_KEY, now);
+  const seen = await readSeen();
   let cursor = since;
   let fallbackShown = false;
+  let seenChanged = false;
   for (const announcement of announcements) {
+    const key = String(
+      announcement?.id ||
+        `${announcement?.createdAt || ""}:${announcement?.text || ""}`,
+    );
+    cursor = Math.max(cursor, Number(announcement.createdAt) || 0);
+    if (!key || seen.has(key)) continue;
     const delivered = await deliverAnnouncement(announcement, lang).catch(
       () => false,
     );
@@ -133,8 +173,10 @@ export const syncAnnouncements = async ({
         onFallback(announcement);
       } catch (error) {}
     }
-    cursor = Math.max(cursor, Number(announcement.createdAt) || 0);
+    seen.add(key);
+    seenChanged = true;
   }
+  if (seenChanged) await writeSeen(seen);
   if (cursor > since) await writeNumber(CURSOR_KEY, cursor);
   return announcements;
 };

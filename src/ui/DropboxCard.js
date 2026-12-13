@@ -43,6 +43,8 @@ export const DropboxCard = ({
   onSyncNow,
   onCreateBackup,
   onDeleteBackup,
+  onListSyncBases,
+  onRestoreSyncBase,
   onLeaseBackup,
   onReleaseBackup,
   onResolveConflict,
@@ -56,6 +58,7 @@ export const DropboxCard = ({
   const [appKey, setAppKey] = useState(dropboxEnvAppKey);
   const [session, setSession] = useState(null);
   const [backups, setBackups] = useState([]);
+  const [syncBases, setSyncBases] = useState([]);
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
@@ -65,7 +68,12 @@ export const DropboxCard = ({
   const loadBackups = async () => {
     setBusy("list");
     try {
-      setBackups(await listDropboxBackups());
+      const [nextBackups, nextSyncBases] = await Promise.all([
+        listDropboxBackups(),
+        onListSyncBases ? onListSyncBases().catch(() => []) : [],
+      ]);
+      setBackups(nextBackups);
+      setSyncBases(Array.isArray(nextSyncBases) ? nextSyncBases : []);
       setStatus(t("تم تحديث قائمة نسخ Dropbox."));
     } catch (error) {
       setStatus(translateError(lang, error));
@@ -93,8 +101,14 @@ export const DropboxCard = ({
 
   useEffect(() => {
     if (!session) return;
-    listDropboxBackups()
-      .then(setBackups)
+    Promise.all([
+      listDropboxBackups().catch(() => []),
+      onListSyncBases ? onListSyncBases().catch(() => []) : [],
+    ])
+      .then(([nextBackups, nextSyncBases]) => {
+        setBackups(nextBackups);
+        setSyncBases(Array.isArray(nextSyncBases) ? nextSyncBases : []);
+      })
       .catch(() => {});
   }, [session]);
 
@@ -182,6 +196,21 @@ export const DropboxCard = ({
     }
   };
 
+  const resolveConflict = async (entry, choice) => {
+    const key = `conflict:${entry.entityUuid}:${entry.remote?.opId || ""}`;
+    setBusy(key);
+    setStatus("");
+    try {
+      if (!onResolveConflict) throw new Error(t("حل التعارضات غير مهيأ بعد."));
+      await onResolveConflict(entry, choice);
+      setStatus(t("تم حل التعارض."));
+    } catch (error) {
+      showAlert(t("تعذّر حل التعارض"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+
   const restore = async (entry) => {
     setBusy(`restore:${entry.path_lower || entry.name}`);
     setStatus("");
@@ -207,6 +236,29 @@ export const DropboxCard = ({
       showAlert(t("تعذّر الاستعادة من Dropbox"), translateError(lang, error));
     } finally {
       await onReleaseBackup?.(path);
+      setBusy("");
+    }
+  };
+
+  const restoreSyncBase = async (entry) => {
+    const path = entry?.path || entry?.path_lower || "";
+    if (!path || !onRestoreSyncBase) return;
+    setBusy(`restore-sync:${path}`);
+    setStatus("");
+    try {
+      const askPin = requestLockSecret || requestLockPin;
+      if (!askPin)
+        throw new Error(t("أدخل رمز PIN لفك تشفير النسخة الاحتياطية."));
+      const pin = await askPin(
+        t("استعادة نسخة المزامنة"),
+        t("أدخل رمز PIN الخاص بهذه النسخة لاستعادتها."),
+      );
+      if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
+      await onRestoreSyncBase(path, pin);
+      setStatus(t("تمت استعادة نسخة المزامنة (bases)."));
+    } catch (error) {
+      showAlert(t("تعذّر استعادة نسخة المزامنة"), translateError(lang, error));
+    } finally {
       setBusy("");
     }
   };
@@ -252,7 +304,9 @@ export const DropboxCard = ({
               const code = error?.code || "";
               const message =
                 code === "active_base"
-                  ? t("هذه النسخة هي نقطة الاستعادة الحالية. أنشئ نسخة بديلة أولًا.")
+                  ? t(
+                      "هذه النسخة هي نقطة الاستعادة الحالية. أنشئ نسخة بديلة أولًا.",
+                    )
                   : code === "leased"
                     ? t("جهاز آخر يستعيد من هذه النسخة الآن. حاول لاحقًا.")
                     : code === "last_base"
@@ -348,6 +402,47 @@ export const DropboxCard = ({
                   s={{ marginTop: 6 }}
                 />
               ) : null}
+              {syncStatus?.conflictDetails?.length ? (
+                <View style={{ marginTop: 8, gap: 8 }}>
+                  <M
+                    t={t("تعارضات معلقة: {n}", {
+                      n: syncStatus.conflictDetails.length,
+                    })}
+                    s={{ color: C.danger || "#b91c1c", fontWeight: "700" }}
+                  />
+                  {syncStatus.conflictDetails.map((entry, index) => (
+                    <View
+                      key={`${entry.entityUuid}:${entry.remote?.opId || index}`}
+                      style={{ gap: 4 }}
+                    >
+                      <M
+                        t={t("حقل: {fields}", {
+                          fields:
+                            (entry.fields || []).join("، ") ||
+                            entry.reason ||
+                            t("غير محدد"),
+                        })}
+                      />
+                      <ButtonRow>
+                        <ActionButton
+                          label={t("إبقاء المحلي")}
+                          variant="secondary"
+                          size="sm"
+                          onPress={() => resolveConflict(entry, "local")}
+                          disabled={!!busy}
+                        />
+                        <ActionButton
+                          label={t("اعتماد البعيد")}
+                          variant="success"
+                          size="sm"
+                          onPress={() => resolveConflict(entry, "remote")}
+                          disabled={!!busy}
+                        />
+                      </ButtonRow>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               {backups.length ? (
                 backups.map((entry) => (
                   <Row
@@ -359,7 +454,10 @@ export const DropboxCard = ({
                         {entry.name}
                       </Text>
                       <M
-                        t={[formatDate(entry.server_modified), formatBytes(entry.size)]
+                        t={[
+                          formatDate(entry.server_modified),
+                          formatBytes(entry.size),
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       />
@@ -387,9 +485,58 @@ export const DropboxCard = ({
                   </Row>
                 ))
               ) : (
+                <M t={t("لا توجد نسخ في Dropbox بعد.")} s={{ marginTop: 8 }} />
+              )}
+              <Text
+                style={{
+                  color: C.tx,
+                  fontWeight: "800",
+                  fontSize: 13,
+                  marginTop: 16,
+                }}
+              >
+                {t("نسخ المزامنة (bases)")}
+              </Text>
+              <M
+                t={t(
+                  "هذه هي النسخ التي ينشئها زر «مزامنة الآن» داخل مجلد bases. استعادتها تعيد حالة المزامنة إلى تلك اللحظة.",
+                )}
+                s={{ marginTop: 4, marginBottom: 6, fontSize: 10 }}
+              />
+              {syncBases.length ? (
+                syncBases.map((entry) => {
+                  const path = entry.path || entry.path_lower || "";
+                  return (
+                    <Row key={path || entry.name} s={{ marginTop: 6, gap: 6 }}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={{ color: C.tx, fontSize: 12 }}>
+                          {entry.name}
+                        </Text>
+                        <M
+                          t={[
+                            t("إصدار {rev}", { rev: entry.revision || 0 }),
+                            formatDate(entry.modifiedAt),
+                            formatBytes(entry.size),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        />
+                      </View>
+                      <ActionButton
+                        label={t("استعادة")}
+                        variant="secondary"
+                        size="sm"
+                        onPress={() => restoreSyncBase(entry)}
+                        disabled={!!busy}
+                        style={{ flexGrow: 0, minWidth: 92 }}
+                      />
+                    </Row>
+                  );
+                })
+              ) : (
                 <M
-                  t={t("لا توجد نسخ في Dropbox بعد.")}
-                  s={{ marginTop: 8 }}
+                  t={t("لم يكتشف التطبيق نسخة مزامنة في bases بعد.")}
+                  s={{ marginTop: 6 }}
                 />
               )}
               <ActionButton

@@ -13,6 +13,15 @@ export const settingsSummaryFor = ({
   lockConfig,
 }) => {
   const cloud = S?.settings?.cloud || {};
+  if (id === "profile") {
+    const account = cloud.telegramAccount;
+    const name = [account?.firstName, account?.lastName]
+      .filter(Boolean)
+      .join(" ");
+    return account
+      ? name || account.username || t("تيليجرام مرتبط")
+      : t("الملف الشخصي غير مرتبط");
+  }
   if (id === "appearance") {
     const modeLabel =
       S?.settings?.theme === "auto"

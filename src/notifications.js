@@ -1,6 +1,7 @@
 import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
-import { dateLabel, localDateKey } from "./format.js";
+import { dateLabel } from "./format.js";
+import { dueDateAt } from "./notification-schedule.js";
 import { isExperimentalMacFeatureDisabled } from "./experimental";
 
 const CHANNEL_ID = "due-dates";
@@ -59,7 +60,8 @@ export const openNotificationSettings = async () => {
 export const sendTestNotification = async (t) => {
   if (disabled())
     throw new Error(t("الإشعارات معطلة في النسخة التجريبية لنظام macOS."));
-  if (Platform.OS === "web") throw new Error(t("الإشعارات غير متاحة على هذا الجهاز."));
+  if (Platform.OS === "web")
+    throw new Error(t("الإشعارات غير متاحة على هذا الجهاز."));
   await setupNotifications();
   if ((await notificationPermissionStatus()) !== "granted")
     throw new Error(t("صلاحية الإشعارات غير ممنوحة."));
@@ -76,9 +78,7 @@ export const sendTestNotification = async (t) => {
 };
 
 export const debtIdFromNotificationResponse = (response) => {
-  const value = Number(
-    response?.notification?.request?.content?.data?.debtId,
-  );
+  const value = Number(response?.notification?.request?.content?.data?.debtId);
   return Number.isFinite(value) ? value : null;
 };
 
@@ -106,18 +106,6 @@ const permissionGranted = async (ask) => {
   if (!ask) return false;
   const requested = await Notifications.requestPermissionsAsync();
   return requested.status === "granted";
-};
-
-const dueDateAt = (value, daysBefore = 0) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return null;
-  const date = new Date(`${value}T09:00:00`);
-  if (Number.isNaN(date.getTime())) return null;
-  date.setDate(date.getDate() - daysBefore);
-  if (date.getTime() <= Date.now()) {
-    if (daysBefore !== 0 || value !== localDateKey()) return null;
-    return new Date(Date.now() + 60 * 1000);
-  }
-  return date;
 };
 
 const runSync = async ({
@@ -161,9 +149,7 @@ const runSync = async ({
       if (!when) continue;
       const identifier = `due-${daysBefore}-${debt.id}`;
       const title =
-        daysBefore === 0
-          ? t("تذكير بموعد استحقاق")
-          : t("تذكير قبل الاستحقاق");
+        daysBefore === 0 ? t("تذكير بموعد استحقاق") : t("تذكير قبل الاستحقاق");
       const body =
         daysBefore === 0
           ? last
@@ -176,15 +162,12 @@ const runSync = async ({
                 name,
                 date: dateLabel(debt.due),
               })
-          : t(
-              "الدين «{desc}» للزبون {name} مستحق بعد {n} يوم ({date}).",
-              {
-                desc: description,
-                name,
-                n: daysBefore,
-                date: dateLabel(debt.due),
-              },
-            );
+          : t("الدين «{desc}» للزبون {name} مستحق بعد {n} يوم ({date}).", {
+              desc: description,
+              name,
+              n: daysBefore,
+              date: dateLabel(debt.due),
+            });
       const signature = `${debt.due}|${daysBefore}|${description}|${name}|${last}|${title}`;
       wanted.add(identifier);
       if (existing.get(identifier)?.content?.data?.signature === signature)

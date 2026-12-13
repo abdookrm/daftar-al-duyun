@@ -45,8 +45,18 @@ assert.ok(
 );
 
 const englishTelegram = searchSettings("telegram", "en");
-assert.equal(englishTelegram[0]?.section.id, "backup");
-assert.ok(englishTelegram[0].items.some((item) => item.id === "cloudBackup"));
+assert.ok(
+  englishTelegram.some(
+    (result) =>
+      result.section.id === "backup" &&
+      result.items.some((item) => item.id === "cloudBackup"),
+  ),
+);
+const englishProfile = searchSettings("telegram", "en");
+assert.equal(englishProfile[0]?.section.id, "profile");
+assert.ok(
+  englishProfile[0].items.some((item) => item.id === "telegramAccount"),
+);
 
 const pin = searchSettings("pin", "en");
 assert.equal(pin[0]?.section.id, "security");
@@ -97,5 +107,7 @@ assert.ok(broken.some((error) => error.includes("group")));
 assert.ok(broken.some((error) => error.includes("order")));
 assert.ok(broken.some((error) => error.includes("scope")));
 
-console.log("ok - settings registry, grouping, labels, validation, and Arabic/English search");
+console.log(
+  "ok - settings registry, grouping, labels, validation, and Arabic/English search",
+);
 console.log("12/12 passed");

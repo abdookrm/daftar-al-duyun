@@ -7,6 +7,7 @@ import { CurrencyCard } from "../ui/CurrencyCard";
 import { ExtensionsCard } from "../ui/ExtensionsCard";
 import { LiveStatsSettingsCard } from "../ui/LiveStatsSettingsCard";
 import { NotificationsCard } from "../ui/NotificationsCard";
+import { ProfileSettings } from "../ui/ProfileSettings";
 import { ExperimentalFeatureNotice } from "../ui/ExperimentalFeatureNotice";
 import { SecurityCard } from "../ui/SecurityCard";
 import { ThemePicker } from "../ui/ThemePicker";
@@ -78,6 +79,8 @@ export const SettingsContent = ({ ctx }) => {
     dropboxSyncNow,
     createDropboxBackup,
     deleteDropboxBackup,
+    listDropboxSyncBases,
+    restoreDropboxSyncBase,
     leaseDropboxBackup,
     releaseDropboxBackup,
     resolveDropboxConflict,
@@ -104,6 +107,10 @@ export const SettingsContent = ({ ctx }) => {
     >
       {children}
     </Text>
+  );
+
+  const renderProfileSettings = () => (
+    <ProfileSettings state={S} onSaveCloud={saveCloud} t={t} lang={lang} />
   );
 
   const renderAppearanceSettings = () => (
@@ -187,11 +194,7 @@ export const SettingsContent = ({ ctx }) => {
           ))}
         </Row>
         <Btn
-          t={
-            S.settings?.hideAmounts
-              ? t("إظهار المبالغ")
-              : t("إخفاء المبالغ")
-          }
+          t={S.settings?.hideAmounts ? t("إظهار المبالغ") : t("إخفاء المبالغ")}
           c={S.settings?.hideAmounts ? C.pri : C.mut}
           on={() => setHideAmounts(!S.settings?.hideAmounts)}
           s={{ marginTop: 10 }}
@@ -322,6 +325,8 @@ export const SettingsContent = ({ ctx }) => {
       onSyncDropboxNow={dropboxSyncNow}
       onCreateDropboxBackup={createDropboxBackup}
       onDeleteDropboxBackup={deleteDropboxBackup}
+      onListDropboxSyncBases={listDropboxSyncBases}
+      onRestoreDropboxSyncBase={restoreDropboxSyncBase}
       onLeaseDropboxBackup={leaseDropboxBackup}
       onReleaseDropboxBackup={releaseDropboxBackup}
       onResolveDropboxConflict={resolveDropboxConflict}
@@ -536,23 +541,25 @@ export const SettingsContent = ({ ctx }) => {
 
   const settingsBody = !settingsSectionInfo
     ? null
-    : settingsSectionInfo.id === "appearance"
-      ? renderAppearanceSettings()
-      : settingsSectionInfo.id === "statistics"
-        ? renderStatisticsSettings()
-        : settingsSectionInfo.id === "security"
-          ? renderSecuritySettings()
-          : settingsSectionInfo.id === "notifications"
-            ? renderNotificationsSettings()
-            : settingsSectionInfo.id === "backup"
-              ? renderBackupSettings()
-              : settingsSectionInfo.id === "data"
-                ? renderDataSettings()
-                : settingsSectionInfo.id === "extensions"
-                  ? renderExtensionsSettings()
-                  : settingsSectionInfo.id === "about"
-                    ? renderAboutSettings()
-                    : null;
+    : settingsSectionInfo.id === "profile"
+      ? renderProfileSettings()
+      : settingsSectionInfo.id === "appearance"
+        ? renderAppearanceSettings()
+        : settingsSectionInfo.id === "statistics"
+          ? renderStatisticsSettings()
+          : settingsSectionInfo.id === "security"
+            ? renderSecuritySettings()
+            : settingsSectionInfo.id === "notifications"
+              ? renderNotificationsSettings()
+              : settingsSectionInfo.id === "backup"
+                ? renderBackupSettings()
+                : settingsSectionInfo.id === "data"
+                  ? renderDataSettings()
+                  : settingsSectionInfo.id === "extensions"
+                    ? renderExtensionsSettings()
+                    : settingsSectionInfo.id === "about"
+                      ? renderAboutSettings()
+                      : null;
   return (
     <>
       {settingsBody}

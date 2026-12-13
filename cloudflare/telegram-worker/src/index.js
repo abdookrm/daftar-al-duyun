@@ -1118,6 +1118,8 @@ const devDate = (value) => {
   return new Date(time).toISOString().slice(0, 10);
 };
 
+const installChatKey = (chatId) => `install-chat:${chatId}`;
+
 const installKeyParts = (key) => {
   const parts = String(key || "").split(":");
   if (parts[0] !== "install" || !parts[1]) return null;
@@ -1275,6 +1277,79 @@ const collectInstallStats = async (env) => {
   };
 };
 
+const bundleDescription = (record = {}) => {
+  const environment = String(record.environment || "");
+  const label =
+    INSTALL_ENV_LABELS[environment] ||
+    String(record.platform || environment || "غير معروفة");
+  const packageType = String(record.packageType || "")
+    .trim()
+    .toUpperCase();
+  const version = String(record.version || "").trim();
+  const versionCode = Math.max(0, Number(record.versionCode) || 0);
+  const channel = record.channel === "beta" ? "بيتا" : "الإنتاج";
+  return [
+    label,
+    packageType,
+    version ? `v${version}${versionCode ? ` (${versionCode})` : ""}` : "",
+    channel,
+    record.arch ? `معمارية ${String(record.arch).slice(0, 24)}` : "",
+    record.distribution
+      ? `توزيع ${String(record.distribution).slice(0, 24)}`
+      : "",
+    record.locale ? `لغة ${String(record.locale).slice(0, 8)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
+
+const latestInstallForChat = async (env, chatId) => {
+  const id = String(chatId || "");
+  if (!id) return null;
+  const pointerRaw = await env.KV.get(installChatKey(id));
+  if (pointerRaw) {
+    try {
+      const pointer = JSON.parse(pointerRaw);
+      if (pointer?.key) {
+        const raw = await env.KV.get(pointer.key);
+        if (raw) {
+          const record = JSON.parse(raw);
+          if (String(record.chatId || "") === id) return record;
+        }
+        await env.KV.delete(installChatKey(id));
+      }
+    } catch (error) {}
+  }
+  const keys = await listKvKeys(env, "install:");
+  const records = await mapLimit(keys, 25, async (key) => {
+    try {
+      const raw = await env.KV.get(key);
+      const record = raw ? JSON.parse(raw) : null;
+      return record && String(record.chatId || "") === id
+        ? { key, record }
+        : null;
+    } catch (error) {
+      return null;
+    }
+  });
+  let best = null;
+  for (const item of records) {
+    if (!item) continue;
+    if (!best || Number(item.record.lastSeen) >= Number(best.record.lastSeen))
+      best = item;
+  }
+  if (!best) return null;
+  await env.KV.put(
+    installChatKey(id),
+    JSON.stringify({
+      key: best.key,
+      lastSeen: Number(best.record.lastSeen) || 0,
+    }),
+    { expirationTtl: INSTALL_TTL_SECONDS },
+  );
+  return best.record;
+};
+
 const fetchGithubReleaseDownloads = async (env) => {
   const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO)
     .trim()
@@ -1365,8 +1440,9 @@ const isDeveloperCallback = (env, callback) => {
     callback?.message?.chat?.id || callback?.from?.id || "",
   );
   const senderId = String(callback?.from?.id || "");
+  const chatType = callback?.message?.chat?.type;
   return (
-    callback?.message?.chat?.type === "private" &&
+    (!chatType || chatType === "private") &&
     chatId === senderId &&
     devUserIds(env).includes(senderId)
   );
@@ -1391,6 +1467,150 @@ const writeNotifyPending = async (env, chatId, pending) => {
 
 const clearNotifyPending = (env, chatId) =>
   env.KV.delete(notifyPendingKey(chatId));
+
+const DEV_REPLY_PENDING_PREFIX = "devreply:pending:";
+const DEV_REPLY_TTL_SECONDS = 10 * 60;
+const ANNOUNCEMENT_INDEX_PREFIX = "announcement-id:";
+
+const devReplyPendingKey = (chatId) => `${DEV_REPLY_PENDING_PREFIX}${chatId}`;
+
+const htmlEscape = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const readDevReplyPending = async (env, chatId) => {
+  const raw = await env.KV.get(devReplyPendingKey(chatId));
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    return value && typeof value === "object" ? value : null;
+  } catch (error) {
+    return null;
+  }
+};
+
+const readAnnouncementById = async (env, id) => {
+  const clean = String(id || "").trim();
+  if (!clean) return null;
+  const raw = await env.KV.get(`${ANNOUNCEMENT_INDEX_PREFIX}${clean}`);
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    return value && typeof value === "object" ? value : null;
+  } catch (error) {
+    return null;
+  }
+};
+
+const handleDeveloperReplyRequest = async (env, callback, announcementId) => {
+  const chatId = String(
+    callback?.message?.chat?.id || callback?.from?.id || "",
+  );
+  const senderId = String(callback?.from?.id || "");
+  if (!chatId || chatId !== senderId) {
+    await answerCallbackQuery(
+      env,
+      callback.id,
+      "هذا الإجراء متاح في المحادثة الخاصة فقط",
+    );
+    return;
+  }
+  const announcement = await readAnnouncementById(env, announcementId);
+  await env.KV.put(
+    devReplyPendingKey(chatId),
+    JSON.stringify({
+      announcementId: String(announcementId || ""),
+      announcementText: String(announcement?.text || "").slice(0, 800),
+      at: Date.now(),
+    }),
+    { expirationTtl: DEV_REPLY_TTL_SECONDS },
+  );
+  await answerCallbackQuery(env, callback.id, "أرسل ردك الآن");
+  await reply(
+    env,
+    chatId,
+    "✍️ أرسل ردك على إشعار المطور الآن.\nسيصل ردك إلى المطور في محادثته الخاصة فقط.",
+    {
+      reply_markup: {
+        force_reply: true,
+        selective: true,
+        input_field_placeholder: "اكتب ردك هنا",
+      },
+    },
+  );
+};
+
+const handleDeveloperReplyText = async (env, message) => {
+  const chatId = String(message?.chat?.id || "");
+  if (!chatId) return false;
+  const pending = await readDevReplyPending(env, chatId);
+  if (!pending) return false;
+  if (Date.now() - Number(pending.at || 0) > DEV_REPLY_TTL_SECONDS * 1000) {
+    await env.KV.delete(devReplyPendingKey(chatId));
+    return false;
+  }
+  const text = String(message.text || "").trim();
+  if (!text) return false;
+  if (text.startsWith("/")) return false;
+  await env.KV.delete(devReplyPendingKey(chatId));
+
+  const linked = await linkedDeviceForChat(env, chatId).catch(() => null);
+  const device = linked?.device || null;
+  const install = await latestInstallForChat(env, chatId).catch(() => null);
+  const from = message.from || {};
+  const userId = String(device?.userId || from.id || chatId);
+  const name =
+    [device?.firstName, device?.lastName].filter(Boolean).join(" ") ||
+    device?.title ||
+    device?.username ||
+    [from.first_name, from.last_name].filter(Boolean).join(" ") ||
+    from.username ||
+    chatId;
+  const username = String(device?.username || from.username || "");
+  const mention = `<a href="tg://user?id=${encodeURIComponent(
+    userId,
+  )}">${htmlEscape(name)}</a>`;
+  const lines = [
+    "📩 <b>رد على إشعار المطور</b>",
+    `👤 مستخدم تطبيق مدير الديون: ${mention}${
+      username ? ` · @${htmlEscape(username)}` : ""
+    }`,
+    `🆔 المعرّف الثابت: <code>${htmlEscape(userId)}</code>`,
+    linked ? "🔗 الحساب مرتبط بالتطبيق" : "🔓 الحساب غير مرتبط بالتطبيق",
+    `📦 الحزمة المثبتة: ${
+      install ? htmlEscape(bundleDescription(install)) : "غير معروفة"
+    }`,
+    `🕒 ${htmlEscape(new Date().toLocaleString("ar-EG"))}`,
+  ];
+  if (pending.announcementText)
+    lines.push("", "📣 الإشعار الأصلي:", htmlEscape(pending.announcementText));
+  lines.push("", "💬 الرد:", htmlEscape(text.slice(0, 2500)));
+  const body = lines.join("\n");
+  let delivered = 0;
+  await mapLimit(devUserIds(env), 4, async (devId) => {
+    try {
+      await tg(env, "sendMessage", {
+        chat_id: devId,
+        text: body,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+      });
+      delivered += 1;
+    } catch (error) {}
+  });
+  await reply(
+    env,
+    chatId,
+    delivered
+      ? "✅ تم إرسال ردك إلى المطور."
+      : "⚠️ تعذّر إرسال الرد الآن. حاول لاحقًا.",
+  );
+  return true;
+};
 
 const notifyTargetLabel = (target = {}) =>
   target.mode === "version"
@@ -1426,6 +1646,13 @@ const storeAnnouncement = async (env, target, text) => {
   };
   await env.KV.put(
     `announcement:${createdAt}-${id}`,
+    JSON.stringify(announcement),
+    {
+      expirationTtl: 90 * 24 * 60 * 60,
+    },
+  );
+  await env.KV.put(
+    `${ANNOUNCEMENT_INDEX_PREFIX}${id}`,
     JSON.stringify(announcement),
     {
       expirationTtl: 90 * 24 * 60 * 60,
@@ -1501,6 +1728,16 @@ const sendNotifyBroadcast = async (env, chatId, target, rawText) => {
         chat_id: id,
         text: `📣 إشعار من مطوّر دفتر الديون\n\n${text}`,
         disable_web_page_preview: true,
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: "💬 رد على المطور",
+                callback_data: `devreply:${announcement.id}`,
+              },
+            ],
+          ],
+        },
       });
       sent += 1;
     } catch (error) {
@@ -1903,6 +2140,22 @@ const handleCallbackQuery = async (env, callback) => {
     await handleNotifyCallback(env, callback);
     return;
   }
+  if (
+    callback?.message?.chat?.type &&
+    callback.message.chat.type !== "private"
+  ) {
+    await answerCallbackQuery(
+      env,
+      callback.id,
+      "هذا الإجراء متاح في المحادثة الخاصة فقط",
+    );
+    return;
+  }
+  const devReply = data.match(/^devreply:([A-Za-z0-9-]{1,64})$/);
+  if (devReply) {
+    await handleDeveloperReplyRequest(env, callback, devReply[1]);
+    return;
+  }
   const linkDecision = data.match(/^link:(approve|reject):([A-Z0-9]{4,16})$/);
   if (linkDecision) {
     await handleLinkDecision(env, callback, linkDecision[1], linkDecision[2]);
@@ -2225,7 +2478,7 @@ const handleWebhook = async (request, env) => {
     return new Response("forbidden", { status: 403 });
   const update = await request.json().catch(() => null);
   const callback = update?.callback_query;
-  if (callback?.message?.chat?.type === "private") {
+  if (callback?.from?.id) {
     await handleCallbackQuery(env, callback);
     return new Response("ok");
   }
@@ -2327,9 +2580,18 @@ const handleWebhook = async (request, env) => {
       }
     }
   }
+  if (text.startsWith("/")) {
+    const pendingReply = await readDevReplyPending(
+      env,
+      String(message.chat.id),
+    );
+    if (pendingReply)
+      await env.KV.delete(devReplyPendingKey(String(message.chat.id)));
+  }
   if (text.startsWith("/") && isDeveloperChat(env, message))
     await clearNotifyPending(env, String(message.chat.id));
   if (!text.startsWith("/")) {
+    if (await handleDeveloperReplyText(env, message)) return new Response("ok");
     if (await handleNotifyText(env, message)) return new Response("ok");
   }
   const command = text
@@ -2594,6 +2856,12 @@ const recordInstall = async (request, env) => {
   await env.KV.put(installKey, JSON.stringify(record), {
     expirationTtl: INSTALL_TTL_SECONDS,
   });
+  if (record.chatId)
+    await env.KV.put(
+      installChatKey(record.chatId),
+      JSON.stringify({ key: installKey, lastSeen: now }),
+      { expirationTtl: INSTALL_TTL_SECONDS },
+    );
   await env.KV.put(`active:${installId}`, "1", {
     expirationTtl: 30 * 24 * 60 * 60,
   });

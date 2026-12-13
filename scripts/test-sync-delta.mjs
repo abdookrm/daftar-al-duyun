@@ -14,6 +14,7 @@ import {
 import { detectConflicts, resolveConflict } from "../src/sync/conflicts.js";
 import {
   createDropboxLog,
+  discoverRemoteLedger,
   SyncConflictError,
 } from "../src/sync/dropbox-log.js";
 import { createSyncEngine } from "../src/sync/engine.js";
@@ -257,6 +258,54 @@ const classMemoryTransport = () => {
   };
 };
 
+const discoveryTransport = {
+  async list(path) {
+    if (path === "/Apps/Daftar/ledgers")
+      return {
+        entries: [
+          {
+            ".tag": "folder",
+            path_display: "/Apps/Daftar/ledgers/l_remote",
+          },
+        ],
+      };
+    if (path === "/Apps/Daftar/ledgers/l_remote/bases")
+      return {
+        entries: [
+          {
+            ".tag": "file",
+            path_display:
+              "/Apps/Daftar/ledgers/l_remote/bases/0000000000000001-a.json.enc",
+            server_modified: at,
+          },
+        ],
+      };
+    return { entries: [] };
+  },
+  async listContinue() {
+    return { entries: [], has_more: false };
+  },
+  async getMetadata(path) {
+    return path === "/Apps/Daftar/ledgers/l_remote/manifest.json.enc"
+      ? { ".tag": "file" }
+      : null;
+  },
+};
+assert.equal(
+  await discoverRemoteLedger({
+    transport: discoveryTransport,
+    currentLedgerId: "l_empty",
+  }),
+  "l_remote",
+);
+assert.equal(
+  await discoverRemoteLedger({
+    transport: discoveryTransport,
+    currentLedgerId: "l_remote",
+  }),
+  null,
+);
+
 const transport = classMemoryTransport();
 const logA = createDropboxLog({
   ledgerId: "l_1",
@@ -283,6 +332,59 @@ await logA.pushDelta(deltaA);
 const pulledByB = await logB.pull();
 assert.equal(pulledByB.deltas.length, 1);
 assert.equal(pulledByB.deltas[0].deviceId, "d_A");
+
+await logA.upload("/bases/0000000000000001-legacy.json.enc", {
+  format: "daftar-al-duyun-base",
+  version: 1,
+  ledgerId: "l_1",
+  deviceId: "d_A",
+  revision: 1,
+  createdAt: at,
+  state: initial,
+});
+const logLegacy = createDropboxLog({
+  ledgerId: "l_legacy",
+  deviceId: "d_C",
+  transport,
+  now: () => Date.parse(at),
+});
+const pulledLegacy = await logLegacy.pull();
+assert.ok(
+  pulledLegacy.bases.some(
+    (entry) =>
+      entry.path === "/bases/0000000000000001-legacy.json.enc" &&
+      entry.revision === 1,
+  ),
+);
+let legacyState = {
+  contacts: [],
+  debts: [],
+  pays: [],
+  nid: 1,
+  ts: 0,
+  settings: {},
+};
+logLegacy.cursor = "";
+const legacyOutbox = createOutbox({ ledgerId: "l_legacy", deviceId: "d_C" });
+const engineLegacy = createSyncEngine({
+  ledgerId: "l_legacy",
+  deviceId: "d_C",
+  outbox: legacyOutbox,
+  log: logLegacy,
+  getState: () => legacyState,
+  setState: (next) => {
+    legacyState = next;
+  },
+  now: () => at,
+});
+await engineLegacy.pull();
+assert.equal(legacyState.contacts.length, initial.contacts.length);
+assert.equal(legacyState.debts[0].ao, 1000);
+assert.equal(engineLegacy.baseRevision, 1);
+engineLegacy.cursor = "c1";
+await engineLegacy.restoreBase("/bases/0000000000000001-legacy.json.enc");
+assert.equal(engineLegacy.cursor, "");
+assert.equal(engineLegacy.baseRevision, 1);
 
 const base = await logA.pushBase(initial, { revision: 1 });
 assert.ok(base.path.includes("/bases/"));

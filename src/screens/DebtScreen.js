@@ -54,6 +54,7 @@ export const DebtScreen = ({ ctx }) => {
                     ph: String(CM[dbt.c]?.ph || ""),
                     debtor: dbt.debtor,
                     desc: dbt.desc,
+                    cat: dbt.cat,
                     ao: dbt.ao,
                     di: dbt.di,
                     due: dbt.due,
@@ -152,18 +153,20 @@ export const DebtScreen = ({ ctx }) => {
             backgroundColor: C.card,
           }}
         >
-          <ButtonRow>
-            <ActionButton
-              label={t("+ عملية")}
-              variant="primary"
-              onPress={() => addPayment(dbt)}
-            />
-            <ActionButton
-              label={t("سداد الدين")}
-              variant="success"
-              onPress={() => settleDebt(dbt)}
-            />
-          </ButtonRow>
+          {!dbt.writeOff && (
+            <ButtonRow>
+              <ActionButton
+                label={t("+ عملية")}
+                variant="primary"
+                onPress={() => addPayment(dbt)}
+              />
+              <ActionButton
+                label={t("سداد الدين")}
+                variant="success"
+                onPress={() => settleDebt(dbt)}
+              />
+            </ButtonRow>
+          )}
           {!dbt.settled && !dbt.writeOff && (
             <Btn
               t={t("إعدام الدين")}

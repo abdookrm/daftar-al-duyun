@@ -16,6 +16,13 @@ const shape = (name, color) => {
           <Line x1="16.5" y1="16.5" x2="21" y2="21" />
         </>
       );
+    case "user":
+      return (
+        <>
+          <Circle cx="12" cy="8" r="4" />
+          <Path d="M4 21a8 8 0 0 1 16 0" />
+        </>
+      );
     case "settings":
       return (
         <>

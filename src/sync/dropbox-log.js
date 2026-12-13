@@ -1,4 +1,5 @@
 import { hashJson, verifyDelta } from "./delta-core.js";
+import { sanitizeStateForStorage } from "../secret-sanitize.js";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const nowMs = () => Date.now();
@@ -34,6 +35,89 @@ const safeName = (value) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 80) || "item";
 
+const normalizeRoot = (value) => {
+  const text = String(value || "").trim();
+  if (!text || text === "/") return "";
+  return `/${text.split("/").filter(Boolean).join("/")}`;
+};
+
+const listAll = async (transport, path, { recursive = false } = {}) => {
+  try {
+    let page = await transport.list(path, { recursive });
+    const entries = [...list(page?.entries)];
+    while (page?.has_more && page?.cursor) {
+      page = await transport.listContinue(page.cursor);
+      entries.push(...list(page?.entries));
+    }
+    return entries;
+  } catch (error) {
+    return [];
+  }
+};
+
+const isFile = (entry) => entry?.[".tag"] === "file";
+const isFolder = (entry) => entry?.[".tag"] === "folder";
+const SAFE_LEDGER_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
+
+/**
+ * Finds the newest remote ledger that already contains a base, but only when
+ * this device has no sync data for its own ledger. This lets a fresh install
+ * adopt the folder created by another device instead of creating a second
+ * empty ledger next to it.
+ */
+export const discoverRemoteLedger = async ({
+  transport,
+  root = "/Apps/Daftar",
+  currentLedgerId = "",
+} = {}) => {
+  if (!transport?.list) return null;
+  const roots = [...new Set([normalizeRoot(root), ""])];
+  for (const baseRoot of roots) {
+    const ledgersRoot = join(baseRoot, "ledgers");
+    const currentId = String(currentLedgerId || "");
+    if (currentId) {
+      const currentPath = join(ledgersRoot, currentId);
+      const [bases, deltas] = await Promise.all([
+        listAll(transport, join(currentPath, "bases")),
+        listAll(transport, join(currentPath, "deltas")),
+      ]);
+      if (bases.some(isFile) || deltas.some(isFile)) return null;
+    }
+    const folders = (await listAll(transport, ledgersRoot)).filter(isFolder);
+    let best = null;
+    for (const folder of folders) {
+      const path = String(folder.path_display || folder.path_lower || "");
+      if (!path) continue;
+      const [bases, deltas] = await Promise.all([
+        listAll(transport, join(path, "bases")),
+        listAll(transport, join(path, "deltas")),
+      ]);
+      const files = [...bases.filter(isFile), ...deltas.filter(isFile)];
+      if (!files.length) continue;
+      const newest = files.reduce(
+        (value, entry) =>
+          Math.max(value, Date.parse(entry.server_modified || "") || 0),
+        0,
+      );
+      const ledgerId = path.split("/").filter(Boolean).pop() || "";
+      if (!SAFE_LEDGER_ID.test(ledgerId)) continue;
+      const candidate = {
+        ledgerId,
+        newest,
+        bases: bases.filter(isFile).length,
+      };
+      if (
+        !best ||
+        candidate.newest > best.newest ||
+        (candidate.newest === best.newest && candidate.bases > best.bases)
+      )
+        best = candidate;
+    }
+    if (best?.ledgerId) return best.ledgerId;
+  }
+  return null;
+};
+
 const encode = (value) => JSON.stringify(value);
 
 const decode = (value) => {
@@ -63,6 +147,7 @@ export const createDropboxLog = ({
   const tombstonesRoot = join(ledgerRoot, "tombstones");
   const devicesRoot = join(ledgerRoot, "devices");
   const manifestPath = join(ledgerRoot, "manifest.json.enc");
+  const legacyBasesRoots = [...new Set([join(root, "bases"), "/bases"])];
 
   const ensure = async (path) => {
     const parts = String(path || "")
@@ -111,6 +196,13 @@ export const createDropboxLog = ({
     }
   };
 
+  const readBase = async (path) => {
+    const value = await read(path);
+    if (!value || value.format !== "daftar-al-duyun-base" || !value.state)
+      throw new Error("ملف النسخة الأساسية غير صالح.");
+    return value;
+  };
+
   const deltaPath = (delta) =>
     join(
       deltasRoot,
@@ -155,7 +247,7 @@ export const createDropboxLog = ({
       deviceId,
       revision: Math.max(1, Number(revision) || 1),
       createdAt: new Date(now()).toISOString(),
-      state,
+      state: sanitizeStateForStorage(state),
     };
     const path = basePath(payload.revision, hashJson(payload));
     const metadata = await upload(path, payload);
@@ -238,6 +330,21 @@ export const createDropboxLog = ({
       page = await transport.listContinue(page.cursor);
       entries.push(...list(page?.entries));
     }
+    if (!cursor) {
+      const known = new Set(
+        entries.map((entry) =>
+          String(entry?.path_lower || entry?.path_display || ""),
+        ),
+      );
+      for (const legacyRoot of legacyBasesRoots) {
+        for (const entry of await listAll(transport, legacyRoot)) {
+          const path = String(entry?.path_lower || entry?.path_display || "");
+          if (!path || known.has(path)) continue;
+          known.add(path);
+          entries.push(entry);
+        }
+      }
+    }
     const deltas = [];
     const bases = [];
     for (const entry of entries) {
@@ -275,12 +382,15 @@ export const createDropboxLog = ({
 
   const listBackups = async () => {
     await ensure(basesRoot);
-    const payload = await transport.list(basesRoot, { recursive: false });
-    const entries = [...list(payload?.entries)];
-    let page = payload;
-    while (page?.has_more && page?.cursor) {
-      page = await transport.listContinue(page.cursor);
-      entries.push(...list(page?.entries));
+    const entries = [];
+    const known = new Set();
+    for (const path of [basesRoot, ...legacyBasesRoots]) {
+      for (const entry of await listAll(transport, path)) {
+        const key = String(entry?.path_lower || entry?.path_display || "");
+        if (!key || known.has(key)) continue;
+        known.add(key);
+        entries.push(entry);
+      }
     }
     return entries
       .filter((entry) => entry?.[".tag"] === "file")
@@ -426,6 +536,7 @@ export const createDropboxLog = ({
     pushBase,
     pull,
     listBackups,
+    readBase,
     readManifest,
     writeManifest,
     createLease,

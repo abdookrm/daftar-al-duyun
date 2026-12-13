@@ -223,7 +223,11 @@ const webhook = (
     }),
   });
 
-const callbackRequest = (data, chatId = 77) =>
+const callbackRequest = (
+  data,
+  chatId = 77,
+  { withMessage = true, chatType = "private" } = {},
+) =>
   new Request("https://worker.test/telegram/webhook", {
     method: "POST",
     headers: {
@@ -235,10 +239,14 @@ const callbackRequest = (data, chatId = 77) =>
         id: "callback-1",
         data,
         from: { id: chatId, first_name: "Test" },
-        message: {
-          message_id: 9,
-          chat: { id: chatId, type: "private" },
-        },
+        ...(withMessage
+          ? {
+              message: {
+                message_id: 9,
+                chat: { id: chatId, type: chatType },
+              },
+            }
+          : {}),
       },
     }),
   });
@@ -298,9 +306,13 @@ response = await worker.fetch(
     body: JSON.stringify({
       installId: "install-test-1234",
       environment: "linux-rpm",
+      channel: "stable",
+      distribution: "github",
       platform: "linux",
       arch: "x64",
+      packageType: "rpm",
       version: "1.3.6",
+      versionCode: 1004011,
       chatId: "77",
       locale: "ar",
     }),
@@ -345,7 +357,77 @@ assert.equal(sent.length, 0);
 sent.length = 0;
 response = await worker.fetch(webhook("/notify اختبار الإشعار"), env);
 assert.equal(response.status, 200);
-assert.ok(sent.some((entry) => /إشعار من مطوّر/.test(entry.text)));
+const broadcast = sent.find((entry) => /إشعار من مطوّر/.test(entry.text));
+assert.ok(broadcast);
+const replyButton = broadcast.reply_markup?.inline_keyboard?.[0]?.[0];
+assert.match(replyButton?.callback_data || "", /^devreply:/);
+const replyAnnouncementId = replyButton.callback_data.slice("devreply:".length);
+
+sent.length = 0;
+response = await worker.fetch(
+  callbackRequest(`devreply:${replyAnnouncementId}`),
+  env,
+);
+assert.equal(response.status, 200);
+assert.ok(
+  sent.some(
+    (entry) =>
+      entry.chatId === "77" && /أرسل ردك على إشعار المطور/.test(entry.text),
+  ),
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("شكرًا على الإشعار"), env);
+assert.equal(response.status, 200);
+const developerReply = sent.find(
+  (entry) => entry.chatId === "77" && /رد على إشعار المطور/.test(entry.text),
+);
+assert.ok(developerReply);
+assert.match(developerReply.text, /مستخدم تطبيق مدير الديون/);
+assert.match(developerReply.text, /tg:\/\/user\?id=77/);
+assert.match(developerReply.text, /المعرّف الثابت/);
+assert.match(developerReply.text, /الحساب مرتبط بالتطبيق/);
+assert.match(developerReply.text, /Linux \(RPM\)/);
+assert.match(developerReply.text, /RPM/);
+assert.match(developerReply.text, /v1\.3\.6 \(1004011\)/);
+assert.match(developerReply.text, /الإنتاج/);
+assert.match(developerReply.text, /الإشعار الأصلي/);
+assert.match(developerReply.text, /اختبار الإشعار/);
+assert.match(developerReply.text, /شكرًا على الإشعار/);
+assert.ok(
+  sent.some(
+    (entry) =>
+      entry.chatId === "77" && /تم إرسال ردك إلى المطور/.test(entry.text),
+  ),
+);
+
+sent.length = 0;
+response = await worker.fetch(
+  callbackRequest(`devreply:${replyAnnouncementId}`, 77, {
+    chatType: "group",
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 0);
+
+sent.length = 0;
+response = await worker.fetch(
+  callbackRequest(`devreply:${replyAnnouncementId}`, 88),
+  env,
+);
+assert.equal(response.status, 200);
+assert.ok(sent.some((entry) => /أرسل ردك على إشعار المطور/.test(entry.text)));
+sent.length = 0;
+response = await worker.fetch(webhook("رد من غير مرتبط", 88), env);
+assert.equal(response.status, 200);
+const unlinkedReply = sent.find(
+  (entry) => entry.chatId === "77" && /رد على إشعار المطور/.test(entry.text),
+);
+assert.ok(unlinkedReply);
+assert.match(unlinkedReply.text, /الحساب غير مرتبط بالتطبيق/);
+assert.match(unlinkedReply.text, /tg:\/\/user\?id=88/);
+assert.match(unlinkedReply.text, /الحزمة المثبتة: غير معروفة/);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/notify"), env);
@@ -449,6 +531,27 @@ assert.ok(
     (entry) => entry.chatId === "77" && /رسالة جماعية للجميع/.test(entry.text),
   ),
 );
+
+sent.length = 0;
+response = await worker.fetch(
+  callbackRequest("notify:all", 77, { withMessage: false }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.match(sent[0]?.text || "", /أرسل نص الإشعار/);
+
+sent.length = 0;
+response = await worker.fetch(callbackRequest("notify:all", 88), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 0);
+
+sent.length = 0;
+response = await worker.fetch(
+  callbackRequest("notify:all", 77, { chatType: "group" }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 0);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/notify اختبار", 88), env);
