@@ -1,6 +1,7 @@
 const {
   app,
   BrowserWindow,
+  clipboard,
   Menu,
   Notification,
   dialog,
@@ -393,6 +394,11 @@ const registerIpc = () => {
     }
     const file = await downloadUpdateAsset(url, name, sha256);
     return launchUpdateInstaller(file, name);
+  });
+
+  ipcMain.handle("desktop:copy-text", (event, text) => {
+    clipboard.writeText(String(text || ""));
+    return true;
   });
 
   ipcMain.handle("desktop:notify", (event, payload) => {

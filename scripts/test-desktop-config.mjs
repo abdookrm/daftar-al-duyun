@@ -8,6 +8,7 @@ const rootPkg = JSON.parse(read("package.json"));
 const main = read("desktop/electron/main.js");
 const preload = read("desktop/electron/preload.js");
 const lock = read("src/lock.js");
+const copyCode = read("src/ui/CopyCode.js");
 const workflow = read(".github/workflows/desktop-release.yml");
 
 assert.match(app.version, /^\d+\.\d+\.\d+$/);
@@ -67,6 +68,10 @@ assert.match(main, /unlink\(tempHtml\)/);
 assert.doesNotMatch(main, /data:text\/html/);
 assert.match(preload, /contextBridge\.exposeInMainWorld\("daftarDesktop"/);
 assert.match(preload, /secureStore/);
+assert.match(preload, /copyText/);
+assert.match(main, /desktop:copy-text/);
+assert.match(main, /clipboard\.writeText/);
+assert.match(copyCode, /daftarDesktop\?\.copyText/);
 assert.match(lock, /isDesktopApp/);
 assert.match(lock, /globalThis\.daftarDesktop/);
 assert.match(workflow, /workflow_run:/);

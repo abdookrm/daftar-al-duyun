@@ -27,10 +27,18 @@ const legacyCopy = (text) => {
 
 const writeClipboard = async (value) => {
   const text = String(value || "");
+  if (typeof globalThis.daftarDesktop?.copyText === "function") {
+    try {
+      await globalThis.daftarDesktop.copyText(text);
+      return true;
+    } catch (error) {}
+  }
   if (Platform.OS !== "web") {
     try {
-      if ((await Clipboard.setStringAsync(text)) !== false) return true;
-    } catch (error) {}
+      return (await Clipboard.setStringAsync(text)) !== false;
+    } catch (error) {
+      return false;
+    }
   }
   if (globalThis.navigator?.clipboard?.writeText) {
     try {
@@ -38,13 +46,7 @@ const writeClipboard = async (value) => {
       return true;
     } catch (error) {}
   }
-  if (Platform.OS === "web") {
-    try {
-      if ((await Clipboard.setStringAsync(text)) !== false) return true;
-    } catch (error) {}
-    return legacyCopy(text);
-  }
-  return false;
+  return legacyCopy(text);
 };
 
 export const CopyCode = ({
