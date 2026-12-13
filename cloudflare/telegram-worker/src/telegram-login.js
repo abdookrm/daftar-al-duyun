@@ -146,15 +146,15 @@ small{display:block;color:#7b8c82;margin-top:18px;line-height:1.6}
 <h1>تسجيل الدخول بحساب تيليجرام</h1>
 <p>سجّل الدخول لربط حسابك في دفتر الديون. لا نطلب كلمة مرور، ولا يصل إلينا رمز الدخول.</p>
 <div id="telegram-login"></div>
-<div id="status">${safeError}</div>
-<small>إذا لم يظهر الزر، تأكد من إعداد نطاق Login Widget في BotFather.</small>
-</main>
 <script async src="https://telegram.org/js/telegram-widget.js?22"
   data-telegram-login="${escapeHtml(bot)}"
   data-size="large"
   data-userpic="true"
   data-request-access="write"
   data-auth-url="/api/auth/telegram/callback?state=${encodeURIComponent(String(state || ""))}"></script>
+<div id="status">${safeError}</div>
+<small>إذا لم يظهر الزر، تأكد من إعداد نطاق Login Widget في BotFather.</small>
+</main>
 </body>
 </html>`;
 };
