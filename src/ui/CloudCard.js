@@ -1745,6 +1745,12 @@ export const CloudCard = ({
                 )}
                 s={{ marginVertical: 6, fontSize: 11 }}
               />
+              <M
+                t={t(
+                  "كل عملية مزامنة ترفع نسخة كاملة مشفّرة من قاعدة البيانات والإحصاءات، وليست فروقات. هذا مطلوب ليعمل الميني أب والاستعادة.",
+                )}
+                s={{ marginVertical: 4, fontSize: 10, color: C.mut }}
+              />
               <ButtonRow>
                 <ActionButton
                   label={

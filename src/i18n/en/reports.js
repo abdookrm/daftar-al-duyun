@@ -103,6 +103,8 @@ export default {
   "سيتم حذف نسخ قاعدة البيانات والإحصائيات القديمة من المحادثة، مع الاحتفاظ بأحدث ملف من كل نوع. هل تريد المتابعة؟": "Old database and statistics copies will be deleted from the chat, keeping the latest file of each type. Continue?",
   "عند تفعيلها تُرفع قاعدة البيانات والإحصائيات بعد كل تغيير مع تأخير بسيط.": "When enabled, the database and statistics are uploaded after each change with a short delay.",
   "مزامنة تيليجرام الآن": "Sync Telegram now",
+  "كل عملية مزامنة ترفع نسخة كاملة مشفّرة من قاعدة البيانات والإحصاءات، وليست فروقات. هذا مطلوب ليعمل الميني أب والاستعادة.":
+    "Each sync uploads a complete encrypted database and stats snapshot, not deltas. This is required for the Mini App and restore.",
   "{host}:{port} · {role}": "{host}:{port} · {role}",
   "حزمة اقتران الأجهزة غير صالحة.": "Device pairing package is invalid.",
   "تعذّر حفظ بيانات الاقتران.": "Could not save pairing data.",
