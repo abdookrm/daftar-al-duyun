@@ -64,14 +64,17 @@ const request = async (
   path,
   { deviceToken = "", method = "GET", body, headers = {} } = {},
 ) => {
-  const response = await fetch(`${requireTelegramWorkerUrl(workerUrl)}${path}`, {
-    method,
-    headers: {
-      ...(deviceToken ? { Authorization: `Bearer ${deviceToken}` } : null),
-      ...headers,
+  const response = await fetch(
+    `${requireTelegramWorkerUrl(workerUrl)}${path}`,
+    {
+      method,
+      headers: {
+        ...(deviceToken ? { Authorization: `Bearer ${deviceToken}` } : null),
+        ...headers,
+      },
+      body,
     },
-    body,
-  });
+  );
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.ok) {
     const error = new Error(errorText(response.status, payload));
@@ -159,11 +162,7 @@ export async function pollTelegramLink(workerUrl, code, clientSecret = "") {
   };
 }
 
-export async function cancelTelegramLink(
-  workerUrl,
-  code,
-  clientSecret = "",
-) {
+export async function cancelTelegramLink(workerUrl, code, clientSecret = "") {
   const value = String(code || "")
     .trim()
     .toUpperCase();
@@ -186,7 +185,9 @@ export async function validateTelegramWorker(workerUrl, deviceToken) {
 export async function getTelegramStatus(workerUrl, deviceToken) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
-  const payload = await request(workerUrl, apiPath("/api/status"), { deviceToken });
+  const payload = await request(workerUrl, apiPath("/api/status"), {
+    deviceToken,
+  });
   return {
     chat: chatProfile(payload.chat),
     database: payload.database || null,
@@ -202,6 +203,11 @@ export async function uploadWorkerFile({
   kind = "database",
   caption = "",
   stats = null,
+  revision = 0,
+  baseRevision = 0,
+  deviceId = "",
+  miniApp = null,
+  force = false,
 } = {}) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
@@ -216,7 +222,22 @@ export async function uploadWorkerFile({
   form.append("fileName", name);
   form.append("kind", kind === "stats" ? "stats" : "database");
   if (caption) form.append("caption", caption);
-  if (stats) form.append("stats", typeof stats === "string" ? stats : JSON.stringify(stats));
+  if (stats)
+    form.append(
+      "stats",
+      typeof stats === "string" ? stats : JSON.stringify(stats),
+    );
+  if (revision)
+    form.append("revision", String(Math.max(0, Number(revision) || 0)));
+  if (baseRevision)
+    form.append("baseRevision", String(Math.max(0, Number(baseRevision) || 0)));
+  if (deviceId) form.append("deviceId", String(deviceId));
+  if (miniApp)
+    form.append(
+      "miniApp",
+      typeof miniApp === "string" ? miniApp : JSON.stringify(miniApp),
+    );
+  if (force) form.append("force", "1");
   const payload = await request(workerUrl, apiPath("/api/backup"), {
     deviceToken,
     method: "POST",
@@ -235,6 +256,22 @@ export async function uploadWorkerFile({
   };
 }
 
+export async function uploadMiniAppDataset({
+  workerUrl,
+  deviceToken,
+  dataset,
+} = {}) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  if (!dataset) throw new Error("بيانات اللوحة غير صالحة.");
+  const payload = await request(workerUrl, apiPath("/api/miniapp/dataset"), {
+    deviceToken,
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ dataset }),
+  });
+  return { messageId: String(payload.messageId || "") };
+}
 
 export async function uploadWorkerSnapshot({
   workerUrl,
@@ -246,6 +283,9 @@ export async function uploadWorkerSnapshot({
   deviceId = "",
   sha256 = "",
   caption = "",
+  revision = 0,
+  baseRevision = 0,
+  miniApp = null,
 } = {}) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
@@ -262,6 +302,15 @@ export async function uploadWorkerSnapshot({
   if (appVersion) form.append("appVersion", String(appVersion));
   if (deviceId) form.append("deviceId", String(deviceId));
   if (sha256) form.append("sha256", String(sha256));
+  if (revision)
+    form.append("revision", String(Math.max(0, Number(revision) || 0)));
+  if (baseRevision)
+    form.append("baseRevision", String(Math.max(0, Number(baseRevision) || 0)));
+  if (miniApp)
+    form.append(
+      "miniApp",
+      typeof miniApp === "string" ? miniApp : JSON.stringify(miniApp),
+    );
   if (caption) form.append("caption", String(caption));
   const payload = await request(workerUrl, apiPath("/api/cloud/v2/snapshot"), {
     deviceToken,
@@ -276,10 +325,7 @@ export async function uploadWorkerSnapshot({
   };
 }
 
-export async function listTelegramSnapshots({
-  workerUrl,
-  deviceToken,
-} = {}) {
+export async function listTelegramSnapshots({ workerUrl, deviceToken } = {}) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
   const payload = await request(workerUrl, apiPath("/api/cloud/v2/snapshots"), {
@@ -291,10 +337,7 @@ export async function listTelegramSnapshots({
   };
 }
 
-export async function latestTelegramSnapshot({
-  workerUrl,
-  deviceToken,
-} = {}) {
+export async function latestTelegramSnapshot({ workerUrl, deviceToken } = {}) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
   const payload = await request(
@@ -416,7 +459,9 @@ export async function downloadTelegramBackup({
     try {
       state = JSON.parse(file.text);
     } catch (error) {
-      throw new Error("الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.");
+      throw new Error(
+        "الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.",
+      );
     }
   }
   if (!hasBackupData(state))
@@ -467,14 +512,20 @@ export async function deleteTelegramMessage({
     throw new Error("اربط محادثة تيليجرام أولًا.");
   if (!messageId) throw new Error("بيانات الرسالة غير مكتملة.");
   try {
-    await request(workerUrl, apiPath(`/api/backup/${encodeURIComponent(messageId)}`), {
-      deviceToken,
-      method: "DELETE",
-    });
+    await request(
+      workerUrl,
+      apiPath(`/api/backup/${encodeURIComponent(messageId)}`),
+      {
+        deviceToken,
+        method: "DELETE",
+      },
+    );
   } catch (error) {
     if (
       error?.status === 404 ||
-      /غير موجود|not found|message to delete/i.test(String(error?.message || ""))
+      /غير موجود|not found|message to delete/i.test(
+        String(error?.message || ""),
+      )
     ) {
       return true;
     }
@@ -490,7 +541,11 @@ export async function cleanupTelegramFiles({
 } = {}) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
-  const entries = await listTelegramBackups({ workerUrl, deviceToken, kind: "" });
+  const entries = await listTelegramBackups({
+    workerUrl,
+    deviceToken,
+    kind: "",
+  });
   const merged = mergeTelegramFileHistory(history, entries);
   const latest = {};
   for (const entry of entries) {

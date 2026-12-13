@@ -66,7 +66,12 @@ export const installEnvironment = (device = {}) => {
   return platform || "unknown";
 };
 
-export async function trackInstall({ workerUrl = "", lang = "ar" } = {}) {
+export async function trackInstall({
+  workerUrl = "",
+  lang = "ar",
+  chatId = "",
+  force = false,
+} = {}) {
   try {
     const device = await getDeviceInfo();
     let installId = String((await readInstallValue(INSTALL_ID_KEY)) || "");
@@ -75,7 +80,7 @@ export async function trackInstall({ workerUrl = "", lang = "ar" } = {}) {
       await writeInstallValue(INSTALL_ID_KEY, installId);
     }
     const lastPing = Number(await readInstallValue(PING_KEY)) || 0;
-    if (Date.now() - lastPing < PING_INTERVAL_MS) return null;
+    if (!force && Date.now() - lastPing < PING_INTERVAL_MS) return null;
     const body = JSON.stringify({
       installId,
       environment: installEnvironment(device),
@@ -85,6 +90,7 @@ export async function trackInstall({ workerUrl = "", lang = "ar" } = {}) {
       arch: device.arch || "",
       packageType: device.packageType || device.identity?.packageType || "",
       version: device.appVersion || "",
+      chatId: /^\d{1,32}$/.test(String(chatId || "")) ? String(chatId) : "",
       versionCode: device.versionCode || device.identity?.versionCode || 0,
       buildId: device.buildId || device.identity?.buildId || "",
       identitySource:

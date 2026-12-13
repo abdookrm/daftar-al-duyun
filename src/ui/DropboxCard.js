@@ -40,6 +40,13 @@ const formatBytes = (value) => {
 export const DropboxCard = ({
   state,
   onRestore,
+  onSyncNow,
+  onCreateBackup,
+  onDeleteBackup,
+  onLeaseBackup,
+  onReleaseBackup,
+  onResolveConflict,
+  syncStatus,
   requestLockPin,
   requestLockSecret,
   requestBackupSecret,
@@ -137,7 +144,8 @@ export const DropboxCard = ({
         ),
       );
       if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
-      await uploadDropboxBackup(state, { pin });
+      if (onCreateBackup) await onCreateBackup(pin);
+      else await uploadDropboxBackup(state, { pin });
       setStatus(t("تم رفع النسخة إلى Dropbox."));
       await loadBackups();
     } catch (error) {
@@ -147,10 +155,39 @@ export const DropboxCard = ({
     }
   };
 
+  const sync = async () => {
+    setBusy("sync");
+    setStatus("");
+    try {
+      if (!onSyncNow) throw new Error(t("المزامنة غير مهيأة بعد."));
+      const askPin = requestLockSecret || requestLockPin;
+      const pin = askPin
+        ? await askPin(
+            t("مزامنة Dropbox"),
+            t("أدخل رمز PIN لفك تشفير المزامنة ورفع التغييرات."),
+          )
+        : "";
+      if (askPin && !pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
+      const result = await onSyncNow(pin);
+      setStatus(
+        result?.pushed
+          ? t("تمت مزامنة التغييرات المحلية.")
+          : t("لا توجد تغييرات محلية جديدة."),
+      );
+      await loadBackups();
+    } catch (error) {
+      showAlert(t("تعذّر مزامنة Dropbox"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+
   const restore = async (entry) => {
     setBusy(`restore:${entry.path_lower || entry.name}`);
     setStatus("");
+    const path = entry.path_lower || entry.path_display;
     try {
+      await onLeaseBackup?.(path);
       const askBackupPin = requestBackupSecret || requestLockSecret;
       if (!askBackupPin)
         throw new Error(t("أدخل رمز PIN لفك تشفير النسخة الاحتياطية."));
@@ -169,6 +206,7 @@ export const DropboxCard = ({
     } catch (error) {
       showAlert(t("تعذّر الاستعادة من Dropbox"), translateError(lang, error));
     } finally {
+      await onReleaseBackup?.(path);
       setBusy("");
     }
   };
@@ -204,13 +242,23 @@ export const DropboxCard = ({
             setBusy(key);
             setStatus("");
             try {
-              await deleteDropboxBackup(path);
+              if (onDeleteBackup) await onDeleteBackup(path, { force: false });
+              else await deleteDropboxBackup(path);
               setBackups((current) =>
                 current.filter((item) => entryPath(item) !== path),
               );
               setStatus(t("تم حذف النسخة من Dropbox."));
             } catch (error) {
-              showAlert(t("تعذّر حذف النسخة"), translateError(lang, error));
+              const code = error?.code || "";
+              const message =
+                code === "active_base"
+                  ? t("هذه النسخة هي نقطة الاستعادة الحالية. أنشئ نسخة بديلة أولًا.")
+                  : code === "leased"
+                    ? t("جهاز آخر يستعيد من هذه النسخة الآن. حاول لاحقًا.")
+                    : code === "last_base"
+                      ? t("لا يمكن حذف آخر نسخة احتياطية.")
+                      : translateError(lang, error);
+              showAlert(t("تعذّر حذف النسخة"), message);
             } finally {
               setBusy("");
             }
@@ -238,7 +286,7 @@ export const DropboxCard = ({
     <Card>
       <M
         t={t(
-          "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. لا يُحفظ كلمة مرور Dropbox داخل التطبيق.",
+          "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. المزامنة تحتاج إنترنت ورمز PIN، ولا تعمل قبل ربط الحساب. لا تُحفظ كلمة مرور Dropbox داخل التطبيق.",
         )}
         s={{ marginVertical: 6 }}
       />
@@ -273,18 +321,33 @@ export const DropboxCard = ({
               />
               <ButtonRow style={{ marginTop: 8 }}>
                 <ActionButton
-                  label={t("رفع نسخة إلى Dropbox")}
+                  label={t("مزامنة الآن")}
                   variant="primary"
+                  onPress={sync}
+                  disabled={!!busy}
+                />
+                <ActionButton
+                  label={t("إنشاء نسخة كاملة")}
+                  variant="secondary"
                   onPress={upload}
-                  disabled={busy === "upload"}
+                  disabled={!!busy}
                 />
                 <ActionButton
                   label={t("تحديث القائمة")}
                   variant="secondary"
                   onPress={loadBackups}
-                  disabled={busy === "list"}
+                  disabled={!!busy}
                 />
               </ButtonRow>
+              {syncStatus ? (
+                <M
+                  t={t("آخر إصدار: {rev} · تغييرات معلقة: {pending}", {
+                    rev: syncStatus.lastRevision || 0,
+                    pending: syncStatus.pending || 0,
+                  })}
+                  s={{ marginTop: 6 }}
+                />
+              ) : null}
               {backups.length ? (
                 backups.map((entry) => (
                   <Row

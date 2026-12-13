@@ -84,6 +84,17 @@ globalThis.fetch = async (url, options = {}) => {
       { headers: { "content-type": "application/json" } },
     );
   }
+  if (target.includes("/sendDocument")) {
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        result: {
+          message_id: 99,
+          document: { file_id: "db-file", file_name: "db.json" },
+        },
+      }),
+    );
+  }
   if (target.includes("/sendMessage")) {
     const body = JSON.parse(options.body || "{}");
     sent.push({
@@ -275,6 +286,7 @@ response = await worker.fetch(
       platform: "linux",
       arch: "x64",
       version: "1.3.6",
+      chatId: "77",
       locale: "ar",
     }),
   }),
@@ -313,7 +325,115 @@ assert.match(sent[0].text, /الأمر غير متاح/);
 sent.length = 0;
 response = await worker.fetch(webhook("/backup"), env);
 assert.equal(response.status, 200);
-assert.match(sent[0].text, /رفع نسخة احتياطية/);
+assert.equal(sent.length, 0);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/notify اختبار الإشعار"), env);
+assert.equal(response.status, 200);
+assert.ok(sent.some((entry) => /إشعار من مطوّر/.test(entry.text)));
+
+sent.length = 0;
+response = await worker.fetch(webhook("/notify"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.equal(
+  sent[0].reply_markup.inline_keyboard[0][0].callback_data,
+  "notify:all",
+);
+assert.equal(
+  sent[0].reply_markup.inline_keyboard[1][0].callback_data,
+  "notify:versions",
+);
+
+sent.length = 0;
+response = await worker.fetch(callbackRequest("notify:versions"), env);
+assert.equal(response.status, 200);
+assert.ok(
+  sent.some((entry) =>
+    (entry.reply_markup?.inline_keyboard || [])
+      .flat()
+      .some((button) => button.callback_data === "notify:ver:1.3.6"),
+  ),
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/notify version 1.3.6"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /أرسل نص الإشعار/);
+sent.length = 0;
+response = await worker.fetch(webhook("رسالة إصدار بانتظار"), env);
+assert.equal(response.status, 200);
+assert.ok(
+  sent.some(
+    (entry) => entry.chatId === "77" && /رسالة إصدار بانتظار/.test(entry.text),
+  ),
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/notify version 1.3.6 إصدار محدد"), env);
+assert.equal(response.status, 200);
+assert.ok(
+  sent.some((entry) => entry.chatId === "77" && /إصدار محدد/.test(entry.text)),
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/notify all رسالة عامة"), env);
+assert.equal(response.status, 200);
+assert.ok(
+  sent.some((entry) => entry.chatId === "77" && /رسالة عامة/.test(entry.text)),
+);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/notifications?version=1.3.6&since=0"),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal(response.headers.get("access-control-allow-origin"), "*");
+const announcements = (await response.json()).announcements;
+assert.ok(announcements.some((item) => /رسالة عامة/.test(item.text)));
+assert.ok(announcements.some((item) => /إصدار محدد/.test(item.text)));
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/notifications?version=9.9.9&since=0"),
+  env,
+);
+assert.equal(response.status, 200);
+const otherVersionAnnouncements = (await response.json()).announcements;
+assert.ok(
+  !otherVersionAnnouncements.some((item) => /إصدار محدد/.test(item.text)),
+);
+
+sent.length = 0;
+response = await worker.fetch(callbackRequest("notify:ver:1.3.6"), env);
+assert.equal(response.status, 200);
+assert.ok(sent.some((entry) => /1\.3\.6/.test(entry.text)));
+sent.length = 0;
+response = await worker.fetch(webhook("رسالة تفاعلية"), env);
+assert.equal(response.status, 200);
+assert.ok(
+  sent.some(
+    (entry) => entry.chatId === "77" && /رسالة تفاعلية/.test(entry.text),
+  ),
+);
+
+sent.length = 0;
+response = await worker.fetch(callbackRequest("notify:all"), env);
+assert.equal(response.status, 200);
+assert.ok(sent.some((entry) => /جميع المستخدمين/.test(entry.text)));
+sent.length = 0;
+response = await worker.fetch(webhook("رسالة جماعية للجميع"), env);
+assert.equal(response.status, 200);
+assert.ok(
+  sent.some(
+    (entry) => entry.chatId === "77" && /رسالة جماعية للجميع/.test(entry.text),
+  ),
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/notify اختبار", 88), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /الأمر غير متاح/);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/privacy"), env);
@@ -328,10 +448,7 @@ assert.equal(
   "unlink:confirm",
 );
 
-await env.KV.put(
-  "link:ABCD2345",
-  JSON.stringify({ createdAt: Date.now() }),
-);
+await env.KV.put("link:ABCD2345", JSON.stringify({ createdAt: Date.now() }));
 sent.length = 0;
 response = await worker.fetch(webhook("/start ABCD2345"), env);
 assert.equal(response.status, 200);
@@ -393,7 +510,9 @@ response = await worker.fetch(
 assert.equal(response.status, 200);
 const secretLink = await response.json();
 assert.ok(secretLink.code);
-assert.ok(JSON.parse(env.KV.map.get(`link:${secretLink.code}`)).clientSecretHash);
+assert.ok(
+  JSON.parse(env.KV.map.get(`link:${secretLink.code}`)).clientSecretHash,
+);
 
 await worker.fetch(webhook(`/start ${secretLink.code}`), env);
 response = await worker.fetch(
@@ -403,9 +522,7 @@ response = await worker.fetch(
 assert.equal(response.status, 200);
 
 response = await worker.fetch(
-  new Request(
-    `https://worker.test/api/link/status?code=${secretLink.code}`,
-  ),
+  new Request(`https://worker.test/api/link/status?code=${secretLink.code}`),
   env,
 );
 assert.equal(response.status, 403);
@@ -479,4 +596,6 @@ for (const token of [apiTokenA, apiTokenB]) {
   assert.equal(env.KV.map.has(`chat:77:${token}`), false);
 }
 
-console.log("ok - Telegram bot stats are restricted to the linked private chat");
+console.log(
+  "ok - Telegram bot stats are restricted to the linked private chat",
+);

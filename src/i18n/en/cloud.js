@@ -4,8 +4,8 @@ export default {
   "نسخة احتياطية دفتر الديون": "Debt ledger backup",
   "استعادة من {source}": "Restore from {source}",
   Dropbox: "Dropbox",
-  "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. لا يُحفظ كلمة مرور Dropbox داخل التطبيق.":
-    "Link your Dropbox account to upload and restore a database backup from any device. Your Dropbox password is never stored in the app.",
+  "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. المزامنة تحتاج إنترنت ورمز PIN، ولا تعمل قبل ربط الحساب. لا تُحفظ كلمة مرور Dropbox داخل التطبيق.":
+    "Link your Dropbox account to upload and restore a database backup from any device. Sync needs internet and a PIN, and does not work before linking the account. Your Dropbox password is never stored in the app.",
   "خدمة Dropbox غير مهيأة في هذا الإصدار. حدّث التطبيق ثم حاول مرة أخرى.":
     "Dropbox is not configured in this build. Update the app and try again.",
   "تعذّر رفع النسخة إلى Dropbox. تحقق من اتصال الإنترنت ثم أعد المحاولة.":
@@ -396,4 +396,41 @@ export default {
   "سيتم حذف النسخة القديمة بعد نجاح الرفع الجديد. هل تريد المتابعة؟":
     "The old backup will be deleted after the new upload succeeds. Continue?",
   "حذف القديمة": "Delete old",
+  "مزامنة الآن": "Sync now",
+  "إنشاء نسخة كاملة": "Create a full backup",
+  "مزامنة Dropbox": "Dropbox sync",
+  "أدخل رمز PIN لفك تشفير المزامنة ورفع التغييرات.":
+    "Enter the PIN to decrypt the sync and upload changes.",
+  "تمت مزامنة التغييرات المحلية.": "Local changes were synced.",
+  "لا توجد تغييرات محلية جديدة.": "There are no new local changes.",
+  "تعذّر مزامنة Dropbox": "Could not sync Dropbox",
+  "المزامنة غير مهيأة بعد.": "Sync is not ready yet.",
+  "آخر إصدار: {rev} · تغييرات معلقة: {pending}":
+    "Latest revision: {rev} · pending changes: {pending}",
+  "هذه النسخة هي نقطة الاستعادة الحالية. أنشئ نسخة بديلة أولًا.":
+    "This is the current restore point. Create a replacement backup first.",
+  "جهاز آخر يستعيد من هذه النسخة الآن. حاول لاحقًا.":
+    "Another device is restoring from this backup now. Try again later.",
+  "لا يمكن حذف آخر نسخة احتياطية.": "The last backup cannot be deleted.",
+  "تعارض يحتاج مراجعة": "A conflict needs review",
+  "اختر النسخة التي تريد الاحتفاظ بها. لن تُرفع النسخة السحابية قبل الحسم.":
+    "Choose which version to keep. The cloud backup will not upload until you decide.",
+  "احتفظ بتغييري": "Keep my change",
+  "استخدم السحابة": "Use the cloud version",
+  "مزامنة مشفرة بين الأجهزة عبر حساب Dropbox. تحتاج إنترنت ورمز PIN، ولا تعمل دون ربط الحساب.":
+    "Encrypted sync between devices through Dropbox. It needs internet and a PIN, and does not work without linking the account.",
+  "نسخة كاملة مشفرة إلى محادثتك مع إحصاءات البوت. ليست مزامنة لحظية، وتحتاج ربط المحادثة.":
+    "A full encrypted snapshot to your chat with bot statistics. It is not real-time sync and needs a linked chat.",
+  "مزامنة مباشرة بين جهازين على نفس شبكة Wi-Fi. لا تعمل عبر الإنترنت أو بين شبكتين مختلفتين.":
+    "Direct sync between two devices on the same Wi-Fi network. It does not work over the internet or across different networks.",
+  "نسخ يومية على هذا الجهاز فقط. لا تنتقل تلقائيًا إلى جهاز آخر.":
+    "Daily backups on this device only. They do not move to another device automatically.",
+  "نقل يدوي عبر JSON أو SQLite. الاستعادة تستبدل البيانات الحالية بعد نسخة أمان.":
+    "Manual transfer with JSON or SQLite. Restore replaces current data after taking a safety backup.",
+
+  "اربط محادثتك الخاصة لرفع نسخة كاملة مشفرة وإحصاءات البوت. هذه نسخة دورية وليست مزامنة لحظية، وتحتاج ربط المحادثة.":
+    "Link your private chat to upload a full encrypted snapshot and bot statistics. This is a periodic backup, not real-time sync, and it needs a linked chat.",
+
+  "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا. تعمل على نفس شبكة Wi-Fi فقط، ولا تمر عبر الإنترنت.":
+    "Pair the two devices once, then each device can send its copy or receive the other device's copy over Wi-Fi. An encrypted snapshot is transferred, and the pairing is saved for later unpairing. It works only on the same Wi-Fi network and does not go through the internet.",
 };

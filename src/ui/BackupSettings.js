@@ -38,6 +38,7 @@ const ServiceRow = ({
   name,
   status,
   detail,
+  description,
   action,
   onPress,
   onNamePress,
@@ -68,6 +69,12 @@ const ServiceRow = ({
           paddingVertical: 12,
         }}
       >
+        {!!description && (
+          <M
+            t={description}
+            s={{ fontSize: 10, color: C.mut, marginBottom: 3 }}
+          />
+        )}
         <Row s={{ justifyContent: "flex-start", gap: 6 }}>
           {showDot ? <StatusDot linked={linked} /> : null}
           <Text
@@ -131,6 +138,13 @@ export const BackupSettings = ({
   requestBackupSecret,
   onSaveCloud,
   onSyncTelegramNow,
+  onSyncDropboxNow,
+  onCreateDropboxBackup,
+  onDeleteDropboxBackup,
+  onLeaseDropboxBackup,
+  onReleaseDropboxBackup,
+  onResolveDropboxConflict,
+  dropboxSyncStatus,
   onImportDatabase,
 }) => {
   const [dropboxSession, setDropboxSession] = useState(null);
@@ -305,6 +319,13 @@ export const BackupSettings = ({
         <DropboxCard
           state={state}
           onRestore={onRestoreDropboxBackup}
+          onSyncNow={onSyncDropboxNow}
+          onCreateBackup={onCreateDropboxBackup}
+          onDeleteBackup={onDeleteDropboxBackup}
+          onLeaseBackup={onLeaseDropboxBackup}
+          onReleaseBackup={onReleaseDropboxBackup}
+          onResolveConflict={onResolveDropboxConflict}
+          syncStatus={dropboxSyncStatus}
           requestLockPin={requestLockPin}
           requestLockSecret={requestLockSecret}
           requestBackupSecret={requestBackupSecret}
@@ -459,6 +480,9 @@ export const BackupSettings = ({
                 : t("غير مرتبط")
           }
           detail={dropboxDetail}
+          description={t(
+            "مزامنة مشفرة بين الأجهزة عبر حساب Dropbox. تحتاج إنترنت ورمز PIN، ولا تعمل دون ربط الحساب.",
+          )}
           hint={!dropboxDisabled && dropboxLinked ? t("عرض الإعدادات") : ""}
           action={dropboxDisabled ? t("غير متاح") : actionLabel("dropbox", dropboxLinked)}
           disabled={dropboxDisabled}
@@ -475,6 +499,9 @@ export const BackupSettings = ({
           name={t("تيليجرام")}
           status={telegramLinked ? t("مرتبط") : t("غير مرتبط")}
           detail={telegramDetail}
+          description={t(
+            "نسخة كاملة مشفرة إلى محادثتك مع إحصاءات البوت. ليست مزامنة لحظية، وتحتاج ربط المحادثة.",
+          )}
           hint={telegramLinked ? t("عرض الإعدادات") : ""}
           action={actionLabel("telegram", telegramLinked)}
           onPress={
@@ -495,6 +522,9 @@ export const BackupSettings = ({
                 : t("غير مرتبط")
           }
           detail={lanDetail}
+          description={t(
+            "مزامنة مباشرة بين جهازين على نفس شبكة Wi-Fi. لا تعمل عبر الإنترنت أو بين شبكتين مختلفتين.",
+          )}
           hint={!lanDisabled && lanLinked ? t("عرض الإعدادات") : ""}
           action={lanDisabled ? t("غير متاح") : actionLabel("lan", lanLinked)}
           disabled={lanDisabled}
@@ -524,6 +554,7 @@ export const BackupSettings = ({
           name={t("النسخ التلقائية")}
           status={t("محلي")}
           detail={t("آخر 7 نسخ محفوظة محليًا.")}
+          description={t("نسخ يومية على هذا الجهاز فقط. لا تنتقل تلقائيًا إلى جهاز آخر.")}
           action={t("إدارة")}
           onPress={() => openService("local")}
         />
@@ -533,6 +564,7 @@ export const BackupSettings = ({
           name={t("الاستيراد والتصدير")}
           status={webImport ? t("JSON") : t("JSON وSQLite")}
           detail={t("نسخ احتياطي يدوي للبيانات.")}
+          description={t("نقل يدوي عبر JSON أو SQLite. الاستعادة تستبدل البيانات الحالية بعد نسخة أمان.")}
           action={t("إدارة")}
           onPress={() => openService("transfer")}
         />

@@ -9,6 +9,7 @@ import {
 } from "./cloud-core.js";
 import { encryptBackupState } from "./backup-crypto.js";
 import { buildStatsSnapshot } from "./stats-core.js";
+import { buildMiniAppDataset } from "../cloudflare/telegram-worker/src/miniapp-data.js";
 import { assertStateIntegrity } from "./state.js";
 import { uploadWorkerFile, uploadWorkerSnapshot } from "./telegram-worker.js";
 
@@ -36,25 +37,35 @@ export async function uploadTelegramBackup(
     appVersion = "",
     dialogTitle = "نسخة احتياطية دفتر الديون",
     pin = "",
+    deviceId = "",
+    revision = 0,
+    baseRevision = 0,
   } = {},
 ) {
   if (!deviceToken) throw new Error("اربط محادثة تيليجرام أولًا.");
   assertStateIntegrity(state);
   const redacted = redactBackupState(state);
-  const encrypted = await encryptBackupState(
-    redacted,
-    pin,
-    { salt: Crypto.getRandomBytes(16), nonce: Crypto.getRandomBytes(24) },
-  );
+  const encrypted = await encryptBackupState(redacted, pin, {
+    salt: Crypto.getRandomBytes(16),
+    nonce: Crypto.getRandomBytes(24),
+  });
+  const fileName = backupFileName("daftar-al-duyun-db");
+  const miniApp = buildMiniAppDataset(redacted, {
+    source: { fileName },
+  });
   const uri = await backup(encrypted, "cloud-telegram");
   return uploadWorkerFile({
     workerUrl,
     deviceToken,
     file: new File(uri),
-    fileName: backupFileName("daftar-al-duyun-db"),
+    fileName,
     kind: "database",
     caption: backupCaption(dialogTitle),
     stats: buildStatsSnapshot(redacted, { appVersion }),
+    deviceId,
+    revision,
+    baseRevision,
+    miniApp,
   });
 }
 
@@ -68,6 +79,8 @@ export async function uploadTelegramSnapshot(
     dialogTitle = "لقطة كاملة — دفتر الديون",
     redact = false,
     pin = "",
+    revision = 0,
+    baseRevision = 0,
   } = {},
 ) {
   if (!deviceToken) throw new Error("اربط محادثة تيليجرام أولًا.");
@@ -77,15 +90,22 @@ export async function uploadTelegramSnapshot(
     salt: Crypto.getRandomBytes(16),
     nonce: Crypto.getRandomBytes(24),
   });
+  const fileName = backupFileName("daftar-al-duyun-full");
+  const miniApp = buildMiniAppDataset(payload, {
+    source: { fileName },
+  });
   const uri = await backup(encrypted, "cloud-v2");
   return uploadWorkerSnapshot({
     workerUrl,
     deviceToken,
     file: new File(uri),
-    fileName: backupFileName("daftar-al-duyun-full"),
+    fileName,
     schemaVersion: Number(state?.schemaVersion) || 1,
     appVersion,
     deviceId,
+    revision,
+    baseRevision,
+    miniApp,
     caption: dialogTitle,
   });
 }

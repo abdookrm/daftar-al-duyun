@@ -1,0 +1,321 @@
+import {
+  applyOps,
+  buildDelta,
+  diffStates,
+  ensureRecordUuids,
+} from "./delta-core.js";
+import { detectConflicts, summarizeConflicts } from "./conflicts.js";
+
+const clone = (value) =>
+  value && typeof value === "object"
+    ? JSON.parse(JSON.stringify(value))
+    : value;
+
+const list = (value) => (Array.isArray(value) ? value : []);
+
+const maxRevision = (deltas, fallback = 0) =>
+  list(deltas).reduce(
+    (max, delta) => Math.max(max, Number(delta?.revision) || 0),
+    Math.max(0, Number(fallback) || 0),
+  );
+
+const filterRemoteOps = (ops, conflicts) => {
+  const byOp = new Map();
+  for (const conflict of conflicts) {
+    if (conflict?.remote?.opId)
+      byOp.set(String(conflict.remote.opId), conflict);
+  }
+  const filtered = [];
+  for (const op of list(ops)) {
+    const conflict = byOp.get(String(op.opId));
+    if (!conflict) {
+      filtered.push(op);
+      continue;
+    }
+    if (conflict.severity === "money" || conflict.severity === "delete")
+      continue;
+    if (op.type?.endsWith(".create") || op.type?.endsWith(".delete")) continue;
+    const patch = { ...(op.patch || {}) };
+    for (const field of conflict.fields || []) delete patch[field];
+    if (Object.keys(patch).length) filtered.push({ ...op, patch });
+  }
+  return filtered;
+};
+
+export const createSyncEngine = ({
+  ledgerId,
+  deviceId,
+  outbox,
+  log,
+  getState,
+  setState,
+  pin = async () => "",
+  onMeta = () => {},
+  now = () => new Date().toISOString(),
+} = {}) => {
+  if (!ledgerId) throw new Error("ledgerId مطلوب.");
+  if (!deviceId) throw new Error("deviceId مطلوب.");
+  if (!outbox) throw new Error("outbox مطلوب.");
+  if (!log) throw new Error("Dropbox log مطلوب.");
+
+  let cursor = "";
+  let lastRevision = Math.max(0, Number(outbox.lastRevision) || 0);
+  let conflicts = [];
+  const seen = new Set();
+
+  const persistMeta = () => {
+    onMeta({
+      ledgerId,
+      deviceId,
+      cursor,
+      lastRevision,
+      pending: outbox.count,
+      conflicts: summarizeConflicts(conflicts),
+    });
+  };
+
+  const record = (before, after) => {
+    const state = after || getState?.();
+    if (!state) return [];
+    ensureRecordUuids(before || state, { now: now() });
+    ensureRecordUuids(state, { now: now() });
+    const ops = diffStates(before || state, state, {
+      baseRevision: lastRevision,
+      at: now(),
+    });
+    if (ops.length) outbox.add(ops);
+    persistMeta();
+    return ops;
+  };
+
+  const pull = async () => {
+    const payload = await log.pull({ cursor, seen });
+    const remoteDeltas = list(payload.deltas).filter(
+      (delta) => String(delta.deviceId) !== String(deviceId),
+    );
+    const pending = outbox.pending({
+      limit: 5000,
+      maxBytes: Number.MAX_SAFE_INTEGER,
+    });
+    const found = [];
+    for (const delta of remoteDeltas) {
+      const deltaConflicts = detectConflicts(pending, delta.ops);
+      const ops = filterRemoteOps(delta.ops, deltaConflicts);
+      if (ops.length) {
+        const state = clone(getState());
+        const result = applyOps(state, ops, {
+          deviceId: delta.deviceId,
+          now: now(),
+        });
+        if (result.conflicts.length)
+          found.push(
+            ...result.conflicts.map((entry) => ({
+              ...entry,
+              deltaDeviceId: delta.deviceId,
+              deltaRevision: delta.revision,
+            })),
+          );
+        setState(result.state);
+      }
+      if (deltaConflicts.length) found.push(...deltaConflicts);
+    }
+    const conflictKey = (entry) =>
+      `${entry.entityUuid}:${entry.remote?.opId || ""}:${(entry.fields || [])
+        .slice()
+        .sort()
+        .join(",")}`;
+    const merged = new Map(
+      conflicts.map((entry) => [conflictKey(entry), entry]),
+    );
+    for (const entry of found) merged.set(conflictKey(entry), entry);
+    conflicts = [...merged.values()];
+    cursor = String(payload.cursor || cursor || "");
+    lastRevision = Math.max(
+      lastRevision,
+      maxRevision(payload.deltas, lastRevision),
+    );
+    outbox.setLastRevision(lastRevision);
+    for (const delta of payload.deltas) {
+      if (delta.path) seen.add(String(delta.path));
+    }
+    persistMeta();
+    return {
+      ...payload,
+      conflicts: summarizeConflicts(conflicts),
+      conflictDetails: conflicts,
+    };
+  };
+
+  const push = async () => {
+    const pending = outbox.pending({ limit: 200, maxBytes: 512 * 1024 });
+    if (!pending.length) return null;
+    const revision =
+      Math.max(lastRevision, Number(outbox.lastRevision) || 0) + 1;
+    const delta = buildDelta({
+      ledgerId,
+      deviceId,
+      baseRevision: lastRevision,
+      revision,
+      ops: pending,
+      at: now(),
+    });
+    const result = await log.pushDelta(delta);
+    outbox.ack(pending.map((entry) => entry.opId));
+    lastRevision = revision;
+    outbox.setLastRevision(revision);
+    persistMeta();
+    return { ...result, revision, delta };
+  };
+
+  const sync = async ({ pin: pinOverride } = {}) => {
+    const pulled = await pull({ pin: pinOverride });
+    const pushed = await push();
+    await log.heartbeat({ lastBaseRevision: lastRevision, lastRevision });
+    return {
+      pulled,
+      pushed,
+      conflicts: summarizeConflicts(conflicts),
+      conflictDetails: conflicts,
+    };
+  };
+
+  const backup = async ({ pin: pinOverride } = {}) => {
+    await sync({ pin: pinOverride });
+    if (
+      conflicts.some(
+        (entry) => entry.severity === "money" || entry.severity === "delete",
+      )
+    ) {
+      const error = new Error(
+        "توجد تعارضات مالية أو حذف لم تُحل. راجع التعارضات قبل إنشاء نسخة.",
+      );
+      error.code = "sync_conflicts";
+      throw error;
+    }
+    if (outbox.hasPending())
+      throw new Error("لا يمكن إنشاء نسخة سحابية قبل مزامنة كل التغييرات.");
+    const revision = Math.max(1, lastRevision);
+    let manifest = await log.readManifest().catch(() => null);
+    if (manifest?.basePath && Number(manifest.revision) > revision) {
+      const error = new Error(
+        "هناك نسخة أحدث من جهاز آخر. زامن التغييرات قبل إنشاء نسخة.",
+      );
+      error.code = "backup_conflict";
+      throw error;
+    }
+    if (
+      manifest?.basePath &&
+      Number(manifest.revision) === revision &&
+      manifest.deviceId &&
+      String(manifest.deviceId) !== String(deviceId)
+    ) {
+      const error = new Error(
+        "جهاز آخر يملك نفس إصدار النسخة. اسحب التغييرات ثم أعد المحاولة.",
+      );
+      error.code = "backup_device_conflict";
+      throw error;
+    }
+    const base = await log.pushBase(getState(), {
+      revision,
+      pin: pinOverride,
+    });
+    let written = false;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        manifest = await log.writeManifest(
+          {
+            ...(manifest || {}),
+            basePath: base.path,
+            revision,
+            latestRevision: revision,
+            deviceId,
+          },
+          { expectedRev: manifest?.rev },
+        );
+        written = true;
+        break;
+      } catch (error) {
+        if (error?.code !== "manifest_conflict") throw error;
+        manifest = await log.readManifest().catch(() => null);
+      }
+    }
+    if (!written) {
+      const error = new Error(
+        "تعذّر تثبيت النسخة الحالية بسبب تعديل متزامن. أعد المحاولة.",
+      );
+      error.code = "manifest_conflict";
+      throw error;
+    }
+    await log.heartbeat({ lastBaseRevision: revision, lastRevision });
+    return { ...base, manifest };
+  };
+
+  const resolveConflict = async (conflict, choice = "local") => {
+    if (!conflict) return { resolved: false };
+    if (choice === "remote") {
+      outbox.removeWhere(
+        (entry) =>
+          String(entry.entityUuid) === String(conflict.entityUuid) &&
+          (String(entry.type || "").endsWith(".delete") ||
+            (conflict.fields || []).some(
+              (field) => entry.patch && field in entry.patch,
+            )),
+      );
+      if (conflict.remote) {
+        const state = clone(getState());
+        const result = applyOps(state, [conflict.remote], {
+          deviceId: conflict.remote.deviceId || "",
+          now: now(),
+        });
+        setState(result.state);
+      }
+    }
+    conflicts = conflicts.filter((entry) => entry !== conflict);
+    persistMeta();
+    return { resolved: true, choice };
+  };
+
+  const deleteBackup = (path, options = {}) =>
+    log.deleteBackupSafe(path, options);
+
+  const createLease = (path, options) => log.createLease(path, options);
+  const releaseLease = (path) => log.releaseLease(path);
+
+  return {
+    ledgerId,
+    deviceId,
+    record,
+    pull,
+    push,
+    sync,
+    backup,
+    deleteBackup,
+    resolveConflict,
+    createLease,
+    releaseLease,
+    get cursor() {
+      return cursor;
+    },
+    set cursor(value) {
+      cursor = String(value || "");
+      persistMeta();
+    },
+    get lastRevision() {
+      return lastRevision;
+    },
+    get conflicts() {
+      return summarizeConflicts(conflicts);
+    },
+    get pending() {
+      return outbox.count;
+    },
+    status: () => ({
+      ledgerId,
+      deviceId,
+      cursor,
+      lastRevision,
+      pending: outbox.count,
+      conflicts: summarizeConflicts(conflicts),
+    }),
+  };
+};

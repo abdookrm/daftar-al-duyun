@@ -51,7 +51,7 @@ import {
   uploadTelegramStats,
 } from "./src/cloud";
 import { mergeTelegramFileHistory } from "./src/cloud-core";
-import { telegramWorkerUrl } from "./src/telegram-worker";
+import { telegramWorkerUrl, uploadMiniAppDataset } from "./src/telegram-worker";
 import {
   clearWebTelegramLoginParams,
   completeTelegramLogin,
@@ -76,6 +76,8 @@ import {
   subscribeNotificationResponses,
   syncDueNotifications,
 } from "./src/notifications";
+import { syncAnnouncements } from "./src/announcements";
+import { buildMiniAppDataset } from "./cloudflare/telegram-worker/src/miniapp-data.js";
 import {
   C,
   DirContext,
@@ -99,6 +101,8 @@ import { AppModals } from "./src/ui/AppModals";
 import { StatsCenter } from "./src/ui/StatsCenter";
 import { addTrashEntry, appendAudit } from "./src/trash-core";
 import { createLedgerActions } from "./src/ledger-actions.js";
+import { createDropboxSync } from "./src/sync/dropbox-sync.js";
+import { ensureSyncIdentity, getDeviceId } from "./src/sync/identity.js";
 import { createSettingsActions } from "./src/settings-actions.js";
 import { buildContactBehavior } from "./src/analytics-core.js";
 import {
@@ -265,6 +269,9 @@ function AppContent() {
   const saveErrorShown = useRef(false);
   const pendingDbUri = useRef(null);
   const backupPinRef = useRef("");
+  const syncRef = useRef(null);
+  const [syncStatus, setSyncStatus] = useState(null);
+  const installChatRef = useRef("");
   const initialUrlHandled = useRef(false);
   const importDbRef = useRef(null);
   const appReadyRef = useRef(false);
@@ -291,6 +298,23 @@ function AppContent() {
       const tt = (text) => translate(loadedLang, text);
       ref.current = hydrated;
       setS(hydrated);
+      getDeviceId()
+        .then(async (deviceId) => {
+          ensureSyncIdentity(hydrated, deviceId);
+          const sync = await createDropboxSync({
+            state: hydrated,
+            getState: () => ref.current,
+            setState: (next) => {
+              ref.current = next;
+              setS(next);
+              persistSafe(next);
+            },
+            onStatus: setSyncStatus,
+          });
+          syncRef.current = sync;
+          persistSafe(hydrated);
+        })
+        .catch(() => {});
       if (
         state.settings?.cloud?.telegramToken ||
         state.settings?.cloud?.telegramDeviceToken ||
@@ -770,6 +794,7 @@ function AppContent() {
         target: meta.target || "",
       });
     }
+    syncRef.current?.record(o, s);
     ref.current = s;
     setS(s);
     persistSafe(s);
@@ -894,6 +919,32 @@ function AppContent() {
   }, [S?.settings?.auditName]);
   const syncTelegramRef = useRef(null);
   const syncInFlight = useRef(null);
+  const dropboxSyncNow = async (pinOverride = "") => {
+    const sync = syncRef.current;
+    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
+    const pin = String(pinOverride || backupPinRef.current || "");
+    return sync.sync(pin);
+  };
+  const createDropboxBackup = async (pinOverride = "") => {
+    const sync = syncRef.current;
+    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
+    const pin = String(pinOverride || backupPinRef.current || "");
+    return sync.backup(pin);
+  };
+  const deleteDropboxBackup = async (path, options = {}) => {
+    const sync = syncRef.current;
+    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
+    return sync.deleteBackup(path, options);
+  };
+  const resolveDropboxConflict = (conflict, choice) =>
+    syncRef.current?.resolveConflict(conflict, choice);
+  const leaseDropboxBackup = (path) => {
+    const sync = syncRef.current;
+    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
+    return sync.createLease(path);
+  };
+  const releaseDropboxBackup = (path) =>
+    syncRef.current?.releaseLease(path).catch(() => null);
   useEffect(() => {
     if (locked) backupPinRef.current = "";
   }, [locked]);
@@ -916,6 +967,12 @@ function AppContent() {
         throw new Error(
           t("أدخل رمز PIN مرة واحدة بعد فتح التطبيق لتشفير النسخة الاحتياطية."),
         );
+      const telegramRevision =
+        Number(
+          current?.settings?.sync?.telegramRevision ||
+            current?.settings?.cloud?.telegramRevision,
+        ) || 0;
+      const nextTelegramRevision = telegramRevision + 1;
       const [dbResult, statsResult] = await Promise.all([
         uploadTelegramBackup(current, {
           workerUrl,
@@ -923,6 +980,13 @@ function AppContent() {
           appVersion: String(Constants.expoConfig?.version || ""),
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
           pin,
+          deviceId: String(
+            syncRef.current?.deviceId ||
+              current?.settings?.sync?.deviceId ||
+              "",
+          ),
+          revision: nextTelegramRevision,
+          baseRevision: telegramRevision,
         }),
         uploadTelegramStats(current, {
           workerUrl,
@@ -1001,6 +1065,11 @@ function AppContent() {
             telegramFileHistory: history,
             telegramBackupProof: "",
             telegramStats: statsResult?.stats || undefined,
+            telegramRevision: nextTelegramRevision,
+          },
+          sync: {
+            ...(latest.settings?.sync || {}),
+            telegramRevision: nextTelegramRevision,
           },
         },
       };
@@ -1063,11 +1132,73 @@ function AppContent() {
   }, [Boolean(S)]);
   useEffect(() => {
     if (!S) return;
+    const chatId = String(S.settings?.cloud?.telegramChatId || "");
+    const force = Boolean(chatId) && chatId !== installChatRef.current;
+    installChatRef.current = chatId;
     trackInstall({
       workerUrl: S.settings?.cloud?.telegramWorkerUrl,
       lang,
+      chatId,
+      force,
     });
-  }, [Boolean(S)]);
+  }, [Boolean(S), S?.settings?.cloud?.telegramChatId]);
+  useEffect(() => {
+    if (!S || !telegramDeviceToken) return undefined;
+    const timer = setTimeout(() => {
+      let dataset;
+      try {
+        dataset = buildMiniAppDataset(S, {
+          source: { fileName: "app-state" },
+        });
+      } catch (error) {
+        return;
+      }
+      uploadMiniAppDataset({
+        workerUrl: S.settings?.cloud?.telegramWorkerUrl,
+        deviceToken: telegramDeviceToken,
+        dataset,
+      }).catch(() => {});
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [Boolean(S), telegramDeviceToken, S?.settings?.cloud?.telegramWorkerUrl]);
+  useEffect(() => {
+    if (!S) return undefined;
+    const workerUrl = S.settings?.cloud?.telegramWorkerUrl;
+    const version = String(Constants.expoConfig?.version || "");
+    const enabled = S.settings?.notificationsEnabled !== false;
+    let active = true;
+    const run = () => {
+      if (!active) return;
+      syncAnnouncements({
+        workerUrl,
+        version,
+        lang,
+        enabled,
+        onFallback: (announcement) => {
+          if (!active) return;
+          showAlert(
+            lang === "en" ? "Daftar alert" : "إشعار من دفتر الديون",
+            announcement.text,
+          );
+        },
+      }).catch(() => {});
+    };
+    run();
+    const timer = setInterval(run, 15 * 60 * 1000);
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") run();
+    });
+    return () => {
+      active = false;
+      clearInterval(timer);
+      subscription?.remove?.();
+    };
+  }, [
+    Boolean(S),
+    S?.settings?.cloud?.telegramWorkerUrl,
+    S?.settings?.notificationsEnabled,
+    lang,
+  ]);
   const autoSyncStarted = useRef(null);
   const autoSyncAttemptAt = useRef(0);
   useEffect(() => {
@@ -2235,6 +2366,13 @@ function AppContent() {
         setTiles,
         settingsSectionInfo,
         syncTelegramNow,
+        dropboxSyncNow,
+        createDropboxBackup,
+        deleteDropboxBackup,
+        leaseDropboxBackup,
+        releaseDropboxBackup,
+        resolveDropboxConflict,
+        syncStatus,
         t,
         tileMode,
         toggleExtension,

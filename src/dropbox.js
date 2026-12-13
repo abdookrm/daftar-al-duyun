@@ -596,4 +596,59 @@ export async function disconnectDropbox() {
   notifySession(null);
 }
 
+export const dropboxTransport = {
+  list: (path, { recursive = true } = {}) =>
+    api("files/list_folder", {
+      path,
+      recursive,
+      include_deleted: false,
+      include_mounted_folders: false,
+      limit: 2000,
+    }),
+  listContinue: (cursor) =>
+    api("files/list_folder/continue", { cursor }),
+  download: async (path) => {
+    const response = await content("files/download", { path });
+    return response.text();
+  },
+  upload: async (path, text, { mode = "add", rev } = {}) => {
+    const arg = {
+      path,
+      mode,
+      autorename: false,
+      mute: true,
+      ...(mode === "add" ? { strict_conflict: true } : null),
+    };
+    if (mode === "update" && rev) arg.rev = rev;
+    const response = await content(
+      "files/upload",
+      arg,
+      text,
+      0,
+      "application/octet-stream",
+    );
+    return response.json();
+  },
+  delete: (path) => api("files/delete_v2", { path }),
+  getMetadata: async (path) => {
+    try {
+      return await api("files/get_metadata", { path });
+    } catch (error) {
+      if (/not_found|not found/i.test(String(error?.message || ""))) return null;
+      throw error;
+    }
+  },
+  createFolder: async (path) => {
+    try {
+      return await api("files/create_folder_v2", {
+        path,
+        autorename: false,
+      });
+    } catch (error) {
+      if (/exists|conflict/i.test(String(error?.message || ""))) return null;
+      throw error;
+    }
+  },
+};
+
 export { readSession as readDropboxSession };

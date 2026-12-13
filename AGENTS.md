@@ -30,13 +30,18 @@
 ## حالة Worker الحالية
 
 - Worker منشور على `https://daftar-telegram-worker.abdookrm.workers.dev`.
-- الإصدار الحالي: `1.4.0-beta` (قناة `beta` اختيارية، ومخطط البيانات `9`).
+- الإصدار الحالي: `1.4.1-beta` (قناة `beta` اختيارية، ومخطط البيانات `9`).
 - البوت يعمل في المحادثات الخاصة فقط؛ رسائل المجموعات/القنوات تُتجاهل.
 - `/dev` مخفي من `/help`، ومقيّد بـ`DEV_TELEGRAM_USER_ID`، ويعمل فقط في المحادثة الخاصة للمطور.
 - `/dev` يعرض: التثبيتات حسب البيئة والإصدار والمنصة/المعمارية، وتنزيلات GitHub Releases لآخر 5 إصدارات.
 - نتائج GitHub مخزنة مؤقتًا 15 دقيقة في KV.
 - يمكن مزامنة `DEV_TELEGRAM_USER_ID` من GitHub Secret إلى Worker عبر workflow `telegram-worker-sync.yml`.
-- النسخة السحابية الحالية: JSON snapshot لحالة التطبيق عبر `POST /api/backup`، وليست SQLite.
+- النسخة السحابية الحالية: JSON snapshot كامل لحالة التطبيق عبر `POST /api/backup` و`/api/cloud/v2/snapshot`، وليست SQLite؛ لا تُرسل Delta إلى تيليجرام.
+- مزامنة الأجهزة تتم عبر Dropbox (سجلات Delta مشفرة + Base + Manifest + Lease) في `src/sync/`؛ تيليجرام يبقى نسخة كاملة فقط.
+- رفع نسخة تيليجرام يحمل `revision` و`baseRevision` و`deviceId`، وWorker يرفض النسخة القديمة أو تعارض جهاز آخر عبر `head:<chatId>`.
+- أوامر البوت للتطبيق: إحصاءات فقط (`/app`, `/stats`, `/status`, `/settings`) وإشعارات المطور (`/notify`)؛ لا يوجد أمر نسخ احتياطي.
+- `/notify` للمطور فقط: بلا وسائط يعرض اختيار «جميع المستخدمين» أو «إصدار محدد»؛ ويدعم `/notify all <text>` و`/notify version <version> <text>`. استهداف الإصدار يعتمد على `chatId` المرسل مع تقرير التثبيت.
+- كل إشعار جماعي يُحفظ في KV كـ`announcement:*` لمدة 90 يومًا ويُقرأ عبر `GET /api/notifications?version=&since=`؛ تطبيق المستخدم يزامن الإشعارات عند الفتح/العودة للمقدمة كل 15 دقيقة ويظهرها كإشعار محلي حتى دون ربط تيليجرام.
 - التصدير اليدوي إلى SQLite منفصل عبر `src/dbfile.js` (`exportDb`).
 - KV الحالي يخزن توكن الجهاز كنص صريح داخل مفاتيح مثل `device:<token>` و`chat:<chatId>:<token>` — هذه نقطة ضعف معروفة يجب إصلاحها عند تنفيذ المزامنة الجديدة.
 
@@ -195,6 +200,30 @@ Mini App (المرحلة الأولى)
 - العميل القديم بلا هوية يُحسب مع `identitySource=legacy`.
 
 
+## ذاكرة إصلاحات 1.4.1-beta — Mini App والنسخ المشفرة (2026-12-13)
+
+### المشكلة التي وقعت
+
+- Mini App عرض: «ملف النسخة الاحتياطية لا يحتوي بيانات دفتر الديون».
+- السبب أن `loadMiniAppDataset` كان ينزّل آخر ملف `database` ويحاول `JSON.parse` ثم `buildMiniAppDataset(state)`. النسخ المشفرة بـPIN تحمل `format: "daftar-al-duyun-backup"` ولا تحتوي `contacts/debts/pays`، والـWorker لا يملك PIN.
+
+### الحل المعتمد
+
+- التطبيق يبني `buildMiniAppDataset` من الحالة (مع إخفاء الهواتف) ويرسلها:
+  - حقل `miniApp` مع `/api/backup` و`/api/cloud/v2/snapshot`.
+  - `POST /api/miniapp/dataset` عند بدء التشغيل، لمعالجة النسخ القديمة دون إعادة رفع.
+- Worker يخزنها في `miniapp-dataset:<chatId>` مع `source.messageId` و`uploadedAt`، ويستخدمها فقط إذا طابق `source.messageId` آخر نسخة؛ وإلا يرجع للمسار القديم للنسخ غير المشفرة.
+- لا يستبدل Dataset قائمًا لنفس `messageId`، حتى لا يكتب جهاز آخر بيانات مختلفة فوق نسخة صحيحة.
+- عند فك الربط تُحذف `miniapp-dataset` وذاكرات `miniapp:*` و`miniapp-beta:*`.
+
+### دروس يجب تذكرها
+
+- **لا تحاول فك تشفير نسخ PIN داخل Worker.** الحل الصحيح هو Dataset منفصل من التطبيق.
+- **اربط Dataset دائمًا بـ`messageId`.** بدون ذلك قد تظهر بيانات قديمة بعد رفع نسخة جديدة.
+- **اختبر `test:telegram-miniapp` بعد أي تغيير في مسار البيانات.** الاختبار يغطي حقل `miniApp` و`POST /api/miniapp/dataset` واستخدام Dataset في `/api/miniapp/summary`.
+- **قبل دفع بيتا، استخدم `[skip release]` ثم شغّل `Android GitHub Build` يدويًا بـ`publish=true` و`prerelease=true`.** أي push عادي إلى `main` ينشر إصدارًا مستقرًا.
+- **شغّل `npm run sync:bot` قبل الـpush.** وإلا قد ينشئ workflow `telegram-worker-sync` commit إضافيًا بدون `[skip release]`، فيطلق إصدارًا مستقرًا بالخطأ.
+
 ## خطة 1.4.0-beta
 
 ### النطاق المنفذ
@@ -208,6 +237,7 @@ Mini App (المرحلة الأولى)
 - Mini App بيتا: `/app-beta`, `/beta`, allowlist `BETA_TELEGRAM_USER_IDS`, ومسارات `/api/beta/*`.
 - سحابة v2 اختيارية: D1 (`DB`) + قناة أرشيف (`ARCHIVE_CHAT_ID`) + Full Snapshot، مع fallback إلى KV.
 - نسخ قاعدة البيانات السحابية مشفرة بـPIN عبر `src/backup-crypto.js` (PBKDF2-SHA256 + XChaCha20-Poly1305)؛ النسخ القديمة غير المشفرة تُقبل للاستعادة فقط.
+- Mini App لا يستطيع فك تشفير نسخ PIN. لذلك يرفع التطبيق حقل `miniApp` (بيانات لوحة مقنّعة الهواتف) مع `/api/backup` و`/api/cloud/v2/snapshot`، ويرسله مرة عند بدء التشغيل عبر `POST /api/miniapp/dataset`؛ يخزنه Worker في `miniapp-dataset:<chatId>` ويستخدمه فقط إذا طابق `source.messageId` آخر نسخة.
 - لكل نسخة مفتاحها المشتق من PIN وقت الرفع. تغيير PIN لا يعيد تشفير النسخ القديمة؛ استعادتها تحتاج PIN القديم، والنسخ الجديدة تستخدم PIN الجديد.
 - استعادة Dropbox تستخدم `requestBackupSecret` (تحقق فك التشفير فقط) لا `requestLockSecret` (يتحقق من قفل التطبيق الحالي)، حتى تعمل النسخ القديمة بعد تغيير PIN.
 - عنوان Worker يجب أن يكون HTTPS (باستثناء localhost للتطوير)، و`APP_ORIGIN` في Worker أصل محدد لا `*`.

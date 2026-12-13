@@ -310,6 +310,7 @@ export const CloudCard = ({
     telegramStats: stats || undefined,
     telegramAccount: cloud.telegramAccount || null,
     telegramAccountLinkedChat: Boolean(cloud.telegramAccountLinkedChat),
+    telegramRevision: Number(cloud.telegramRevision) || 0,
   });
   const save = () => {
     if (busyRef.current || cleanupRef.current) return;
@@ -775,12 +776,19 @@ export const CloudCard = ({
         if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
         if (!(await confirmOldBackupDeletion(dbMessageId))) return;
         const id = await ensureChat();
+        const telegramRevision =
+          Number(state?.settings?.sync?.telegramRevision || cloud.telegramRevision) ||
+          0;
+        const nextTelegramRevision = telegramRevision + 1;
         const result = await uploadTelegramBackup(state, {
           workerUrl,
           deviceToken,
           appVersion: appVersion(),
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
           pin,
+          deviceId: String(state?.settings?.sync?.deviceId || ""),
+          revision: nextTelegramRevision,
+          baseRevision: telegramRevision,
         });
         const document = result?.document || {};
         const uploadedAt = new Date().toISOString();
@@ -832,6 +840,7 @@ export const CloudCard = ({
           telegramLastDbMessageId: messageId,
           telegramFileHistory: nextHistory,
           telegramBackupProof: "",
+          telegramRevision: nextTelegramRevision,
         });
         if (deleteOld && previous && previous !== messageId)
           deleteTelegramMessage({
@@ -1300,7 +1309,7 @@ export const CloudCard = ({
       <Row s={{ alignItems: "center" }}>
         <M
           t={t(
-            "اربط محادثتك الخاصة، ثم اختر النسخ أو المزامنة من الأقسام المختصرة.",
+            "اربط محادثتك الخاصة لرفع نسخة كاملة مشفرة وإحصاءات البوت. هذه نسخة دورية وليست مزامنة لحظية، وتحتاج ربط المحادثة.",
           )}
           s={{ flex: 1, fontSize: 11 }}
         />

@@ -116,7 +116,10 @@ class MemoryKV {
   }
 }
 
-async function signInitData(userId, { authDate = Math.floor(Date.now() / 1000), chat } = {}) {
+async function signInitData(
+  userId,
+  { authDate = Math.floor(Date.now() / 1000), chat } = {},
+) {
   const params = new URLSearchParams();
   params.set("auth_date", String(authDate));
   params.set("query_id", "AAH-test-query");
@@ -135,9 +138,7 @@ async function signInitData(userId, { authDate = Math.floor(Date.now() / 1000), 
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
-  const secret = createHmac("sha256", "WebAppData")
-    .update(BOT_TOKEN)
-    .digest();
+  const secret = createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
   const hash = createHmac("sha256", secret)
     .update(dataCheckString)
     .digest("hex");
@@ -211,7 +212,11 @@ const backup88 = {
 };
 
 const dataset = buildMiniAppDataset(backup77, {
-  source: { messageId: "1", fileName: "daftar-al-duyun-db-2026-12-07.json", date: "1765200000" },
+  source: {
+    messageId: "1",
+    fileName: "daftar-al-duyun-db-2026-12-07.json",
+    date: "1765200000",
+  },
   generatedAt: "2026-12-07T12:00:00.000Z",
 });
 assert.equal(dataset.summary.owedToMe, 700);
@@ -227,7 +232,10 @@ assert.equal(dataset.counts.overdue, 1);
 assert.equal(dataset.aging.total.d90_plus.amount, 700);
 assert.equal(dataset.contacts.find((contact) => contact.id === "1").toMe, 700);
 assert.equal(dataset.contacts.find((contact) => contact.id === "2").byMe, 400);
-assert.equal(dataset.contacts.find((contact) => contact.id === "1").phone, "+••••••••5678");
+assert.equal(
+  dataset.contacts.find((contact) => contact.id === "1").phone,
+  "+••••••••5678",
+);
 assert.equal(dataset.debts.find((debt) => debt.id === "10").status, "overdue");
 assert.equal(dataset.debts.find((debt) => debt.id === "12").status, "settled");
 
@@ -247,7 +255,10 @@ globalThis.fetch = async (url, options = {}) => {
     const file = files.get(body.file_id);
     if (!file) throw new Error(`unknown file ${body.file_id}`);
     return new Response(
-      JSON.stringify({ ok: true, result: { file_path: file.path, file_size: 1024 } }),
+      JSON.stringify({
+        ok: true,
+        result: { file_path: file.path, file_size: 1024 },
+      }),
       { headers: { "content-type": "application/json" } },
     );
   }
@@ -256,10 +267,9 @@ globalThis.fetch = async (url, options = {}) => {
   if (target.endsWith("/backup-88.json"))
     return new Response(JSON.stringify(backup88));
   if (target.includes("/getUserProfilePhotos"))
-    return new Response(
-      JSON.stringify({ ok: true, result: { photos: [] } }),
-      { headers: { "content-type": "application/json" } },
-    );
+    return new Response(JSON.stringify({ ok: true, result: { photos: [] } }), {
+      headers: { "content-type": "application/json" },
+    });
   if (target.includes("/sendDocument")) {
     const body = options.body;
     const fileName =
@@ -316,9 +326,15 @@ const env = {
   DB: new MemoryDB(),
   KV: new MemoryKV([
     ["chat:77:token-77", "1"],
-    ["device:token-77", JSON.stringify({ chatId: "77", userId: "77", title: "Test User" })],
+    [
+      "device:token-77",
+      JSON.stringify({ chatId: "77", userId: "77", title: "Test User" }),
+    ],
     ["chat:88:token-88", "1"],
-    ["device:token-88", JSON.stringify({ chatId: "88", userId: "88", title: "Other User" })],
+    [
+      "device:token-88",
+      JSON.stringify({ chatId: "88", userId: "88", title: "Other User" }),
+    ],
     [
       "msg:77:1",
       JSON.stringify({
@@ -371,10 +387,7 @@ const summaryRequest = (initData) =>
     headers: initData ? { "x-telegram-init-data": initData } : {},
   });
 
-let response = await worker.fetch(
-  new Request("https://worker.test/app"),
-  env,
-);
+let response = await worker.fetch(new Request("https://worker.test/app"), env);
 assert.equal(response.status, 200);
 assert.match(response.headers.get("content-type"), /text\/html/);
 const page = await response.text();
@@ -386,12 +399,11 @@ assert.doesNotMatch(pageCsp, /script-src[^;]*'unsafe-inline'/);
 assert.match(page, new RegExp(`<script nonce="${pageNonce}">`));
 assert.match(page, /لوحة دفتر الديون/);
 assert.match(page, /\/api\/miniapp\/summary/);
+assert.match(page, /announcementBanner/);
+assert.match(page, /announcementFromDeveloper/);
 assert.match(page, new RegExp(`v${appVersion.replaceAll(".", "\\.")}`));
 
-response = await worker.fetch(
-  new Request("https://worker.test/app-beta"),
-  env,
-);
+response = await worker.fetch(new Request("https://worker.test/app-beta"), env);
 assert.equal(response.status, 200);
 const betaPage = await response.text();
 const betaCsp = response.headers.get("content-security-policy") || "";
@@ -407,6 +419,17 @@ assert.equal(response.status, 401);
 assert.equal((await response.json()).code, "missing_init_data");
 
 const init77 = await signInitData(77);
+const announcementCreatedAt = Date.now();
+await env.KV.put(
+  `announcement:${announcementCreatedAt}-miniapp-test`,
+  JSON.stringify({
+    id: "miniapp-test",
+    text: "إشعار تجريبي داخل التطبيق المصغر",
+    mode: "all",
+    version: "",
+    createdAt: announcementCreatedAt,
+  }),
+);
 const badInit = init77.replace(/hash=[0-9a-f]+/, "hash=" + "0".repeat(64));
 response = await worker.fetch(summaryRequest(badInit), env);
 assert.equal(response.status, 401);
@@ -427,6 +450,8 @@ assert.equal(payload.viewer.userId, "77");
 assert.equal(payload.data.summary.owedToMe, 700);
 assert.equal(payload.data.contacts.length, 2);
 assert.equal(payload.data.source.messageId, "1");
+assert.equal(payload.announcements.length, 1);
+assert.equal(payload.announcements[0].text, "إشعار تجريبي داخل التطبيق المصغر");
 assert.ok(env.KV.map.has("miniapp:77:1"));
 
 const betaSummaryRequest = (initData) =>
@@ -438,7 +463,10 @@ assert.equal(response.status, 200);
 const betaPayload = await response.json();
 assert.equal(betaPayload.viewer.beta, true);
 assert.equal(betaPayload.data.source.messageId, "3");
-assert.equal(betaPayload.data.source.fileName, "daftar-al-duyun-db-beta-2026-12-07.json");
+assert.equal(
+  betaPayload.data.source.fileName,
+  "daftar-al-duyun-db-beta-2026-12-07.json",
+);
 assert.ok(env.KV.map.has("beta:miniapp-beta:77:3"));
 assert.ok(!env.KV.map.has("miniapp-beta:77:3"));
 
@@ -547,7 +575,11 @@ response = await worker.fetch(
 );
 assert.equal(response.status, 200);
 assert.equal((await response.json()).deleted, true);
-assert.equal(env.DB.rows.length, 0, "deleting a backup must remove its D1 index");
+assert.equal(
+  env.DB.rows.length,
+  0,
+  "deleting a backup must remove its D1 index",
+);
 assert.ok(!env.KV.map.has("beta:msg:77:9"));
 
 const deleteForm = new FormData();
@@ -576,7 +608,11 @@ response = await worker.fetch(
   env,
 );
 assert.equal(response.status, 200);
-assert.equal(env.DB.rows.length, 0, "D1 index must be deleted with the KV entry");
+assert.equal(
+  env.DB.rows.length,
+  0,
+  "D1 index must be deleted with the KV entry",
+);
 
 const init88Beta = await signInitData(88);
 response = await worker.fetch(betaSummaryRequest(init88Beta), env);
@@ -601,14 +637,22 @@ for (const path of [
 const callsAfterFirst = getFileCalls;
 response = await worker.fetch(summaryRequest(init77), env);
 assert.equal(response.status, 200);
-assert.equal(getFileCalls, callsAfterFirst, "cached summary must not re-download the backup");
+assert.equal(
+  getFileCalls,
+  callsAfterFirst,
+  "cached summary must not re-download the backup",
+);
 
-const groupInit = await signInitData(77, { chat: { id: -1001, type: "group" } });
+const groupInit = await signInitData(77, {
+  chat: { id: -1001, type: "group" },
+});
 response = await worker.fetch(summaryRequest(groupInit), env);
 assert.equal(response.status, 403);
 assert.equal((await response.json()).code, "private_only");
 
-const mismatchInit = await signInitData(77, { chat: { id: 88, type: "private" } });
+const mismatchInit = await signInitData(77, {
+  chat: { id: 88, type: "private" },
+});
 response = await worker.fetch(summaryRequest(mismatchInit), env);
 assert.equal(response.status, 403);
 assert.equal((await response.json()).code, "chat_mismatch");
@@ -725,7 +769,11 @@ assert.equal(env.KV.map.has("device:expired-token"), false);
 
 await env.KV.put(
   "device:expired-mini",
-  JSON.stringify({ chatId: "100", userId: "100", expiresAt: Date.now() - 1000 }),
+  JSON.stringify({
+    chatId: "100",
+    userId: "100",
+    expiresAt: Date.now() - 1000,
+  }),
 );
 await env.KV.put("chat:100:expired-mini", "1");
 response = await worker.fetch(summaryRequest(await signInitData(100)), env);
@@ -930,6 +978,12 @@ uploadForm.append("kind", "database");
 uploadForm.append("fileName", "db-88.json");
 uploadForm.append("caption", "قاعدة بيانات دفتر الديون");
 uploadForm.append("stats", JSON.stringify(sidecarStats));
+uploadForm.append(
+  "miniApp",
+  JSON.stringify(
+    buildMiniAppDataset(backup77, { source: { fileName: "db-88.json" } }),
+  ),
+);
 response = await worker.fetch(
   new Request("https://worker.test/api/backup", {
     method: "POST",
@@ -950,6 +1004,32 @@ assert.match(archived.caption, /Test User|Other User/);
 const storedSidecar = JSON.parse(env.KV.map.get("stats:88"));
 assert.equal(storedSidecar.totals.net, 1250);
 assert.equal(storedSidecar.source.messageId, "9");
+assert.ok(env.KV.map.has("miniapp-dataset:88"));
+env.KV.map.delete("miniapp-dataset:88");
+response = await worker.fetch(
+  new Request("https://worker.test/api/miniapp/dataset", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer token-88",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      dataset: buildMiniAppDataset(backup77, {
+        source: { fileName: "app-state" },
+      }),
+    }),
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal((await response.json()).messageId, "9");
+
+response = await worker.fetch(summaryRequest(init88), env);
+assert.equal(response.status, 200);
+const storedDatasetPayload = await response.json();
+assert.equal(storedDatasetPayload.data.source.messageId, "9");
+assert.equal(storedDatasetPayload.data.summary.owedToMe, 700);
+assert.ok(!env.KV.map.has("miniapp:88:9"));
 
 sent.length = 0;
 response = await worker.fetch(webhook("/stats", 88), env);

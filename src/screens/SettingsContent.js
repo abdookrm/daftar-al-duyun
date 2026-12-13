@@ -75,6 +75,13 @@ export const SettingsContent = ({ ctx }) => {
     setTiles,
     settingsSectionInfo,
     syncTelegramNow,
+    dropboxSyncNow,
+    createDropboxBackup,
+    deleteDropboxBackup,
+    leaseDropboxBackup,
+    releaseDropboxBackup,
+    resolveDropboxConflict,
+    syncStatus,
     t,
     tileMode,
     toggleExtension,
@@ -312,6 +319,13 @@ export const SettingsContent = ({ ctx }) => {
       requestBackupSecret={requestBackupSecret}
       onSaveCloud={saveCloud}
       onSyncTelegramNow={syncTelegramNow}
+      onSyncDropboxNow={dropboxSyncNow}
+      onCreateDropboxBackup={createDropboxBackup}
+      onDeleteDropboxBackup={deleteDropboxBackup}
+      onLeaseDropboxBackup={leaseDropboxBackup}
+      onReleaseDropboxBackup={releaseDropboxBackup}
+      onResolveDropboxConflict={resolveDropboxConflict}
+      dropboxSyncStatus={syncStatus}
       onImportDatabase={importDatabase}
     />
   );

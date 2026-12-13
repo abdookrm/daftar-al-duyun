@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -78,7 +78,8 @@
     "desktop:dist:mac:zip": "npm run desktop:web:experimental && npm --prefix desktop/electron run dist:mac:zip",
     "desktop:web:experimental": "EXPO_PUBLIC_EXPERIMENTAL_MACOS=1 npm run desktop:web",
     "test:telegram-login": "node scripts/test-telegram-login.mjs",
-    "test:v9": "node scripts/test-v9.mjs"
+    "test:v9": "node scripts/test-v9.mjs",
+    "test:dropbox-sync": "node scripts/test-sync-delta.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",

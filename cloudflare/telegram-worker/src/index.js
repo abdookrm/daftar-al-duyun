@@ -7,7 +7,7 @@ import {
   linkedDeviceForChat,
   validateTelegramInitData,
 } from "./miniapp-auth.js";
-import { buildMiniAppDataset } from "./miniapp-data.js";
+import { MINIAPP_FORMAT, buildMiniAppDataset } from "./miniapp-data.js";
 import {
   TelegramLoginError,
   allowedLoginReturn,
@@ -120,6 +120,15 @@ const json = (data, status = 200, env) =>
   });
 
 const ok = (data, env) => json({ ok: true, ...data }, 200, env);
+const publicJson = (data) =>
+  new Response(JSON.stringify({ ok: true, ...data }), {
+    status: 200,
+    headers: {
+      ...JSON_HEADERS,
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET,OPTIONS",
+    },
+  });
 const fail = (message, status = 400, env, code = "") =>
   json({ ok: false, error: message, ...(code ? { code } : null) }, status, env);
 
@@ -835,6 +844,11 @@ const entryDateText = (entry) => {
 const unlinkChat = async (env, chatId) => {
   const id = String(chatId);
   await env.KV.delete(`stats:${id}`);
+  await env.KV.delete(`miniapp-dataset:${id}`);
+  for (const prefix of [`miniapp:${id}:`, `miniapp-beta:${id}:`]) {
+    const cache = await env.KV.list({ prefix, limit: 1000 });
+    for (const key of cache.keys) await env.KV.delete(key.name);
+  }
   let deleted = 0;
   const page = await env.KV.list({ prefix: `chat:${id}:`, limit: 1000 });
   for (const key of page.keys) {
@@ -1053,7 +1067,7 @@ const handleStatusCommand = async (env, message) => {
         ? "⚠️ النسخة أقدم من 7 أيام. ارفع نسخة جديدة من التطبيق."
         : "✅ النسخة حديثة.",
     "",
-    "الأوامر: /app /backup /stats /help",
+    "الأوامر: /app /stats /help",
   ];
   await reply(env, chatId, lines.join("\n"));
 };
@@ -1079,7 +1093,6 @@ const handleSettingsCommand = async (env, message) => {
       "الحالة: ✅ مرتبطة بهذه المحادثة الخاصة",
       `لوحة الإحصائيات: /app`,
       `حالة النسخة: /status`,
-      `تعليمات النسخ: /backup`,
       `الخصوصية: /privacy`,
       `فك الربط: /unlink`,
       "",
@@ -1233,6 +1246,13 @@ const collectInstallStats = async (env) => {
   return {
     totalInstalls: unique.size,
     totalActive,
+    installs: [...unique.values()].map((item) => ({
+      installId: item.installId,
+      chatId: String(item.record.chatId || ""),
+      version: String(item.record.version || ""),
+      channel: item.record.channel === "beta" ? "beta" : "stable",
+      lastSeen: item.lastSeen,
+    })),
     channels: Object.values(channels),
     environments: [...environments.values()].sort(
       (left, right) =>
@@ -1309,6 +1329,353 @@ const fetchGithubReleaseDownloads = async (env) => {
     expirationTtl: GITHUB_RELEASES_CACHE_SECONDS,
   });
   return payload;
+};
+
+const linkedChatIds = async (env) => {
+  const ids = new Set();
+  let cursor;
+  do {
+    const options = { prefix: "chat:", limit: 1000 };
+    if (cursor) options.cursor = cursor;
+    const page = await env.KV.list(options);
+    for (const key of page.keys) {
+      const parts = String(key.name || "").split(":");
+      if (parts[0] === "chat" && parts[1]) ids.add(parts[1]);
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  return [...ids];
+};
+
+const NOTIFY_PENDING_PREFIX = "notify:pending:";
+const notifyPendingKey = (chatId) => `${NOTIFY_PENDING_PREFIX}${chatId}`;
+
+const isDeveloperChat = (env, message) => {
+  const chatId = String(message?.chat?.id || "");
+  const senderId = String(message?.from?.id || "");
+  return (
+    message?.chat?.type === "private" &&
+    chatId === senderId &&
+    devUserIds(env).includes(senderId)
+  );
+};
+
+const isDeveloperCallback = (env, callback) => {
+  const chatId = String(
+    callback?.message?.chat?.id || callback?.from?.id || "",
+  );
+  const senderId = String(callback?.from?.id || "");
+  return (
+    callback?.message?.chat?.type === "private" &&
+    chatId === senderId &&
+    devUserIds(env).includes(senderId)
+  );
+};
+
+const readNotifyPending = async (env, chatId) => {
+  const raw = await env.KV.get(notifyPendingKey(chatId));
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    return value && typeof value === "object" ? value : null;
+  } catch (error) {
+    return null;
+  }
+};
+
+const writeNotifyPending = async (env, chatId, pending) => {
+  await env.KV.put(notifyPendingKey(chatId), JSON.stringify(pending), {
+    expirationTtl: 600,
+  });
+};
+
+const clearNotifyPending = (env, chatId) =>
+  env.KV.delete(notifyPendingKey(chatId));
+
+const notifyTargetLabel = (target = {}) =>
+  target.mode === "version"
+    ? `الإصدار ${target.version || "غير محدد"}`
+    : "جميع المستخدمين";
+
+const notifyRecipients = async (env, target = {}) => {
+  if (target.mode !== "version") return linkedChatIds(env);
+  const version = String(target.version || "").trim();
+  if (!version) return [];
+  const stats = await collectInstallStats(env);
+  const chats = stats.installs
+    .filter((item) => item.version === version && item.chatId)
+    .map((item) => item.chatId);
+  const unique = [...new Set(chats)];
+  const linked = await mapLimit(unique, 10, async (id) =>
+    (await linkedChat(env, id)) ? id : "",
+  );
+  return linked.filter(Boolean);
+};
+
+const storeAnnouncement = async (env, target, text) => {
+  const createdAt = Date.now();
+  const id =
+    globalThis.crypto?.randomUUID?.() ||
+    `${createdAt}-${Math.random().toString(36).slice(2, 12)}`;
+  const announcement = {
+    id,
+    text: String(text || "").slice(0, 3500),
+    mode: target.mode === "version" ? "version" : "all",
+    version: target.mode === "version" ? String(target.version || "") : "",
+    createdAt,
+  };
+  await env.KV.put(
+    `announcement:${createdAt}-${id}`,
+    JSON.stringify(announcement),
+    {
+      expirationTtl: 90 * 24 * 60 * 60,
+    },
+  );
+  return announcement;
+};
+
+const readAnnouncements = async (
+  env,
+  { since = 0, version = "", mode = "", limit = 50 } = {},
+) => {
+  const keys = await listKvKeys(env, "announcement:");
+  const records = await mapLimit(keys, 25, async (key) => {
+    try {
+      const raw = await env.KV.get(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      return null;
+    }
+  });
+  return records
+    .filter(
+      (item) =>
+        item &&
+        Number(item.createdAt) > Number(since || 0) &&
+        (!mode || item.mode === mode) &&
+        (item.mode !== "version" || item.version === version),
+    )
+    .sort((left, right) => Number(left.createdAt) - Number(right.createdAt))
+    .slice(-Math.max(1, Number(limit) || 50));
+};
+
+const listAnnouncements = async (request, env) => {
+  await rateLimit(env, request, "announcements", 240, 60);
+  const url = new URL(request.url);
+  const version = String(url.searchParams.get("version") || "").slice(0, 32);
+  const since = Math.max(0, Number(url.searchParams.get("since")) || 0);
+  return publicJson({
+    announcements: await readAnnouncements(env, { since, version }),
+  });
+};
+
+const sendNotifyBroadcast = async (env, chatId, target, rawText) => {
+  const text = String(rawText || "")
+    .trim()
+    .slice(0, 3500);
+  if (!text) {
+    await reply(
+      env,
+      chatId,
+      "أرسل نص الإشعار بعد اختيار المستهدف، أو استخدم /notify all نص الإشعار.",
+    );
+    return { sent: 0, failed: 0 };
+  }
+  const announcement = await storeAnnouncement(env, target, text);
+  const ids = await notifyRecipients(env, target);
+  if (!ids.length) {
+    await reply(
+      env,
+      chatId,
+      target.mode === "version"
+        ? `تم حفظ الإشعار لتطبيقات ${notifyTargetLabel(target)}، ولا توجد محادثات تيليجرام مرتبطة بهذا الإصدار.`
+        : "تم حفظ الإشعار لتطبيقات المستخدمين، ولا توجد محادثات تيليجرام مرتبطة بعد.",
+    );
+    return { sent: 0, failed: 0, announcement };
+  }
+  let sent = 0;
+  let failed = 0;
+  await mapLimit(ids.slice(0, 500), 4, async (id) => {
+    try {
+      await tg(env, "sendMessage", {
+        chat_id: id,
+        text: `📣 إشعار من مطوّر دفتر الديون\n\n${text}`,
+        disable_web_page_preview: true,
+      });
+      sent += 1;
+    } catch (error) {
+      failed += 1;
+    }
+  });
+  await reply(
+    env,
+    chatId,
+    `تم إرسال الإشعار إلى ${sent} محادثة من ${notifyTargetLabel(target)}${failed ? `، وفشل ${failed}` : ""}.`,
+  );
+  return { sent, failed, announcement };
+};
+
+const notifyVersionChooser = async (env, chatId) => {
+  const stats = await collectInstallStats(env);
+  const versions = stats.versions
+    .filter((item) => item.version && item.version !== "غير معروف")
+    .slice(0, 20);
+  if (!versions.length) {
+    await reply(env, chatId, "لا توجد إصدارات مسجّلة بعد.");
+    return;
+  }
+  await reply(
+    env,
+    chatId,
+    "اختر الإصدار الذي تريد إرسال الإشعار لمستخدميه، أو استخدم /notify version <الإصدار> <النص>:",
+    {
+      reply_markup: {
+        inline_keyboard: [
+          ...versions.map((item) => [
+            {
+              text: `${item.version} · ${item.installs} تثبيت`,
+              callback_data: `notify:ver:${encodeURIComponent(item.version)}`,
+            },
+          ]),
+          [{ text: "إلغاء", callback_data: "notify:cancel" }],
+        ],
+      },
+    },
+  );
+};
+
+const notifyChooser = async (env, chatId) => {
+  await reply(env, chatId, "اختر مستهدفي الإشعار الجماعي:", {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "📣 جميع المستخدمين", callback_data: "notify:all" }],
+        [{ text: "🎯 إصدار محدد", callback_data: "notify:versions" }],
+        [{ text: "إلغاء", callback_data: "notify:cancel" }],
+      ],
+    },
+  });
+};
+
+const handleNotifyCommand = async (env, message, body = "") => {
+  const chatId = String(message.chat.id);
+  if (!isDeveloperChat(env, message)) {
+    await reply(env, chatId, "الأمر غير متاح.");
+    return;
+  }
+  const raw = String(body || "").trim();
+  if (!raw) {
+    await notifyChooser(env, chatId);
+    return;
+  }
+  const versionMatch = raw.match(/^(?:version|إصدار)\s+(\S+)\s+([\s\S]+)$/i);
+  if (versionMatch) {
+    await sendNotifyBroadcast(
+      env,
+      chatId,
+      { mode: "version", version: versionMatch[1] },
+      versionMatch[2],
+    );
+    return;
+  }
+  if (/^(?:version|إصدار)$/i.test(raw)) {
+    await notifyVersionChooser(env, chatId);
+    return;
+  }
+  const versionOnly = raw.match(/^(?:version|إصدار)\s+(\S+)$/i);
+  if (versionOnly) {
+    await writeNotifyPending(env, chatId, {
+      mode: "version",
+      version: versionOnly[1],
+      at: Date.now(),
+    });
+    await reply(
+      env,
+      chatId,
+      `أرسل نص الإشعار الآن لإرساله إلى مستخدمي الإصدار ${versionOnly[1]}.`,
+    );
+    return;
+  }
+  const allMatch = raw.match(/^(?:all|الكل)\s+([\s\S]+)$/i);
+  if (allMatch) {
+    await sendNotifyBroadcast(env, chatId, { mode: "all" }, allMatch[1]);
+    return;
+  }
+  if (/^(?:all|الكل)$/i.test(raw)) {
+    await writeNotifyPending(env, chatId, { mode: "all", at: Date.now() });
+    await reply(
+      env,
+      chatId,
+      "أرسل نص الإشعار الآن لإرساله إلى جميع المستخدمين.",
+    );
+    return;
+  }
+  // Backward-compatible: /notify <text> broadcasts to everyone.
+  await sendNotifyBroadcast(env, chatId, { mode: "all" }, raw);
+};
+
+const handleNotifyText = async (env, message) => {
+  const chatId = String(message.chat?.id || "");
+  if (!chatId || !isDeveloperChat(env, message)) return false;
+  const pending = await readNotifyPending(env, chatId);
+  if (!pending) return false;
+  await clearNotifyPending(env, chatId);
+  await sendNotifyBroadcast(env, chatId, pending, message.text || "");
+  return true;
+};
+
+const handleNotifyCallback = async (env, callback) => {
+  const chatId = String(
+    callback?.message?.chat?.id || callback?.from?.id || "",
+  );
+  if (!isDeveloperCallback(env, callback)) {
+    await answerCallbackQuery(env, callback.id, "هذا الأمر للمطور فقط");
+    return;
+  }
+  const data = String(callback.data || "");
+  if (data === "notify:all") {
+    await writeNotifyPending(env, chatId, { mode: "all", at: Date.now() });
+    await answerCallbackQuery(env, callback.id, "أرسل نص الإشعار الآن");
+    await reply(
+      env,
+      chatId,
+      "أرسل نص الإشعار الآن لإرساله إلى جميع المستخدمين.",
+    );
+    return;
+  }
+  if (data === "notify:versions") {
+    await answerCallbackQuery(env, callback.id, "اختر الإصدار");
+    await notifyVersionChooser(env, chatId);
+    return;
+  }
+  if (data.startsWith("notify:ver:")) {
+    let version = "";
+    try {
+      version = decodeURIComponent(data.slice("notify:ver:".length));
+    } catch (error) {
+      version = "";
+    }
+    if (!version) {
+      await answerCallbackQuery(env, callback.id, "إصدار غير صالح");
+      return;
+    }
+    await writeNotifyPending(env, chatId, {
+      mode: "version",
+      version,
+      at: Date.now(),
+    });
+    await answerCallbackQuery(env, callback.id, `تم اختيار ${version}`);
+    await reply(
+      env,
+      chatId,
+      `أرسل نص الإشعار الآن لإرساله إلى مستخدمي الإصدار ${version}.`,
+    );
+    return;
+  }
+  if (data === "notify:cancel") {
+    await clearNotifyPending(env, chatId);
+    await answerCallbackQuery(env, callback.id, "تم الإلغاء");
+    await reply(env, chatId, "تم إلغاء الإشعار الجماعي.");
+  }
 };
 
 const handleDevCommand = async (env, message) => {
@@ -1397,36 +1764,16 @@ const handleDevCommand = async (env, message) => {
     lines.push(`آخر تحديث للتنزيلات: ${devDate(downloads.fetchedAt)}`);
   }
 
-  lines.push("", `إصدار Worker: ${APP_VERSION}`);
-  await replyDevLines(env, chatId, lines);
-};
-
-const handleBackupCommand = async (env, message) => {
-  const chatId = String(message.chat.id);
-  if (!(await linkedChat(env, chatId))) {
-    await reply(
-      env,
-      chatId,
-      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا من التطبيق.",
-    );
-    return;
-  }
-  await reply(
-    env,
-    chatId,
-    [
-      "💾 رفع نسخة احتياطية",
-      "",
-      "1. افتح دفتر الديون.",
-      "2. الإعدادات → النسخ الاحتياطي والمزامنة.",
-      "3. اختر «نسخ قاعدة البيانات».",
-      "",
-      env.ARCHIVE_CHAT_ID
-        ? "تُحفظ النسخة في قناة الأرشيف الخاصة المرتبطة بالبوت، ويُسجّل معها اسم المستخدم ونوع الملف وتاريخه وحجمه."
-        : "تُحفظ النسخة في هذه المحادثة الخاصة فقط، ويستخدمها الميني أب بعد ذلك.",
-      "بعد الرفع من الإصدار الجديد يعمل /stats مباشرة حتى لو كانت قاعدة البيانات مشفّرة.",
-    ].join("\n"),
+  lines.push(
+    "",
+    "📣 إشعار جماعي:",
+    "/notify — اختيار جميع المستخدمين أو إصدار محدد",
+    "/notify all <النص>",
+    "/notify version <الإصدار> <النص>",
+    "",
+    `إصدار Worker: ${APP_VERSION}`,
   );
+  await replyDevLines(env, chatId, lines);
 };
 
 const handlePrivacyCommand = async (env, message) => {
@@ -1536,6 +1883,10 @@ const handleCallbackQuery = async (env, callback) => {
   );
   const data = String(callback?.data || "");
   if (!chatId) return;
+  if (data.startsWith("notify:")) {
+    await handleNotifyCallback(env, callback);
+    return;
+  }
   const linkDecision = data.match(/^link:(approve|reject):([A-Z0-9]{4,16})$/);
   if (linkDecision) {
     await handleLinkDecision(env, callback, linkDecision[1], linkDecision[2]);
@@ -1610,6 +1961,18 @@ const loadMiniAppDataset = async (env, chatId, { beta = false } = {}) => {
     ? `miniapp-beta:${String(chatId)}:${String(latest.messageId)}`
     : `miniapp:${String(chatId)}:${String(latest.messageId)}`;
   const store = beta ? betaStore(env) : env.KV;
+  const datasetStorageKey = miniAppDatasetKey(env, chatId, beta);
+  const storedDataset = await store.get(datasetStorageKey);
+  if (storedDataset) {
+    try {
+      const data = JSON.parse(storedDataset);
+      if (
+        data?.format === MINIAPP_FORMAT &&
+        String(data.source?.messageId || "") === String(latest.messageId || "")
+      )
+        return data;
+    } catch (error) {}
+  }
   const cacheStorageKey = beta ? betaKey(env, cacheKey) : cacheKey;
   const cached = await store.get(cacheStorageKey);
   if (cached) {
@@ -1626,6 +1989,12 @@ const loadMiniAppDataset = async (env, chatId, { beta = false } = {}) => {
   } catch (error) {
     throw new HttpError("النسخة الاحتياطية في تيليجرام ليست JSON صالحًا.", 422);
   }
+  if (state?.format === "daftar-al-duyun-backup")
+    throw new HttpError(
+      "النسخة الاحتياطية مشفرة بـPIN ولا يستطيع البوت قراءتها. افتح التطبيق المحدث مرة واحدة ليُرسل بيانات اللوحة، ثم أعد فتح اللوحة.",
+      422,
+      "encrypted_backup",
+    );
   let data;
   try {
     data = buildMiniAppDataset(state, {
@@ -1675,9 +2044,69 @@ const miniAppViewer = async (request, env, { beta = false } = {}) => {
   return { auth, device: linked.device };
 };
 
+const uploadMiniAppDataset = async (request, env, { beta = false } = {}) => {
+  const device = await deviceFromRequest(request, env);
+  if (beta) requireBetaAccess(env, device);
+  await rateLimit(env, request, "miniapp-dataset", 30, 60);
+  const text = await request.text();
+  if (text.length > MAX_BACKUP_BYTES)
+    throw new HttpError("بيانات اللوحة أكبر من الحد المسموح.", 413);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch (error) {
+    throw new HttpError("بيانات اللوحة غير صالحة.", 400);
+  }
+  const dataset = body?.dataset;
+  if (!dataset || dataset.format !== MINIAPP_FORMAT)
+    throw new HttpError("بيانات اللوحة غير صالحة.", 400);
+  const latest =
+    (await latestDatabaseBackup(env, device.chatId, beta)) ||
+    (await latestCloudSnapshot(env, device.chatId, { beta }));
+  if (!latest)
+    throw new HttpError(
+      "لا توجد نسخة قاعدة بيانات مرفوعة بعد. ارفع نسخة من التطبيق أولًا.",
+      404,
+      "no_backup",
+    );
+  const store = beta ? betaStore(env) : env.KV;
+  const existing = await store.get(miniAppDatasetKey(env, device.chatId, beta));
+  if (existing) {
+    try {
+      const current = JSON.parse(existing);
+      if (
+        current?.format === MINIAPP_FORMAT &&
+        String(current.source?.messageId || "") ===
+          String(latest.messageId || "")
+      )
+        return ok(
+          { messageId: String(latest.messageId || ""), stored: false },
+          env,
+        );
+    } catch (error) {}
+  }
+  await storeMiniAppDataset(env, {
+    chatId: device.chatId,
+    beta,
+    dataset,
+    message: {
+      message_id: latest.messageId,
+      date:
+        latest.date ||
+        String(Math.floor((Number(latest.createdAt) || 0) / 1000)),
+    },
+    fileName: latest.fileName,
+  });
+  return ok({ messageId: String(latest.messageId || "") }, env);
+};
+
 const handleMiniAppSummary = async (request, env, { beta = false } = {}) => {
   const viewer = await miniAppViewer(request, env, { beta });
   const data = await loadMiniAppDataset(env, viewer.auth.userId, { beta });
+  const announcements = await readAnnouncements(env, {
+    mode: "all",
+    limit: 3,
+  }).catch(() => []);
   return ok(
     {
       viewer: {
@@ -1692,6 +2121,7 @@ const handleMiniAppSummary = async (request, env, { beta = false } = {}) => {
         beta,
       },
       data,
+      announcements,
     },
     env,
   );
@@ -1881,9 +2311,14 @@ const handleWebhook = async (request, env) => {
       }
     }
   }
+  if (text.startsWith("/") && isDeveloperChat(env, message))
+    await clearNotifyPending(env, String(message.chat.id));
+  if (!text.startsWith("/")) {
+    if (await handleNotifyText(env, message)) return new Response("ok");
+  }
   const command = text
     .match(
-      /^\/(stats|help|app|status|settings|backup|privacy|unlink|dev|beta)(?:@[A-Za-z0-9_]+)?\s*$/i,
+      /^\/(stats|help|app|status|settings|privacy|unlink|dev|beta|notify)(?:@[A-Za-z0-9_]+)?(?:\s+[\s\S]*)?$/i,
     )?.[1]
     ?.toLowerCase();
   if (command === "stats") await handleStatsCommand(env, message);
@@ -1891,17 +2326,22 @@ const handleWebhook = async (request, env) => {
     await handleAppCommand(env, message, new URL(request.url).origin);
   if (command === "status") await handleStatusCommand(env, message);
   if (command === "settings") await handleSettingsCommand(env, message);
-  if (command === "backup") await handleBackupCommand(env, message);
   if (command === "privacy") await handlePrivacyCommand(env, message);
   if (command === "unlink") await handleUnlinkCommand(env, message);
   if (command === "dev") await handleDevCommand(env, message);
+  if (command === "notify")
+    await handleNotifyCommand(
+      env,
+      message,
+      text.replace(/^\/notify(?:@[A-Za-z0-9_]+)?\s*/i, ""),
+    );
   if (command === "beta")
     await handleBetaCommand(env, message, new URL(request.url).origin);
   if (command === "help")
     await reply(
       env,
       message.chat.id,
-      "الأوامر المتاحة:\n/start CODE — ربط المحادثة\n/app — لوحة الإحصائيات التفصيلية\n/stats — ملخص سريع للإحصائيات\n/status — حالة الربط وآخر نسخة\n/settings — إعدادات الربط الحالية\n/backup — تعليمات النسخ الاحتياطي\n/privacy — سياسة الخصوصية\n/unlink — فك ربط المحادثة\n/help — هذه القائمة",
+      "الأوامر المتاحة:\n/start CODE — ربط المحادثة\n/app — لوحة الإحصائيات التفصيلية\n/stats — ملخص سريع للإحصائيات\n/status — حالة الربط وآخر نسخة\n/settings — إعدادات الربط الحالية\n/privacy — سياسة الخصوصية\n/unlink — فك ربط المحادثة\n/help — هذه القائمة",
     );
   const kind = messageKind(message);
   if (kind)
@@ -2125,6 +2565,9 @@ const recordInstall = async (request, env) => {
     platform: String(body?.platform || "").slice(0, 24),
     arch: String(body?.arch || "").slice(0, 24),
     version: String(body?.version || "").slice(0, 32),
+    chatId: /^\d{1,32}$/.test(String(body?.chatId || ""))
+      ? String(body.chatId)
+      : "",
     versionCode: Math.max(0, Number(body?.versionCode) || 0),
     buildId: String(body?.buildId || "").slice(0, 96),
     identitySource: String(body?.identitySource || "").slice(0, 24),
@@ -2329,11 +2772,58 @@ const snapshotFromEntry = (entry, beta = false) =>
       }
     : null;
 
+const miniAppDatasetKey = (env, chatId, beta = false) =>
+  beta
+    ? betaKey(env, `miniapp-dataset:${chatId}`)
+    : `miniapp-dataset:${chatId}`;
+
+const readMiniAppDatasetField = (form) => {
+  const field = form.get("miniApp");
+  if (!field || typeof field !== "string" || field.length > MAX_BACKUP_BYTES)
+    return null;
+  try {
+    const parsed = JSON.parse(field);
+    return parsed &&
+      typeof parsed === "object" &&
+      parsed.format === MINIAPP_FORMAT
+      ? parsed
+      : null;
+  } catch (error) {
+    return null;
+  }
+};
+
+const storeMiniAppDataset = async (
+  env,
+  { chatId, beta = false, dataset, message, fileName },
+) => {
+  if (!dataset) return;
+  const store = beta ? betaStore(env) : env.KV;
+  const key = miniAppDatasetKey(env, chatId, beta);
+  const sourceDate = Number(message?.date);
+  const source = {
+    ...(dataset.source || {}),
+    messageId: String(message?.message_id || ""),
+    fileName,
+    date: String(message?.date || ""),
+    uploadedAt:
+      Number.isFinite(sourceDate) && sourceDate > 0
+        ? new Date(sourceDate * 1000).toISOString()
+        : dataset.generatedAt || "",
+  };
+  try {
+    await store.put(key, JSON.stringify({ ...dataset, source }), {
+      expirationTtl: INSTALL_TTL_SECONDS,
+    });
+  } catch (error) {}
+};
+
 const uploadCloudSnapshot = async (request, env, { beta = false } = {}) => {
   const device = await deviceFromRequest(request, env);
   if (beta) requireBetaAccess(env, device);
   const form = await request.formData();
   const file = form.get("file") || form.get("document");
+  const miniAppDataset = readMiniAppDatasetField(form);
   if (!file || typeof file === "string")
     throw new HttpError("أرفق لقطة كاملة من دفتر الديون.", 400);
   if (Number(file.size || 0) > MAX_BACKUP_BYTES)
@@ -2356,6 +2846,15 @@ const uploadCloudSnapshot = async (request, env, { beta = false } = {}) => {
   const schemaVersion = Number(form.get("schemaVersion")) || 1;
   const appVersion = String(form.get("appVersion") || "").slice(0, 32);
   const deviceId = String(form.get("deviceId") || "").slice(0, 64);
+  const revision = Math.max(0, Number(form.get("revision")) || 0);
+  const baseRevision = Math.max(0, Number(form.get("baseRevision")) || 0);
+  await assertBackupHead(env, {
+    chatId: device.chatId,
+    beta,
+    revision,
+    baseRevision,
+    deviceId,
+  });
   const fileName = String(
     form.get("fileName") || file.name || "daftar-al-duyun-full.json",
   );
@@ -2399,6 +2898,28 @@ const uploadCloudSnapshot = async (request, env, { beta = false } = {}) => {
     sha256: computedSha256,
     channel: snapshotChannel(beta),
   });
+  await storeMiniAppDataset(env, {
+    chatId: device.chatId,
+    beta,
+    dataset: miniAppDataset,
+    message,
+    fileName,
+  });
+  if (revision > 0) {
+    const headStore = beta ? betaStore(env) : env.KV;
+    await headStore.put(
+      backupHeadKey(env, device.chatId, beta),
+      JSON.stringify({
+        revision,
+        baseRevision,
+        deviceId,
+        messageId: String(message.message_id || ""),
+        fileName,
+        updatedAt: Date.now(),
+      }),
+      { expirationTtl: 365 * 24 * 60 * 60 },
+    );
+  }
   return ok(
     {
       snapshot: snapshot || snapshotFromEntry(entry, beta),
@@ -2442,11 +2963,56 @@ const cloudSnapshotLatest = async (request, env, { beta = false } = {}) => {
   );
 };
 
+const backupHeadKey = (env, chatId, beta = false) =>
+  beta ? betaKey(env, `head:${chatId}`) : `head:${chatId}`;
+
+const readBackupHead = async (env, chatId, beta = false) => {
+  const store = beta ? betaStore(env) : env.KV;
+  const raw = await store.get(backupHeadKey(env, chatId, beta));
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    return null;
+  }
+};
+
+const assertBackupHead = async (
+  env,
+  { chatId, beta, revision, baseRevision = 0, deviceId, force = false },
+) => {
+  if (!revision || force) return null;
+  const head = await readBackupHead(env, chatId, beta);
+  if (!head) return null;
+  if (Number(head.revision) > Number(revision))
+    throw new HttpError(
+      "هذه النسخة أقدم من آخر نسخة محفوظة. زامن التغييرات أولًا ثم أعد المحاولة.",
+      409,
+      "backup_conflict",
+    );
+  if (head.deviceId && deviceId && String(head.deviceId) !== String(deviceId)) {
+    if (Number(head.revision) === Number(revision))
+      throw new HttpError(
+        "جهاز آخر رفع نفس الإصدار. اسحب التغييرات الجديدة ثم أعد المحاولة.",
+        409,
+        "backup_device_conflict",
+      );
+    if (Number(baseRevision) < Number(head.revision))
+      throw new HttpError(
+        "هذه النسخة لم تسحب آخر نسخة من الجهاز الآخر. زامن أولًا ثم أعد المحاولة.",
+        409,
+        "backup_conflict",
+      );
+  }
+  return head;
+};
+
 const uploadBackup = async (request, env, { beta = false } = {}) => {
   const device = await deviceFromRequest(request, env);
   if (beta) requireBetaAccess(env, device);
   const form = await request.formData();
   const file = form.get("file") || form.get("document");
+  const miniAppDataset = readMiniAppDatasetField(form);
   if (!file || typeof file === "string")
     throw new HttpError("أرفق ملف النسخة الاحتياطية.", 400);
   if (Number(file.size || 0) > MAX_BACKUP_BYTES)
@@ -2457,6 +3023,18 @@ const uploadBackup = async (request, env, { beta = false } = {}) => {
     );
   const kind =
     String(form.get("kind") || "database") === "stats" ? "stats" : "database";
+  const revision = Math.max(0, Number(form.get("revision")) || 0);
+  const baseRevision = Math.max(0, Number(form.get("baseRevision")) || 0);
+  const deviceId = String(form.get("deviceId") || "").slice(0, 64);
+  const force = String(form.get("force") || "") === "1";
+  const head = await assertBackupHead(env, {
+    chatId: device.chatId,
+    beta,
+    revision: kind === "database" ? revision : 0,
+    baseRevision,
+    deviceId,
+    force,
+  });
   const fileName = String(
     form.get("fileName") || file.name || `daftar-al-duyun-${kind}.json`,
   );
@@ -2499,6 +3077,14 @@ const uploadBackup = async (request, env, { beta = false } = {}) => {
       telegramChatId: storageChatId,
     },
   );
+  if (kind === "database")
+    await storeMiniAppDataset(env, {
+      chatId: device.chatId,
+      beta,
+      dataset: miniAppDataset,
+      message,
+      fileName,
+    });
   if (statsSnapshot) {
     const statsStore = beta ? betaStore(env) : env.KV;
     const statsKey = beta
@@ -2520,11 +3106,28 @@ const uploadBackup = async (request, env, { beta = false } = {}) => {
       );
     } catch (error) {}
   }
+  if (kind === "database" && revision > 0) {
+    const headStore = beta ? betaStore(env) : env.KV;
+    await headStore.put(
+      backupHeadKey(env, device.chatId, beta),
+      JSON.stringify({
+        revision,
+        baseRevision,
+        deviceId,
+        messageId: String(message.message_id || ""),
+        fileName,
+        updatedAt: Date.now(),
+      }),
+      { expirationTtl: 365 * 24 * 60 * 60 },
+    );
+  }
   return ok(
     {
       backup,
       messageId: String(message.message_id || ""),
       fileId: message.document?.file_id || "",
+      revision: kind === "database" ? revision : 0,
+      head: head || null,
     },
     env,
   );
@@ -2881,6 +3484,15 @@ const handleRequest = async (request, env) => {
         { service: "daftar-telegram-worker", version: APP_VERSION },
         env,
       );
+    if (url.pathname === "/api/notifications" && request.method === "GET")
+      return await listAnnouncements(request, env);
+    if (url.pathname === "/api/miniapp/dataset" && request.method === "POST")
+      return await uploadMiniAppDataset(request, env);
+    if (
+      url.pathname === "/api/beta/miniapp/dataset" &&
+      request.method === "POST"
+    )
+      return await uploadMiniAppDataset(request, env, { beta: true });
     if (url.pathname === "/api/miniapp/summary" && request.method === "GET")
       return await handleMiniAppSummary(request, env);
     if (

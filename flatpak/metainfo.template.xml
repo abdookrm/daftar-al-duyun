@@ -48,7 +48,7 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>Adds an automated quality gate, broader data-compatibility tests, accessibility and contrast fixes, performance improvements, and clearer connection and update flows ahead of 1.4.0.</p>
+        <p>Beta stabilization: Mini App now loads encrypted PIN backups through a separate masked dataset, developer announcements appear in the Mini App, Dropbox sync conflict and lease handling is hardened, and the bot supports version-targeted developer announcements.</p>
       </description>
     </release>
   </releases>

@@ -1,0 +1,140 @@
+import { Platform } from "react-native";
+import * as Notifications from "expo-notifications";
+import { setupNotifications } from "./notifications";
+import { readSecret, writeSecret } from "./secret-store";
+import { scopedKey } from "./build-info";
+import { telegramWorkerUrl } from "./telegram-worker";
+import { isExperimentalMacFeatureDisabled } from "./experimental";
+
+const CURSOR_KEY = scopedKey("daftar-al-duyun.announcements.cursor");
+const CHECK_KEY = scopedKey("daftar-al-duyun.announcements.checked");
+const CHECK_INTERVAL_MS = 15 * 60 * 1000;
+
+const localNumber = (key) => {
+  try {
+    return Number(globalThis.localStorage?.getItem(key)) || 0;
+  } catch (error) {
+    return 0;
+  }
+};
+
+const readNumber = async (key) => {
+  const value =
+    Number(await readSecret(key).catch(() => 0)) || localNumber(key);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+};
+
+const writeNumber = async (key, value) => {
+  const text = String(Math.max(0, Number(value) || 0));
+  try {
+    globalThis.localStorage?.setItem(key, text);
+  } catch (error) {}
+  await writeSecret(key, text).catch(() => {});
+};
+
+export const fetchAnnouncements = async ({
+  workerUrl = "",
+  version = "",
+  since = 0,
+} = {}) => {
+  const base = telegramWorkerUrl(workerUrl);
+  const url = `${base}/api/notifications?version=${encodeURIComponent(
+    String(version || ""),
+  )}&since=${Math.max(0, Number(since) || 0)}`;
+  const response = await fetch(url, {
+    headers: { accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!response.ok) return [];
+  const payload = await response.json().catch(() => null);
+  return Array.isArray(payload?.announcements) ? payload.announcements : [];
+};
+
+const deliverAnnouncement = async (announcement, lang = "ar") => {
+  if (isExperimentalMacFeatureDisabled("notifications")) return false;
+  const title = lang === "en" ? "Daftar alert" : "إشعار من دفتر الديون";
+  const body = String(announcement?.text || "").trim();
+  if (!body) return false;
+
+  if (Platform.OS === "web") {
+    const BrowserNotification = globalThis.Notification;
+    if (!BrowserNotification) return false;
+    let permission = BrowserNotification.permission;
+    if (permission === "default") {
+      try {
+        permission = await BrowserNotification.requestPermission();
+      } catch (error) {
+        permission = "denied";
+      }
+    }
+    if (permission !== "granted") return false;
+    try {
+      new BrowserNotification(title, {
+        body,
+        tag: `daftar-${announcement.id || announcement.createdAt}`,
+      });
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  await setupNotifications();
+  const permission = await Notifications.getPermissionsAsync();
+  if (permission.status !== "granted") return false;
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title,
+      body,
+      data: { announcementId: String(announcement.id || "") },
+      sound: "default",
+      color: "#15803d",
+    },
+    trigger: null,
+  });
+  return true;
+};
+
+export const syncAnnouncements = async ({
+  workerUrl = "",
+  version = "",
+  lang = "ar",
+  enabled = true,
+  force = false,
+  onFallback,
+} = {}) => {
+  if (!enabled) return [];
+  const now = Date.now();
+  if (!force) {
+    const checked = await readNumber(CHECK_KEY);
+    if (now - checked < CHECK_INTERVAL_MS) return [];
+  }
+  await writeNumber(CHECK_KEY, now);
+
+  const storedCursor = await readSecret(CURSOR_KEY).catch(() => null);
+  const since =
+    Number(storedCursor) > 0
+      ? Number(storedCursor)
+      : Date.now() - 24 * 60 * 60 * 1000;
+  const announcements = await fetchAnnouncements({
+    workerUrl,
+    version,
+    since,
+  }).catch(() => []);
+  let cursor = since;
+  let fallbackShown = false;
+  for (const announcement of announcements) {
+    const delivered = await deliverAnnouncement(announcement, lang).catch(
+      () => false,
+    );
+    if (!delivered && onFallback && !fallbackShown) {
+      fallbackShown = true;
+      try {
+        onFallback(announcement);
+      } catch (error) {}
+    }
+    cursor = Math.max(cursor, Number(announcement.createdAt) || 0);
+  }
+  if (cursor > since) await writeNumber(CURSOR_KEY, cursor);
+  return announcements;
+};

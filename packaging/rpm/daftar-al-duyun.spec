@@ -1,9 +1,9 @@
-%global commit 1.4.0
+%global commit 1.4.1
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.4.0
+Version:        1.4.1
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later
@@ -121,6 +121,9 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor &>/dev/null || :
 %license %{_licensedir}/%{name}/LICENSES.chromium.html
 
 %changelog
+* Sat Dec 13 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.4.1-1
+- Fix Mini App loading encrypted PIN backups via a separate miniApp dataset, add developer announcements in the Mini App, harden Dropbox sync conflicts and leases, and add bot version targeting.
+
 * Sun Dec 13 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.4.0-1
 - v9 migration, debt category and payment method, customer archive, hide amounts, report customer filter, and confirmed old cloud-backup deletion.
 
