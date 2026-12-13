@@ -383,6 +383,61 @@ const editMessage = async (env, chatId, messageId, text) => {
 const backupStorageChatId = (env, chatId) =>
   String(env.ARCHIVE_CHAT_ID || chatId);
 
+const formatFileSize = (value) => {
+  const bytes = Math.max(0, Number(value) || 0);
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
+const captionLine = (value) =>
+  String(value || "")
+    .replace(/[\r\n]+/g, " ")
+    .trim();
+
+const archiveCaption = ({
+  device,
+  kind,
+  fileName,
+  size,
+  title,
+  appVersion,
+  schemaVersion,
+  deviceId,
+  sha256,
+}) => {
+  const owner =
+    [device.firstName, device.lastName].filter(Boolean).join(" ") ||
+    device.title ||
+    device.username ||
+    device.chatId;
+  const username = captionLine(device.username);
+  const cleanTitle = String(title || "")
+    .replace(/\r/g, "")
+    .split("\n")
+    .filter(
+      (line) =>
+        !/^DAD-(OWNER|KIND|APP|SCHEMA|DEVICE|SHA256):/i.test(line.trim()),
+    )
+    .join("\n")
+    .trim();
+  const lines = [
+    cleanTitle ||
+      (kind === "stats" ? "إحصائيات دفتر الديون" : "قاعدة بيانات دفتر الديون"),
+    "",
+    `👤 ${captionLine(owner)}${username ? ` (@${username})` : ""}`,
+    `🆔 DAD-OWNER:${device.chatId}`,
+    `📦 DAD-KIND:${kind}`,
+    `📄 ${captionLine(fileName)} · ${formatFileSize(size)}`,
+  ];
+  if (appVersion) lines.push(`🏷️ DAD-APP:${appVersion}`);
+  if (schemaVersion) lines.push(`🧩 DAD-SCHEMA:${schemaVersion}`);
+  if (deviceId) lines.push(`📱 DAD-DEVICE:${deviceId}`);
+  if (sha256) lines.push(`🔐 DAD-SHA256:${sha256}`);
+  lines.push(`🕒 ${new Date().toISOString()}`);
+  return lines.join("\n").slice(0, 1024);
+};
+
 const sendDocument = async (env, chatId, file, fileName, caption) => {
   const form = new FormData();
   form.append("chat_id", String(chatId));
@@ -484,6 +539,26 @@ const statsText = (stats) => {
   ]
     .filter(Boolean)
     .join("\n");
+};
+
+const statsTextFromDataset = (data) => {
+  const sourceName = String(data?.source?.fileName || "");
+  return `${statsText({
+    currency: data?.currency,
+    generatedAt: data?.source?.uploadedAt || data?.generatedAt,
+    totals: {
+      net: data?.summary?.net,
+      owedToMe: data?.summary?.owedToMe,
+      owedByMe: data?.summary?.owedByMe,
+    },
+    counts: {
+      contacts: data?.counts?.contacts,
+      debts: data?.counts?.debts,
+      payments: data?.counts?.payments,
+      openDebts: data?.counts?.open,
+      overdueDebts: data?.counts?.overdue,
+    },
+  })}\n\n📦 المصدر: آخر قاعدة بيانات مرفوعة${sourceName ? ` (${sourceName})` : ""}`;
 };
 
 const linkedChat = async (env, chatId) => {
@@ -759,6 +834,7 @@ const entryDateText = (entry) => {
 
 const unlinkChat = async (env, chatId) => {
   const id = String(chatId);
+  await env.KV.delete(`stats:${id}`);
   let deleted = 0;
   const page = await env.KV.list({ prefix: `chat:${id}:`, limit: 1000 });
   for (const key of page.keys) {
@@ -791,22 +867,61 @@ const answerCallbackQuery = async (env, id, text) => {
 };
 
 const sendStats = async (env, chatId) => {
+  const sidecarRaw = await env.KV.get(`stats:${chatId}`);
+  let sidecar = null;
+  if (sidecarRaw) {
+    try {
+      const parsed = JSON.parse(sidecarRaw);
+      if (parsed && typeof parsed === "object") sidecar = parsed;
+    } catch (error) {}
+  }
   const latest = await latestEntry(env, chatId, "stats");
-  if (!latest) {
+  const sidecarTime = Date.parse(sidecar?.generatedAt) || 0;
+  const latestTime = latest ? entryTimestamp(latest) : 0;
+  if (sidecar && (!latest || sidecarTime >= latestTime)) {
+    await reply(env, chatId, statsText(sidecar));
+    return;
+  }
+  if (latest) {
+    try {
+      const file = await tg(env, "getFile", { file_id: latest.fileId });
+      const response = await fetch(
+        `https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,
+      );
+      if (!response.ok) throw new HttpError("تعذّر تنزيل ملف الإحصائيات.", 502);
+      const stats = await response.json();
+      await reply(env, chatId, statsText(stats));
+      return;
+    } catch (error) {
+      if (!sidecar) {
+        const database = await latestDatabaseBackup(env, chatId);
+        if (!database) throw error;
+      }
+    }
+  }
+  if (sidecar) {
+    await reply(env, chatId, statsText(sidecar));
+    return;
+  }
+  const database = await latestDatabaseBackup(env, chatId);
+  if (!database) {
     await reply(
       env,
       chatId,
-      "لا توجد إحصائيات مرفوعة بعد. من التطبيق اضغط «نسخ الإحصائيات» ثم أرسل /stats مرة أخرى.",
+      "لا توجد إحصائيات مرفوعة بعد. من التطبيق اضغط «نسخ الإحصائيات» أو ارفع قاعدة البيانات، ثم أرسل /stats مرة أخرى.",
     );
     return;
   }
-  const file = await tg(env, "getFile", { file_id: latest.fileId });
-  const response = await fetch(
-    `https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,
-  );
-  if (!response.ok) throw new HttpError("تعذّر تنزيل ملف الإحصائيات.", 502);
-  const stats = await response.json();
-  await reply(env, chatId, statsText(stats));
+  try {
+    const data = await loadMiniAppDataset(env, chatId);
+    await reply(env, chatId, statsTextFromDataset(data));
+  } catch (error) {
+    await reply(
+      env,
+      chatId,
+      "آخر قاعدة بيانات موجودة، لكنها مشفّرة بـPIN ولا يستطيع البوت قراءتها. اضغط «نسخ الإحصائيات» في التطبيق أو أعد رفع قاعدة البيانات من الإصدار الجديد ثم أرسل /stats.",
+    );
+  }
 };
 
 const handleStatsCommand = async (env, message) => {
@@ -1299,7 +1414,18 @@ const handleBackupCommand = async (env, message) => {
   await reply(
     env,
     chatId,
-    "💾 رفع نسخة احتياطية\n\n1. افتح دفتر الديون.\n2. الإعدادات → النسخ الاحتياطي والمزامنة.\n3. اختر «نسخ قاعدة البيانات».\n\nتُحفظ النسخة في هذه المحادثة الخاصة فقط، ويستخدمها الميني أب بعد ذلك.",
+    [
+      "💾 رفع نسخة احتياطية",
+      "",
+      "1. افتح دفتر الديون.",
+      "2. الإعدادات → النسخ الاحتياطي والمزامنة.",
+      "3. اختر «نسخ قاعدة البيانات».",
+      "",
+      env.ARCHIVE_CHAT_ID
+        ? "تُحفظ النسخة في قناة الأرشيف الخاصة المرتبطة بالبوت، ويُسجّل معها اسم المستخدم ونوع الملف وتاريخه وحجمه."
+        : "تُحفظ النسخة في هذه المحادثة الخاصة فقط، ويستخدمها الميني أب بعد ذلك.",
+      "بعد الرفع من الإصدار الجديد يعمل /stats مباشرة حتى لو كانت قاعدة البيانات مشفّرة.",
+    ].join("\n"),
   );
 };
 
@@ -2233,7 +2359,17 @@ const uploadCloudSnapshot = async (request, env, { beta = false } = {}) => {
   const fileName = String(
     form.get("fileName") || file.name || "daftar-al-duyun-full.json",
   );
-  const caption = String(form.get("caption") || "");
+  const caption = archiveCaption({
+    device,
+    kind: "database",
+    fileName,
+    size: file.size,
+    title: form.get("caption"),
+    appVersion,
+    schemaVersion,
+    deviceId,
+    sha256: computedSha256,
+  });
   const storageChatId = backupStorageChatId(env, device.chatId);
   const message = await sendDocument(
     env,
@@ -2321,10 +2457,29 @@ const uploadBackup = async (request, env, { beta = false } = {}) => {
     );
   const kind =
     String(form.get("kind") || "database") === "stats" ? "stats" : "database";
-  const caption = String(form.get("caption") || "");
   const fileName = String(
     form.get("fileName") || file.name || `daftar-al-duyun-${kind}.json`,
   );
+  const statsField = form.get("stats");
+  let statsSnapshot = null;
+  if (
+    statsField &&
+    typeof statsField === "string" &&
+    statsField.length <= 1024 * 1024
+  ) {
+    try {
+      const parsed = JSON.parse(statsField);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+        statsSnapshot = parsed;
+    } catch (error) {}
+  }
+  const caption = archiveCaption({
+    device,
+    kind,
+    fileName,
+    size: file.size,
+    title: form.get("caption"),
+  });
   const storageChatId = backupStorageChatId(env, device.chatId);
   const message = await sendDocument(
     env,
@@ -2344,6 +2499,27 @@ const uploadBackup = async (request, env, { beta = false } = {}) => {
       telegramChatId: storageChatId,
     },
   );
+  if (statsSnapshot) {
+    const statsStore = beta ? betaStore(env) : env.KV;
+    const statsKey = beta
+      ? betaKey(env, `stats:${device.chatId}`)
+      : `stats:${device.chatId}`;
+    try {
+      await statsStore.put(
+        statsKey,
+        JSON.stringify({
+          ...statsSnapshot,
+          source: {
+            ...(statsSnapshot.source || {}),
+            messageId: String(message.message_id || ""),
+            fileName,
+            date: String(message.date || ""),
+          },
+        }),
+        { expirationTtl: 365 * 24 * 60 * 60 },
+      );
+    } catch (error) {}
+  }
   return ok(
     {
       backup,
@@ -2445,8 +2621,9 @@ const deleteBackup = async (request, env, messageId, { beta = false } = {}) => {
     await deleteCloudSnapshot(env, device.chatId, id, { beta });
     return ok({ deleted: true }, env);
   }
+  let entry;
   try {
-    const entry = JSON.parse(raw);
+    entry = JSON.parse(raw);
     await tg(env, "deleteMessage", {
       chat_id: entry.telegramChatId || device.chatId,
       message_id: id,
@@ -2455,6 +2632,19 @@ const deleteBackup = async (request, env, messageId, { beta = false } = {}) => {
     if (!isMissingTelegramMessage(error)) throw error;
   }
   await store.delete(key);
+  if (entry.kind === "database") {
+    const statsKey = beta
+      ? betaKey(env, `stats:${device.chatId}`)
+      : `stats:${device.chatId}`;
+    const statsRaw = await store.get(statsKey);
+    if (statsRaw) {
+      try {
+        const stats = JSON.parse(statsRaw);
+        if (String(stats?.source?.messageId || "") === String(id))
+          await store.delete(statsKey);
+      } catch (error) {}
+    }
+  }
   await deleteCloudSnapshot(env, device.chatId, id, { beta });
   return ok({ deleted: true }, env);
 };

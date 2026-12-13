@@ -778,6 +778,7 @@ export const CloudCard = ({
         const result = await uploadTelegramBackup(state, {
           workerUrl,
           deviceToken,
+          appVersion: appVersion(),
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
           pin,
         });

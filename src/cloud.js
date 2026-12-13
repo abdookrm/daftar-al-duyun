@@ -33,14 +33,16 @@ export async function uploadTelegramBackup(
   {
     workerUrl,
     deviceToken,
+    appVersion = "",
     dialogTitle = "نسخة احتياطية دفتر الديون",
     pin = "",
   } = {},
 ) {
   if (!deviceToken) throw new Error("اربط محادثة تيليجرام أولًا.");
   assertStateIntegrity(state);
+  const redacted = redactBackupState(state);
   const encrypted = await encryptBackupState(
-    redactBackupState(state),
+    redacted,
     pin,
     { salt: Crypto.getRandomBytes(16), nonce: Crypto.getRandomBytes(24) },
   );
@@ -52,6 +54,7 @@ export async function uploadTelegramBackup(
     fileName: backupFileName("daftar-al-duyun-db"),
     kind: "database",
     caption: backupCaption(dialogTitle),
+    stats: buildStatsSnapshot(redacted, { appVersion }),
   });
 }
 

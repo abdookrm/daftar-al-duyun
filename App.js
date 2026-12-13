@@ -920,6 +920,7 @@ function AppContent() {
         uploadTelegramBackup(current, {
           workerUrl,
           deviceToken,
+          appVersion: String(Constants.expoConfig?.version || ""),
           dialogTitle: t("قاعدة بيانات دفتر الديون"),
           pin,
         }),

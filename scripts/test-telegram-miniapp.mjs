@@ -237,6 +237,7 @@ const files = new Map([
   ["file-beta-9", { path: "backup-77.json", state: backup77 }],
 ]);
 const sent = [];
+const documents = [];
 let getFileCalls = 0;
 globalThis.fetch = async (url, options = {}) => {
   const target = String(url);
@@ -264,6 +265,11 @@ globalThis.fetch = async (url, options = {}) => {
     const fileName =
       (body && typeof body.get === "function" && body.get("document")?.name) ||
       "daftar-al-duyun-db-beta.json";
+    documents.push({
+      chatId: String(body?.get?.("chat_id") || ""),
+      caption: String(body?.get?.("caption") || ""),
+      fileName,
+    });
     return new Response(
       JSON.stringify({
         ok: true,
@@ -306,6 +312,7 @@ const env = {
   BETA_TELEGRAM_USER_IDS: "77",
   BOT_USERNAME: "abdooledgerbot",
   APP_ORIGIN: "*",
+  ARCHIVE_CHAT_ID: "-100123",
   DB: new MemoryDB(),
   KV: new MemoryKV([
     ["chat:77:token-77", "1"],
@@ -898,6 +905,68 @@ assert.equal(response.status, 200);
 assert.equal((await response.json()).deleted, true);
 assert.equal(env.KV.map.has("msg:77:404"), false);
 
+const sidecarStats = {
+  format: "daftar-al-duyun-stats",
+  version: 1,
+  generatedAt: "2026-12-07T12:00:00.000Z",
+  currency: "SDG",
+  totals: { net: 1250, owedToMe: 2000, owedByMe: 750 },
+  counts: {
+    contacts: 4,
+    debts: 6,
+    payments: 3,
+    openDebts: 5,
+    overdueDebts: 1,
+  },
+};
+const uploadForm = new FormData();
+uploadForm.append(
+  "file",
+  new File([JSON.stringify({ hello: "world" })], "db-88.json", {
+    type: "application/json",
+  }),
+);
+uploadForm.append("kind", "database");
+uploadForm.append("fileName", "db-88.json");
+uploadForm.append("caption", "قاعدة بيانات دفتر الديون");
+uploadForm.append("stats", JSON.stringify(sidecarStats));
+response = await worker.fetch(
+  new Request("https://worker.test/api/backup", {
+    method: "POST",
+    headers: { Authorization: "Bearer token-88" },
+    body: uploadForm,
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const uploaded = await response.json();
+assert.equal(uploaded.backup.chatId, "88");
+assert.equal(uploaded.backup.telegramChatId, "-100123");
+const archived = documents.at(-1);
+assert.equal(archived.chatId, "-100123");
+assert.match(archived.caption, /DAD-OWNER:88/);
+assert.match(archived.caption, /DAD-KIND:database/);
+assert.match(archived.caption, /Test User|Other User/);
+const storedSidecar = JSON.parse(env.KV.map.get("stats:88"));
+assert.equal(storedSidecar.totals.net, 1250);
+assert.equal(storedSidecar.source.messageId, "9");
+
+sent.length = 0;
+response = await worker.fetch(webhook("/stats", 88), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /إحصائيات دفتر الديون/);
+assert.match(sent[0].text, /1,250/);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/backup/9", {
+    method: "DELETE",
+    headers: { Authorization: "Bearer token-88" },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal(env.KV.map.has("stats:88"), false);
+
 console.log(
-  "ok - Mini App validates initData, isolates beta data, caches, serves /app and /app-beta, and indexes D1 snapshots",
+  "ok - Mini App validates initData, isolates beta data, caches, serves /app and /app-beta, indexes D1 snapshots, and stores per-user stats sidecars",
 );

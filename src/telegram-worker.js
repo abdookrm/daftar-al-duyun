@@ -201,6 +201,7 @@ export async function uploadWorkerFile({
   fileName,
   kind = "database",
   caption = "",
+  stats = null,
 } = {}) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
@@ -215,6 +216,7 @@ export async function uploadWorkerFile({
   form.append("fileName", name);
   form.append("kind", kind === "stats" ? "stats" : "database");
   if (caption) form.append("caption", caption);
+  if (stats) form.append("stats", typeof stats === "string" ? stats : JSON.stringify(stats));
   const payload = await request(workerUrl, apiPath("/api/backup"), {
     deviceToken,
     method: "POST",

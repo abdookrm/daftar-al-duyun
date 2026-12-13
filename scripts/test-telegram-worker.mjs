@@ -168,6 +168,7 @@ globalThis.fetch = async (url, options = {}) => {
     assert.ok(form instanceof FormData);
     assert.ok(form.get("file"));
     assert.equal(form.get("kind"), "database");
+    assert.equal(JSON.parse(form.get("stats")).totals.net, 1250);
     return json({
       ok: true,
       backup: {
@@ -239,6 +240,7 @@ const uploaded = await uploadWorkerFile({
   }),
   fileName: "daftar-al-duyun-db-2026-12-07.json",
   caption: "backup",
+  stats: { totals: { net: 1250 } },
 });
 assert.equal(uploaded.message_id, 30);
 assert.equal(uploaded.document.file_id, "uploaded");
