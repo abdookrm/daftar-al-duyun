@@ -44,9 +44,7 @@ export const telegramLoginReturnUrl = () => {
 export async function beginTelegramLogin(workerUrl) {
   const state = randomState();
   await writeSecret(LOGIN_STATE_KEY, state);
-  const url = new URL(
-    `${requireTelegramWorkerUrl(workerUrl)}/auth/telegram`,
-  );
+  const url = new URL(`${requireTelegramWorkerUrl(workerUrl)}/auth/telegram`);
   url.searchParams.set("state", state);
   url.searchParams.set("return", telegramLoginReturnUrl());
   if (Platform.OS === "web" && typeof window !== "undefined") {
@@ -59,7 +57,7 @@ export async function beginTelegramLogin(workerUrl) {
 }
 
 export async function completeTelegramLogin(workerUrl, { code, state }) {
-  const expected = String(await readSecret(LOGIN_STATE_KEY) || "").trim();
+  const expected = String((await readSecret(LOGIN_STATE_KEY)) || "").trim();
   if (!expected || expected !== String(state || "").trim())
     throw new Error("جلسة تسجيل الدخول غير مطابقة. أعد المحاولة من التطبيق.");
   const payload = await request(workerUrl, "/api/auth/telegram/exchange", {
@@ -79,6 +77,7 @@ export async function completeTelegramLogin(workerUrl, { code, state }) {
     account: payload.account || null,
     linkedChat: Boolean(payload.linkedChat),
     chat: payload.chat || null,
+    deviceToken: String(payload.deviceToken || ""),
     expiresAt: Number(payload.expiresAt) || 0,
   };
 }

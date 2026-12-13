@@ -2594,6 +2594,7 @@ const telegramLoginExchange = async (request, env) => {
       account: accountPayload(record.account),
       linkedChat: Boolean(session.chatId),
       chat: linked?.device ? chatPayload(linked.device) : null,
+      deviceToken: linked?.token || "",
     },
     env,
   );
@@ -2632,157 +2633,177 @@ const accountLogout = async (request, env) => {
   return ok({ loggedOut: true }, env);
 };
 
+const handleRequest = async (request, env) => {
+  const url = new URL(request.url);
+  if (request.method === "OPTIONS")
+    return new Response(null, { status: 204, headers: cors(env) });
+  try {
+    if (
+      (url.pathname === "/app" || url.pathname === "/app/") &&
+      request.method === "GET"
+    )
+      return new Response(MINIAPP_HTML, {
+        status: 200,
+        headers: HTML_HEADERS,
+      });
+    if (
+      (url.pathname === "/app-beta" || url.pathname === "/app-beta/") &&
+      request.method === "GET"
+    )
+      return new Response(MINIAPP_BETA_HTML, {
+        status: 200,
+        headers: HTML_HEADERS,
+      });
+    if (url.pathname === "/auth/telegram" && request.method === "GET")
+      return await telegramLoginPage(request, env);
+    if (url.pathname === "/api/auth/telegram" && request.method === "POST")
+      return await telegramLogin(request, env);
+    if (
+      url.pathname === "/api/auth/telegram/callback" &&
+      request.method === "GET"
+    )
+      return await telegramLoginCallback(request, env);
+    if (
+      url.pathname === "/api/auth/telegram/exchange" &&
+      request.method === "POST"
+    )
+      return await telegramLoginExchange(request, env);
+    if (url.pathname === "/api/account/me" && request.method === "GET")
+      return await accountMe(request, env);
+    if (url.pathname === "/api/account/logout" && request.method === "POST")
+      return await accountLogout(request, env);
+    if (url.pathname === "/api/health")
+      return ok(
+        { service: "daftar-telegram-worker", version: APP_VERSION },
+        env,
+      );
+    if (url.pathname === "/api/miniapp/summary" && request.method === "GET")
+      return await handleMiniAppSummary(request, env);
+    if (
+      url.pathname === "/api/beta/miniapp/summary" &&
+      request.method === "GET"
+    )
+      return await handleMiniAppSummary(request, env, { beta: true });
+    if (url.pathname === "/api/beta/backups" && request.method === "GET")
+      return await listBackups(request, env, url, { beta: true });
+    if (url.pathname === "/api/beta/backup" && request.method === "POST")
+      return await uploadBackup(request, env, { beta: true });
+    const betaBackupMatch = url.pathname.match(
+      /^\/api\/beta\/backup\/([^/]+)$/,
+    );
+    if (betaBackupMatch && request.method === "GET")
+      return await downloadBackup(
+        request,
+        env,
+        decodeURIComponent(betaBackupMatch[1]),
+        { beta: true },
+      );
+    if (betaBackupMatch && request.method === "DELETE")
+      return await deleteBackup(
+        request,
+        env,
+        decodeURIComponent(betaBackupMatch[1]),
+        { beta: true },
+      );
+    if (url.pathname === "/telegram/webhook" && request.method === "POST")
+      return await handleWebhook(request, env);
+    if (
+      url.pathname === "/api/link/start" &&
+      (request.method === "POST" || request.method === "GET")
+    )
+      return await linkStart(request, env);
+    if (url.pathname === "/api/link/status" && request.method === "GET")
+      return await linkStatus(request, env);
+    if (url.pathname === "/api/link/miniapp" && request.method === "POST")
+      return await linkMiniApp(request, env);
+    if (url.pathname === "/api/link/reject" && request.method === "POST")
+      return await linkReject(request, env);
+    if (url.pathname === "/api/link/cancel" && request.method === "POST")
+      return await linkCancel(request, env);
+    if (url.pathname === "/api/install" && request.method === "POST")
+      return await recordInstall(request, env);
+    if (url.pathname === "/api/setup" && request.method === "GET")
+      return await setupWebhook(request, env, url);
+    if (url.pathname === "/api/me" && request.method === "GET")
+      return await me(request, env);
+    if (url.pathname === "/api/status" && request.method === "GET")
+      return await status(request, env);
+    if (url.pathname === "/api/beta/status" && request.method === "GET")
+      return await status(request, env, { beta: true });
+    if (
+      (url.pathname === "/api/cloud/v2/snapshot" ||
+        url.pathname === "/api/beta/cloud/v2/snapshot") &&
+      request.method === "POST"
+    )
+      return await uploadCloudSnapshot(request, env, {
+        beta: url.pathname.startsWith("/api/beta/"),
+      });
+    if (
+      (url.pathname === "/api/cloud/v2/snapshots" ||
+        url.pathname === "/api/beta/cloud/v2/snapshots") &&
+      request.method === "GET"
+    )
+      return await cloudSnapshotList(request, env, {
+        beta: url.pathname.startsWith("/api/beta/"),
+      });
+    if (
+      (url.pathname === "/api/cloud/v2/snapshot/latest" ||
+        url.pathname === "/api/beta/cloud/v2/snapshot/latest") &&
+      request.method === "GET"
+    )
+      return await cloudSnapshotLatest(request, env, {
+        beta: url.pathname.startsWith("/api/beta/"),
+      });
+    const cloudSnapshotMatch = url.pathname.match(
+      /^\/api\/(beta\/)?cloud\/v2\/snapshot\/([^/]+)$/,
+    );
+    if (cloudSnapshotMatch && request.method === "GET")
+      return await downloadBackup(
+        request,
+        env,
+        decodeURIComponent(cloudSnapshotMatch[2]),
+        { beta: Boolean(cloudSnapshotMatch[1]) },
+      );
+    if (url.pathname === "/api/backups" && request.method === "GET")
+      return await listBackups(request, env, url);
+    if (url.pathname === "/api/backup" && request.method === "POST")
+      return await uploadBackup(request, env);
+    const match = url.pathname.match(/^\/api\/backup\/([^/]+)$/);
+    if (match && request.method === "GET")
+      return await downloadBackup(request, env, decodeURIComponent(match[1]));
+    if (match && request.method === "DELETE")
+      return await deleteBackup(request, env, decodeURIComponent(match[1]));
+    if (url.pathname === "/api/unlink" && request.method === "POST")
+      return await unlink(request, env);
+    return fail("المسار غير موجود.", 404, env);
+  } catch (error) {
+    return fail(
+      error?.message || "خطأ غير متوقع.",
+      Number(error?.status) || 500,
+      env,
+      String(error?.code || ""),
+    );
+  }
+};
+
+const DESKTOP_ORIGIN = "app://bundle";
+
+const withDesktopCors = (response, request) => {
+  const origin = String(request.headers.get("origin") || "").trim();
+  if (origin !== DESKTOP_ORIGIN) return response;
+  const headers = new Headers(response.headers);
+  headers.set("access-control-allow-origin", origin);
+  headers.set("vary", "origin");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+};
+
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    if (request.method === "OPTIONS")
-      return new Response(null, { status: 204, headers: cors(env) });
-    try {
-      if (
-        (url.pathname === "/app" || url.pathname === "/app/") &&
-        request.method === "GET"
-      )
-        return new Response(MINIAPP_HTML, {
-          status: 200,
-          headers: HTML_HEADERS,
-        });
-      if (
-        (url.pathname === "/app-beta" || url.pathname === "/app-beta/") &&
-        request.method === "GET"
-      )
-        return new Response(MINIAPP_BETA_HTML, {
-          status: 200,
-          headers: HTML_HEADERS,
-        });
-      if (url.pathname === "/auth/telegram" && request.method === "GET")
-        return await telegramLoginPage(request, env);
-      if (url.pathname === "/api/auth/telegram" && request.method === "POST")
-        return await telegramLogin(request, env);
-      if (
-        url.pathname === "/api/auth/telegram/callback" &&
-        request.method === "GET"
-      )
-        return await telegramLoginCallback(request, env);
-      if (
-        url.pathname === "/api/auth/telegram/exchange" &&
-        request.method === "POST"
-      )
-        return await telegramLoginExchange(request, env);
-      if (url.pathname === "/api/account/me" && request.method === "GET")
-        return await accountMe(request, env);
-      if (url.pathname === "/api/account/logout" && request.method === "POST")
-        return await accountLogout(request, env);
-      if (url.pathname === "/api/health")
-        return ok(
-          { service: "daftar-telegram-worker", version: APP_VERSION },
-          env,
-        );
-      if (url.pathname === "/api/miniapp/summary" && request.method === "GET")
-        return await handleMiniAppSummary(request, env);
-      if (
-        url.pathname === "/api/beta/miniapp/summary" &&
-        request.method === "GET"
-      )
-        return await handleMiniAppSummary(request, env, { beta: true });
-      if (url.pathname === "/api/beta/backups" && request.method === "GET")
-        return await listBackups(request, env, url, { beta: true });
-      if (url.pathname === "/api/beta/backup" && request.method === "POST")
-        return await uploadBackup(request, env, { beta: true });
-      const betaBackupMatch = url.pathname.match(
-        /^\/api\/beta\/backup\/([^/]+)$/,
-      );
-      if (betaBackupMatch && request.method === "GET")
-        return await downloadBackup(
-          request,
-          env,
-          decodeURIComponent(betaBackupMatch[1]),
-          { beta: true },
-        );
-      if (betaBackupMatch && request.method === "DELETE")
-        return await deleteBackup(
-          request,
-          env,
-          decodeURIComponent(betaBackupMatch[1]),
-          { beta: true },
-        );
-      if (url.pathname === "/telegram/webhook" && request.method === "POST")
-        return await handleWebhook(request, env);
-      if (
-        url.pathname === "/api/link/start" &&
-        (request.method === "POST" || request.method === "GET")
-      )
-        return await linkStart(request, env);
-      if (url.pathname === "/api/link/status" && request.method === "GET")
-        return await linkStatus(request, env);
-      if (url.pathname === "/api/link/miniapp" && request.method === "POST")
-        return await linkMiniApp(request, env);
-      if (url.pathname === "/api/link/reject" && request.method === "POST")
-        return await linkReject(request, env);
-      if (url.pathname === "/api/link/cancel" && request.method === "POST")
-        return await linkCancel(request, env);
-      if (url.pathname === "/api/install" && request.method === "POST")
-        return await recordInstall(request, env);
-      if (url.pathname === "/api/setup" && request.method === "GET")
-        return await setupWebhook(request, env, url);
-      if (url.pathname === "/api/me" && request.method === "GET")
-        return await me(request, env);
-      if (url.pathname === "/api/status" && request.method === "GET")
-        return await status(request, env);
-      if (url.pathname === "/api/beta/status" && request.method === "GET")
-        return await status(request, env, { beta: true });
-      if (
-        (url.pathname === "/api/cloud/v2/snapshot" ||
-          url.pathname === "/api/beta/cloud/v2/snapshot") &&
-        request.method === "POST"
-      )
-        return await uploadCloudSnapshot(request, env, {
-          beta: url.pathname.startsWith("/api/beta/"),
-        });
-      if (
-        (url.pathname === "/api/cloud/v2/snapshots" ||
-          url.pathname === "/api/beta/cloud/v2/snapshots") &&
-        request.method === "GET"
-      )
-        return await cloudSnapshotList(request, env, {
-          beta: url.pathname.startsWith("/api/beta/"),
-        });
-      if (
-        (url.pathname === "/api/cloud/v2/snapshot/latest" ||
-          url.pathname === "/api/beta/cloud/v2/snapshot/latest") &&
-        request.method === "GET"
-      )
-        return await cloudSnapshotLatest(request, env, {
-          beta: url.pathname.startsWith("/api/beta/"),
-        });
-      const cloudSnapshotMatch = url.pathname.match(
-        /^\/api\/(beta\/)?cloud\/v2\/snapshot\/([^/]+)$/,
-      );
-      if (cloudSnapshotMatch && request.method === "GET")
-        return await downloadBackup(
-          request,
-          env,
-          decodeURIComponent(cloudSnapshotMatch[2]),
-          { beta: Boolean(cloudSnapshotMatch[1]) },
-        );
-      if (url.pathname === "/api/backups" && request.method === "GET")
-        return await listBackups(request, env, url);
-      if (url.pathname === "/api/backup" && request.method === "POST")
-        return await uploadBackup(request, env);
-      const match = url.pathname.match(/^\/api\/backup\/([^/]+)$/);
-      if (match && request.method === "GET")
-        return await downloadBackup(request, env, decodeURIComponent(match[1]));
-      if (match && request.method === "DELETE")
-        return await deleteBackup(request, env, decodeURIComponent(match[1]));
-      if (url.pathname === "/api/unlink" && request.method === "POST")
-        return await unlink(request, env);
-      return fail("المسار غير موجود.", 404, env);
-    } catch (error) {
-      return fail(
-        error?.message || "خطأ غير متوقع.",
-        Number(error?.status) || 500,
-        env,
-        String(error?.code || ""),
-      );
-    }
+    const response = await handleRequest(request, env);
+    return withDesktopCors(response, request);
   },
 };

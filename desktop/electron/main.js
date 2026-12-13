@@ -32,6 +32,9 @@ const SYNC_PAIRING_KEY = "daftar-al-duyun.sync-pairing";
 const TELEGRAM_TOKEN_KEY = "daftar-al-duyun.telegram-token";
 const TELEGRAM_DEVICE_TOKEN_KEY = "daftar-al-duyun.telegram-device-token";
 const TELEGRAM_ACCOUNT_TOKEN_KEY = "daftar-al-duyun.telegram-account-token";
+const TELEGRAM_LOGIN_STATE_KEY = "daftar-al-duyun.telegram-login-state";
+const INSTALL_ID_KEY = "daftar-al-duyun.install-id";
+const INSTALL_PING_KEY = "daftar-al-duyun.install-ping";
 const DROPBOX_SESSION_KEY = "daftar-al-duyun.dropbox-session";
 const DROPBOX_PKCE_KEY = "daftar-al-duyun.dropbox-pkce";
 const DROPBOX_APP_KEY = "daftar-al-duyun.dropbox-app-key";
@@ -41,6 +44,9 @@ const SECURE_FILES = {
   [TELEGRAM_TOKEN_KEY]: "telegram-token.bin",
   [TELEGRAM_DEVICE_TOKEN_KEY]: "telegram-device-token.bin",
   [TELEGRAM_ACCOUNT_TOKEN_KEY]: "telegram-account-token.bin",
+  [TELEGRAM_LOGIN_STATE_KEY]: "telegram-login-state.bin",
+  [INSTALL_ID_KEY]: "install-id.bin",
+  [INSTALL_PING_KEY]: "install-ping.bin",
   [DROPBOX_SESSION_KEY]: "dropbox-session.bin",
   [DROPBOX_PKCE_KEY]: "dropbox-pkce.bin",
   [DROPBOX_APP_KEY]: "dropbox-app-key.bin",
@@ -130,8 +136,7 @@ const isAppUrl = (value) => {
   return url === APP_ORIGIN || url.startsWith(`${APP_ORIGIN}/`);
 };
 
-const isTrustedSender = (event) =>
-  isAppUrl(event.senderFrame?.url || "");
+const isTrustedSender = (event) => isAppUrl(event.senderFrame?.url || "");
 
 const assertTrusted = (event) => {
   if (!isTrustedSender(event)) throw new Error("Untrusted desktop IPC sender");
@@ -152,7 +157,8 @@ const registerAppProtocol = () => {
     let pathname;
     try {
       const url = new URL(request.url);
-      if (url.host !== "bundle") return new Response("Not found", { status: 404 });
+      if (url.host !== "bundle")
+        return new Response("Not found", { status: 404 });
       pathname = decodeURIComponent(url.pathname);
     } catch (error) {
       return new Response("Bad request", { status: 400 });
@@ -164,7 +170,9 @@ const registerAppProtocol = () => {
     try {
       const data = await fs.readFile(filePath);
       const headers = {
-        "content-type": contentTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream",
+        "content-type":
+          contentTypes[path.extname(filePath).toLowerCase()] ||
+          "application/octet-stream",
         "cache-control": "no-cache",
       };
       return new Response(request.method === "HEAD" ? null : data, { headers });
@@ -222,9 +230,7 @@ const writeSecureValue = async (key, value) => {
   try {
     body = safeStorage.encryptString(text);
   } catch (error) {
-    throw new Error(
-      "تعذّر تشفير السر. لن تُحفظ الأسرار بدون تشفير.",
-    );
+    throw new Error("تعذّر تشفير السر. لن تُحفظ الأسرار بدون تشفير.");
   }
   const file = secureFile(key);
   await fs.mkdir(path.dirname(file), { recursive: true });
@@ -254,7 +260,9 @@ const downloadUpdateAsset = async (url, name, sha256 = "") => {
   if (size > MAX_UPDATE_BYTES) throw new Error("حجم التحديث غير مناسب");
   const data = Buffer.from(await response.arrayBuffer());
   if (data.length > MAX_UPDATE_BYTES) throw new Error("حجم التحديث غير مناسب");
-  const expected = String(sha256 || "").trim().toLowerCase();
+  const expected = String(sha256 || "")
+    .trim()
+    .toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(expected))
     throw new Error("بصمة التحديث غير متاحة");
   const actual = createHash("sha256").update(data).digest("hex");
@@ -323,7 +331,8 @@ const launchUpdateInstaller = async (file, name) => {
       return {
         status: "installer-opened",
         file,
-        mode: extension === ".dmg" ? "dmg" : extension === ".pkg" ? "pkg" : "zip",
+        mode:
+          extension === ".dmg" ? "dmg" : extension === ".pkg" ? "pkg" : "zip",
       };
     shell.showItemInFolder(file);
     return { status: "downloaded", file, mode: "file" };
@@ -465,9 +474,7 @@ const registerIpc = () => {
     const suggested = path
       .basename(String(payload?.name || "report.pdf"))
       .replace(/[^\w.\-]+/g, "-");
-    const fileName = /\.pdf$/i.test(suggested)
-      ? suggested
-      : `${suggested}.pdf`;
+    const fileName = /\.pdf$/i.test(suggested) ? suggested : `${suggested}.pdf`;
     const result = await dialog.showSaveDialog(mainWindow, {
       title: "حفظ تقرير PDF",
       defaultPath: path.join(app.getPath("downloads"), fileName),
@@ -581,10 +588,7 @@ const createMenu = () => {
         { role: "close", label: "إغلاق النافذة" },
         ...(isMac
           ? []
-          : [
-              { type: "separator" },
-              { role: "quit", label: "خروج" },
-            ]),
+          : [{ type: "separator" }, { role: "quit", label: "خروج" }]),
       ],
     },
     {
@@ -723,7 +727,9 @@ if (!gotLock) {
     });
     const mediaAllowed = (contents, details) => {
       if (!isAppUrl(contents?.getURL?.() || "")) return false;
-      const types = Array.isArray(details?.mediaTypes) ? details.mediaTypes : [];
+      const types = Array.isArray(details?.mediaTypes)
+        ? details.mediaTypes
+        : [];
       return !types.includes("audio");
     };
     session.defaultSession.setPermissionRequestHandler(

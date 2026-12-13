@@ -65,6 +65,35 @@ const post = (path, body) =>
   });
 
 let response = await worker.fetch(
+  new Request("https://worker.test/api/health", {
+    headers: { origin: "app://bundle" },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal(
+  response.headers.get("access-control-allow-origin"),
+  "app://bundle",
+);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/link/start", {
+    method: "OPTIONS",
+    headers: {
+      origin: "app://bundle",
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "content-type",
+    },
+  }),
+  env,
+);
+assert.equal(response.status, 204);
+assert.equal(
+  response.headers.get("access-control-allow-origin"),
+  "app://bundle",
+);
+
+response = await worker.fetch(
   new Request(
     `https://worker.test/auth/telegram?state=${state}&return=${encodeURIComponent("daftaralduyun://auth/telegram")}`,
   ),
@@ -119,6 +148,42 @@ assert.equal(response.status, 200);
 const me = await response.json();
 assert.equal(me.account.username, "test_user");
 assert.equal(me.linkedChat, false);
+
+await env.KV.put(
+  "device:linked-device-token",
+  JSON.stringify({
+    chatId: "987654321",
+    userId: "987654321",
+    firstName: "Test",
+    username: "test_user",
+    expiresAt: Date.now() + 60_000,
+  }),
+);
+const linkedState = "linked_state_1234567890";
+response = await worker.fetch(
+  new Request(
+    `https://worker.test/auth/telegram?state=${linkedState}&return=${encodeURIComponent("daftaralduyun://auth/telegram")}`,
+  ),
+  env,
+);
+assert.equal(response.status, 200);
+response = await worker.fetch(
+  post("/api/auth/telegram", { state: linkedState, user: loginUser() }),
+  env,
+);
+assert.equal(response.status, 200);
+const linkedCode = new URL((await response.json()).redirect).searchParams.get(
+  "tg_login_code",
+);
+response = await worker.fetch(
+  post("/api/auth/telegram/exchange", { code: linkedCode }),
+  env,
+);
+assert.equal(response.status, 200);
+const linkedExchange = await response.json();
+assert.equal(linkedExchange.linkedChat, true);
+assert.equal(linkedExchange.deviceToken, "linked-device-token");
+assert.equal(linkedExchange.chat.chatId, "987654321");
 
 response = await worker.fetch(
   post("/api/auth/telegram/exchange", { code }),

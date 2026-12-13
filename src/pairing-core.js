@@ -27,25 +27,6 @@ const clone = (value) => {
   }
 };
 
-export function buildPairingSettingsPackage(
-  settings,
-  { generatedAt = new Date().toISOString(), deviceName = "" } = {},
-) {
-  const cloud = settings?.cloud || {};
-  const telegram = {};
-  for (const key of TELEGRAM_KEYS) {
-    if (cloud[key] === undefined || cloud[key] === null) continue;
-    telegram[key] = clone(cloud[key]);
-  }
-  return {
-    format: PAIRING_FORMAT,
-    version: PAIRING_VERSION,
-    generatedAt,
-    deviceName: String(deviceName || ""),
-    telegram,
-  };
-}
-
 export function applyPairingSettingsPackage(settings, payload) {
   if (
     !payload ||

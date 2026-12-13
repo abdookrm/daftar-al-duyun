@@ -7,7 +7,6 @@ import {
   sealSyncSnapshot,
   validateSyncSnapshot,
 } from "../src/sync-core.js";
-import { buildPairingSettingsPackage } from "../src/pairing-core.js";
 
 const key = new Uint8Array(32).fill(7);
 const nonce = new Uint8Array(24).fill(9);
@@ -66,32 +65,7 @@ assert.throws(
   /مفتاح/,
 );
 
-const telegram = buildPairingSettingsPackage(state.settings, {
-  includeToken: false,
-  generatedAt: "2026-12-07T00:00:00.000Z",
-});
-const withTelegram = buildSyncSnapshot(state, {
-  createdAt: "2026-12-07T00:00:00.000Z",
-  telegram,
-});
-assert.equal(withTelegram.telegram.telegram.telegramChatId, "77");
-assert.equal(withTelegram.telegram.telegram.telegramToken, undefined);
-assert.notEqual(withTelegram.snapshotId, snapshot.snapshotId);
-const telegramEnvelope = sealSyncSnapshot(withTelegram, key, nonce);
-const openedTelegram = openSyncSnapshot(telegramEnvelope, key);
-assert.deepEqual(openedTelegram.telegram, telegram);
-assert.throws(
-  () =>
-    validateSyncSnapshot({
-      ...withTelegram,
-      telegram: { ...telegram, telegram: { telegramChatId: "88" } },
-    }),
-  /سلامة/,
-);
-assert.throws(
-  () => validateSyncSnapshot({ ...withTelegram, telegram: { format: "bad" } }),
-  /اقتران/,
-);
+assert.equal(snapshot.telegram, undefined);
 
 const pairing = buildPairingString({
   host: "192.168.1.20",

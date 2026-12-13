@@ -6,8 +6,8 @@ export default {
   "قفل التطبيق متاح على Android وiOS فقط.":
     "App lock is available on Android and iOS only.",
   "البصمة أو الوجه": "Biometrics",
-  "البصمة": "Fingerprint",
-  "الوجه": "Face",
+  البصمة: "Fingerprint",
+  الوجه: "Face",
   "البصمة أو الوجه متاحة: {label}": "Biometrics available: {label}",
   "البصمة أو الوجه غير مسجلة في الجهاز.":
     "No fingerprint or face is enrolled on this device.",
@@ -19,7 +19,7 @@ export default {
     "Biometrics are not available on desktop. Use a PIN.",
   "قفل التطبيق مفعّل": "App lock is enabled",
   "البصمة أو الوجه: {state}": "Biometrics: {state}",
-  "مفعّلة": "Enabled",
+  مفعّلة: "Enabled",
   "غير مفعّلة": "Disabled",
   "تغيير رمز PIN": "Change PIN",
   "تعطيل القفل": "Disable lock",
@@ -38,8 +38,7 @@ export default {
   "تم تغيير رمز PIN.": "PIN changed.",
   "تم تعطيل قفل التطبيق.": "App lock disabled.",
   "تم تحديث إعداد البصمة.": "Biometric setting updated.",
-  "رمز PIN غير صالح. استخدم 4 إلى 8 أرقام.":
-    "Invalid PIN. Use 4 to 8 digits.",
+  "رمز PIN غير صالح. استخدم 4 إلى 8 أرقام.": "Invalid PIN. Use 4 to 8 digits.",
   "الرمزان غير متطابقين.": "The PINs do not match.",
   "الرمز الحالي غير صحيح.": "The current PIN is incorrect.",
   "التطبيق مقفل": "App locked",
@@ -69,10 +68,10 @@ export default {
   "كثافة العرض": "Display density",
   "اضغط مطولًا على بطاقة زبون لسداد الدين أو تعديله أو حذفه.":
     "Long-press a customer card to settle, edit, or delete it.",
-  "بطاقات": "Cards",
-  "متوسط": "Medium",
-  "مريح": "Comfortable",
-  "مكثف": "Compact",
+  بطاقات: "Cards",
+  متوسط: "Medium",
+  مريح: "Comfortable",
+  مكثف: "Compact",
   "تم تحديد {n}": "{n} selected",
   "إلغاء التحديد": "Clear selection",
   "سداد المحدد": "Settle selected",
@@ -80,7 +79,8 @@ export default {
   "تحديد الكل": "Select all",
   "تحديد متعدد": "Multi-select",
   "اختر إجراءً لهذا الزبون.": "Choose an action for this customer.",
-  "حذف الزبائن المحددين وكل ديونهم؟": "Delete selected customers and all their debts?",
+  "حذف الزبائن المحددين وكل ديونهم؟":
+    "Delete selected customers and all their debts?",
   "سيتم حذف {n} زبون وكل ديونهم ودفعاتهم نهائيًا.":
     "This will permanently delete {n} customers, all their debts, and payments.",
   "سيتم تصفير كل حسابات الزبائن المحددين وتسجيل عملية سداد لكل حساب. هل تريد المتابعة؟":
@@ -93,27 +93,27 @@ export default {
   "أسعار العملات والعملات المشفرة والأسهم":
     "Currency, crypto, and stock quotes",
   "فحص البيانات دون تعديلها": "Inspect data without modifying it",
-  "تأكيد": "Confirm",
+  تأكيد: "Confirm",
   "استيراد قاعدة بيانات SQLite": "Import SQLite database",
   "يدعم .db و.sqlite و.sqlite3 وأي ملف SQLite صالح من مدير ملفات Android.":
     "Supports .db, .sqlite, .sqlite3, and any valid SQLite file from the Android file manager.",
   "اختيار ملف قاعدة البيانات": "Choose database file",
   "فتح التطبيق": "Unlock app",
-  "أسبوع": "Week",
-  "شهر": "Month",
-  "سنة": "Year",
-  "ترتيب": "Sort",
-  "تصفية": "Filter",
-  "عرض": "Display",
+  أسبوع: "Week",
+  شهر: "Month",
+  سنة: "Year",
+  ترتيب: "Sort",
+  تصفية: "Filter",
+  عرض: "Display",
   "إخفاء العرض": "Hide display",
-  "تحديد": "Select",
+  تحديد: "Select",
   "إنهاء التحديد": "End selection",
   "حجم البطاقات": "Card size",
   "عرض كبلاطات على الشاشات الكبيرة": "Tiles on large screens",
-  "مفعّل": "On",
-  "متوقف": "Off",
-  "أصغر": "Smaller",
-  "أكبر": "Larger",
+  مفعّل: "On",
+  متوقف: "Off",
+  أصغر: "Smaller",
+  أكبر: "Larger",
   "الاسم ↑": "Name ↑",
   "الاسم ↓": "Name ↓",
   "التاريخ ↑": "Date ↑",
@@ -134,8 +134,7 @@ export default {
   "تم استقبال نسخة الجهاز الآخر.": "Received the other device copy.",
   "تم استقبال نسخة الجهاز الآخر وتطبيقها.":
     "Received and applied the other device copy.",
-  "لا توجد نسخة جديدة من الجهاز الآخر.":
-    "No new copy from the other device.",
+  "لا توجد نسخة جديدة من الجهاز الآخر.": "No new copy from the other device.",
   "تعذّر جلب نسخة الجهاز الآخر.": "Could not fetch the other device copy.",
   "تعذّر استقبال النسخة": "Could not receive the copy",
   "تعذّر إرسال النسخة": "Could not send the copy",
@@ -150,23 +149,23 @@ export default {
   "تعذّر فك الربط": "Could not unpair",
   "المزامنة جاهزة ومحفوظة على الشبكة المحلية.":
     "Sync is ready and saved on the local network.",
+  "لا تُنقل إعدادات القفل أو الإضافات أو ربط تيليجرام. اربط المحادثة من كل جهاز على حدة.":
+    "Lock settings, extensions, and Telegram linking are not transferred. Link the chat on each device separately.",
   "تم إيقاف الاستقبال. بيانات الاقتران محفوظة.":
     "Receiving stopped. Pairing data is saved.",
   "يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.":
     "You can now send your copy or receive the other device copy at any time.",
   "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.":
     "The other device sends its copy with “Send my copy”, then you receive it here. It can also pull your copy at any time.",
-  "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، ولا يُنقل رمز ربط الجهاز.":
-    "Lock and extension settings are not transferred. Telegram settings are optional, and the device link token is not transferred.",
-  "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، والتوكن لا يُنقل إلا باختيار صريح.":
-    "Lock and extension settings are not transferred. Telegram settings are optional, and the token is transferred only by explicit choice.",
   "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا.":
     "Pair the two devices once, then either device can send its copy or receive the other device copy over Wi-Fi. The snapshot is encrypted and the pairing is saved until you unpair.",
   "ألصق رمز الاقتران أولًا.": "Paste the pairing code first.",
   "مزامنة محلية": "Local sync",
   "استقبال محلي": "Local receive",
-  "لم يتم تأكيد حفظ إعدادات القفل.": "The app lock settings could not be confirmed.",
-  "لم يتم تأكيد حذف إعدادات القفل.": "The app lock settings could not be confirmed as deleted.",
+  "لم يتم تأكيد حفظ إعدادات القفل.":
+    "The app lock settings could not be confirmed.",
+  "لم يتم تأكيد حذف إعدادات القفل.":
+    "The app lock settings could not be confirmed as deleted.",
   "تعذّر حذف إعدادات القفل.": "Could not delete the app lock settings.",
 
   "امسح رمز الاقتران من الجهاز الآخر. لا تعرضه لجهاز غير موثوق؛ فهو يحتوي مفتاح التشفير.":
@@ -178,6 +177,6 @@ export default {
   "تأكيد الاقتران المحلي": "Confirm local pairing",
   "هل توافق على الاقتران بالجهاز {host}:{port}؟ سيُستخدم رمز الاقتران لمزامنة نسخة مشفرة فقط.":
     "Do you agree to pair with {host}:{port}? The pairing code will be used only to sync an encrypted copy.",
-  "موافقة": "Approve",
-  "رفض": "Reject",
+  موافقة: "Approve",
+  رفض: "Reject",
 };

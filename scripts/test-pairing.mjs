@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import {
   applyPairingSettingsPackage,
-  buildPairingSettingsPackage,
   PAIRING_FORMAT,
 } from "../src/pairing-core.js";
 
@@ -25,17 +24,19 @@ const source = {
   },
 };
 
-const pairing = buildPairingSettingsPackage(source, {
+const pairing = {
+  format: PAIRING_FORMAT,
+  version: 1,
   generatedAt: "2026-12-07T00:00:00.000Z",
   deviceName: "phone",
-});
-assert.equal(pairing.format, PAIRING_FORMAT);
-assert.equal(pairing.version, 1);
-assert.equal(pairing.telegram.telegramToken, undefined);
-assert.equal(pairing.telegram.telegramDeviceToken, undefined);
-assert.equal(pairing.telegram.telegramWorkerUrl, "https://worker.test");
-assert.equal(pairing.telegram.telegramChatId, "77");
-assert.equal(pairing.telegram.telegramStats.version, 1);
+  telegram: {
+    whatsapp: source.cloud.whatsapp,
+    telegramWorkerUrl: source.cloud.telegramWorkerUrl,
+    telegramChatId: source.cloud.telegramChatId,
+    telegramChatTitle: source.cloud.telegramChatTitle,
+    telegramStats: source.cloud.telegramStats,
+  },
+};
 
 const target = {
   lang: "en",
@@ -66,4 +67,6 @@ assert.throws(
   /اقتران/,
 );
 
-console.log("ok - pairing package excludes Telegram secrets and preserves an existing Telegram session");
+console.log(
+  "ok - legacy pairing package preserves an existing Telegram session",
+);

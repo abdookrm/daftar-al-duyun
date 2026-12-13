@@ -10,7 +10,6 @@ import { QrCode } from "./QrCode";
 import { QrScanner } from "./QrScanner";
 import { C, G, Text } from "./theme";
 import { translateError } from "../i18n";
-import { buildPairingSettingsPackage } from "../pairing-core";
 import {
   buildPairingString,
   buildSyncSnapshot,
@@ -47,7 +46,6 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
   const [savedPairing, setSavedPairing] = useState(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState("");
-  const [includeTelegram, setIncludeTelegram] = useState(true);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [tab, setTab] = useState(canHost ? "host" : "guest");
   const keyRef = useRef(null);
@@ -57,18 +55,8 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     serverRef.current = server;
   }, [server]);
 
-  const buildEnvelope = (key) => {
-    const telegram = includeTelegram
-      ? buildPairingSettingsPackage(state?.settings, {
-          deviceName: "دفتر الديون",
-        })
-      : null;
-    return sealSyncSnapshot(
-      buildSyncSnapshot(state, { telegram }),
-      key,
-      Crypto.getRandomBytes(24),
-    );
-  };
+  const buildEnvelope = (key) =>
+    sealSyncSnapshot(buildSyncSnapshot(state), key, Crypto.getRandomBytes(24));
 
   const rememberHost = async (info, key, previous) => {
     const pairingText = buildPairingString({
@@ -165,7 +153,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [state, server, lang, includeTelegram]);
+  }, [state, server, lang]);
 
   useEffect(() => {
     if (savedPairing?.role === "host" || savedPairing?.role === "guest")
@@ -465,19 +453,9 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
             />
           ) : (
             <>
-              <ActionButton
-                label={
-                  includeTelegram
-                    ? t("إعدادات تيليجرام: مشمولة")
-                    : t("إعدادات تيليجرام: مستبعدة")
-                }
-                variant={includeTelegram ? "primary" : "secondary"}
-                onPress={() => setIncludeTelegram((value) => !value)}
-                disabled={!!busy}
-              />
               <M
                 t={t(
-                  "لا يُنقل رمز ربط الجهاز داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.",
+                  "لا يُنقل ربط تيليجرام داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.",
                 )}
                 s={{ fontSize: 10, color: C.mut }}
               />
@@ -594,9 +572,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
           </ButtonRow>
           <ButtonRow>
             <ActionButton
-              label={
-                busy === "pull" ? t("جارٍ…") : t("استقبال نسخة الجهاز")
-              }
+              label={busy === "pull" ? t("جارٍ…") : t("استقبال نسخة الجهاز")}
               variant="primary"
               onPress={pull}
               disabled={!!busy}
@@ -610,9 +586,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
           </ButtonRow>
           {guestSaved && (
             <M
-              t={t(
-                "يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.",
-              )}
+              t={t("يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.")}
               s={{ fontSize: 10, color: C.mut }}
             />
           )}
@@ -632,7 +606,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       )}
       <M
         t={t(
-          "لا تُنقل إعدادات القفل أو الإضافات. إعدادات تيليجرام اختيارية، ولا يُنقل رمز ربط الجهاز.",
+          "لا تُنقل إعدادات القفل أو الإضافات أو ربط تيليجرام. اربط المحادثة من كل جهاز على حدة.",
         )}
         s={{ fontSize: 10, marginTop: 4, color: C.mut }}
       />

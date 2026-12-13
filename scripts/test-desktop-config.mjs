@@ -24,7 +24,10 @@ assert.ok(pkg.build.files.includes("web/**/*"));
 assert.equal(pkg.build.compression, "maximum");
 assert.deepEqual(pkg.build.electronLanguages, ["ar", "en-US", "en-GB"]);
 assert.deepEqual(pkg.build.linux.target, ["AppImage", "deb", "rpm"]);
-assert.deepEqual(pkg.build.win.target.map((entry) => entry.target), ["nsis", "portable"]);
+assert.deepEqual(
+  pkg.build.win.target.map((entry) => entry.target),
+  ["nsis", "portable"],
+);
 
 assert.equal(pkg.build.linux.icon, "build/icons");
 for (const size of [16, 24, 32, 48, 64, 96, 128, 256, 512]) {
@@ -56,6 +59,8 @@ assert.match(main, /app:\/\/bundle/);
 assert.match(main, /safeStorage/);
 assert.match(main, /packagedChannel/);
 assert.match(main, /canonicalSecureKey/);
+assert.match(main, /telegram-login-state/);
+assert.match(main, /install-id/);
 assert.match(main, /desktop:save-pdf/);
 assert.match(main, /loadFile\(tempHtml\)/);
 assert.match(main, /unlink\(tempHtml\)/);
@@ -71,4 +76,6 @@ assert.match(workflow, /EXPO_PUBLIC_CHANNEL/);
 assert.match(workflow, /Verify release tag matches workflow commit/);
 assert.match(workflow, /commits\/\$\{VERSION\}/);
 
-console.log("ok - desktop config, version, security defaults, platform targets, and release workflow");
+console.log(
+  "ok - desktop config, version, security defaults, platform targets, and release workflow",
+);

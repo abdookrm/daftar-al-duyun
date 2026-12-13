@@ -3,7 +3,7 @@ export default {
   "النسخ الاحتياطي السحابي": "Cloud backup",
   "نسخة احتياطية دفتر الديون": "Debt ledger backup",
   "استعادة من {source}": "Restore from {source}",
-  "Dropbox": "Dropbox",
+  Dropbox: "Dropbox",
   "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. لا يُحفظ كلمة مرور Dropbox داخل التطبيق.":
     "Link your Dropbox account to upload and restore a database backup from any device. Your Dropbox password is never stored in the app.",
   "خدمة Dropbox غير مهيأة في هذا الإصدار. حدّث التطبيق ثم حاول مرة أخرى.":
@@ -30,7 +30,8 @@ export default {
   "فصل Dropbox": "Disconnect Dropbox",
   "إكمال الربط يدويًا": "Complete linking manually",
   "إكمال الربط": "Complete linking",
-  "الصق رابط التحويل من المتصفح هنا": "Paste the redirect URL from the browser here",
+  "الصق رابط التحويل من المتصفح هنا":
+    "Paste the redirect URL from the browser here",
   "لم يكتمل الربط. تحقق من الرابط وحاول مرة أخرى.":
     "Linking did not complete. Check the URL and try again.",
   "ربط Dropbox": "Link Dropbox",
@@ -82,7 +83,7 @@ export default {
   "قاعدة بيانات دفتر الديون": "Debt ledger database",
   "إحصائيات دفتر الديون": "Debt ledger statistics",
   "قاعدة بيانات": "Database",
-  "إحصائيات": "Statistics",
+  إحصائيات: "Statistics",
   "نسخ قاعدة البيانات": "Back up database",
   "نسخ الإحصائيات": "Back up statistics",
   "استعادة قاعدة البيانات": "Restore database",
@@ -120,23 +121,25 @@ export default {
   "الجهاز الذي يملك البيانات يستقبل الآخر عبر Wi-Fi مباشرة. لا يحتاج إنترنت ولا حسابًا سحابيًا. تُنقل لقطة مشفرة، ثم يستبدل الجهاز المستقبل بياناته بعد نسخة أمان.":
     "The device that owns the data receives the other directly over Wi-Fi. No internet or cloud account is needed. An encrypted snapshot is transferred, and the receiving device replaces its data after a safety backup.",
   "بدء استقبال جهاز آخر": "Start receiving another device",
-  "العنوان: {host}:{port} · الرمز: {code}": "Address: {host}:{port} · Code: {code}",
-  "رمز الاقتران (انسخه إلى الجهاز الآخر):": "Pairing code (copy it to the other device):",
+  "العنوان: {host}:{port} · الرمز: {code}":
+    "Address: {host}:{port} · Code: {code}",
+  "رمز الاقتران (انسخه إلى الجهاز الآخر):":
+    "Pairing code (copy it to the other device):",
   "رمز الاقتران يحتوي مفتاح التشفير؛ لا تشاركه إلا مع جهازك.":
     "The pairing code contains the encryption key; share it only with your device.",
-  "إعدادات تيليجرام: مشمولة": "Telegram settings: included",
-  "إعدادات تيليجرام: مستبعدة": "Telegram settings: excluded",
-  "لا يُنقل رمز ربط الجهاز داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.":
-    "The device link token is not transferred in the pairing package; link the chat on each device separately.",
   "التوكن: مشمول": "Token: included",
   "التوكن: مستبعد": "Token: excluded",
   "التوكن مستبعد افتراضيًا. عند تضمينه سينتقل إلى الجهاز الآخر داخل اللقطة المشفرة.":
     "The token is excluded by default. If included, it moves to the other device inside the encrypted snapshot.",
-  "إعدادات اقتران الأجهزة غير صالحة.": "The device pairing settings are invalid.",
+  "إعدادات اقتران الأجهزة غير صالحة.":
+    "The device pairing settings are invalid.",
   "نسخ رمز الاقتران": "Copy pairing code",
-  "إيقاف": "Stop",
+  إيقاف: "Stop",
   "تم إيقاف استقبال المزامنة.": "Local sync receiving stopped.",
-  "المزامنة جاهزة على الشبكة المحلية.": "Local sync is ready on the local network.",
+  "المزامنة جاهزة على الشبكة المحلية.":
+    "Local sync is ready on the local network.",
+  "لا يُنقل ربط تيليجرام داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.":
+    "Telegram linking is not transferred in the pairing package; link the chat on each device separately.",
   "تعذّر بدء المزامنة": "Could not start sync",
   "تعذّر إيقاف المزامنة": "Could not stop sync",
   "تم نسخ رمز الاقتران.": "Pairing code copied.",
@@ -148,7 +151,7 @@ export default {
   "اختبار الاتصال": "Test connection",
   "سحب البيانات": "Pull data",
   "الجهاز متاح: {name} · لقطة {id}": "Device available: {name} · snapshot {id}",
-  "جهاز": "Device",
+  جهاز: "Device",
   "تعذّر الاتصال بالجهاز.": "Could not reach the device.",
   "تعذّر اختبار الاتصال": "Connection test failed",
   "تعذّر جلب لقطة المزامنة.": "Could not fetch the sync snapshot.",
@@ -233,10 +236,8 @@ export default {
     "If linking does not complete automatically, use the fallback below.",
   "امسح الرمز بكاميرا تيليجرام من جهاز آخر.":
     "Scan the code with Telegram's camera from another device.",
-  "أمر الربط الاحتياطي (اضغط للنسخ):":
-    "Fallback link command (tap to copy):",
-  "رابط الربط السريع (اضغط للنسخ):":
-    "Quick link URL (tap to copy):",
+  "أمر الربط الاحتياطي (اضغط للنسخ):": "Fallback link command (tap to copy):",
+  "رابط الربط السريع (اضغط للنسخ):": "Quick link URL (tap to copy):",
   "فتح تيليجرام": "Open Telegram",
   "امسح رمز QR من جهاز آخر، أو افتح تيليجرام ثم اضغط «موافقة». لن يكتمل الربط قبل الموافقة.":
     "Scan the QR code from another device, or open Telegram and tap Approve. Linking does not complete before approval.",
@@ -271,8 +272,7 @@ export default {
   "صحة النسخة الاحتياطية": "Backup health",
   "آخر نسخة قاعدة بيانات: {name} · {date}":
     "Last database backup: {name} · {date}",
-  "لم تُرفع نسخة قاعدة بيانات بعد.":
-    "No database backup has been uploaded yet.",
+  "لم تُرفع نسخة قاعدة بيانات بعد.": "No database backup has been uploaded yet.",
   "السجلات المحلية: {contacts} عميل · {debts} دين · {pays} دفعة":
     "Local records: {contacts} customers · {debts} debts · {pays} payments",
   "لا توجد نسخة سحابية بعد. ارفع نسخة الآن.":
@@ -333,8 +333,7 @@ export default {
     "Enter a PIN to decrypt the backup.",
   "أدخل رمز PIN الخاص بالنسخة الاحتياطية لاستعادتها.":
     "Enter the backup PIN to restore it.",
-  "أدخل رمز PIN الخاص بالنسخة السحابية.":
-    "Enter the cloud backup PIN.",
+  "أدخل رمز PIN الخاص بالنسخة السحابية.": "Enter the cloud backup PIN.",
   "النسخ الجديدة مشفرة برمز PIN. النسخ القديمة غير المشفرة تُتحقق مقابل قفل التطبيق الحالي.":
     "New backups are encrypted with a PIN. Older unencrypted backups are checked against the current app lock.",
   "هذه نسخة قديمة غير مشفرة. أعد رفع نسخة جديدة لتأمينها.":
@@ -353,11 +352,10 @@ export default {
   "اربط حسابك لرفع نسخة سحابية مشفرة.":
     "Link your account to upload an encrypted cloud backup.",
 
-
   "حساب تيليجرام": "Telegram account",
   "سجّل الدخول عبر Telegram Login Widget لربط هويتك بدفتر الديون. لا نرى كلمة مرورك.":
     "Sign in with the Telegram Login Widget to link your identity to the debt ledger. We never see your password.",
-  "مرتبط": "Linked",
+  مرتبط: "Linked",
   "غير مرتبط": "Not linked",
   "الحساب مرتبط أيضًا بمحادثة تيليجرام للنسخ السحابي.":
     "The account is also linked to a Telegram chat for cloud backups.",
@@ -365,32 +363,30 @@ export default {
     "The account is linked. Link the bot chat to enable cloud backups.",
   "تسجيل الخروج": "Sign out",
   "الدخول بحساب تيليجرام": "Sign in with Telegram",
-  "تم تسجيل الدخول بحساب تيليجرام.":
-    "Signed in with Telegram.",
+  "تم تسجيل الدخول بحساب تيليجرام.": "Signed in with Telegram.",
   "أكمل تسجيل الدخول في نافذة تيليجرام ثم عد إلى التطبيق.":
     "Complete sign-in in the Telegram window, then return to the app.",
   "تسجيل الخروج من حساب تيليجرام": "Sign out of Telegram",
   "هل تريد تسجيل الخروج؟": "Do you want to sign out?",
-  "تم تسجيل الخروج من حساب تيليجرام.":
-    "Signed out of Telegram.",
+  "تم تسجيل الخروج من حساب تيليجرام.": "Signed out of Telegram.",
   "تم تسجيل الدخول بحساب تيليجرام": "Signed in with Telegram",
   "تم ربط هوية تيليجرام بحسابك في دفتر الديون.":
     "Your Telegram identity is linked to your debt ledger account.",
-  "تعذّر تسجيل الدخول بحساب تيليجرام":
-    "Could not sign in with Telegram",
+  "تم ربط محادثة تيليجرام تلقائيًا، وأصبحت النسخة الاحتياطية جاهزة.":
+    "Your Telegram chat was linked automatically, and cloud backup is ready.",
+  "تعذّر تسجيل الدخول بحساب تيليجرام": "Could not sign in with Telegram",
 
-
-  "نقدًا": "Cash",
-  "بنك": "Bank",
-  "محفظة": "Wallet",
-  "أخرى": "Other",
-  "بضاعة": "Goods",
-  "سلفة": "Loan",
-  "خدمة": "Service",
+  نقدًا: "Cash",
+  بنك: "Bank",
+  محفظة: "Wallet",
+  أخرى: "Other",
+  بضاعة: "Goods",
+  سلفة: "Loan",
+  خدمة: "Service",
   "طريقة الدفع": "Payment method",
   "تصنيف الدين": "Debt category",
 
-  "المؤرشفة": "Archived",
+  المؤرشفة: "Archived",
   "أرشفة الزبون": "Archive customer",
   "استعادة الزبون": "Restore customer",
   "أرشفة زبون": "Archive customer",

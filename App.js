@@ -696,8 +696,7 @@ function AppContent() {
   };
   const submitLockPin = async (pin) => {
     if (!pinPrompt || pinBusy) return;
-    const requiresLock =
-      pinPrompt?.verify !== false && Boolean(lockConfig);
+    const requiresLock = pinPrompt?.verify !== false && Boolean(lockConfig);
     const remaining = requiresLock ? pinLockoutRemaining(lockConfig) : 0;
     if (remaining > 0) {
       setPinError(lockoutMessage(remaining));
@@ -803,6 +802,11 @@ function AppContent() {
         telegramWorkerUrl(ref.current?.settings?.cloud?.telegramWorkerUrl),
         params,
       );
+      const chat = result.chat || {};
+      const autoLinked = Boolean(
+        result.linkedChat && result.deviceToken && chat.chatId,
+      );
+      if (autoLinked) await persistTelegramDeviceToken(result.deviceToken);
       commit(
         (x) => {
           const cloud = x.settings?.cloud || {};
@@ -812,6 +816,17 @@ function AppContent() {
               ...cloud,
               telegramAccount: result.account || null,
               telegramAccountLinkedChat: Boolean(result.linkedChat),
+              ...(autoLinked
+                ? {
+                    telegramDeviceToken: result.deviceToken,
+                    telegramChatId: String(chat.chatId || ""),
+                    telegramChatTitle: String(chat.name || chat.title || ""),
+                    telegramChatUserId: String(
+                      chat.userId || chat.chatId || "",
+                    ),
+                    telegramChatAvatar: String(chat.avatar || ""),
+                  }
+                : null),
             },
           };
         },
@@ -820,7 +835,9 @@ function AppContent() {
       clearWebTelegramLoginParams();
       showAlert(
         t("تم تسجيل الدخول بحساب تيليجرام"),
-        t("تم ربط هوية تيليجرام بحسابك في دفتر الديون."),
+        autoLinked
+          ? t("تم ربط محادثة تيليجرام تلقائيًا، وأصبحت النسخة الاحتياطية جاهزة.")
+          : t("تم ربط هوية تيليجرام بحسابك في دفتر الديون."),
       );
     } catch (error) {
       clearWebTelegramLoginParams();
@@ -897,9 +914,7 @@ function AppContent() {
       const pin = String(pinOverride || backupPinRef.current || "");
       if (!/^\d{4,8}$/.test(pin))
         throw new Error(
-          t(
-            "أدخل رمز PIN مرة واحدة بعد فتح التطبيق لتشفير النسخة الاحتياطية.",
-          ),
+          t("أدخل رمز PIN مرة واحدة بعد فتح التطبيق لتشفير النسخة الاحتياطية."),
         );
       const [dbResult, statsResult] = await Promise.all([
         uploadTelegramBackup(current, {
@@ -1843,18 +1858,18 @@ function AppContent() {
     view === "archived"
       ? [["all", t("الكل")]]
       : view === "settled"
-      ? [
-          ["all", t("الكل")],
-          ["settled", t("مسدد")],
-          ["zero", t("مصفرة")],
-        ]
-      : [
-          ["all", t("الكل")],
-          ["open", t("غير مسدد")],
-          ["overdue", t("متأخر")],
-          ["today", t("اليوم")],
-          ["week", t("هذا الأسبوع")],
-        ];
+        ? [
+            ["all", t("الكل")],
+            ["settled", t("مسدد")],
+            ["zero", t("مصفرة")],
+          ]
+        : [
+            ["all", t("الكل")],
+            ["open", t("غير مسدد")],
+            ["overdue", t("متأخر")],
+            ["today", t("اليوم")],
+            ["week", t("هذا الأسبوع")],
+          ];
   const addPayment = (d) => setM({ k: "tx", p: { d: d.id } });
   const setDensityScale = (value) =>
     commit((x) => {
