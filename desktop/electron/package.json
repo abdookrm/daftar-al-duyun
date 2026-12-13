@@ -2,7 +2,7 @@
   "name": "daftar-al-duyun-desktop",
   "version": "1.4.1",
   "private": true,
-  "description": "Debt Ledger — desktop edition (Linux / Windows; macOS production paused)",
+  "description": "Debt Ledger — desktop edition (Linux / Windows)",
   "author": {
     "name": "abdookrm",
     "email": "abdookrm@users.noreply.github.com"
