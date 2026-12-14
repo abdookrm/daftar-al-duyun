@@ -361,6 +361,40 @@ assert.match(sent[0].text, /جديدة خلال 30 يومًا: <b>1<\/b>/);
 assert.match(sent[0].text, /حسابات مرتبطة بتليجرام: <b>1<\/b>/);
 assert.match(sent[0].text, /تثبيتات غير مرتبطة: <b>1<\/b>/);
 
+const realFetch = globalThis.fetch;
+const staleRepo = env.GITHUB_REPO;
+env.KV.map.delete(`dev:github:v2:${staleRepo}`);
+env.KV.map.set(
+  `dev:github:last:${staleRepo}`,
+  JSON.stringify({
+    repo: staleRepo,
+    fetchedAt: Date.now() - 60_000,
+    releases: [
+      {
+        tag: "1.3.9",
+        prerelease: false,
+        downloads: 18,
+        packageDownloads: 18,
+        manifestDownloads: 0,
+        otherDownloads: 0,
+        assets: [{ name: "daftar-al-duyun-1.3.9.apk", downloads: 18 }],
+        assetCount: 1,
+      },
+    ],
+  }),
+);
+globalThis.fetch = async (url, options = {}) => {
+  if (String(url).startsWith("https://api.github.com/repos/"))
+    throw new Error("GitHub unavailable");
+  return realFetch(url, options);
+};
+sent.length = 0;
+response = await worker.fetch(webhook("/dev"), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /آخر بيانات معروفة/);
+assert.match(sent[0].text, /1\.3\.9<\/b>: <b>18<\/b>/);
+globalThis.fetch = realFetch;
+
 let rateLimited = false;
 for (let index = 0; index < 61; index += 1) {
   response = await worker.fetch(
@@ -393,7 +427,7 @@ response = await worker.fetch(webhook("/dev", 99), env);
 assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
 assert.match(sent[0].text, /إحصائيات دفتر الديون/);
-assert.equal(githubFetches, 1);
+assert.equal(githubFetches, 2);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/dev", 77, { chatType: "group" }), env);

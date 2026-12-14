@@ -57,6 +57,7 @@ const INSTALL_NEW_7D_MS = 7 * 24 * 60 * 60 * 1000;
 const INSTALL_NEW_30D_MS = 30 * 24 * 60 * 60 * 1000;
 const MINIAPP_CACHE_SECONDS = 7 * 24 * 60 * 60;
 const GITHUB_RELEASES_CACHE_SECONDS = 15 * 60;
+const GITHUB_STALE_CACHE_SECONDS = 7 * 24 * 60 * 60;
 const DEFAULT_GITHUB_REPO = "abdookrm/daftar-al-duyun";
 const LOGIN_STATE_TTL_SECONDS = 10 * 60;
 const LOGIN_CODE_TTL_SECONDS = 2 * 60;
@@ -1411,6 +1412,17 @@ const releaseAssetKind = (name) => {
   return "other";
 };
 
+const readGithubCache = async (env, key) => {
+  const cached = await env.KV.get(key);
+  if (!cached) return null;
+  try {
+    const parsed = JSON.parse(cached);
+    return parsed && Array.isArray(parsed.releases) ? parsed : null;
+  } catch (error) {
+    return null;
+  }
+};
+
 const fetchGithubReleaseDownloads = async (env) => {
   const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO)
     .trim()
@@ -1419,72 +1431,85 @@ const fetchGithubReleaseDownloads = async (env) => {
     throw new Error("invalid GitHub repository");
 
   const cacheKey = `dev:github:v2:${repo}`;
-  const cached = await env.KV.get(cacheKey);
-  if (cached) {
-    try {
-      const parsed = JSON.parse(cached);
-      if (parsed && Array.isArray(parsed.releases))
-        return { ...parsed, cached: true };
-    } catch (error) {}
-  }
+  const staleKey = `dev:github:last:${repo}`;
+  const cached = await readGithubCache(env, cacheKey);
+  if (cached) return { ...cached, cached: true };
 
-  const headers = {
-    accept: "application/vnd.github+json",
-    "user-agent": "daftar-al-duyun-worker",
-  };
-  if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
+  try {
+    const headers = {
+      accept: "application/vnd.github+json",
+      "user-agent": "daftar-al-duyun-worker",
+    };
+    if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
 
-  const response = await fetch(
-    `https://api.github.com/repos/${repo}/releases?per_page=10`,
-    { headers },
-  );
-  if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
-  const data = await response.json().catch(() => []);
-  const releases = (Array.isArray(data) ? data : [])
-    .filter((release) => release && !release.draft)
-    .slice(0, 5)
-    .map((release) => {
-      const assets = (Array.isArray(release.assets) ? release.assets : [])
-        .map((asset) => {
-          const name = String(asset?.name || "ملف").slice(0, 48);
-          return {
-            name,
-            kind: releaseAssetKind(name),
-            downloads: Number(asset?.download_count) || 0,
-          };
-        })
-        .sort((left, right) => right.downloads - left.downloads);
-      const totalDownloads = assets.reduce(
-        (sum, asset) => sum + asset.downloads,
-        0,
-      );
-      const packageDownloads = assets
-        .filter((asset) => asset.kind === "package")
-        .reduce((sum, asset) => sum + asset.downloads, 0);
-      const manifestDownloads = assets
-        .filter((asset) => asset.kind === "manifest")
-        .reduce((sum, asset) => sum + asset.downloads, 0);
-      return {
-        tag: String(release.tag_name || release.name || "—").slice(0, 40),
-        prerelease: Boolean(release.prerelease),
-        publishedAt: release.published_at || release.created_at || "",
-        downloads: totalDownloads,
-        packageDownloads,
-        manifestDownloads,
-        otherDownloads: Math.max(
+    const endpoint = `https://api.github.com/repos/${repo}/releases?per_page=10`;
+    let response = await fetch(endpoint, { headers });
+    if (!response.ok && env.GITHUB_TOKEN) {
+      const publicHeaders = { ...headers };
+      delete publicHeaders.authorization;
+      response = await fetch(endpoint, { headers: publicHeaders });
+    }
+    if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
+    const data = await response.json().catch(() => []);
+    const releases = (Array.isArray(data) ? data : [])
+      .filter((release) => release && !release.draft)
+      .slice(0, 5)
+      .map((release) => {
+        const assets = (Array.isArray(release.assets) ? release.assets : [])
+          .map((asset) => {
+            const name = String(asset?.name || "ملف").slice(0, 48);
+            return {
+              name,
+              kind: releaseAssetKind(name),
+              downloads: Number(asset?.download_count) || 0,
+            };
+          })
+          .sort((left, right) => right.downloads - left.downloads);
+        const totalDownloads = assets.reduce(
+          (sum, asset) => sum + asset.downloads,
           0,
-          totalDownloads - packageDownloads - manifestDownloads,
-        ),
-        assets: assets.slice(0, 3),
-        assetCount: assets.length,
-      };
-    });
+        );
+        const packageDownloads = assets
+          .filter((asset) => asset.kind === "package")
+          .reduce((sum, asset) => sum + asset.downloads, 0);
+        const manifestDownloads = assets
+          .filter((asset) => asset.kind === "manifest")
+          .reduce((sum, asset) => sum + asset.downloads, 0);
+        return {
+          tag: String(release.tag_name || release.name || "—").slice(0, 40),
+          prerelease: Boolean(release.prerelease),
+          publishedAt: release.published_at || release.created_at || "",
+          downloads: totalDownloads,
+          packageDownloads,
+          manifestDownloads,
+          otherDownloads: Math.max(
+            0,
+            totalDownloads - packageDownloads - manifestDownloads,
+          ),
+          assets: assets.slice(0, 3),
+          assetCount: assets.length,
+        };
+      });
 
-  const payload = { repo, fetchedAt: Date.now(), releases };
-  await env.KV.put(cacheKey, JSON.stringify(payload), {
-    expirationTtl: GITHUB_RELEASES_CACHE_SECONDS,
-  });
-  return payload;
+    const payload = { repo, fetchedAt: Date.now(), releases };
+    await env.KV.put(cacheKey, JSON.stringify(payload), {
+      expirationTtl: GITHUB_RELEASES_CACHE_SECONDS,
+    });
+    await env.KV.put(staleKey, JSON.stringify(payload), {
+      expirationTtl: GITHUB_STALE_CACHE_SECONDS,
+    });
+    return payload;
+  } catch (error) {
+    const stale = await readGithubCache(env, staleKey);
+    if (stale)
+      return {
+        ...stale,
+        cached: true,
+        stale: true,
+        error: String(error?.message || error || "").slice(0, 120),
+      };
+    throw error;
+  }
 };
 
 const linkedChatIds = async (env) => {
@@ -2016,7 +2041,8 @@ const statsBar = (value, total, width = 10) => {
   const numeric = Math.max(0, Number(value) || 0);
   const denominator = Math.max(0, Number(total) || 0);
   const ratio = denominator > 0 ? Math.min(1, numeric / denominator) : 0;
-  const filled = Math.round(ratio * width);
+  const filled =
+    numeric > 0 ? Math.min(width, Math.max(1, Math.round(ratio * width))) : 0;
   return `<code>${"█".repeat(filled)}${"░".repeat(width - filled)}</code>`;
 };
 
@@ -2042,10 +2068,13 @@ const handleDevCommand = async (env, message) => {
     return;
   }
 
-  const [stats, downloads] = await Promise.all([
+  const [stats, downloadsResult] = await Promise.all([
     collectInstallStats(env),
-    fetchGithubReleaseDownloads(env).catch(() => null),
+    fetchGithubReleaseDownloads(env)
+      .then((data) => ({ data }))
+      .catch((error) => ({ error })),
   ]);
+  const downloads = downloadsResult.data;
   const total = stats.totalInstalls;
   const lines = [
     "<b>📊 إحصائيات دفتر الديون</b>",
@@ -2122,10 +2151,19 @@ const handleDevCommand = async (env, message) => {
 
   lines.push("", "<b>⬇️ تنزيلات GitHub</b>");
   if (!downloads) {
-    lines.push("• تعذر جلب بيانات التنزيلات الآن.");
+    const reason = String(downloadsResult.error?.message || "").slice(0, 120);
+    lines.push(
+      `• تعذر جلب بيانات التنزيلات الآن${reason ? ` (${htmlEscape(reason)})` : ""}.`,
+    );
   } else if (!downloads.releases.length) {
     lines.push("• لا توجد إصدارات منشورة.");
   } else {
+    if (downloads.stale)
+      lines.push(
+        `<i>• آخر بيانات معروفة؛ تعذر تحديثها الآن${
+          downloads.error ? ` (${htmlEscape(downloads.error)})` : ""
+        }.</i>`,
+      );
     const totalDownloads = downloads.releases.reduce(
       (sum, release) => sum + release.downloads,
       0,
@@ -2184,7 +2222,7 @@ const handleDevCommand = async (env, message) => {
     "",
     `<i>إصدار Worker: ${htmlEscape(APP_VERSION)}</i>`,
     "",
-    "<i>المسجلة = تثبيتات ظهرت خلال 365 يومًا. التثبيت = معرّف تخزين فريد، وليس بالضرورة شخصًا. توزيع الإصدارات يعكس آخر إصدار مسجّل لكل تثبيت.</i>",
+    "<i>المسجلة = تثبيتات ظهرت خلال 365 يومًا. «الجديدة» تعتمد على أول ظهور مسجّل؛ إذا بدأ التتبع حديثًا فقد يظهر الجميع كجديد. التثبيت = معرّف تخزين فريد، وليس بالضرورة شخصًا.</i>",
   );
   await replyDevLines(env, chatId, lines, { parse_mode: "HTML" });
 };
