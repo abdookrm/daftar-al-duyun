@@ -8,6 +8,13 @@ import { STORAGE_NAMESPACE, scopedKey } from "./build-info.js";
 const INSTALL_ID_KEY = "daftar-al-duyun.install-id";
 const PING_KEY = "daftar-al-duyun.install-ping";
 const PING_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
+
+const skipWebTelemetry = () => {
+  if (Platform.OS !== "web") return false;
+  const host = String(globalThis.location?.hostname || "").toLowerCase();
+  return Boolean(globalThis.navigator?.webdriver) || LOOPBACK_HOSTS.has(host);
+};
 
 const hex = (bytes) =>
   Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -73,6 +80,7 @@ export async function trackInstall({
   force = false,
 } = {}) {
   try {
+    if (skipWebTelemetry()) return null;
     const device = await getDeviceInfo();
     let installId = String((await readInstallValue(INSTALL_ID_KEY)) || "");
     if (!/^[a-f0-9]{32,64}$/.test(installId)) {

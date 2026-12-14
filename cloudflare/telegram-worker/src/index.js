@@ -1492,7 +1492,11 @@ const readGithubCache = async (env, key) => {
   if (!cached) return null;
   try {
     const parsed = JSON.parse(cached);
-    return parsed && Array.isArray(parsed.releases) ? parsed : null;
+    return parsed &&
+      Array.isArray(parsed.releases) &&
+      parsed.releases.length > 0
+      ? parsed
+      : null;
   } catch (error) {
     return null;
   }
@@ -3107,7 +3111,26 @@ const linkCancel = async (request, env) => {
   return ok({ cancelled: true }, env);
 };
 
+const LOOPBACK_ORIGIN_HOSTS = new Set([
+  "localhost",
+  "127.0.0.1",
+  "0.0.0.0",
+  "[::1]",
+]);
+
+const isLoopbackOrigin = (request) => {
+  const origin = String(request.headers.get("origin") || "").trim();
+  if (!origin) return false;
+  try {
+    return LOOPBACK_ORIGIN_HOSTS.has(new URL(origin).hostname.toLowerCase());
+  } catch (error) {
+    return false;
+  }
+};
+
 const recordInstall = async (request, env) => {
+  if (isLoopbackOrigin(request))
+    return ok({ recorded: false, ignored: "loopback" }, env);
   const body = await request.json().catch(() => null);
   const installId = String(body?.installId || "").trim();
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(installId))

@@ -395,7 +395,10 @@ assert.match(sent[0].text, /آخر بيانات معروفة/);
 assert.match(sent[0].text, /1\.3\.9<\/b>: <b>18<\/b>/);
 globalThis.fetch = realFetch;
 
-env.KV.map.delete(`dev:github:v2:${staleRepo}`);
+env.KV.map.set(
+  `dev:github:v2:${staleRepo}`,
+  JSON.stringify({ repo: staleRepo, fetchedAt: Date.now(), releases: [] }),
+);
 env.KV.map.delete(`dev:github:last:${staleRepo}`);
 globalThis.fetch = async (url, options = {}) => {
   const target = String(url);
@@ -422,6 +425,29 @@ assert.equal(response.status, 200);
 assert.match(sent[0].text, /Shields\.io/);
 assert.match(sent[0].text, /1\.4\.2<\/b>: <b>19<\/b>/);
 globalThis.fetch = realFetch;
+
+const loopbackInstallId = "install-loopback-1234";
+response = await worker.fetch(
+  new Request("https://worker.test/api/install", {
+    method: "POST",
+    headers: {
+      "content-type": "text/plain;charset=UTF-8",
+      origin: "http://127.0.0.1:4173",
+    },
+    body: JSON.stringify({
+      installId: loopbackInstallId,
+      environment: "web",
+      platform: "web",
+      arch: "x64",
+      version: "1.4.2",
+    }),
+  }),
+  env,
+);
+const loopbackPayload = await response.json();
+assert.equal(loopbackPayload.recorded, false);
+assert.equal(loopbackPayload.ignored, "loopback");
+assert.equal(env.KV.map.has(`install:${loopbackInstallId}`), false);
 
 let rateLimited = false;
 for (let index = 0; index < 61; index += 1) {
