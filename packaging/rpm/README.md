@@ -40,8 +40,11 @@
    - `COPR_URL` (اختياري، والافتراضي `https://copr.fedorainfracloud.org`)
 
    يمكن استخدام `COPR_CLI_LOGIN` و`COPR_CLI_USERNAME` و`COPR_CLI_TOKEN`
-   و`COPR_CLI_COPR_URL` بدلًا منها. وإذا كان `login` و`username` متطابقين
-   فيكفي أحدهما.
+   و`COPR_CLI_COPR_URL` بدلًا منها، وكذلك `COPR_API_TOKEN` بدل `COPR_TOKEN`.
+   وإذا كان `login` و`username` متطابقين فيكفي أحدهما.
+
+   > أسرار جلسة OpenHands لا يراها GitHub Actions. يجب إضافة هذه الأسرار
+   > في **GitHub Repository Secrets** حتى تعمل الأتمتة.
 
 3. اختياريًا، إن كان اسم المشروع مختلفًا:
    **Settings → Secrets and variables → Actions → Variables**
