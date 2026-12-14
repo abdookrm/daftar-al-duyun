@@ -127,15 +127,36 @@ jobs:
         shell: bash
         env:
           COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+          COPR_LOGIN: ${{ secrets.COPR_LOGIN || secrets.COPR_CLI_LOGIN || secrets.COPR_API_LOGIN || secrets.COPR_CONFIG_LOGIN }}
+          COPR_USERNAME: ${{ secrets.COPR_USERNAME || secrets.COPR_CLI_USERNAME || secrets.COPR_API_USERNAME || secrets.COPR_FAS_USERNAME || secrets.COPR_CONFIG_USERNAME }}
+          COPR_TOKEN: ${{ secrets.COPR_TOKEN || secrets.COPR_CLI_TOKEN || secrets.COPR_API_TOKEN || secrets.COPR_CONFIG_TOKEN }}
+          COPR_URL: ${{ secrets.COPR_URL || secrets.COPR_COPR_URL || secrets.COPR_CLI_COPR_URL || secrets.COPR_API_URL || secrets.COPR_CONFIG_URL }}
         run: |
           set -euo pipefail
-          if [ -z "${COPR_CONFIG:-}" ]; then
-            echo "Missing repository secret COPR_CONFIG. See packaging/rpm/README.md." >&2
-            exit 1
-          fi
           install -d -m 700 "$HOME/.config"
           umask 077
-          printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+
+          if [ -n "${COPR_CONFIG:-}" ]; then
+            printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+          else
+            MISSING=""
+            [ -n "${COPR_LOGIN:-}" ] || [ -n "${COPR_USERNAME:-}" ] || MISSING="${MISSING} COPR_LOGIN/COPR_USERNAME"
+            [ -n "${COPR_TOKEN:-}" ] || MISSING="${MISSING} COPR_TOKEN"
+            if [ -n "$MISSING" ]; then
+              echo "Missing COPR credentials:${MISSING}." >&2
+              echo "Set either COPR_CONFIG, or separate COPR_LOGIN, COPR_USERNAME and COPR_TOKEN secrets." >&2
+              echo "See packaging/rpm/README.md." >&2
+              exit 1
+            fi
+            cat > "$HOME/.config/copr" <<EOF
+          [copr-cli]
+          login = ${COPR_LOGIN:-$COPR_USERNAME}
+          username = ${COPR_USERNAME:-$COPR_LOGIN}
+          token = ${COPR_TOKEN}
+          copr_url = ${COPR_URL:-https://copr.fedorainfracloud.org}
+          EOF
+          fi
+
           chmod 600 "$HOME/.config/copr"
           copr-cli whoami
 

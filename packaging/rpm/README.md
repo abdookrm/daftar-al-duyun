@@ -19,7 +19,10 @@
 1. أنشئ API token من:
    https://copr.fedorainfracloud.org/api/
 
-2. انسخ محتوى ملف الإعداد كاملًا، بهذا الشكل:
+2. أضف بيانات الاعتماد في GitHub:
+   **Settings → Secrets and variables → Actions → Secrets**
+
+   الطريقة الأولى: سر واحد باسم `COPR_CONFIG` يحتوي الملف كاملًا:
 
    ```ini
    [copr-cli]
@@ -29,13 +32,18 @@
    copr_url = https://copr.fedorainfracloud.org
    ```
 
-3. أضفه في GitHub:
-   **Settings → Secrets and variables → Actions → New repository secret**
+   أو الطريقة الثانية: أسرار منفصلة:
 
-   - الاسم: `COPR_CONFIG`
-   - القيمة: محتوى الملف كاملًا.
+   - `COPR_LOGIN`
+   - `COPR_USERNAME`
+   - `COPR_TOKEN`
+   - `COPR_URL` (اختياري، والافتراضي `https://copr.fedorainfracloud.org`)
 
-4. اختياريًا، إن كان اسم المشروع مختلفًا:
+   يمكن استخدام `COPR_CLI_LOGIN` و`COPR_CLI_USERNAME` و`COPR_CLI_TOKEN`
+   و`COPR_CLI_COPR_URL` بدلًا منها. وإذا كان `login` و`username` متطابقين
+   فيكفي أحدهما.
+
+3. اختياريًا، إن كان اسم المشروع مختلفًا:
    **Settings → Secrets and variables → Actions → Variables**
 
    - الاسم: `COPR_PROJECT`
@@ -71,4 +79,4 @@ Actions → COPR Release Build → Run workflow
 - COPR يحتاج صلاحية بناء على المشروع.
 - المشروع الحالي يبني `x86_64` فقط. لدعم `aarch64` أضف chroot المناسب في إعدادات COPR.
 - لا تُبنى إصدارات beta في مشروع stable. استخدم مشروع COPR منفصلًا للبيتا إن لزم.
-- لا تُطبع قيمة `COPR_CONFIG` في السجلات، ويُكتب الملف بصلاحية `600`.
+- لا تُطبع قيم أسرار COPR في السجلات، ويُكتب ملف الإعداد بصلاحية `600`.
