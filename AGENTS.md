@@ -224,12 +224,14 @@ Mini App (المرحلة الأولى)
 - **شغّل `npm run sync:bot` قبل الـpush.** وإلا قد ينشئ workflow `telegram-worker-sync` commit إضافيًا بدون `[skip release]`، فيطلق إصدارًا مستقرًا بالخطأ.
 - **أي تغيير في نص واجهة يظهر في لقطات الشاشة يحتاج تحديث `scripts/capture-docs-screenshots.mjs`.** وإلا يفشل `Sync Screenshots` عند انتظار النص القديم.
 - **Flatpak يبني مصدر التطبيق من الوسم، لكنه ينسخ وصفة البناء من commit التشغيل.** لا تعتمد على أن إصلاحات `flatpak/` أو workflow ستصل إلى وسم قديم؛ ارفعها إلى `main` ثم أعد التشغيل بـ`-f tag=<version>`.
+- **COPR يُبنى من `workflow_run` بعد Android، وليس من حدث `release`.** الإصدارات التي ينشئها المستودع تستخدم `GITHUB_TOKEN`، فلا تطلق حدث `release`. يحتاج السر `COPR_CONFIG`، ويتخطى prereleases والبناءات الناجحة إلا مع `force`.
 
 ### حالة الإصدار
 
 - نُشر `1.4.2` كإصدار مستقر مع APK/AAB وLinux/Windows/Flatpak، وعنوانه: `https://github.com/abdookrm/daftar-al-duyun/releases/tag/1.4.2`.
 - Worker المنشور يرجع `version: "1.4.2"` من `/api/health`.
 - Quality Gate وAndroid GitHub Build وFlatpak Build وSync Screenshots نجحت بعد النشر.
+- COPR متأخر عند `1.3.9`؛ أُضيف Workflow `COPR Release Build` لأتمتة 1.4.2 وما بعده بعد إضافة السر `COPR_CONFIG`.
 
 ## خطة 1.4.0-beta
 

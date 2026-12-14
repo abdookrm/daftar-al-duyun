@@ -21,6 +21,9 @@ sudo dnf copr enable abdookrm/daftar-al-duyun
 sudo dnf install daftar-al-duyun
 ```
 
+لأتمتة نشر الإصدارات إلى COPR من GitHub Actions راجع
+[`packaging/rpm/README.md`](packaging/rpm/README.md).
+
 بعد التثبيت يمكن تشغيل التطبيق من قائمة التطبيقات أو بالأمر:
 
 ```bash

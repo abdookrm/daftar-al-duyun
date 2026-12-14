@@ -1,0 +1,170 @@
+name: COPR Release Build
+
+on:
+  workflow_run:
+    workflows:
+      - Android GitHub Build
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build (defaults to the version in app.json)"
+        required: false
+        type: string
+      force:
+        description: "Rebuild even if a successful COPR build already exists"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copr-${{ github.event.workflow_run.head_sha || github.event.inputs.tag || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  copr:
+    name: Submit stable release to COPR
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      COPR_PROJECT: ${{ vars.COPR_PROJECT || 'abdookrm/daftar-al-duyun' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.event.inputs.tag || github.sha }}
+
+      - name: Resolve and validate release
+        id: release
+        shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag || '' }}
+        run: |
+          set -euo pipefail
+
+          VERSION=$(jq -r '.expo.version' app.json)
+          SPEC_VERSION=$(sed -n 's/^Version:[[:space:]]*//p' packaging/rpm/daftar-al-duyun.spec | head -n1)
+          SPEC_COMMIT=$(sed -n 's/^%global commit[[:space:]]*//p' packaging/rpm/daftar-al-duyun.spec | head -n1)
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid version in app.json: $VERSION" >&2
+            exit 1
+          fi
+          if [ "$SPEC_VERSION" != "$VERSION" ] || [ "$SPEC_COMMIT" != "$VERSION" ]; then
+            echo "RPM spec version/commit ($SPEC_VERSION/$SPEC_COMMIT) does not match app.json ($VERSION)." >&2
+            exit 1
+          fi
+          if [ -n "$INPUT_TAG" ] && [ "$INPUT_TAG" != "$VERSION" ]; then
+            echo "Input tag ($INPUT_TAG) does not match app.json ($VERSION)." >&2
+            exit 1
+          fi
+
+          if ! RELEASE_JSON=$(gh release view "$VERSION" --json tagName,isPrerelease 2>/dev/null); then
+            echo "No GitHub release found for $VERSION; skipping COPR."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          TAG=$(jq -r '.tagName' <<<"$RELEASE_JSON")
+          IS_PRERELEASE=$(jq -r '.isPrerelease' <<<"$RELEASE_JSON")
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "Release tag ($TAG) does not match version ($VERSION)." >&2
+            exit 1
+          fi
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            echo "Release $VERSION is a prerelease; stable COPR builds are skipped."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "spec_url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}/packaging/rpm/daftar-al-duyun.spec" >> "$GITHUB_OUTPUT"
+          echo "should_build=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check existing COPR build
+        id: existing
+        if: steps.release.outputs.should_build == 'true'
+        shell: bash
+        env:
+          FORCE: ${{ github.event.inputs.force || 'false' }}
+        run: |
+          set -euo pipefail
+          OWNER="${COPR_PROJECT%%/*}"
+          PROJECT="${COPR_PROJECT##*/}"
+          VERSION="${{ steps.release.outputs.version }}"
+          API="https://copr.fedorainfracloud.org/api_3/build/list?ownername=${OWNER}&projectname=${PROJECT}"
+          BUILDS=$(curl -fsSL "$API")
+          EXISTING=$(jq -r --arg version "${VERSION}-1" \
+            '[.items[] | select(.source_package.version == $version and .state == "succeeded")] | length' \
+            <<<"$BUILDS")
+          if [ "$EXISTING" -gt 0 ] && [ "$FORCE" != "true" ]; then
+            echo "A successful COPR build for ${VERSION}-1 already exists; skipping."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install copr-cli
+        if: steps.existing.outputs.should_build == 'true'
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/copr-venv"
+          "$RUNNER_TEMP/copr-venv/bin/pip" install --disable-pip-version-check copr-cli
+          echo "$RUNNER_TEMP/copr-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Configure COPR credentials
+        if: steps.existing.outputs.should_build == 'true'
+        shell: bash
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: |
+          set -euo pipefail
+          if [ -z "${COPR_CONFIG:-}" ]; then
+            echo "Missing repository secret COPR_CONFIG. See packaging/rpm/README.md." >&2
+            exit 1
+          fi
+          install -d -m 700 "$HOME/.config"
+          umask 077
+          printf '%s\n' "$COPR_CONFIG" > "$HOME/.config/copr"
+          chmod 600 "$HOME/.config/copr"
+          copr-cli whoami
+
+      - name: Submit COPR build
+        if: steps.existing.outputs.should_build == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          SPEC_URL: ${{ steps.release.outputs.spec_url }}
+        run: |
+          set -euo pipefail
+          copr-cli build "$COPR_PROJECT" "$SPEC_URL" \
+            --enable-net on \
+            --timeout 7200 \
+            2>&1 | tee copr-build.log
+          BUILD_URL=$(grep -oE 'https://copr\.fedorainfracloud\.org/coprs/build/[0-9]+' copr-build.log | tail -n1 || true)
+          {
+            echo "## COPR build"
+            echo "- Version: ${VERSION}"
+            echo "- Project: https://copr.fedorainfracloud.org/coprs/${COPR_PROJECT}/"
+            if [ -n "$BUILD_URL" ]; then
+              echo "- Build: ${BUILD_URL}"
+            fi
+            echo "- Status: success"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report skipped or failed build
+        if: failure()
+        shell: bash
+        run: |
+          echo "## COPR build failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Check the workflow logs and https://copr.fedorainfracloud.org/coprs/${COPR_PROJECT}/." >> "$GITHUB_STEP_SUMMARY"
