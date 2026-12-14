@@ -1,0 +1,25 @@
+name: Webhook Access Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check repository webhook access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status=$(curl -s -o /tmp/hooks.json -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/hooks")
+          echo "hooks_status=$status"
+          if [ "$status" = "200" ]; then
+            echo "hook_count=$(jq 'length' /tmp/hooks.json)"
+            echo "copr_hook_count=$(jq '[.[] | select(.config.url | contains("copr.fedorainfracloud.org/webhooks/github/"))] | length' /tmp/hooks.json)"
+          fi
