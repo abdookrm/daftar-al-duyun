@@ -231,8 +231,9 @@ Mini App (المرحلة الأولى)
 - نُشر `1.4.2` كإصدار مستقر مع APK/AAB وLinux/Windows/Flatpak، وعنوانه: `https://github.com/abdookrm/daftar-al-duyun/releases/tag/1.4.2`.
 - Worker المنشور يرجع `version: "1.4.2"` من `/api/health`.
 - Quality Gate وAndroid GitHub Build وFlatpak Build وSync Screenshots نجحت بعد النشر.
-- COPR كان متأخرًا عند `1.3.9`، وتم بناء `1.4.2` يدويًا بنجاح: build `11485223` على Fedora 43/44/45/Rawhide.
-- أُضيف Workflow `COPR Release Build` لأتمتة الإصدارات القادمة. **أسرار جلسة OpenHands لا تصل إلى GitHub Actions**؛ يجب إضافة `COPR_CONFIG` أو `COPR_LOGIN`/`COPR_USERNAME`/`COPR_TOKEN` إلى GitHub Repository Secrets.
+- COPR كان متأخرًا عند `1.3.9`، وتم بناء `1.4.2` بنجاح عبر Workflow: build `11485239` على Fedora 43/44/45/Rawhide.
+- Workflow `COPR Release Build` أخضر، وأسرار المستودع مضبوطة: `COPR_CONFIG` و`COPR_LOGIN` و`COPR_USERNAME` و`COPR_API_TOKEN`.
+- **أسرار جلسة OpenHands لا تصل إلى GitHub Actions**؛ يجب أن تبقى أسرار COPR في GitHub Repository Secrets.
 
 ## خطة 1.4.0-beta
 
