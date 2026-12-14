@@ -1407,7 +1407,11 @@ const latestInstallForChat = async (env, chatId) => {
 const releaseAssetKind = (name) => {
   const value = String(name || "").toLowerCase();
   if (value === "release-manifest.json") return "manifest";
-  if (/\.(apk|aab|deb|rpm|appimage|exe|dmg|zip|tar\.gz)$/i.test(value))
+  if (
+    /\.(apk|aab|deb|rpm|appimage|flatpak|exe|msi|dmg|pkg|snap|zip|tar\.gz|7z)$/i.test(
+      value,
+    )
+  )
     return "package";
   return "other";
 };
