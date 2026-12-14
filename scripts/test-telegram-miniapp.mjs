@@ -908,8 +908,8 @@ env.KV.map.set(
 sent.length = 0;
 response = await worker.fetch(webhook("/dev"), env);
 assert.equal(response.status, 200);
-assert.match(sent[0].text, /إجمالي التثبيتات: 1/);
-assert.match(sent[0].text, /بيتا: 1 تثبيت/);
+assert.match(sent[0].text, /مسجلة: <b>1<\/b>/);
+assert.match(sent[0].text, /بيتا: <b>1<\/b>/);
 
 const oversized = new File(
   [new Uint8Array(8 * 1024 * 1024 + 1)],

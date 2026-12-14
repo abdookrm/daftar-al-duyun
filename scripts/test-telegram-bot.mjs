@@ -72,6 +72,7 @@ globalThis.fetch = async (url, options = {}) => {
             },
             { name: "daftar-al-duyun-1.3.9.deb", download_count: 2 },
             { name: "daftar-al-duyun-1.3.9.rpm", download_count: 1 },
+            { name: "release-manifest.json", download_count: 7 },
           ],
         },
         {
@@ -293,10 +294,11 @@ sent.length = 0;
 response = await worker.fetch(webhook("/dev"), env);
 assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
-assert.match(sent[0].text, /إحصائيات التطبيق/);
+assert.match(sent[0].text, /إحصائيات دفتر الديون/);
 assert.match(sent[0].text, /لا توجد بيانات بعد/);
 assert.match(sent[0].text, /تنزيلات GitHub/);
-assert.match(sent[0].text, /1\.3\.9: 18 تنزيل/);
+assert.match(sent[0].text, /1\.3\.9<\/b>: <b>25<\/b>/);
+assert.match(sent[0].text, /الحزم: <b>23<\/b> · فحوصات التحديث: <b>7<\/b>/);
 assert.equal(githubFetches, 1);
 
 response = await worker.fetch(
@@ -325,18 +327,72 @@ assert.equal((await response.json()).recorded, true);
 sent.length = 0;
 response = await worker.fetch(webhook("/dev"), env);
 assert.equal(response.status, 200);
-assert.match(sent[0].text, /إجمالي التثبيتات: 1/);
-assert.match(sent[0].text, /Linux \(RPM\): 1 تثبيت · 1 نشط/);
-assert.match(sent[0].text, /1\.3\.6: 1 تثبيت · 1 نشط/);
-assert.match(sent[0].text, /linux\/x64: 1 تثبيت · 1 نشط/);
+assert.match(sent[0].text, /مسجلة: <b>1<\/b>/);
+assert.match(sent[0].text, /نشطة خلال 30 يومًا: <b>1<\/b>/);
+assert.match(sent[0].text, /جديدة خلال 30 يومًا: <b>1<\/b>/);
+assert.match(sent[0].text, /حسابات مرتبطة بتليجرام: <b>1<\/b>/);
+assert.match(sent[0].text, /تثبيتات غير مرتبطة: <b>0<\/b>/);
+assert.match(sent[0].text, /Linux \(RPM\): <b>1<\/b> · نشط <b>1<\/b>/);
+assert.match(sent[0].text, /1\.3\.6<\/b>: <b>1<\/b> · نشط <b>1<\/b>/);
+assert.match(sent[0].text, /linux\/x64<\/code>: <b>1<\/b> · نشط <b>1<\/b>/);
 assert.match(sent[0].text, /daftar-al-duyun-1\.3\.9-arm64-v8a\.apk: 12/);
 assert.equal(githubFetches, 1);
+
+const now = Date.now();
+env.KV.map.set(
+  "install:oldinstall1234",
+  JSON.stringify({
+    environment: "web",
+    channel: "stable",
+    platform: "web",
+    arch: "x64",
+    version: "1.3.5",
+    firstSeen: now - 40 * 24 * 60 * 60 * 1000,
+    lastSeen: now - 31 * 24 * 60 * 60 * 1000,
+  }),
+);
+sent.length = 0;
+response = await worker.fetch(webhook("/dev"), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /مسجلة: <b>2<\/b>/);
+assert.match(sent[0].text, /نشطة خلال 30 يومًا: <b>1<\/b>/);
+assert.match(sent[0].text, /غير نشطة أكثر من 30 يومًا: <b>1<\/b>/);
+assert.match(sent[0].text, /جديدة خلال 30 يومًا: <b>1<\/b>/);
+assert.match(sent[0].text, /حسابات مرتبطة بتليجرام: <b>1<\/b>/);
+assert.match(sent[0].text, /تثبيتات غير مرتبطة: <b>1<\/b>/);
+
+let rateLimited = false;
+for (let index = 0; index < 61; index += 1) {
+  response = await worker.fetch(
+    new Request("https://worker.test/api/install", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        installId: "install-test-1234",
+        environment: "linux-rpm",
+        channel: "stable",
+        platform: "linux",
+        arch: "x64",
+        packageType: "rpm",
+        version: "1.3.6",
+        versionCode: 1004011,
+        chatId: "77",
+      }),
+    }),
+    env,
+  );
+  if (response.status === 429) {
+    rateLimited = true;
+    break;
+  }
+}
+assert.equal(rateLimited, true);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/dev", 99), env);
 assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
-assert.match(sent[0].text, /إحصائيات التطبيق/);
+assert.match(sent[0].text, /إحصائيات دفتر الديون/);
 assert.equal(githubFetches, 1);
 
 sent.length = 0;

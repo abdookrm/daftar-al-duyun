@@ -52,6 +52,9 @@ const miniAppResponse = (html) => {
 
 const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 const INSTALL_TTL_SECONDS = 365 * 24 * 60 * 60;
+const INSTALL_ACTIVE_MS = 30 * 24 * 60 * 60 * 1000;
+const INSTALL_NEW_7D_MS = 7 * 24 * 60 * 60 * 1000;
+const INSTALL_NEW_30D_MS = 30 * 24 * 60 * 60 * 1000;
 const MINIAPP_CACHE_SECONDS = 7 * 24 * 60 * 60;
 const GITHUB_RELEASES_CACHE_SECONDS = 15 * 60;
 const DEFAULT_GITHUB_REPO = "abdookrm/daftar-al-duyun";
@@ -356,7 +359,7 @@ const reply = async (env, chatId, text, options = {}) => {
   }
 };
 
-const replyDevLines = async (env, chatId, lines) => {
+const replyDevLines = async (env, chatId, lines, options = {}) => {
   const maxLength = 3900;
   const chunks = [];
   let current = "";
@@ -370,7 +373,7 @@ const replyDevLines = async (env, chatId, lines) => {
     }
   }
   if (current) chunks.push(current);
-  for (const chunk of chunks) await reply(env, chatId, chunk);
+  for (const chunk of chunks) await reply(env, chatId, chunk, options);
 };
 
 const editMessage = async (env, chatId, messageId, text) => {
@@ -1132,21 +1135,12 @@ const installKeyParts = (key) => {
   };
 };
 
-const activeInstallIds = (keys) => {
-  const ids = new Set();
-  for (const key of keys) {
-    const parts = String(key || "").split(":");
-    if (parts[0] !== "active") continue;
-    if (parts.length === 2 && parts[1]) ids.add(parts[1]);
-    else if (parts.length >= 3) ids.add(parts.slice(2).join(":"));
-  }
-  return ids;
-};
-
 const collectInstallStats = async (env) => {
+  const now = Date.now();
+  const activeCutoff = now - INSTALL_ACTIVE_MS;
+  const new7Cutoff = now - INSTALL_NEW_7D_MS;
+  const new30Cutoff = now - INSTALL_NEW_30D_MS;
   const installKeys = await listKvKeys(env, "install:");
-  const activeKeys = await listKvKeys(env, "active:");
-  const activeIds = activeInstallIds(activeKeys);
 
   const records = await mapLimit(installKeys, 25, async (key) => {
     let record = null;
@@ -1168,6 +1162,7 @@ const collectInstallStats = async (env) => {
         record?.environment || parsed.environment || "unknown",
       ).toLowerCase(),
       record: record && typeof record === "object" ? record : {},
+      firstSeen: Number(record?.firstSeen) || 0,
       lastSeen: Number(record?.lastSeen) || 0,
     };
     const current = unique.get(candidate.installId);
@@ -1181,25 +1176,38 @@ const collectInstallStats = async (env) => {
   }
 
   const channels = {
-    stable: { channel: "stable", installs: 0, active: 0 },
-    beta: { channel: "beta", installs: 0, active: 0 },
+    stable: { channel: "stable", installs: 0, active: 0, new7: 0, new30: 0 },
+    beta: { channel: "beta", installs: 0, active: 0, new7: 0, new30: 0 },
   };
   const environments = new Map();
   const versions = new Map();
   const platforms = new Map();
+  const uniqueChatIds = new Set();
   let totalActive = 0;
+  let new7 = 0;
+  let new30 = 0;
 
   for (const item of unique.values()) {
     const record = item.record;
     const channel = record.channel === "beta" ? "beta" : "stable";
     const environment = item.environment || "unknown";
-    const isActive = activeIds.has(item.installId);
+    const isActive = item.lastSeen >= activeCutoff;
+    const isNew7 = item.firstSeen >= new7Cutoff;
+    const isNew30 = item.firstSeen >= new30Cutoff;
     const lastSeen = item.lastSeen;
 
     channels[channel].installs += 1;
     if (isActive) {
       channels[channel].active += 1;
       totalActive += 1;
+    }
+    if (isNew7) {
+      channels[channel].new7 += 1;
+      new7 += 1;
+    }
+    if (isNew30) {
+      channels[channel].new30 += 1;
+      new30 += 1;
     }
 
     const environmentKey = `${channel}:${environment}`;
@@ -1209,10 +1217,14 @@ const collectInstallStats = async (env) => {
       label: INSTALL_ENV_LABELS[environment] || environment,
       installs: 0,
       active: 0,
+      new7: 0,
+      new30: 0,
       lastSeen: 0,
     };
     environmentEntry.installs += 1;
     if (isActive) environmentEntry.active += 1;
+    if (isNew7) environmentEntry.new7 += 1;
+    if (isNew30) environmentEntry.new30 += 1;
     environmentEntry.lastSeen = Math.max(environmentEntry.lastSeen, lastSeen);
     environments.set(environmentKey, environmentEntry);
 
@@ -1221,10 +1233,14 @@ const collectInstallStats = async (env) => {
       version,
       installs: 0,
       active: 0,
+      new7: 0,
+      new30: 0,
       lastSeen: 0,
     };
     versionEntry.installs += 1;
     if (isActive) versionEntry.active += 1;
+    if (isNew7) versionEntry.new7 += 1;
+    if (isNew30) versionEntry.new30 += 1;
     versionEntry.lastSeen = Math.max(versionEntry.lastSeen, lastSeen);
     versions.set(version, versionEntry);
 
@@ -1237,24 +1253,61 @@ const collectInstallStats = async (env) => {
       platform,
       installs: 0,
       active: 0,
+      new7: 0,
+      new30: 0,
       lastSeen: 0,
     };
     platformEntry.installs += 1;
     if (isActive) platformEntry.active += 1;
+    if (isNew7) platformEntry.new7 += 1;
+    if (isNew30) platformEntry.new30 += 1;
     platformEntry.lastSeen = Math.max(platformEntry.lastSeen, lastSeen);
     platforms.set(platform, platformEntry);
+
+    const chatId = String(record.chatId || "");
+    if (chatId) uniqueChatIds.add(chatId);
+  }
+
+  const linkedChats = new Set();
+  await mapLimit([...uniqueChatIds], 10, async (chatId) => {
+    if (await linkedChat(env, chatId)) linkedChats.add(chatId);
+  });
+
+  let linkedInstalls = 0;
+  let unlinkedInstalls = 0;
+  const activeLinkedChats = new Set();
+  for (const item of unique.values()) {
+    const chatId = String(item.record.chatId || "");
+    if (chatId && linkedChats.has(chatId)) {
+      linkedInstalls += 1;
+      if (item.lastSeen >= activeCutoff) activeLinkedChats.add(chatId);
+    } else {
+      unlinkedInstalls += 1;
+    }
   }
 
   return {
     totalInstalls: unique.size,
     totalActive,
-    installs: [...unique.values()].map((item) => ({
-      installId: item.installId,
-      chatId: String(item.record.chatId || ""),
-      version: String(item.record.version || ""),
-      channel: item.record.channel === "beta" ? "beta" : "stable",
-      lastSeen: item.lastSeen,
-    })),
+    inactive30: Math.max(0, unique.size - totalActive),
+    new7,
+    new30,
+    linkedUsers: linkedChats.size,
+    activeLinkedUsers: activeLinkedChats.size,
+    linkedInstalls,
+    unlinkedInstalls,
+    installs: [...unique.values()].map((item) => {
+      const chatId = String(item.record.chatId || "");
+      return {
+        installId: item.installId,
+        chatId,
+        linked: Boolean(chatId && linkedChats.has(chatId)),
+        version: String(item.record.version || ""),
+        channel: item.record.channel === "beta" ? "beta" : "stable",
+        firstSeen: item.firstSeen,
+        lastSeen: item.lastSeen,
+      };
+    }),
     channels: Object.values(channels),
     environments: [...environments.values()].sort(
       (left, right) =>
@@ -1350,6 +1403,14 @@ const latestInstallForChat = async (env, chatId) => {
   return best.record;
 };
 
+const releaseAssetKind = (name) => {
+  const value = String(name || "").toLowerCase();
+  if (value === "release-manifest.json") return "manifest";
+  if (/\.(apk|aab|deb|rpm|appimage|exe|dmg|zip|tar\.gz)$/i.test(value))
+    return "package";
+  return "other";
+};
+
 const fetchGithubReleaseDownloads = async (env) => {
   const repo = String(env.GITHUB_REPO || DEFAULT_GITHUB_REPO)
     .trim()
@@ -1357,7 +1418,7 @@ const fetchGithubReleaseDownloads = async (env) => {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo))
     throw new Error("invalid GitHub repository");
 
-  const cacheKey = `dev:github:${repo}`;
+  const cacheKey = `dev:github:v2:${repo}`;
   const cached = await env.KV.get(cacheKey);
   if (cached) {
     try {
@@ -1384,16 +1445,36 @@ const fetchGithubReleaseDownloads = async (env) => {
     .slice(0, 5)
     .map((release) => {
       const assets = (Array.isArray(release.assets) ? release.assets : [])
-        .map((asset) => ({
-          name: String(asset?.name || "ملف").slice(0, 48),
-          downloads: Number(asset?.download_count) || 0,
-        }))
+        .map((asset) => {
+          const name = String(asset?.name || "ملف").slice(0, 48);
+          return {
+            name,
+            kind: releaseAssetKind(name),
+            downloads: Number(asset?.download_count) || 0,
+          };
+        })
         .sort((left, right) => right.downloads - left.downloads);
+      const totalDownloads = assets.reduce(
+        (sum, asset) => sum + asset.downloads,
+        0,
+      );
+      const packageDownloads = assets
+        .filter((asset) => asset.kind === "package")
+        .reduce((sum, asset) => sum + asset.downloads, 0);
+      const manifestDownloads = assets
+        .filter((asset) => asset.kind === "manifest")
+        .reduce((sum, asset) => sum + asset.downloads, 0);
       return {
         tag: String(release.tag_name || release.name || "—").slice(0, 40),
         prerelease: Boolean(release.prerelease),
         publishedAt: release.published_at || release.created_at || "",
-        downloads: assets.reduce((sum, asset) => sum + asset.downloads, 0),
+        downloads: totalDownloads,
+        packageDownloads,
+        manifestDownloads,
+        otherDownloads: Math.max(
+          0,
+          totalDownloads - packageDownloads - manifestDownloads,
+        ),
         assets: assets.slice(0, 3),
         assetCount: assets.length,
       };
@@ -1931,6 +2012,24 @@ const handleNotifyCallback = async (env, callback) => {
   }
 };
 
+const statsBar = (value, total, width = 10) => {
+  const numeric = Math.max(0, Number(value) || 0);
+  const denominator = Math.max(0, Number(total) || 0);
+  const ratio = denominator > 0 ? Math.min(1, numeric / denominator) : 0;
+  const filled = Math.round(ratio * width);
+  return `<code>${"█".repeat(filled)}${"░".repeat(width - filled)}</code>`;
+};
+
+const statsPercent = (value, total) => {
+  const numeric = Math.max(0, Number(value) || 0);
+  const denominator = Math.max(0, Number(total) || 0);
+  return denominator > 0
+    ? `${Math.round((numeric / denominator) * 100)}%`
+    : "0%";
+};
+
+const statsNumber = (value) => `<b>${Math.max(0, Number(value) || 0)}</b>`;
+
 const handleDevCommand = async (env, message) => {
   const chatId = String(message.chat.id);
   const senderId = String(message.from?.id || "");
@@ -1947,51 +2046,81 @@ const handleDevCommand = async (env, message) => {
     collectInstallStats(env),
     fetchGithubReleaseDownloads(env).catch(() => null),
   ]);
+  const total = stats.totalInstalls;
   const lines = [
-    "🛠 إحصائيات التطبيق",
+    "<b>📊 إحصائيات دفتر الديون</b>",
+    `<i>آخر تحديث: ${htmlEscape(new Date().toLocaleString("ar-EG"))}</i>`,
+    "━━━━━━━━━━━━━━",
+    "<b>📥 التثبيتات</b>",
+    `• مسجلة: ${statsNumber(total)}`,
+    `• نشطة خلال 30 يومًا: ${statsNumber(stats.totalActive)}`,
+    `• غير نشطة أكثر من 30 يومًا: ${statsNumber(stats.inactive30)}`,
+    `• جديدة خلال 7 أيام: ${statsNumber(stats.new7)}`,
+    `• جديدة خلال 30 يومًا: ${statsNumber(stats.new30)}`,
     "",
-    "📥 التثبيتات (من التطبيق)",
-    `إجمالي التثبيتات: ${stats.totalInstalls}`,
-    `المستخدمون النشطون (30 يومًا): ${stats.totalActive}`,
+    "<b>👥 الحسابات المرتبطة</b>",
+    `• حسابات مرتبطة بتليجرام: ${statsNumber(stats.linkedUsers)}`,
+    `• حسابات مرتبطة نشطة: ${statsNumber(stats.activeLinkedUsers)}`,
+    `• تثبيتات مرتبطة: ${statsNumber(stats.linkedInstalls)}`,
+    `• تثبيتات غير مرتبطة: ${statsNumber(stats.unlinkedInstalls)}`,
     "",
-    "حسب القناة:",
-    ...stats.channels.map(
-      (item) =>
-        `• ${item.channel === "beta" ? "بيتا" : "الإنتاج"}: ${item.installs} تثبيت · ${item.active} نشط`,
-    ),
-    "",
-    "حسب البيئة:",
-    ...(stats.environments.length
-      ? stats.environments.map(
-          (item) =>
-            `• ${item.label}${item.channel === "beta" ? " (بيتا)" : ""}: ${item.installs} تثبيت · ${item.active} نشط`,
-        )
-      : ["• لا توجد بيانات بعد."]),
+    "<b>📡 القنوات</b>",
   ];
 
+  for (const item of stats.channels) {
+    const label = item.channel === "beta" ? "بيتا" : "الإنتاج";
+    lines.push(
+      `• ${label}: ${statsNumber(item.installs)} · نشط ${statsNumber(item.active)}`,
+    );
+    lines.push(
+      `  ${statsBar(item.installs, total)} ${statsPercent(item.installs, total)}`,
+    );
+  }
+
+  lines.push("", "<b>🌐 البيئات</b>");
+  if (!stats.environments.length) {
+    lines.push("• لا توجد بيانات بعد.");
+  } else {
+    for (const item of stats.environments) {
+      const label = `${htmlEscape(item.label)}${
+        item.channel === "beta" ? " <i>(بيتا)</i>" : ""
+      }`;
+      lines.push(
+        `• ${label}: ${statsNumber(item.installs)} · نشط ${statsNumber(item.active)}`,
+      );
+      lines.push(
+        `  ${statsBar(item.installs, total)} ${statsPercent(item.installs, total)}`,
+      );
+    }
+  }
+
   if (stats.versions.length) {
-    lines.push("", "حسب الإصدار:");
+    lines.push("", "<b>🏷️ الإصدارات</b>");
     for (const item of stats.versions.slice(0, 8)) {
       lines.push(
-        `• ${item.version}: ${item.installs} تثبيت · ${item.active} نشط · آخر نشاط ${devDate(item.lastSeen)}`,
+        `• <b>${htmlEscape(item.version)}</b>: ${statsNumber(item.installs)} · نشط ${statsNumber(item.active)} · ${statsBar(item.installs, total)} ${statsPercent(item.installs, total)}`,
       );
+      lines.push(`  <i>آخر نشاط: ${htmlEscape(devDate(item.lastSeen))}</i>`);
     }
     if (stats.versions.length > 8)
       lines.push(`• ... و${stats.versions.length - 8} إصدارًا آخر`);
   }
 
   if (stats.platforms.length) {
-    lines.push("", "حسب المنصة/المعمارية:");
+    lines.push("", "<b>🖥️ المنصات</b>");
     for (const item of stats.platforms.slice(0, 8)) {
       lines.push(
-        `• ${item.platform}: ${item.installs} تثبيت · ${item.active} نشط`,
+        `• <code>${htmlEscape(item.platform)}</code>: ${statsNumber(item.installs)} · نشط ${statsNumber(item.active)}`,
+      );
+      lines.push(
+        `  ${statsBar(item.installs, total)} ${statsPercent(item.installs, total)}`,
       );
     }
     if (stats.platforms.length > 8)
       lines.push(`• ... و${stats.platforms.length - 8} أخرى`);
   }
 
-  lines.push("", "⬇️ تنزيلات GitHub (آخر 5 إصدارات)");
+  lines.push("", "<b>⬇️ تنزيلات GitHub</b>");
   if (!downloads) {
     lines.push("• تعذر جلب بيانات التنزيلات الآن.");
   } else if (!downloads.releases.length) {
@@ -2001,32 +2130,63 @@ const handleDevCommand = async (env, message) => {
       (sum, release) => sum + release.downloads,
       0,
     );
-    lines.push(`الإجمالي: ${totalDownloads} تنزيل`);
+    const packageDownloads = downloads.releases.reduce(
+      (sum, release) => sum + (Number(release.packageDownloads) || 0),
+      0,
+    );
+    const manifestDownloads = downloads.releases.reduce(
+      (sum, release) => sum + (Number(release.manifestDownloads) || 0),
+      0,
+    );
+    const otherDownloads = downloads.releases.reduce(
+      (sum, release) => sum + (Number(release.otherDownloads) || 0),
+      0,
+    );
+    lines.push(
+      `• الحزم: ${statsNumber(packageDownloads)} · فحوصات التحديث: ${statsNumber(manifestDownloads)}${
+        otherDownloads ? ` · أخرى: ${statsNumber(otherDownloads)}` : ""
+      }`,
+    );
+    lines.push(`• الإجمالي: ${statsNumber(totalDownloads)}`);
     for (const release of downloads.releases) {
       lines.push(
-        `• ${release.tag}${release.prerelease ? " (تجريبي)" : ""}: ${release.downloads} تنزيل`,
+        `• <b>${htmlEscape(release.tag)}</b>${
+          release.prerelease ? " <i>(تجريبي)</i>" : ""
+        }: ${statsNumber(release.downloads)} تنزيلًا`,
       );
-      for (const asset of release.assets) {
-        lines.push(`  - ${asset.name}: ${asset.downloads}`);
-      }
+      lines.push(
+        `  ${statsBar(release.downloads, totalDownloads)} ${statsPercent(release.downloads, totalDownloads)}`,
+      );
+      const assets = release.assets
+        .slice(0, 3)
+        .map(
+          (asset) =>
+            `${htmlEscape(asset.name)}: ${Number(asset.downloads) || 0}`,
+        )
+        .join(" · ");
+      if (assets) lines.push(`  <i>${assets}</i>`);
       if (release.assetCount > release.assets.length)
         lines.push(
-          `  - ... و${release.assetCount - release.assets.length} ملفًا آخر`,
+          `  <i>... و${release.assetCount - release.assets.length} ملفًا آخر</i>`,
         );
     }
-    lines.push(`آخر تحديث للتنزيلات: ${devDate(downloads.fetchedAt)}`);
+    lines.push(
+      `<i>آخر تحديث للتنزيلات: ${htmlEscape(devDate(downloads.fetchedAt))}</i>`,
+    );
   }
 
   lines.push(
     "",
-    "📣 إشعار جماعي:",
-    "/notify — اختيار جميع المستخدمين أو إصدار محدد",
-    "/notify all <النص>",
-    "/notify version <الإصدار> <النص>",
+    "<b>📣 إشعار جماعي</b>",
+    "<code>/notify</code> — اختيار جميع المستخدمين أو إصدار محدد",
+    `<code>${htmlEscape("/notify all <النص>")}</code>`,
+    `<code>${htmlEscape("/notify version <الإصدار> <النص>")}</code>`,
     "",
-    `إصدار Worker: ${APP_VERSION}`,
+    `<i>إصدار Worker: ${htmlEscape(APP_VERSION)}</i>`,
+    "",
+    "<i>المسجلة = تثبيتات ظهرت خلال 365 يومًا. التثبيت = معرّف تخزين فريد، وليس بالضرورة شخصًا. توزيع الإصدارات يعكس آخر إصدار مسجّل لكل تثبيت.</i>",
   );
-  await replyDevLines(env, chatId, lines);
+  await replyDevLines(env, chatId, lines, { parse_mode: "HTML" });
 };
 
 const handlePrivacyCommand = async (env, message) => {
@@ -3820,8 +3980,10 @@ const handleRequest = async (request, env) => {
       return await linkReject(request, env);
     if (url.pathname === "/api/link/cancel" && request.method === "POST")
       return await linkCancel(request, env);
-    if (url.pathname === "/api/install" && request.method === "POST")
+    if (url.pathname === "/api/install" && request.method === "POST") {
+      await rateLimit(env, request, "install", 60, 60);
       return await recordInstall(request, env);
+    }
     if (url.pathname === "/api/setup" && request.method === "GET")
       return await setupWebhook(request, env, url);
     if (url.pathname === "/api/me" && request.method === "GET")

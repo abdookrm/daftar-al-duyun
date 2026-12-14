@@ -103,7 +103,7 @@ openssl rand -hex 32
 }
 ```
 
-لا يُرسل أي اسم أو رقم هاتف أو بيانات دفتر الديون. تُحفظ التثبيتات في KV تحت `install:<environment>:<installId>`، والنشاط تحت `active:<environment>:<installId>` لمدة 30 يومًا.
+لا يُرسل أي اسم أو رقم هاتف أو بيانات دفتر الديون. تُحفظ التثبيتات في KV تحت `install:<installId>`، ويُحسب النشاط من `lastSeen` خلال 30 يومًا. يبقى مفتاح `active:<installId>` للتوافق فقط، وتُحدّث النقطة `/api/install` بحد أقصى 60 طلبًا في الدقيقة لكل IP.
 
 لعرض الإحصائيات من حسابك فقط:
 
@@ -113,11 +113,12 @@ openssl rand -hex 32
 
 يعرض `/dev`:
 
-- إجمالي التثبيتات والنشطين آخر 30 يومًا.
+- التثبيتات المسجلة خلال 365 يومًا، والنشطة خلال 30 يومًا، وغير النشطة، والجديدة خلال 7/30 يومًا.
+- الحسابات المرتبطة بتيليجرام، والحسابات المرتبطة النشطة، والتثبيتات المرتبطة/غير المرتبطة.
 - التثبيتات حسب البيئة: Android وiOS وWeb وWindows وLinux (RPM/DEB/AppImage/Flatpak).
 - التثبيتات حسب الإصدار، مع آخر نشاط لكل إصدار.
 - التثبيتات حسب المنصة/المعمارية، مثل `android/arm64-v8a`.
-- أعداد تنزيلات ملفات GitHub Releases لآخر 5 إصدارات، مع أعلى 3 ملفات لكل إصدار.
+- تنزيلات GitHub مقسّمة إلى حزم وفحوصات تحديث (`release-manifest.json`) لآخر 5 إصدارات، مع أعلى 3 ملفات لكل إصدار.
 
 أعداد GitHub هي **تنزيلات ملفات الإصدارات** وليست عدد التثبيتات الفعلية. تُخزّن نتائج GitHub مؤقتًا في KV لمدة 15 دقيقة لتقليل طلبات API.
 
@@ -329,27 +330,27 @@ npm run sync:bot
 
 ## واجهات الـ Worker
 
-| Method | Path | Auth | الوظيفة |
-|---|---|---|---|
-| GET | `/app` | Telegram Mini App | صفحة لوحة الإحصائيات |
-| GET | `/api/miniapp/summary` | Telegram `initData` | بيانات المحادثة المرتبطة فقط |
-| POST | `/api/miniapp/dataset` | `deviceToken` | حفظ بيانات اللوحة المقنّعة لآخر نسخة مشفرة |
-| GET | `/api/health` | لا | فحص الخدمة وإصدار الـ Worker |
-| POST/GET | `/api/link/start` | لا | إنشاء كود و رابط البوت |
-| GET | `/api/link/status?code=...&secret=...` | سر العميل | انتظار الربط وإصدار `deviceToken` بعد الموافقة فقط |
-| POST | `/api/link/miniapp` | Telegram `initData` | تأكيد الربط من داخل Mini App |
-| POST | `/api/link/reject` | Telegram `initData` | رفض طلب الربط من داخل Mini App |
-| POST | `/api/link/cancel` | سر العميل | إلغاء طلب ربط معلّق، أو سحب ربط مؤكد قبل حفظه في التطبيق |
-| POST | `/api/install` | لا | تسجيل تثبيت/نشاط مجهول الهوية للإحصائيات |
-| GET | `/api/setup?key=...` | `SETUP_KEY` | ربط webhook تلقائيًا من المتصفح |
-| GET | `/api/me` | Bearer | بيانات المحادثة المرتبطة |
-| GET | `/api/status` | Bearer | حالة الربط وآخر نسخة قاعدة بيانات وآخر إحصائيات |
-| POST | `/api/backup` | Bearer | رفع ملف `file` مع `kind` و`caption` |
-| GET | `/api/backups?kind=database` | Bearer | قائمة النسخ |
-| GET | `/api/backup/:messageId` | Bearer | تنزيل نسخة |
-| DELETE | `/api/backup/:messageId` | Bearer | حذف نسخة |
-| POST | `/api/unlink` | Bearer | إلغاء جلسة الجهاز |
-| POST | `/telegram/webhook` | Telegram secret | استقبال تحديثات البوت وأوامر `/start` و`/app` و`/stats` و`/help` |
+| Method   | Path                                   | Auth                | الوظيفة                                                          |
+| -------- | -------------------------------------- | ------------------- | ---------------------------------------------------------------- |
+| GET      | `/app`                                 | Telegram Mini App   | صفحة لوحة الإحصائيات                                             |
+| GET      | `/api/miniapp/summary`                 | Telegram `initData` | بيانات المحادثة المرتبطة فقط                                     |
+| POST     | `/api/miniapp/dataset`                 | `deviceToken`       | حفظ بيانات اللوحة المقنّعة لآخر نسخة مشفرة                        |
+| GET      | `/api/health`                          | لا                  | فحص الخدمة وإصدار الـ Worker                                     |
+| POST/GET | `/api/link/start`                      | لا                  | إنشاء كود و رابط البوت                                           |
+| GET      | `/api/link/status?code=...&secret=...` | سر العميل           | انتظار الربط وإصدار `deviceToken` بعد الموافقة فقط               |
+| POST     | `/api/link/miniapp`                    | Telegram `initData` | تأكيد الربط من داخل Mini App                                     |
+| POST     | `/api/link/reject`                     | Telegram `initData` | رفض طلب الربط من داخل Mini App                                   |
+| POST     | `/api/link/cancel`                     | سر العميل           | إلغاء طلب ربط معلّق، أو سحب ربط مؤكد قبل حفظه في التطبيق          |
+| POST     | `/api/install`                         | لا                  | تسجيل تثبيت/نشاط مجهول الهوية للإحصائيات                         |
+| GET      | `/api/setup?key=...`                   | `SETUP_KEY`         | ربط webhook تلقائيًا من المتصفح                                   |
+| GET      | `/api/me`                              | Bearer              | بيانات المحادثة المرتبطة                                         |
+| GET      | `/api/status`                          | Bearer              | حالة الربط وآخر نسخة قاعدة بيانات وآخر إحصائيات                  |
+| POST     | `/api/backup`                          | Bearer              | رفع ملف `file` مع `kind` و`caption`                              |
+| GET      | `/api/backups?kind=database`           | Bearer              | قائمة النسخ                                                      |
+| GET      | `/api/backup/:messageId`               | Bearer              | تنزيل نسخة                                                       |
+| DELETE   | `/api/backup/:messageId`               | Bearer              | حذف نسخة                                                         |
+| POST     | `/api/unlink`                          | Bearer              | إلغاء جلسة الجهاز                                                |
+| POST     | `/telegram/webhook`                    | Telegram secret     | استقبال تحديثات البوت وأوامر `/start` و`/app` و`/stats` و`/help` |
 
 `/api/link/status` و`/api/me` يعيدان بيانات الملف الشخصي: `chatId` و`userId` و`name` و`firstName` و`lastName` و`username` و`avatar` (صورة base64 عند توفرها).
 
