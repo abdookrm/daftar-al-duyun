@@ -1412,6 +1412,77 @@ const releaseAssetKind = (name) => {
   return "other";
 };
 
+const fetchGithubShieldsFallback = async (env, repo) => {
+  const headers = {
+    accept: "application/atom+xml,application/json",
+    "user-agent": "daftar-al-duyun-worker",
+  };
+  const feedResponse = await fetch(`https://github.com/${repo}/releases.atom`, {
+    headers,
+  });
+  if (!feedResponse.ok)
+    throw new Error(`GitHub feed HTTP ${feedResponse.status}`);
+  const feed = await feedResponse.text();
+  const tags = [];
+  const pattern = /<id>tag:github\.com,2008:Repository\/\d+\/([^<]+)<\/id>/g;
+  for (const match of feed.matchAll(pattern)) {
+    const tag = decodeURIComponent(match[1]);
+    if (tag && !tags.includes(tag)) tags.push(tag);
+    if (tags.length >= 5) break;
+  }
+  if (!tags.length) throw new Error("GitHub feed has no releases");
+
+  const results = await Promise.allSettled(
+    tags.map(async (tag) => {
+      const response = await fetch(
+        `https://img.shields.io/github/downloads/${repo}/${encodeURIComponent(tag)}/total.json`,
+        {
+          headers: {
+            accept: "application/json",
+            "user-agent": headers["user-agent"],
+          },
+        },
+      );
+      if (!response.ok)
+        throw new Error(`Shields HTTP ${response.status} for ${tag}`);
+      const data = await response.json().catch(() => null);
+      const downloads = Number(data?.value);
+      if (!Number.isFinite(downloads))
+        throw new Error(`Shields value for ${tag}`);
+      return {
+        tag,
+        prerelease: /(?:beta|rc|pre)/i.test(tag),
+        downloads,
+        packageDownloads: downloads,
+        manifestDownloads: 0,
+        otherDownloads: 0,
+        assets: [],
+        assetCount: 0,
+      };
+    }),
+  );
+  const releases = results
+    .filter((result) => result.status === "fulfilled")
+    .map((result) => result.value);
+  if (!releases.length)
+    throw new Error("Shields returned no release downloads");
+
+  const payload = {
+    repo,
+    fetchedAt: Date.now(),
+    releases,
+    totalOnly: true,
+    fallback: "shields",
+  };
+  await env.KV.put(`dev:github:v2:${repo}`, JSON.stringify(payload), {
+    expirationTtl: GITHUB_RELEASES_CACHE_SECONDS,
+  });
+  await env.KV.put(`dev:github:last:${repo}`, JSON.stringify(payload), {
+    expirationTtl: GITHUB_STALE_CACHE_SECONDS,
+  });
+  return payload;
+};
+
 const readGithubCache = async (env, key) => {
   const cached = await env.KV.get(key);
   if (!cached) return null;
@@ -1508,7 +1579,15 @@ const fetchGithubReleaseDownloads = async (env) => {
         stale: true,
         error: String(error?.message || error || "").slice(0, 120),
       };
-    throw error;
+    try {
+      return await fetchGithubShieldsFallback(env, repo);
+    } catch (fallbackError) {
+      throw new Error(
+        `${String(error?.message || error)}; ${String(
+          fallbackError?.message || fallbackError,
+        )}`.slice(0, 200),
+      );
+    }
   }
 };
 
@@ -2164,49 +2243,67 @@ const handleDevCommand = async (env, message) => {
           downloads.error ? ` (${htmlEscape(downloads.error)})` : ""
         }.</i>`,
       );
+    if (downloads.fallback === "shields")
+      lines.push(
+        "<i>• GitHub API غير متاح؛ الأعداد الإجمالية من Shields.io.</i>",
+      );
     const totalDownloads = downloads.releases.reduce(
       (sum, release) => sum + release.downloads,
       0,
     );
-    const packageDownloads = downloads.releases.reduce(
-      (sum, release) => sum + (Number(release.packageDownloads) || 0),
-      0,
-    );
-    const manifestDownloads = downloads.releases.reduce(
-      (sum, release) => sum + (Number(release.manifestDownloads) || 0),
-      0,
-    );
-    const otherDownloads = downloads.releases.reduce(
-      (sum, release) => sum + (Number(release.otherDownloads) || 0),
-      0,
-    );
-    lines.push(
-      `• الحزم: ${statsNumber(packageDownloads)} · فحوصات التحديث: ${statsNumber(manifestDownloads)}${
-        otherDownloads ? ` · أخرى: ${statsNumber(otherDownloads)}` : ""
-      }`,
-    );
-    lines.push(`• الإجمالي: ${statsNumber(totalDownloads)}`);
-    for (const release of downloads.releases) {
-      lines.push(
-        `• <b>${htmlEscape(release.tag)}</b>${
-          release.prerelease ? " <i>(تجريبي)</i>" : ""
-        }: ${statsNumber(release.downloads)} تنزيلًا`,
-      );
-      lines.push(
-        `  ${statsBar(release.downloads, totalDownloads)} ${statsPercent(release.downloads, totalDownloads)}`,
-      );
-      const assets = release.assets
-        .slice(0, 3)
-        .map(
-          (asset) =>
-            `${htmlEscape(asset.name)}: ${Number(asset.downloads) || 0}`,
-        )
-        .join(" · ");
-      if (assets) lines.push(`  <i>${assets}</i>`);
-      if (release.assetCount > release.assets.length)
+    if (downloads.totalOnly) {
+      lines.push(`• الإجمالي: ${statsNumber(totalDownloads)}`);
+      for (const release of downloads.releases) {
         lines.push(
-          `  <i>... و${release.assetCount - release.assets.length} ملفًا آخر</i>`,
+          `• <b>${htmlEscape(release.tag)}</b>${
+            release.prerelease ? " <i>(تجريبي)</i>" : ""
+          }: ${statsNumber(release.downloads)} تنزيلًا`,
         );
+        lines.push(
+          `  ${statsBar(release.downloads, totalDownloads)} ${statsPercent(release.downloads, totalDownloads)}`,
+        );
+      }
+    } else {
+      const packageDownloads = downloads.releases.reduce(
+        (sum, release) => sum + (Number(release.packageDownloads) || 0),
+        0,
+      );
+      const manifestDownloads = downloads.releases.reduce(
+        (sum, release) => sum + (Number(release.manifestDownloads) || 0),
+        0,
+      );
+      const otherDownloads = downloads.releases.reduce(
+        (sum, release) => sum + (Number(release.otherDownloads) || 0),
+        0,
+      );
+      lines.push(
+        `• الحزم: ${statsNumber(packageDownloads)} · فحوصات التحديث: ${statsNumber(manifestDownloads)}${
+          otherDownloads ? ` · أخرى: ${statsNumber(otherDownloads)}` : ""
+        }`,
+      );
+      lines.push(`• الإجمالي: ${statsNumber(totalDownloads)}`);
+      for (const release of downloads.releases) {
+        lines.push(
+          `• <b>${htmlEscape(release.tag)}</b>${
+            release.prerelease ? " <i>(تجريبي)</i>" : ""
+          }: ${statsNumber(release.downloads)} تنزيلًا`,
+        );
+        lines.push(
+          `  ${statsBar(release.downloads, totalDownloads)} ${statsPercent(release.downloads, totalDownloads)}`,
+        );
+        const assets = (release.assets || [])
+          .slice(0, 3)
+          .map(
+            (asset) =>
+              `${htmlEscape(asset.name)}: ${Number(asset.downloads) || 0}`,
+          )
+          .join(" · ");
+        if (assets) lines.push(`  <i>${assets}</i>`);
+        if (release.assetCount > (release.assets || []).length)
+          lines.push(
+            `  <i>... و${release.assetCount - (release.assets || []).length} ملفًا آخر</i>`,
+          );
+      }
     }
     lines.push(
       `<i>آخر تحديث للتنزيلات: ${htmlEscape(devDate(downloads.fetchedAt))}</i>`,

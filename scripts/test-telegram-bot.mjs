@@ -395,6 +395,34 @@ assert.match(sent[0].text, /آخر بيانات معروفة/);
 assert.match(sent[0].text, /1\.3\.9<\/b>: <b>18<\/b>/);
 globalThis.fetch = realFetch;
 
+env.KV.map.delete(`dev:github:v2:${staleRepo}`);
+env.KV.map.delete(`dev:github:last:${staleRepo}`);
+globalThis.fetch = async (url, options = {}) => {
+  const target = String(url);
+  if (target.startsWith("https://api.github.com/repos/"))
+    return new Response("{}", { status: 403 });
+  if (target.endsWith("/releases.atom"))
+    return new Response(
+      `<feed><entry><id>tag:github.com,2008:Repository/1/1.4.2</id></entry><entry><id>tag:github.com,2008:Repository/1/1.4.1</id></entry></feed>`,
+      { status: 200 },
+    );
+  if (target.startsWith("https://img.shields.io/github/downloads/"))
+    return new Response(
+      JSON.stringify({ value: target.includes("1.4.2") ? "19" : "11" }),
+      {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      },
+    );
+  return realFetch(url, options);
+};
+sent.length = 0;
+response = await worker.fetch(webhook("/dev"), env);
+assert.equal(response.status, 200);
+assert.match(sent[0].text, /Shields\.io/);
+assert.match(sent[0].text, /1\.4\.2<\/b>: <b>19<\/b>/);
+globalThis.fetch = realFetch;
+
 let rateLimited = false;
 for (let index = 0; index < 61; index += 1) {
   response = await worker.fetch(
@@ -427,7 +455,7 @@ response = await worker.fetch(webhook("/dev", 99), env);
 assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
 assert.match(sent[0].text, /إحصائيات دفتر الديون/);
-assert.equal(githubFetches, 2);
+assert.equal(githubFetches, 1);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/dev", 77, { chatType: "group" }), env);
