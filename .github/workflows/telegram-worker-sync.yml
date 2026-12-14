@@ -27,6 +27,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       DEV_TELEGRAM_USER_ID: ${{ secrets.DEV_TELEGRAM_USER_ID }}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v5
@@ -164,6 +165,132 @@ jobs:
 
             fs.writeFileSync(configPath, toml.replaceAll(placeholder, namespaceId));
             console.log(`Using KV namespace ${namespaceId}.`);
+          })().catch((error) => {
+            console.error(error.message);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Seed GitHub release stats
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' && env.GITHUB_TOKEN != ''
+        continue-on-error: true
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+
+          const configPath = 'cloudflare/telegram-worker/wrangler.toml';
+          const toml = fs.readFileSync(configPath, 'utf8');
+          const namespace = toml.match(
+            /\[\[kv_namespaces\]\][\s\S]*?id\s*=\s*"([^"]+)"/,
+          )?.[1];
+          if (!namespace || namespace === 'PUT_KV_NAMESPACE_ID_HERE')
+            throw new Error('KV namespace is not configured.');
+
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const cfToken = process.env.CLOUDFLARE_API_TOKEN;
+          const githubToken = process.env.GITHUB_TOKEN;
+          const repo = process.env.GITHUB_REPOSITORY;
+          if (!account || !cfToken || !githubToken || !repo)
+            throw new Error('Missing deployment credentials.');
+
+          const releaseAssetKind = (name) => {
+            const value = String(name || '').toLowerCase();
+            if (value === 'release-manifest.json') return 'manifest';
+            if (/\.(apk|aab|deb|rpm|appimage|exe|dmg|zip|tar\.gz)$/i.test(value))
+              return 'package';
+            return 'other';
+          };
+
+          const api = async (url, options) => {
+            const response = await fetch(url, options);
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || payload.success === false) {
+              const details = (payload.errors || [])
+                .map((error) => `${error.code}: ${error.message}`)
+                .join('; ');
+              throw new Error(details || `HTTP ${response.status}`);
+            }
+            return payload.result;
+          };
+
+          (async () => {
+            const releases = await api(
+              `https://api.github.com/repos/${repo}/releases?per_page=10`,
+              {
+                headers: {
+                  accept: 'application/vnd.github+json',
+                  authorization: `Bearer ${githubToken}`,
+                  'user-agent': 'daftar-al-duyun-worker-sync',
+                },
+              },
+            );
+            const data = (Array.isArray(releases) ? releases : [])
+              .filter((release) => release && !release.draft)
+              .slice(0, 5)
+              .map((release) => {
+                const assets = (Array.isArray(release.assets)
+                  ? release.assets
+                  : []
+                )
+                  .map((asset) => {
+                    const name = String(asset?.name || 'ملف').slice(0, 48);
+                    return {
+                      name,
+                      kind: releaseAssetKind(name),
+                      downloads: Number(asset?.download_count) || 0,
+                    };
+                  })
+                  .sort((left, right) => right.downloads - left.downloads);
+                const totalDownloads = assets.reduce(
+                  (sum, asset) => sum + asset.downloads,
+                  0,
+                );
+                const packageDownloads = assets
+                  .filter((asset) => asset.kind === 'package')
+                  .reduce((sum, asset) => sum + asset.downloads, 0);
+                const manifestDownloads = assets
+                  .filter((asset) => asset.kind === 'manifest')
+                  .reduce((sum, asset) => sum + asset.downloads, 0);
+                return {
+                  tag: String(release.tag_name || release.name || '—').slice(
+                    0,
+                    40,
+                  ),
+                  prerelease: Boolean(release.prerelease),
+                  publishedAt:
+                    release.published_at || release.created_at || '',
+                  downloads: totalDownloads,
+                  packageDownloads,
+                  manifestDownloads,
+                  otherDownloads: Math.max(
+                    0,
+                    totalDownloads - packageDownloads - manifestDownloads,
+                  ),
+                  assets: assets.slice(0, 3),
+                  assetCount: assets.length,
+                };
+              });
+
+            const payload = { repo, fetchedAt: Date.now(), releases: data };
+            const values = [
+              [`dev:github:v2:${repo}`, 6 * 60 * 60],
+              [`dev:github:last:${repo}`, 30 * 24 * 60 * 60],
+            ];
+            for (const [key, ttl] of values) {
+              await api(
+                `https://api.cloudflare.com/client/v4/accounts/${account}/storage/kv/namespaces/${namespace}/values/${encodeURIComponent(key)}?expiration_ttl=${ttl}`,
+                {
+                  method: 'PUT',
+                  headers: {
+                    authorization: `Bearer ${cfToken}`,
+                    'content-type': 'application/json',
+                  },
+                  body: JSON.stringify(payload),
+                },
+              );
+            }
+            console.log(`Seeded ${data.length} GitHub releases into KV.`);
           })().catch((error) => {
             console.error(error.message);
             process.exit(1);
