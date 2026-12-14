@@ -46,6 +46,9 @@
   </screenshots>
 
   <releases>
+    <release version="1.4.3" date="2026-12-14">
+      <description><p>New Slate, Sand, and Ink themes, automatic system dark mode, refined glass surfaces, a compact circular account statement with colored PDF preview, and write-off balance fixes.</p></description>
+    </release>
     <release version="1.4.2" date="2026-12-13">
       <description><p>Profile and account linking, Dropbox sync base restore, persisted conflict resolution, safer storage and restore flows, write-off SQLite export, and notification and developer-reply fixes.</p></description>
     </release>

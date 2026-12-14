@@ -1,12 +1,11 @@
 import React, { useContext } from "react";
 import {
   Platform,
-  StyleSheet,
   TouchableOpacity as T,
   View,
   useWindowDimensions,
 } from "react-native";
-import { BlurView } from "expo-blur";
+import { GlassBlur, GlassSheen, glassStyle } from "./GlassSurface";
 import { Icon } from "./Icon";
 import { C, DirContext, Text, nativeRTL, withAlpha } from "./theme";
 import { readableTextColor } from "./contrast";
@@ -15,53 +14,6 @@ const HEIGHT = { sm: 36, md: 44, lg: 52 };
 const PADDING = { sm: 12, md: 16, lg: 20 };
 const FONT = { sm: 12, md: 14, lg: 15 };
 const RADIUS = 10;
-
-const glassStyle = () =>
-  C.frosted
-    ? {
-        ...(Platform.OS === "web"
-          ? {
-              backdropFilter: "blur(20px) saturate(145%)",
-              WebkitBackdropFilter: "blur(20px) saturate(145%)",
-            }
-          : null),
-        borderWidth: 1,
-        borderColor: C.glassBorder,
-        shadowColor: C.shadow,
-        shadowOpacity: C.isDark ? 0.42 : 0.16,
-        shadowRadius: 18,
-        shadowOffset: { width: 0, height: 8 },
-        elevation: 5,
-      }
-    : null;
-
-const GlassBlur = ({ intensity = 16 }) =>
-  C.frosted && Platform.OS !== "web" ? (
-    <BlurView
-      pointerEvents="none"
-      intensity={intensity}
-      tint={C.isDark ? "dark" : "light"}
-      experimentalBlurMethod="dimezisBlurView"
-      style={StyleSheet.absoluteFill}
-    />
-  ) : null;
-
-const GlassSheen = () =>
-  C.frosted ? (
-    <View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 14,
-        right: 14,
-        height: 1,
-        backgroundColor: C.isDark
-          ? "rgba(255,255,255,0.34)"
-          : "rgba(255,255,255,0.9)",
-      }}
-    />
-  ) : null;
 
 const backgroundFor = (variant) => {
   if (variant === "secondary") return C.mutBtn;
@@ -145,8 +97,8 @@ export const ActionButton = ({
         style,
       ]}
     >
-      <GlassBlur />
-      <GlassSheen />
+      <GlassBlur intensity={C.family === "glass" ? 30 : 16} />
+      <GlassSheen variant="button" />
       {icon ? (
         <View
           style={{

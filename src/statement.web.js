@@ -48,6 +48,27 @@ const printHtml = (html) => {
   document.body.appendChild(frame);
 };
 
+const openHtmlPreview = (html) => {
+  let url = "";
+  try {
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    url = URL.createObjectURL(blob);
+    const opened = window.open(url, "_blank");
+    if (!opened) {
+      URL.revokeObjectURL(url);
+      return false;
+    }
+    try {
+      opened.opener = null;
+    } catch (error) {}
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  } catch (error) {
+    if (url) URL.revokeObjectURL(url);
+    return false;
+  }
+};
+
 export async function shareContactStatementPdf(
   state,
   contactId,
@@ -69,6 +90,8 @@ export async function shareContactStatementPdf(
       saved: Boolean(saved),
     };
   }
+  if (openHtmlPreview(html))
+    return { name, uri: "", report, dialogTitle, previewed: true };
   printHtml(html);
   return { name, uri: "", report, dialogTitle, printed: true };
 }

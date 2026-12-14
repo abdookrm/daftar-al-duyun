@@ -1,9 +1,9 @@
-%global commit 1.4.2
+%global commit 1.4.3
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.4.2
+Version:        1.4.3
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later
@@ -121,6 +121,9 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor &>/dev/null || :
 %license %{_licensedir}/%{name}/LICENSES.chromium.html
 
 %changelog
+* Mon Dec 14 2026 <secret-hidden> <<secret-hidden>@users.noreply.github.com> - 1.4.3-1
+- Add Slate, Sand, and Ink themes, automatic system dark mode, refined glass surfaces, compact circular account statements with colored PDF preview, and write-off balance fixes.
+
 * Sun Dec 13 2026 abdookrm <abdookrm@users.noreply.github.com> - 1.4.2-1
 - Add profile/account linking, Dropbox sync base restore, persisted conflict resolution, safer storage and restore flows, write-off SQLite export, and notification and developer-reply fixes.
 

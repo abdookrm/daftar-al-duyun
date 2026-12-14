@@ -71,6 +71,30 @@ export const THEME_FAMILIES = [
       en: "Mica-like surfaces, compact corners and Windows blue.",
     },
   },
+  {
+    id: "slate",
+    label: { ar: "أردوازي", en: "Slate" },
+    description: {
+      ar: "رمادي بارد ولمسة فيروزية هادئة.",
+      en: "Cool slate with a calm teal accent.",
+    },
+  },
+  {
+    id: "sand",
+    label: { ar: "رملي", en: "Sand" },
+    description: {
+      ar: "بيج دافئ ولمسة برونزية مريحة للعين.",
+      en: "Warm sand and soft bronze.",
+    },
+  },
+  {
+    id: "ink",
+    label: { ar: "حِبري", en: "Ink" },
+    description: {
+      ar: "أسود وورقي بتباين حاد ومظهر تحريري.",
+      en: "Editorial black and paper with crisp contrast.",
+    },
+  },
 ];
 
 export const THEME_MODES = [

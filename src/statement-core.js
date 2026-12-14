@@ -1,4 +1,4 @@
-import { currencyOf, dateLabel, formatAmount } from "./format.js";
+import { currencyOf, dateLabel, formatAmount, localDateKey } from "./format.js";
 
 const csvCell = (value) => {
   const text = value == null ? "" : String(value);
@@ -24,7 +24,7 @@ const debtTitle = (debt, lang) => {
 export function buildContactStatementCsv(
   state,
   contactId,
-  { lang = "ar", currency = currencyOf(state) } = {},
+  { lang = "ar", currency = currencyOf(state), today = localDateKey() } = {},
 ) {
   const contact = (state?.contacts || []).find(
     (item) => Number(item.id) === Number(contactId),
@@ -53,6 +53,7 @@ export function buildContactStatementCsv(
         balance: "الرصيد",
         debt: "دين",
         payment: "دفعة",
+        writeOff: "إعدام الدين",
         none: "لا توجد حسابات",
       }
     : {
@@ -69,6 +70,7 @@ export function buildContactStatementCsv(
         balance: "Balance",
         debt: "Debt",
         payment: "Payment",
+        writeOff: "Debt written off",
         none: "No accounts",
       };
 
@@ -114,6 +116,20 @@ export function buildContactStatementCsv(
           type: labels.payment,
           desc: payment.n || payment.r || "",
           amount: signedPayment,
+          balance: running,
+        });
+      }
+      const writeOffDate = String(debt.writeOff?.date || "").slice(0, 10);
+      const writtenOff =
+        !!debt.writeOff && (!writeOffDate || writeOffDate <= today);
+      if (writtenOff && Math.abs(running) >= 0.005) {
+        const adjustment = -running;
+        running = 0;
+        entries.push({
+          date: writeOffDate || today,
+          type: labels.writeOff,
+          desc: debtTitle(debt, lang),
+          amount: adjustment,
           balance: running,
         });
       }

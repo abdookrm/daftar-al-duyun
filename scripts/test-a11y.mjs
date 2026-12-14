@@ -104,7 +104,7 @@ for (const file of files) {
 assert.deepEqual(unlabeled, [], "icon-only touchables need accessibilityLabel");
 
 console.log(
-  `ok - ${checkedPairs} contrast pairs pass AA across 9 themes and 2 modes`,
+  `ok - ${checkedPairs} contrast pairs pass AA across ${Object.keys(THEMES).length} themes and 2 modes`,
 );
 console.log("ok - every icon-only touchable has an accessibilityLabel");
 console.log("2/2 passed");

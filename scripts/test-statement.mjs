@@ -72,7 +72,7 @@ const injectionState = {
   ...state,
   contacts: state.contacts.map((contact) =>
     Number(contact.id) === 1
-      ? { ...contact, n: "=HYPERLINK(\"https://example.test\")" }
+      ? { ...contact, n: '=HYPERLINK("https://example.test")' }
       : contact,
   ),
 };
@@ -121,6 +121,8 @@ assert.equal(report.waterfall.opening, 1000);
 assert.equal(report.waterfall.closing, 200);
 assert.equal(report.waterfall.steps[0].kind, "opening");
 assert.equal(report.waterfall.steps.at(-1).kind, "closing");
+assert.equal(report.waterfall.steps[2].type, "payment");
+assert.equal(report.waterfall.steps[2].paymentId, 20);
 assert.equal(report.weekly.length, 1);
 assert.equal(report.weekly[0].start, "2026-11-30");
 assert.equal(report.weekly[0].additions, 1000);
@@ -140,12 +142,19 @@ assert.ok(html.includes("1,000 USD"));
 assert.ok(html.includes("<svg"));
 assert.ok(html.includes("الرصيد في البداية"));
 assert.ok(html.includes("الرصيد النهائي"));
-assert.ok(html.includes('class="card-grid"'));
-assert.ok(html.includes('class="payment-grid"'));
-assert.ok(html.includes('class="payments-page"'));
-assert.ok(html.includes("الإحصائيات الأسبوعية"));
-assert.ok(html.includes("شبكة الدفعات"));
-assert.ok(!html.includes("<table"));
+assert.ok(html.includes("دائرة حركة الرصيد"));
+assert.ok(html.includes('class="chart-card"'));
+assert.ok(html.includes('class="data-table"'));
+assert.ok(html.includes('class="badge'));
+assert.ok(html.includes('class="preview-actions"'));
+assert.ok(html.includes("print-color-adjust: exact"));
+assert.ok(html.includes("طباعة / حفظ PDF"));
+assert.ok(html.includes("دفعة أولى"));
+assert.ok(html.includes("رد جزئي"));
+assert.ok(html.includes("<table"));
+assert.ok(!html.includes('class="payments-page"'));
+assert.ok(!html.includes("الإحصائيات الأسبوعية"));
+assert.ok(!html.includes("page-break-before"));
 assert.ok(!html.includes("<script"));
 
 const htmlEn = buildContactStatementHtml(
@@ -155,6 +164,7 @@ const htmlEn = buildContactStatementHtml(
 assert.ok(htmlEn.includes('dir="ltr"'));
 assert.ok(htmlEn.includes("Account statement"));
 assert.ok(htmlEn.includes("Payment details"));
+assert.ok(htmlEn.includes("Print / Save PDF"));
 
 const settledReport = buildContactStatementReport(
   {
@@ -172,6 +182,48 @@ assert.equal(settledReport.summary.net, 0);
 assert.equal(settledReport.waterfall.opening, -500);
 assert.equal(settledReport.waterfall.closing, 0);
 assert.equal(settledReport.waterfall.steps.at(-1).value, 0);
+
+const writtenOffState = {
+  settings: { currency: "usd" },
+  contacts: [{ id: 3, n: "ليلى" }],
+  debts: [
+    {
+      id: 40,
+      c: 3,
+      debtor: 1,
+      desc: "بضاعة",
+      ao: 500,
+      di: "2026-12-01",
+      due: "2026-12-10",
+      settled: true,
+      closed: "2026-12-08",
+      writeOff: { date: "2026-12-08", reason: "تعذر التحصيل" },
+    },
+  ],
+  pays: [{ id: 41, d: 40, a: -100, dt: "2026-12-05", n: "دفعة" }],
+};
+const writtenOffReport = buildContactStatementReport(writtenOffState, 3, {
+  lang: "ar",
+  today: "2026-12-11",
+});
+assert.equal(contactNet(writtenOffState, 3), 0);
+assert.equal(writtenOffReport.summary.net, 0);
+assert.equal(writtenOffReport.summary.outstanding, 0);
+assert.equal(writtenOffReport.summary.writtenOffCount, 1);
+assert.equal(writtenOffReport.debts[0].status, "writtenOff");
+assert.equal(writtenOffReport.debts[0].balance, 0);
+assert.equal(writtenOffReport.waterfall.closing, 0);
+assert.ok(
+  writtenOffReport.waterfall.steps.some(
+    (step) => step.type === "writeOff" && step.value === -400,
+  ),
+);
+const writtenOffCsv = buildContactStatementCsv(writtenOffState, 3, {
+  lang: "ar",
+  today: "2026-12-11",
+});
+assert.ok(writtenOffCsv.includes("إعدام الدين"));
+assert.ok(writtenOffCsv.includes("-400 USD"));
 
 console.log(
   "ok - statement CSV includes contact, debts, payments, currency, and summary",

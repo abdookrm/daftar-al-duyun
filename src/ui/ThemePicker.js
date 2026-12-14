@@ -1,21 +1,17 @@
 import React from "react";
-import {
-  Platform,
-  TouchableOpacity,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { glassBackdropStyle } from "./GlassSurface";
 import { Icon } from "./Icon";
 import { C, Text } from "./theme";
 import { THEME_FAMILIES, resolveTheme } from "./themes.js";
 
 const glassStyle = () =>
-  C.frosted && Platform.OS === "web"
-    ? {
-        backdropFilter: "blur(18px) saturate(145%)",
-        WebkitBackdropFilter: "blur(18px) saturate(145%)",
-      }
-    : null;
+  glassBackdropStyle({
+    blur: 18,
+    saturation: 145,
+    glassBlur: 26,
+    glassSaturation: 170,
+  });
 
 const ThemePreview = ({ preview }) => (
   <View
@@ -32,19 +28,21 @@ const ThemePreview = ({ preview }) => (
       borderColor: preview.bd,
     }}
   >
-    {[preview.pri, preview.li, preview.ali, preview.card].map((color, index) => (
-      <View
-        key={index}
-        style={{
-          width: 15,
-          height: 15,
-          borderRadius: 4,
-          backgroundColor: color,
-          borderWidth: 1,
-          borderColor: preview.bd,
-        }}
-      />
-    ))}
+    {[preview.pri, preview.li, preview.ali, preview.card].map(
+      (color, index) => (
+        <View
+          key={index}
+          style={{
+            width: 15,
+            height: 15,
+            borderRadius: 4,
+            backgroundColor: color,
+            borderWidth: 1,
+            borderColor: preview.bd,
+          }}
+        />
+      ),
+    )}
   </View>
 );
 

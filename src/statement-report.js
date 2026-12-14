@@ -77,9 +77,12 @@ const labelsFor = (ar) =>
         balanceAfter: "المتبقي بعد الحركة",
         none: "لا توجد بيانات",
         note: "هذا الكشف معلوماتي ومبني على البيانات المسجلة في دفتر الديون حتى تاريخ إنشائه.",
-        waterfall: "مخطط حركة الرصيد",
+        print: "طباعة / حفظ PDF",
+        printHint:
+          "لفعّل الألوان في ملف PDF اختر «رسومات الخلفية» في نافذة الطباعة.",
+        waterfall: "دائرة حركة الرصيد",
         chartHint:
-          "يبدأ المخطط بالرصيد في البداية، ثم الإضافات والخصومات بالترتيب حتى الرصيد الحالي أو الصفر.",
+          "تبدأ الدائرة من رصيد البداية عند الأعلى وتنتهي برصيد النهاية بعد دورة كاملة. تظهر الدفعات حول المحيط الخارجي، والتفاصيل الكاملة في جدول الدفعات.",
         weekly: "الإحصائيات الأسبوعية",
         weeklyHint:
           "كل أسبوع في صف مستقل: الإضافات والخصومات وصافي الحركة والرصيد التراكمي.",
@@ -142,9 +145,12 @@ const labelsFor = (ar) =>
         balanceAfter: "Balance after",
         none: "No data",
         note: "This statement is informational and is based on the data recorded in Daftar Al-Duyun at the time it was generated.",
-        waterfall: "Balance movement",
+        print: "Print / Save PDF",
+        printHint:
+          "Enable background graphics in the print dialog for full color.",
+        waterfall: "Balance movement circle",
         chartHint:
-          "The chart starts with the opening balance, then additions and deductions in order until the current balance or zero.",
+          "The circle starts at the opening balance at the top and ends at the closing balance after a full turn. Payments appear around the outer ring, with full details in the payments table.",
         weekly: "Weekly statistics",
         weeklyHint:
           "Each week gets its own row: additions, deductions, net movement, and cumulative balance.",
@@ -302,8 +308,26 @@ export function buildContactStatementReport(
     }
 
     const status = statusOf(debt, running, today);
-    if (status === "writtenOff") writtenOffCount += 1;
-    else if (status === "settled") settledCount += 1;
+    if (status === "writtenOff") {
+      const writeOffDate = isoDateKey(debt.writeOff?.date) || today;
+      const adjustment = roundReport(-running);
+      if (Math.abs(adjustment) >= 0.005) {
+        running = 0;
+        entries.push({
+          date: writeOffDate,
+          type: "writeOff",
+          description: lang === "ar" ? "إعدام الدين" : "Debt written off",
+          amount: adjustment,
+          balance: running,
+        });
+      }
+      writtenOffCount += 1;
+      if (
+        writeOffDate &&
+        (!lastActivityDate || writeOffDate > lastActivityDate)
+      )
+        lastActivityDate = writeOffDate;
+    } else if (status === "settled") settledCount += 1;
     else {
       openCount += 1;
       if (status === "overdue") overdueAmount += Math.abs(running);
@@ -392,6 +416,9 @@ export function buildContactStatementReport(
       value: amount,
       start,
       end: running,
+      type: event.type,
+      paymentId: event.paymentId || 0,
+      debtId: event.debtId || 0,
     });
   }
   waterfallSteps.push({
@@ -516,119 +543,124 @@ const escapeHtml = (value) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
-const truncateText = (value, max = 18) => {
-  const text = String(value || "");
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-};
-
-const buildWaterfallSvg = (report, labels, money, date, ar) => {
+const buildCircularBalanceSvg = (report, labels, money, date, ar) => {
   const steps = report.waterfall?.steps || [];
-  if (!steps.length) return "";
+  if (steps.length < 2) return "";
   const width = 720;
-  const rowHeight =
-    steps.length > 160
-      ? 14
-      : steps.length > 80
-        ? 20
-        : steps.length > 40
-          ? 26
-          : steps.length > 20
-            ? 32
-            : 40;
-  const top = 30;
-  const bottom = 10;
-  const barX = 300;
-  const barWidth = 280;
-  let min = 0;
-  let max = 0;
-  for (const step of steps) {
-    min = Math.min(min, Number(step.start) || 0, Number(step.end) || 0);
-    max = Math.max(max, Number(step.start) || 0, Number(step.end) || 0);
-  }
+  const height = 500;
+  const cx = width / 2;
+  const cy = 244;
+  const rMin = 92;
+  const rMax = 174;
+  const events = steps.slice(1, -1);
+  const opening = steps[0];
+  const closing = steps[steps.length - 1];
+  const balances = [
+    Number(opening.value) || 0,
+    ...events.map((step) => Number(step.end) || 0),
+    Number(closing.value) || 0,
+  ];
+  let min = Math.min(...balances);
+  let max = Math.max(...balances);
   if (max - min < 0.005) {
     min -= 1;
     max += 1;
   }
-  const padding = (max - min) * 0.08;
+  const padding = (max - min) * 0.12;
   min -= padding;
   max += padding;
-  const x = (value) =>
-    barX + (((Number(value) || 0) - min) / (max - min)) * barWidth;
-  const zeroX = x(0);
-  const height = top + steps.length * rowHeight + bottom;
-  const zeroLine =
+  const radiusFor = (value) =>
+    rMin + (((Number(value) || 0) - min) / (max - min)) * (rMax - rMin);
+  const angleFor = (index) => -90 + ((index + 1) / (events.length + 1)) * 360;
+  const point = (angle, value) => {
+    const radians = (angle * Math.PI) / 180;
+    const radius = radiusFor(value);
+    return {
+      x: cx + radius * Math.cos(radians),
+      y: cy + radius * Math.sin(radians),
+    };
+  };
+  const openingPoint = point(-90, opening.value);
+  const closingPoint = point(270, closing.value);
+  const grid = [0.25, 0.5, 0.75, 1]
+    .map((ratio) => {
+      const radius = rMin + (rMax - rMin) * ratio;
+      return `<circle cx="${cx}" cy="${cy}" r="${radius.toFixed(1)}" fill="none" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 5" />`;
+    })
+    .join("");
+  const zeroRing =
     min < 0 && max > 0
-      ? `<line x1="${zeroX}" y1="${top}" x2="${zeroX}" y2="${height - bottom}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 4" />`
+      ? `<circle cx="${cx}" cy="${cy}" r="${radiusFor(0).toFixed(1)}" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="2 4" />`
       : "";
-  const rows = steps
-    .map((step, index) => {
-      const y = top + index * rowHeight;
-      const startX = x(step.start);
-      const endX = x(step.end);
-      const left = Math.min(startX, endX);
-      const bar = Math.max(2, Math.abs(endX - startX));
-      const color =
-        step.kind === "addition"
-          ? "#15803d"
-          : step.kind === "deduction"
-            ? "#dc2626"
-            : "#1d4ed8";
-      const label =
-        step.kind === "opening"
-          ? labels.opening
-          : step.kind === "closing"
-            ? labels.closing
-            : step.label || "";
-      const value =
-        step.kind === "addition" && Number(step.value) > 0
-          ? `+${money(step.value)}`
-          : money(step.value);
-      const labelX = ar ? width - 10 : 10;
-      const dateAnchor = ar ? "end" : "start";
-      const amountX = ar ? 10 : barX + barWidth + 8;
-      return `<g><text x="${labelX}" y="${y + 15}" text-anchor="start" font-size="10" font-weight="700" fill="#1c2430" direction="${ar ? "rtl" : "ltr"}">${escapeHtml(truncateText(label, 24))}</text>${step.date ? `<text x="${labelX}" y="${y + 28}" text-anchor="${dateAnchor}" font-size="8" fill="#6b7686" direction="ltr">${escapeHtml(date(step.date))}</text>` : ""}<rect x="${left}" y="${y + 8}" width="${bar}" height="14" rx="3" fill="${color}" opacity="0.92" /><text x="${amountX}" y="${y + 19}" text-anchor="start" font-size="10" font-weight="700" fill="${color}" direction="ltr" unicode-bidi="isolate">${escapeHtml(value)}</text></g>`;
-    })
-    .join("");
-  const legend = `<g font-size="9" fill="#475569" direction="ltr"><rect x="10" y="8" width="8" height="8" rx="2" fill="#1d4ed8" /><text x="22" y="15">${escapeHtml(labels.balance)}</text><rect x="90" y="8" width="8" height="8" rx="2" fill="#15803d" /><text x="102" y="15">${escapeHtml(labels.addition)}</text><rect x="170" y="8" width="8" height="8" rx="2" fill="#dc2626" /><text x="182" y="15">${escapeHtml(labels.deduction)}</text></g>`;
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(labels.waterfall)}" style="width:100%;height:auto;display:block">${legend}${zeroLine}${rows}</svg>`;
-};
-
-const buildWeeklySvg = (report, labels, money, date, ar) => {
-  const weeks = report.weekly || [];
-  if (!weeks.length) return "";
-  const width = 720;
-  const rowHeight = weeks.length > 60 ? 18 : weeks.length > 30 ? 22 : 28;
-  const top = 28;
-  const bottom = 10;
-  const barX = 170;
-  const barWidth = 360;
-  let maxValue = 1;
-  for (const week of weeks) {
-    maxValue = Math.max(
-      maxValue,
-      Number(week.additions) || 0,
-      Number(week.deductions) || 0,
+  let previousAngle = -90;
+  let previousValue = Number(opening.value) || 0;
+  const segments = [];
+  for (let index = 0; index < events.length; index += 1) {
+    const step = events[index];
+    const angle = angleFor(index);
+    const from = point(previousAngle, previousValue);
+    const to = point(angle, step.end);
+    const color = step.kind === "deduction" ? "#dc2626" : "#15803d";
+    segments.push(
+      `<line x1="${from.x.toFixed(1)}" y1="${from.y.toFixed(1)}" x2="${to.x.toFixed(1)}" y2="${to.y.toFixed(1)}" stroke="${color}" stroke-width="2.4" stroke-linecap="round" />`,
     );
+    segments.push(
+      `<circle cx="${to.x.toFixed(1)}" cy="${to.y.toFixed(1)}" r="2.2" fill="${color}" />`,
+    );
+    previousAngle = angle;
+    previousValue = Number(step.end) || 0;
   }
-  const height = top + weeks.length * rowHeight + bottom;
-  const rows = weeks
-    .map((week, index) => {
-      const y = top + index * rowHeight;
-      const additionWidth =
-        ((Number(week.additions) || 0) / maxValue) * barWidth;
-      const deductionWidth =
-        ((Number(week.deductions) || 0) / maxValue) * barWidth;
-      const labelX = ar ? width - 10 : 10;
-      const anchor = ar ? "end" : "start";
-      const netX = ar ? barX - 10 : barX + barWidth + 10;
-      const netAnchor = ar ? "end" : "start";
-      const balanceX = ar ? 10 : width - 10;
-      const balanceAnchor = ar ? "start" : "end";
-      return `<g><text x="${labelX}" y="${y + 12}" text-anchor="${anchor}" font-size="8" fill="#1c2430" direction="ltr">${escapeHtml(date(week.start))} — ${escapeHtml(date(week.end))}</text><rect x="${barX}" y="${y + 3}" width="${additionWidth}" height="6" rx="2" fill="#15803d" opacity="0.9" /><rect x="${barX}" y="${y + 10}" width="${deductionWidth}" height="6" rx="2" fill="#dc2626" opacity="0.9" /><text x="${netX}" y="${y + 12}" text-anchor="${netAnchor}" font-size="9" font-weight="700" fill="${week.net >= 0 ? "#15803d" : "#dc2626"}" direction="ltr" unicode-bidi="isolate">${escapeHtml(money(week.net))}</text><text x="${balanceX}" y="${y + 12}" text-anchor="${balanceAnchor}" font-size="9" fill="#1d4ed8" direction="ltr" unicode-bidi="isolate">${escapeHtml(money(week.balance))}</text></g>`;
+  segments.push(
+    `<line x1="${point(previousAngle, previousValue).x.toFixed(1)}" y1="${point(previousAngle, previousValue).y.toFixed(1)}" x2="${closingPoint.x.toFixed(1)}" y2="${closingPoint.y.toFixed(1)}" stroke="#1d4ed8" stroke-width="2.4" stroke-linecap="round" />`,
+  );
+  const rawPaymentSteps = events
+    .map((step, index) => ({ ...step, index }))
+    .filter((step) => step.type === "payment");
+  const isTopSector = (angle) => {
+    const normalized = ((angle % 360) + 360) % 360;
+    return normalized > 220 && normalized < 320;
+  };
+  const paymentSteps = rawPaymentSteps.filter(
+    (step) => !isTopSector(angleFor(step.index)),
+  );
+  const maxCallouts = 12;
+  const calloutSteps =
+    paymentSteps.length <= maxCallouts
+      ? paymentSteps
+      : Array.from({ length: maxCallouts }, (_, index) => {
+          const position = Math.round(
+            (index * (paymentSteps.length - 1)) / (maxCallouts - 1),
+          );
+          return paymentSteps[position];
+        });
+  const callouts = calloutSteps
+    .map((step, calloutIndex) => {
+      const angle = angleFor(step.index);
+      const radians = (angle * Math.PI) / 180;
+      const from = point(angle, step.end);
+      const labelRadius = rMax + 28 + (calloutIndex % 2) * 17;
+      const label = {
+        x: cx + labelRadius * Math.cos(radians),
+        y: cy + labelRadius * Math.sin(radians),
+      };
+      const anchor =
+        Math.abs(Math.cos(radians)) < 0.24
+          ? "middle"
+          : Math.cos(radians) > 0
+            ? "start"
+            : "end";
+      const color = step.kind === "deduction" ? "#b91c1c" : "#166534";
+      const amount =
+        step.kind === "addition" ? `+${money(step.value)}` : money(step.value);
+      return `<g><line x1="${from.x.toFixed(1)}" y1="${from.y.toFixed(1)}" x2="${label.x.toFixed(1)}" y2="${label.y.toFixed(1)}" stroke="${color}" stroke-width="0.9" opacity="0.55" /><text x="${label.x.toFixed(1)}" y="${(label.y - 3).toFixed(1)}" text-anchor="${anchor}" font-size="8" fill="#64748b" direction="ltr">${escapeHtml(date(step.date))}</text><text x="${label.x.toFixed(1)}" y="${(label.y + 8).toFixed(1)}" text-anchor="${anchor}" font-size="9" font-weight="700" fill="${color}" direction="ltr" unicode-bidi="isolate">${escapeHtml(amount)}</text></g>`;
     })
     .join("");
-  const legend = `<g font-size="9" fill="#475569" direction="ltr"><rect x="10" y="8" width="8" height="8" rx="2" fill="#15803d" /><text x="22" y="15">${escapeHtml(labels.addition)}</text><rect x="90" y="8" width="8" height="8" rx="2" fill="#dc2626" /><text x="102" y="15">${escapeHtml(labels.deduction)}</text><text x="170" y="15" fill="#1d4ed8">${escapeHtml(labels.balanceAfterWeek)}</text></g>`;
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(labels.weekly)}" style="width:100%;height:auto;display:block">${legend}${rows}</svg>`;
+  const hiddenPayments = Math.max(
+    0,
+    rawPaymentSteps.length - calloutSteps.length,
+  );
+  const legendY = height - 12;
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(labels.waterfall)}" style="width:100%;height:auto;display:block;max-height:132mm">${grid}${zeroRing}${segments.join("")}${callouts}<circle cx="${openingPoint.x.toFixed(1)}" cy="${openingPoint.y.toFixed(1)}" r="5" fill="#1d4ed8" stroke="#ffffff" stroke-width="2" /><circle cx="${closingPoint.x.toFixed(1)}" cy="${closingPoint.y.toFixed(1)}" r="5" fill="#0f172a" stroke="#ffffff" stroke-width="2" /><text x="${cx}" y="${cy - 7}" text-anchor="middle" font-size="10" fill="#64748b" direction="${ar ? "rtl" : "ltr"}">${escapeHtml(labels.closing)}</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="21" font-weight="800" fill="#0f172a" direction="ltr" unicode-bidi="isolate">${escapeHtml(money(closing.value))}</text><text x="${cx}" y="${cy + 31}" text-anchor="middle" font-size="8" fill="#64748b" direction="ltr" unicode-bidi="isolate">${escapeHtml(money(opening.value))} → ${escapeHtml(money(closing.value))}</text><g font-size="8" fill="#475569" direction="ltr"><circle cx="20" cy="${legendY - 3}" r="4" fill="#1d4ed8" /><text x="30" y="${legendY}">${escapeHtml(labels.opening)}</text><circle cx="105" cy="${legendY - 3}" r="4" fill="#15803d" /><text x="115" y="${legendY}">${escapeHtml(labels.addition)}</text><circle cx="190" cy="${legendY - 3}" r="4" fill="#dc2626" /><text x="200" y="${legendY}">${escapeHtml(labels.deduction)}</text><circle cx="285" cy="${legendY - 3}" r="4" fill="#0f172a" /><text x="295" y="${legendY}">${escapeHtml(labels.closing)}</text>${hiddenPayments ? `<text x="${width - 10}" y="${legendY}" text-anchor="end" font-size="8" fill="#64748b">${escapeHtml(ar ? `+${hiddenPayments} دفعة في الجدول` : `+${hiddenPayments} payments in table`)}</text>` : ""}</g></svg>`;
 };
 
 export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
@@ -651,7 +683,7 @@ export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
   ]
     .map(
       ([label, value, tone]) =>
-        `<div class="box"><span class="muted">${escapeHtml(label)}</span><strong class="${tone}">${escapeHtml(value)}</strong></div>`,
+        `<div class="box"><span class="muted">${escapeHtml(label)}</span><strong class="${tone}" dir="ltr">${escapeHtml(value)}</strong></div>`,
     )
     .join("");
   const interval =
@@ -662,39 +694,22 @@ export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
         : `${summary.averagePaymentInterval} days`;
   const onTime =
     summary.onTimeRate == null ? labels.none : `${summary.onTimeRate}%`;
-  const maxPayment = report.payments.reduce(
-    (max, payment) => Math.max(max, Math.abs(Number(payment.amount) || 0)),
-    1,
-  );
-  const paymentColumns =
-    report.payments.length > 80
-      ? 5
-      : report.payments.length > 45
-        ? 4
-        : report.payments.length > 20
-          ? 3
-          : 2;
-  const debtCards = report.debts.length
+  const debtRows = report.debts.length
     ? report.debts
         .map(
           (debt) =>
-            `<article class="data-card"><div class="card-head"><strong>${escapeHtml(debt.description)}</strong><span class="badge ${escapeHtml(debt.status)}">${escapeHtml(status(debt.status))}</span></div><div class="kv"><span>${escapeHtml(labels.date)}</span><b>${escapeHtml(date(debt.date))}</b></div><div class="kv"><span>${escapeHtml(labels.due)}</span><b>${escapeHtml(date(debt.due))}</b></div><div class="kv"><span>${escapeHtml(labels.principal)}</span><b>${escapeHtml(money(debt.principal))}</b></div><div class="kv"><span>${escapeHtml(labels.paid)}</span><b>${escapeHtml(money(debt.paid))}</b></div><div class="kv"><span>${escapeHtml(labels.remaining)}</span><b>${escapeHtml(money(debt.balance))}</b></div></article>`,
+            `<tr><td>${escapeHtml(date(debt.date))}</td><td>${escapeHtml(date(debt.due))}</td><td>${escapeHtml(debt.description)}</td><td class="num">${escapeHtml(money(debt.principal))}</td><td class="num">${escapeHtml(money(debt.paid))}</td><td class="num">${escapeHtml(money(debt.balance))}</td><td><span class="badge ${escapeHtml(debt.status)}">${escapeHtml(status(debt.status))}</span></td></tr>`,
         )
         .join("")
-    : `<div class="empty">${escapeHtml(labels.none)}</div>`;
-  const paymentCards = report.payments.length
+    : `<tr><td colspan="7" class="empty">${escapeHtml(labels.none)}</td></tr>`;
+  const paymentRows = report.payments.length
     ? report.payments
-        .map((payment) => {
-          const width = Math.max(
-            4,
-            Math.round(
-              (Math.abs(Number(payment.amount) || 0) / maxPayment) * 100,
-            ),
-          );
-          return `<article class="payment-card"><div class="payment-top"><b>${escapeHtml(date(payment.date))}</b><strong>${escapeHtml(money(Math.abs(payment.amount)))}</strong></div><div class="payment-desc">${escapeHtml(payment.description)}</div><div class="kv"><span>${escapeHtml(labels.balanceAfter)}</span><b>${escapeHtml(money(payment.balance))}</b></div><div class="payment-bar"><span style="width:${width}%"></span></div></article>`;
-        })
+        .map(
+          (payment) =>
+            `<tr><td>${escapeHtml(date(payment.date))}</td><td>${escapeHtml(payment.description || labels.none)}</td><td class="num">${escapeHtml(money(payment.amount))}</td><td class="num">${escapeHtml(money(payment.balance))}</td></tr>`,
+        )
         .join("")
-    : `<div class="empty">${escapeHtml(labels.none)}</div>`;
+    : `<tr><td colspan="4" class="empty">${escapeHtml(labels.none)}</td></tr>`;
 
   return `<!doctype html>
 <html lang="${ar ? "ar" : "en"}" dir="${ar ? "rtl" : "ltr"}">
@@ -702,87 +717,80 @@ export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
 <meta charset="utf-8" />
 <title>${escapeHtml(labels.title)} — ${escapeHtml(report.contact.name)}</title>
 <style>
-  @page { size: A4; margin: 16mm; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; color: #1c2430; font-size: 12px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  h2 { font-size: 15px; margin: 18px 0 6px; }
-  .muted { color: #6b7686; }
-  .meta { margin: 8px 0 14px; line-height: 1.8; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-  .box { border: 1px solid #e3e6eb; border-radius: 8px; padding: 8px; page-break-inside: avoid; }
-  .box span { display: block; font-size: 10px; }
-  .box strong { display: block; font-size: 15px; margin-top: 3px; }
-  h2 { page-break-after: avoid; }
+  @page { size: A4; margin: 12mm; }
+  :root { color-scheme: light; }
+  @media screen {
+    html { background: #e5e7eb; display: flex; justify-content: center; }
+    body { width: 210mm; max-width: 100%; margin: 16px 0; padding: 12mm; background: #ffffff; box-shadow: 0 8px 30px rgba(15,23,42,0.16); }
+  }
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .preview-actions { display: none !important; }
+  }
+  .preview-actions { position: fixed; right: 18px; bottom: 18px; z-index: 99; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 36px); padding: 8px 12px; border-radius: 999px; background: rgba(15,23,42,0.92); color: #ffffff; font-size: 10px; box-shadow: 0 8px 24px rgba(15,23,42,0.25); }
+  .preview-actions button { border: 0; border-radius: 999px; padding: 6px 11px; background: #ffffff; color: #0f172a; font: inherit; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .preview-actions span { line-height: 1.35; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; color: #1c2430; font-size: 10.5px; line-height: 1.45; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 { font-size: 20px; margin: 0 0 3px; }
+  h2 { font-size: 13px; margin: 12px 0 5px; page-break-after: avoid; }
+  .muted { color: #64748b; }
+  .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 14px; font-size: 9.5px; margin: 6px 0 8px; line-height: 1.55; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .box { border: 1px solid #e3e6eb; border-radius: 7px; padding: 5px 7px; page-break-inside: avoid; }
+  .box span { display: block; font-size: 8.5px; }
+  .box strong { display: block; font-size: 12.5px; margin-top: 1px; }
   .good { color: #15803d; }
   .bad { color: #dc2626; }
-  .chart-card { margin-top: 4px; border: 1px solid #e3e6eb; border-radius: 8px; padding: 8px; page-break-inside: avoid; }
-  .chart-block + .chart-block { border-top: 1px solid #e3e6eb; margin-top: 10px; padding-top: 8px; }
-  .chart-title { font-size: 11px; font-weight: 800; margin-bottom: 4px; }
-  .chart-hint { font-size: 9px; margin-top: 4px; color: #6b7686; }
-  .card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 6px; }
-  .data-card { border: 1px solid #e3e6eb; border-radius: 8px; padding: 8px; page-break-inside: avoid; break-inside: avoid; }
-  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
-  .card-head strong { font-size: 11px; line-height: 1.35; }
-  .badge { border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 8px; padding: 1px 5px; white-space: nowrap; }
+  .chart-card { border: 1px solid #e3e6eb; border-radius: 8px; padding: 5px 7px 2px; margin-top: 2px; page-break-inside: avoid; break-inside: avoid; }
+  .chart-title { font-size: 10px; font-weight: 800; margin-bottom: 1px; }
+  .chart-hint { font-size: 8px; color: #64748b; margin-top: 1px; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8.5px; }
+  thead { display: table-header-group; }
+  th { background: #f8fafc; color: #475569; font-weight: 700; padding: 3px 4px; border-bottom: 1px solid #dbe2ea; text-align: right; }
+  td { padding: 3px 4px; border-bottom: 1px solid #eef0f3; vertical-align: top; word-break: break-word; }
+  tr { page-break-inside: avoid; break-inside: avoid; }
+  td.num { font-variant-numeric: tabular-nums; direction: ltr; text-align: right; white-space: nowrap; }
+  .badge { border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 7.5px; padding: 1px 5px; white-space: nowrap; }
   .badge.overdue { background: #fee2e2; color: #b91c1c; }
   .badge.dueSoon { background: #fef3c7; color: #92400e; }
   .badge.settled { background: #dcfce7; color: #166534; }
   .badge.writtenOff { background: #e2e8f0; color: #475569; }
-  .kv { display: flex; justify-content: space-between; gap: 8px; font-size: 9px; padding: 2px 0; border-bottom: 1px dashed #eef0f3; }
-  .kv:last-child { border-bottom: 0; }
-  .kv span { color: #6b7686; }
-  .kv b { font-weight: 700; }
-  .empty { border: 1px dashed #cbd5e1; border-radius: 8px; padding: 10px; text-align: center; color: #6b7686; }
-  .payments-page { page-break-before: always; }
-  .payment-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 5px; page-break-inside: avoid; break-inside: avoid; }
-  .payment-card { border: 1px solid #e3e6eb; border-radius: 7px; padding: 6px; font-size: 9px; page-break-inside: avoid; break-inside: avoid; }
-  .payment-top { display: flex; justify-content: space-between; gap: 6px; }
-  .payment-desc { margin: 3px 0; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .payment-bar { height: 3px; background: #e2e8f0; border-radius: 2px; margin-top: 4px; }
-  .payment-bar span { display: block; height: 100%; background: #15803d; border-radius: 2px; }
-  .payment-grid.dense { gap: 3px; }
-  .payment-grid.dense .payment-card { padding: 4px; font-size: 8px; }
-  .payment-grid.dense .payment-top { font-size: 8px; }
-  .payment-grid.dense .payment-desc { font-size: 7px; margin: 2px 0; }
-  .payment-grid.dense .kv { font-size: 7px; padding: 1px 0; }
-  .payment-grid.dense .payment-bar { height: 2px; margin-top: 3px; }
-  .note { margin-top: 18px; color: #6b7686; font-size: 10px; line-height: 1.7; }
+  .empty { text-align: center; color: #64748b; padding: 8px; }
+  .note { margin-top: 12px; color: #64748b; font-size: 8.5px; line-height: 1.6; }
 </style>
 </head>
 <body>
+<div class="preview-actions"><button type="button" onclick="window.print()">${escapeHtml(labels.print)}</button><span>${escapeHtml(labels.printHint)}</span></div>
 <h1>${escapeHtml(labels.title)} — ${escapeHtml(report.contact.name)}</h1>
 <div class="muted">${escapeHtml(labels.generated)}: ${escapeHtml(date(report.today))}</div>
 <div class="meta">
-  ${escapeHtml(labels.customer)}: ${escapeHtml(report.contact.name)}<br />
-  ${report.contact.phone ? `${escapeHtml(labels.phone)}: ${escapeHtml(report.contact.phone)}<br />` : ""}
-  ${escapeHtml(labels.currency)}: ${escapeHtml(report.currency)}<br />
-  ${escapeHtml(labels.paymentsCount)}: ${summary.paymentCount} · ${escapeHtml(labels.debtsCount)}: ${summary.debtCount}<br />
-  ${escapeHtml(labels.lastPayment)}: ${escapeHtml(date(summary.lastPaymentDate))} · ${escapeHtml(labels.averageInterval)}: ${escapeHtml(interval)}<br />
-  ${escapeHtml(labels.onTimeRate)}: ${escapeHtml(onTime)} · ${escapeHtml(labels.nextDue)}: ${escapeHtml(date(summary.nextDue))}<br />
-  ${escapeHtml(labels.period)}: ${escapeHtml(date(summary.firstDate))} — ${escapeHtml(date(summary.lastActivityDate))} · ${escapeHtml(labels.density)}: ${summary.debtCount + summary.paymentCount}
+  <div>${escapeHtml(labels.customer)}: ${escapeHtml(report.contact.name)}</div>
+  <div>${report.contact.phone ? `${escapeHtml(labels.phone)}: ${escapeHtml(report.contact.phone)}` : ""}</div>
+  <div>${escapeHtml(labels.currency)}: ${escapeHtml(report.currency)}</div>
+  <div>${escapeHtml(labels.paymentsCount)}: ${summary.paymentCount} · ${escapeHtml(labels.debtsCount)}: ${summary.debtCount}</div>
+  <div>${escapeHtml(labels.lastPayment)}: ${escapeHtml(date(summary.lastPaymentDate))} · ${escapeHtml(labels.averageInterval)}: ${escapeHtml(interval)}</div>
+  <div>${escapeHtml(labels.onTimeRate)}: ${escapeHtml(onTime)} · ${escapeHtml(labels.nextDue)}: ${escapeHtml(date(summary.nextDue))}</div>
+  <div>${escapeHtml(labels.period)}: ${escapeHtml(date(summary.firstDate))} — ${escapeHtml(date(summary.lastActivityDate))}</div>
 </div>
 <div class="grid">${boxes}</div>
 <h2>${escapeHtml(labels.waterfall)}</h2>
 <div class="chart-card">
-  <div class="chart-block">
-    <div class="chart-title">${escapeHtml(labels.waterfall)}</div>
-    ${buildWaterfallSvg(report, labels, money, date, ar)}
-    <div class="chart-hint">${escapeHtml(labels.chartHint)}</div>
-  </div>
-  <div class="chart-block">
-    <div class="chart-title">${escapeHtml(labels.weekly)}</div>
-    ${buildWeeklySvg(report, labels, money, date, ar)}
-    <div class="chart-hint">${escapeHtml(labels.weeklyHint)}</div>
-  </div>
+  ${buildCircularBalanceSvg(report, labels, money, date, ar)}
+  <div class="chart-hint">${escapeHtml(labels.chartHint)}</div>
 </div>
 <h2>${escapeHtml(labels.debts)}</h2>
-<div class="card-grid">${debtCards}</div>
-<section class="${report.payments.length ? "payments-page" : ""}">
-  <h2>${escapeHtml(labels.payments)}</h2>
-  <div class="chart-title">${escapeHtml(labels.paymentsGrid)}</div>
-  <div class="chart-hint">${escapeHtml(labels.paymentsGridHint)}</div>
-  <div class="payment-grid${paymentColumns > 2 ? " dense" : ""}" style="grid-template-columns:repeat(${paymentColumns},minmax(0,1fr))">${paymentCards}</div>
-</section>
+<table class="data-table">
+  <colgroup><col style="width:11%" /><col style="width:11%" /><col style="width:33%" /><col style="width:12%" /><col style="width:11%" /><col style="width:11%" /><col style="width:11%" /></colgroup>
+  <thead><tr><th>${escapeHtml(labels.date)}</th><th>${escapeHtml(labels.due)}</th><th>${escapeHtml(labels.description)}</th><th>${escapeHtml(labels.principal)}</th><th>${escapeHtml(labels.paid)}</th><th>${escapeHtml(labels.remaining)}</th><th>${escapeHtml(labels.status)}</th></tr></thead>
+  <tbody>${debtRows}</tbody>
+</table>
+<h2>${escapeHtml(labels.payments)}</h2>
+<table class="data-table">
+  <colgroup><col style="width:14%" /><col style="width:46%" /><col style="width:20%" /><col style="width:20%" /></colgroup>
+  <thead><tr><th>${escapeHtml(labels.date)}</th><th>${escapeHtml(labels.description)}</th><th>${escapeHtml(labels.amount)}</th><th>${escapeHtml(labels.balanceAfter)}</th></tr></thead>
+  <tbody>${paymentRows}</tbody>
+</table>
 <div class="note">${escapeHtml(labels.note)}</div>
 </body>
 </html>`;

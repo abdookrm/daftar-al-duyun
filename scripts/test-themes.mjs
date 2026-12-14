@@ -90,7 +90,7 @@ const contrast = (left, right, background) => {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 };
 
-assert.equal(THEME_FAMILIES.length, 9);
+assert.equal(THEME_FAMILIES.length, 12);
 assert.deepEqual(
   THEME_FAMILIES.map((family) => family.id),
   [
@@ -103,13 +103,17 @@ assert.deepEqual(
     "android",
     "ios",
     "windows",
+    "slate",
+    "sand",
+    "ink",
   ],
 );
 
 for (const family of THEME_FAMILIES) {
   for (const mode of ["light", "dark"]) {
     const theme = resolveTheme({ theme: mode, themeStyle: family.id }, mode);
-    for (const key of required) assert.ok(key in theme, `${family.id}/${mode}: ${key}`);
+    for (const key of required)
+      assert.ok(key in theme, `${family.id}/${mode}: ${key}`);
     assert.equal(theme.family, family.id);
     assert.equal(theme.mode, mode);
     assert.equal(theme.isDark, mode === "dark");
@@ -124,15 +128,33 @@ for (const family of THEME_FAMILIES) {
       contrast(theme.tx, theme.card, theme.bg) >= 4.5,
       `${family.id}/${mode}: text contrast`,
     );
-    assert.ok(contrast(theme.tx, theme.bg) >= 4.5, `${family.id}/${mode}: bg contrast`);
-    assert.ok(contrast(theme.onPri, theme.pri) >= 4.5, `${family.id}/${mode}: primary contrast`);
+    assert.ok(
+      contrast(theme.tx, theme.bg) >= 4.5,
+      `${family.id}/${mode}: bg contrast`,
+    );
+    assert.ok(
+      contrast(theme.onPri, theme.pri) >= 4.5,
+      `${family.id}/${mode}: primary contrast`,
+    );
   }
 }
 
-assert.equal(resolveTheme({ theme: "auto", themeStyle: "glass" }, "dark").mode, "dark");
-assert.equal(resolveTheme({ theme: "auto", themeStyle: "glass" }, "light").mode, "light");
-assert.equal(resolveTheme({ theme: "invalid", themeStyle: "invalid" }).family, "material");
-assert.equal(resolveTheme({ theme: "invalid", themeStyle: "invalid" }).mode, "light");
+assert.equal(
+  resolveTheme({ theme: "auto", themeStyle: "glass" }, "dark").mode,
+  "dark",
+);
+assert.equal(
+  resolveTheme({ theme: "auto", themeStyle: "glass" }, "light").mode,
+  "light",
+);
+assert.equal(
+  resolveTheme({ theme: "invalid", themeStyle: "invalid" }).family,
+  "material",
+);
+assert.equal(
+  resolveTheme({ theme: "invalid", themeStyle: "invalid" }).mode,
+  "light",
+);
 assert.equal(themeFamilyLabel("paper", "ar"), "ورقي");
 assert.equal(themeFamilyLabel("paper", "en"), "Paper");
 

@@ -117,9 +117,7 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
   const labelOf = (label) => (label ? label[ar ? "ar" : "en"] : "");
   const sideLabel = (side) => (side === "to" ? labels.toMe : labels.byMe);
   const analyticsSides =
-    report.side === "to" || report.side === "by"
-      ? [report.side]
-      : ["to", "by"];
+    report.side === "to" || report.side === "by" ? [report.side] : ["to", "by"];
   const movementTable =
     analytics && analyticsSides.length
       ? `<h2>${escapeHtml(labels.movement)}</h2>${table(
@@ -137,7 +135,9 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
             return [
               sideLabel(side),
               money(stats.balance.opening),
-              money(stats.movement.balanceAdditions ?? stats.movement.additions),
+              money(
+                stats.movement.balanceAdditions ?? stats.movement.additions,
+              ),
               money(stats.movement.reductions),
               money(stats.movement.writtenOffDebts || 0),
               money(stats.balance.closing),
@@ -232,6 +232,9 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
 <title>${escapeHtml(title)} - ${escapeHtml(report.label)}</title>
 <style>
   @page { size: A4; margin: 18mm; }
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; color: #1c2430; font-size: 12px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 15px; margin: 18px 0 6px; }
@@ -285,7 +288,13 @@ ${agingTable}
 ${bucketTable}
 <h2>${escapeHtml(labels.top)}</h2>
 ${table(
-  [labels.customer, labels.activity, labels.newDebts, labels.payments, labels.netChange],
+  [
+    labels.customer,
+    labels.activity,
+    labels.newDebts,
+    labels.payments,
+    labels.netChange,
+  ],
   report.topCustomers.map((row) => [
     row.name,
     money(row.activity),
@@ -321,4 +330,3 @@ ${table(
 </body>
 </html>`;
 }
-

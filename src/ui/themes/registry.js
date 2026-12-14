@@ -7,6 +7,9 @@ import emerald from "./emerald.js";
 import android from "./android.js";
 import ios from "./ios.js";
 import windows from "./windows.js";
+import slate from "./slate.js";
+import sand from "./sand.js";
+import ink from "./ink.js";
 
 export const THEMES = {
   material,
@@ -18,4 +21,7 @@ export const THEMES = {
   android,
   ios,
   windows,
+  slate,
+  sand,
+  ink,
 };

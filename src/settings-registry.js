@@ -129,8 +129,8 @@ export const SETTINGS_SECTIONS = [
         scope: "device",
         title: text("المظهر", "Theme"),
         description: text(
-          "الوضع وعائلة الألوان: ماتريال، ورقي، زاهي، شفاف، زجاج سائل، أو زمردي.",
-          "Mode and color family: Material, Paper, Vibrant, Transparent, Liquid Glass, or Emerald.",
+          "الوضع وعائلة الألوان: ماتريال، ورقي، زاهي، شفاف، زجاج سائل، زمردي، أردوازي، رملي، أو حِبري.",
+          "Mode and color family: Material, Paper, Vibrant, Transparent, Liquid Glass, Emerald, Slate, Sand, or Ink.",
         ),
         keywords: [
           "مظهر",
@@ -153,6 +153,12 @@ export const SETTINGS_SECTIONS = [
           "transparent",
           "glass",
           "emerald",
+          "أردوازي",
+          "رملي",
+          "حِبري",
+          "slate",
+          "sand",
+          "ink",
         ],
       },
       {

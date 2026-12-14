@@ -13,8 +13,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionButton, ButtonRow } from "./ActionButton";
+import { GlassBlur, GlassSheen, glassStyle } from "./GlassSurface";
 import { Icon } from "./Icon";
-import { BlurView } from "expo-blur";
 import {
   C,
   DirContext,
@@ -24,69 +24,6 @@ import {
   Text,
   nativeRTL,
 } from "./theme";
-
-const glassStyle = () =>
-  C.frosted
-    ? {
-        ...(Platform.OS === "web"
-          ? {
-              backdropFilter: "blur(20px) saturate(145%)",
-              WebkitBackdropFilter: "blur(20px) saturate(145%)",
-            }
-          : null),
-        borderWidth: 1,
-        borderColor: C.glassBorder,
-        shadowColor: C.shadow,
-        shadowOpacity: C.isDark ? 0.42 : 0.16,
-        shadowRadius: 22,
-        shadowOffset: { width: 0, height: 10 },
-        elevation: 6,
-      }
-    : null;
-
-const GlassBlur = ({ intensity = 18 }) =>
-  C.frosted && Platform.OS !== "web" ? (
-    <BlurView
-      pointerEvents="none"
-      intensity={intensity}
-      tint={C.isDark ? "dark" : "light"}
-      experimentalBlurMethod="dimezisBlurView"
-      style={StyleSheet.absoluteFill}
-    />
-  ) : null;
-
-const GlassSheen = () =>
-  C.frosted ? (
-    <>
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 18,
-          right: 18,
-          height: 1,
-          backgroundColor: C.isDark
-            ? "rgba(255,255,255,0.38)"
-            : "rgba(255,255,255,0.95)",
-        }}
-      />
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          top: 1,
-          left: 24,
-          width: "38%",
-          height: 18,
-          borderRadius: 18,
-          backgroundColor: C.isDark
-            ? "rgba(125,211,252,0.08)"
-            : "rgba(255,255,255,0.28)",
-        }}
-      />
-    </>
-  ) : null;
 
 export const Btn = ({
   t,
@@ -163,7 +100,7 @@ export const Card = ({
       s,
     ]}
   >
-    <GlassBlur intensity={16} />
+    <GlassBlur intensity={C.family === "glass" ? 28 : 16} />
     <GlassSheen />
     {children}
   </T>
@@ -183,7 +120,7 @@ export const Panel = ({ children, s }) => (
       s,
     ]}
   >
-    <GlassBlur intensity={16} />
+    <GlassBlur intensity={C.family === "glass" ? 28 : 16} />
     <GlassSheen />
     {children}
   </View>

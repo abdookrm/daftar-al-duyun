@@ -236,8 +236,8 @@ test("CSV and HTML include the summary and escape cells", () => {
   const html = buildMonthlyReportHtml(report, { lang: "ar" });
   assert.match(html, /dir="rtl"/);
   assert.match(html, /أحمد &quot;أ&quot;/);
+  assert.match(html, /print-color-adjust: exact/);
 });
-
 
 test("report side filter keeps owed-to-me and I-owe separate", () => {
   const toReport = buildPeriodReport(state, {
