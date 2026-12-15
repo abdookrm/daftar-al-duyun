@@ -1,16 +1,16 @@
-import React from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { M, Row } from "../ui/components";
 import { Icon } from "../ui/Icon";
 import { C, Text } from "../ui/theme";
 import { labelOf } from "../settings-registry";
+import { isRtl } from "../i18n.js";
 
 export const SettingsDetailHeader = ({ section, dir, lang, onBack }) => (
   <Row s={{ marginBottom: 10, gap: 8 }}>
     <T
       onPress={onBack}
       accessibilityRole="button"
-      accessibilityLabel={lang === "en" ? "Back" : "رجوع"}
+      accessibilityLabel={isRtl(lang) ? "رجوع" : "Back"}
       hitSlop={6}
       style={{
         padding: 6,

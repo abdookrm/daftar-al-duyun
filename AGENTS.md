@@ -26,6 +26,18 @@
 - `npm run sync:bot` — مزامنة إصدار البوت وتوليد `miniapp-page.js` من `miniapp.html`.
 - `npm run release:check` — التحقق من اتساق الإصدار.
 
+## الترجمة واللغات
+
+- اللغات المدعومة: `ar, en, zh, es, hi, pt, ru, fr, bn`، وتُعرّف في `src/i18n.js` عبر `SUPPORTED_LANGS` و`LANG_LABELS`.
+- استخدم `normalizeLang(lang)` لتطبيع رمز اللغة، و`isRtl(lang)` لاتجاه الواجهة، و`localeOf(lang)` لتنسيق التواريخ والأرقام.
+- كل قاموس في `src/i18n/<lang>/index.js` يجب أن يغطي كل مفاتيح الإنجليزية، مع الحفاظ على عناصر `{placeholder}` كما هي. الملفات مقسّمة إلى نطاقات (`core`, `settings`, `reports`...) ويجمعها `index.js`.
+- الإنجليزية فقط تُحمّل بشكل ثابت. بقية اللغات تُحمّل عند الطلب عبر `ensureLang(lang)` في `src/i18n.js`؛ `App.js` ينتظر تحميل لغة الجلسة قبل أول عرض، ويستمع إلى `onLangLoaded` عند تبديل اللغة.
+- تسميات كشوف الحساب والتقارير مركزية في `src/report-labels.js`، وتستخدم `translate` بدل نسخ قواميس عربية/إنجليزية داخل ملفات التقارير.
+- `npm run test:i18n` يتحقق من اكتمال كل اللغات ومن عناصر الاستبدال، ويختبر التحميل الكسول.
+- تسميات `settings-registry` تُترجم عبر `labelOf(value, lang)`؛ لا تُضف نصًا عربيًا مباشرًا في الواجهة.
+- تبديل اللغة من إعدادات «المظهر واللغة» يتم عبر قائمة منسدلة واحدة تستدعي `setLanguage(next)`.
+- الترجمات الجديدة آلية وقابلة للمراجعة؛ أي نص جديد يُضاف إلى `src/i18n/en/` ثم إلى بقية اللغات.
+
 ## حالة Worker الحالية
 
 - Worker منشور على `https://daftar-telegram-worker.abdookrm.workers.dev`.

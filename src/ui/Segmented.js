@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import { useContext } from "react";
 import { Platform, TouchableOpacity as T, View } from "react-native";
 import { C, DirContext, Text, nativeRTL, withAlpha } from "./theme";
 

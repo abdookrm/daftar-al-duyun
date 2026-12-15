@@ -16,9 +16,7 @@ export default {
   "ديون مسددة برصيد غير صفري: {n}":
     "Settled debts with a non-zero balance: {n}",
   "تواريخ غير صالحة: {n}": "Invalid dates: {n}",
-  "قاعدة بيانات التطبيق الآخر (.db)": "Other app database (.db)",
-  "استيراد .db": "Import .db",
-  "تصدير .db": "Export .db",
+      "تصدير .db": "Export .db",
   "حول التطبيق": "About",
   "معلومات الإصدار الحالي والإصدارات السابقة":
     "Current version and previous releases",
@@ -72,17 +70,13 @@ export default {
   "رقم البناء": "Build number",
   "غير معروف": "Unknown",
   "سطح المكتب": "Desktop",
-  "غير متاح": "Not available",
-  "جارٍ قراءة معلومات الجهاز…": "Reading device information…",
-  "أنت تشغّل نسخة الويب. يمكنك معرفة أحدث إصدار، لكن التنزيل يتم من صفحة الإصدار.":
-    "You are running the web version. You can check the latest release, but downloads are made from the release page.",
-  "البحث عن التحديثات": "Check for updates",
+    "جارٍ قراءة معلومات الجهاز…": "Reading device information…",
+    "البحث عن التحديثات": "Check for updates",
   "جارٍ البحث عن التحديثات…": "Checking for updates…",
   "يتوفر إصدار جديد: {tag}": "New version available: {tag}",
   "تاريخ النشر: {date}": "Published: {date}",
   "النسخة المطابقة لجهازك:": "The build that matches your device:",
-  "تنزيل النسخة المناسبة": "Download the matching build",
-  "تنزيل وتثبيت التحديث": "Download and install update",
+    "تنزيل وتثبيت التحديث": "Download and install update",
   "تنزيل التحديث": "Download update",
   "فتح صفحة التحديث": "Open the update page",
   "تم تنزيل التحديث وتشغيل النسخة الجديدة. استبدل ملف AppImage القديم بالجديد عند الحاجة.":
@@ -101,9 +95,7 @@ export default {
     "The update file will be shown in its folder. Replace the portable Windows build manually.",
   "سيُفتح مثبّت Windows بعد التنزيل. قد يظهر تحذير SmartScreen.":
     "The Windows installer will open after download. A SmartScreen warning may appear.",
-  "سيُفتح الملف أو مثبّت الحزمة بعد التنزيل. قد تحتاج إلى تأكيد التثبيت.":
-    "The file or package installer will open after download. You may need to confirm the installation.",
-  "سيطلب النظام تأكيدًا لتثبيت الحزمة. إذا لم يبدأ التثبيت، افتح مجلد التنزيل وثبّت الملف يدويًا.":
+    "سيطلب النظام تأكيدًا لتثبيت الحزمة. إذا لم يبدأ التثبيت، افتح مجلد التنزيل وثبّت الملف يدويًا.":
     "The system will ask you to confirm the package installation. If it does not start, open the download folder and install the file manually.",
   "تم تنزيل الحزمة وبدأ مثبّت النظام. أكمل المصادقة واتبع خطوات التثبيت.":
     "The package was downloaded and the system installer started. Complete the authentication and installation steps.",
@@ -124,9 +116,7 @@ export default {
     "The download will start in the browser. Open the file when it finishes.",
   "سيُفتح ملف التحديث بعد التنزيل.": "The update file will open after download.",
   "جارٍ تنزيل التحديث…": "Downloading update…",
-  "سيُفتح مثبّت النظام تلقائيًا بعد التنزيل.":
-    "The system installer will open automatically after download.",
-  "تم تنزيل التحديث وفتح المثبّت. أكمل التثبيت من نافذة النظام.":
+    "تم تنزيل التحديث وفتح المثبّت. أكمل التثبيت من نافذة النظام.":
     "The update was downloaded and the installer opened. Complete the installation from the system window.",
   "تم تنزيل التحديث": "Update downloaded",
   "تم تنزيل التحديث إلى {path}.": "The update was downloaded to {path}.",
@@ -137,9 +127,7 @@ export default {
   "رابط التحديث غير صالح.": "The update link is not valid.",
   "تعذّر تجهيز مجلد التنزيل.": "Could not prepare the download folder.",
   "تعذّر تنزيل التحديث.": "Could not download the update.",
-  "تعذّر فتح مثبّت التطبيق. اسمح بتثبيت التطبيقات من هذا المصدر ثم أعد المحاولة.":
-    "Could not open the app installer. Allow installing apps from this source, then try again.",
-  "هل تريد تنزيل التحديث وتثبيته الآن؟":
+    "هل تريد تنزيل التحديث وتثبيته الآن؟":
     "Do you want to download and install the update now?",
   "تحديث الآن": "Update now",
   "تعذّر تثبيت التحديث": "Could not install the update",
@@ -229,41 +217,30 @@ export default {
   متوقفة: "Stopped",
   "تفعيل الإحصائيات الحية": "Enable live infographics",
   "تعطيل الإحصائيات الحية": "Disable live infographics",
-  "إظهار الإجماليات بالسوق الموازي": "Show parallel-market totals",
-  "إخفاء الإجماليات بالسوق الموازي": "Hide parallel-market totals",
-  "اختر العملة الرئيسية والعملة الثانوية. تظهر أسماء الدول والأعلام داخل القائمة.":
+      "اختر العملة الرئيسية والعملة الثانوية. تظهر أسماء الدول والأعلام داخل القائمة.":
     "Choose the main and secondary currencies. Country names and flags appear in the list.",
   "العملة الرئيسية": "Main currency",
   "العملة الثانوية": "Secondary currency",
   "ابحث عن عملة…": "Search currencies…",
   "لا توجد نتائج.": "No results.",
   "متوسط السوق الموازي: {rate}": "Parallel-market average: {rate}",
-  "شغّل الإحصائيات الحية لعرض المقابل على بطاقات الزبائن.":
-    "Turn on live infographics to show equivalents on customer cards.",
-  "ثبّت إضافة سعر USDT في السوق الموازي لعرض المقابل.":
+    "ثبّت إضافة سعر USDT في السوق الموازي لعرض المقابل.":
     "Install the USDT parallel-market price extension to show equivalents.",
   "جارٍ جلب متوسط السوق الموازي…": "Fetching the parallel-market average…",
   "تعذّر جلب سعر السوق الموازي الآن.":
     "Could not fetch the parallel-market price right now.",
   "فتح الإضافات": "Open extensions",
-  "عند التفعيل تظهر الإجماليات في الإحصائيات بسعر السوق الموازي بخط أصغر.":
-    "When enabled, statistics totals show a smaller parallel-market equivalent.",
-  "تعرض بطاقات الزبائن أشرطة نسب مئوية، وتعرض الحسابات الفرعية نسبة كل حساب من إجمالي الزبون. تظهر أيضًا قيمة السوق الموازي تحت المبلغ عند توفر سعر P2P.":
-    "Customer cards show percentage bars, and sub-accounts show each account's share of the customer total. A parallel-market equivalent appears under the amount when a P2P price is available.",
-  "إيقاف الإحصائيات الحية": "Turn off live infographics",
+      "إيقاف الإحصائيات الحية": "Turn off live infographics",
   "تشغيل الإحصائيات الحية": "Turn on live infographics",
   "هذه المؤشرات تُحسب من بيانات الديون الحالية ولا تُضاف إلى قاعدة البيانات. زر «مباشر» العائم في شاشة الديون يتحكم بها أيضًا.":
     "These indicators are computed from current debt data and are not added to the database. The floating Live button on the Debts screen controls them too.",
   مباشر: "Live",
   لايف: "Live stats",
-  "{pct}% من {side}": "{pct}% of {side}",
-  "{pct}% من إجمالي الزبون": "{pct}% of the customer total",
+    "{pct}% من إجمالي الزبون": "{pct}% of the customer total",
   "رصيد النهاية بالسوق الموازي: {value}":
     "Closing balance at the parallel rate: {value}",
   "العملة الرئيسية والثانوية، مع الدول والأعلام وعرض إجماليات السوق الموازي.":
     "Main and secondary currencies with countries, flags, and parallel-market totals.",
-  "إظهار إجماليات السوق الموازي": "Show parallel-market totals",
-  "إخفاء إجماليات السوق الموازي": "Hide parallel-market totals",
 
   "إخفاء المبالغ": "Hide amounts",
   "إظهار المبالغ": "Show amounts",
@@ -289,4 +266,41 @@ export default {
     "Link Dropbox once. Linking here does not start sync; you can run it later from Backup & sync.",
   "الملف الشخصي غير مرتبط": "Profile not linked",
   "تيليجرام مرتبط": "Telegram linked",
+  "الحساب": "Account",
+  "التفضيلات": "Preferences",
+  "البيانات والنسخ": "Data & backup",
+  "المزيد": "More",
+  "الملف الشخصي": "Profile",
+  "تسجيل الدخول بتيليجرام وربط Dropbox": "Telegram sign-in and Dropbox linking",
+  "تسجيل الدخول بتيليجرام": "Telegram sign-in",
+  "اربط هوية تيليجرام بحسابك. هذا ربط الحساب فقط، وليس مزامنة النسخ.": "Link your Telegram identity. This is account linking only, not backup sync.",
+  "اربط حساب Dropbox مرة واحدة. المزامنة تبقى منفصلة في قسم النسخ والمزامنة.": "Link Dropbox once. Sync stays separate in Backup & sync.",
+  "المظهر واللغة": "Appearance & language",
+  "العملة واللغة والوضع وحجم الخط": "Currency, language, theme and text size",
+  "اللغة": "Language",
+  "لغة واجهة التطبيق واتجاه النصوص.": "App language and text direction.",
+  "المظهر": "Theme",
+  "الوضع وعائلة الألوان: ماتريال، ورقي، زاهي، شفاف، زجاج سائل، زمردي، أردوازي، رملي، أو حِبري.": "Mode and color family: Material, Paper, Vibrant, Transparent, Liquid Glass, Emerald, Slate, Sand, or Ink.",
+  "تكبير النص لقراءة أوضح.": "Scale text for easier reading.",
+  "الأمان والقفل": "Security & lock",
+  "قفل التطبيق ورمز PIN والبصمة": "App lock, PIN and biometrics",
+  "حماية التطبيق برمز PIN أو بصمة الجهاز.": "Protect the app with a PIN or device biometrics.",
+  "النسخ والمزامنة": "Backup & sync",
+  "النسخ المحلي والسحابي ومزامنة الأجهزة": "Local, cloud and device-to-device sync",
+  "النسخ اليومية التلقائية واستعادة نسخة محفوظة.": "Automatic daily copies and restore from a saved backup.",
+  "ربط تيليجرام، النسخ والاستعادة والمزامنة اليومية، وDropbox.": "Telegram linking, backup, restore, daily sync, and Dropbox.",
+  "تبادل نسخة مشفرة بين جهازين على الشبكة المحلية.": "Exchange an encrypted snapshot between two devices on the LAN.",
+  "عرض النسخ اليومية المحفوظة واستعادتها.": "View and restore saved daily backups.",
+  "استيراد قاعدة بيانات أو نسخة JSON وتصدير بياناتك.": "Import a database or JSON backup and export your data.",
+  "البيانات": "Data",
+  "سلامة البيانات وسجل التدقيق وسلة المحذوفات": "Data integrity, audit log and trash",
+  "فحص المراجع المفقودة أو التواريخ غير الصالحة دون تعديل.": "Check for missing references or invalid dates without changing data.",
+  "من عدّل أو حذف ومتى، مع إمكانية التعطيل أو المسح.": "Who changed or deleted what and when, with disable and clear options.",
+  "استعادة العناصر المحذوفة أو إفراغ السلة نهائيًا.": "Restore deleted items or empty the trash permanently.",
+  "تصدير تقرير CSV أو PDF من الملخص، وفتح كشف حساب زبون من الديون.": "Export a CSV or PDF report from Summary, and open a customer statement from Debts.",
+  "كتالوج الإضافات": "Extension catalog",
+  "تثبيت الإضافات وإدارة مصادر الأسعار.": "Install extensions and manage price sources.",
+  "الإصدار الحالي والإصدارات السابقة": "Current and previous releases",
+  "معلومات الإصدار": "Version information",
+  "رقم الإصدار الحالي وسجل الإصدارات السابقة.": "Current version and release history.",
 };

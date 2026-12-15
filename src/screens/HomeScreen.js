@@ -1,6 +1,6 @@
-import React from "react";
 import { C, G, R, Text } from "../ui/theme";
 import { Card, H, M, Panel, Row } from "../ui/components";
+import { ParallelAmount } from "../ui/LiveStats";
 import { ChartPager } from "../ui/Charts";
 import { ReportsCard } from "../ui/ReportsCard";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
@@ -60,6 +60,13 @@ homeActive ? (
             >
               {money(to - by)}
             </Text>
+            {!!parallel?.enabled && (
+              <ParallelAmount
+                text={parallel.text(to - by)}
+                size={windowWidth < 600 ? 10 : 12}
+                style={{ textAlign: "center" }}
+              />
+            )}
             <M
               t={t("فرق محاسبي بين المتبقي لي والمتبقي عليّ، وليس عجزاً.")}
               s={{ textAlign: "center", fontSize: 11 }}
@@ -90,9 +97,9 @@ homeActive ? (
                 {money(to)}
               </Text>
               {!!parallel?.enabled && (
-                <M
-                  t={parallel.text(to)}
-                  s={{ fontSize: 9, color: C.mut, marginTop: 1 }}
+                <ParallelAmount
+                  text={parallel.text(to)}
+                  size={windowWidth < 600 ? 10 : 12}
                 />
               )}
               <ShareBar
@@ -125,9 +132,9 @@ homeActive ? (
                 {money(by)}
               </Text>
               {!!parallel?.enabled && (
-                <M
-                  t={parallel.text(by)}
-                  s={{ fontSize: 9, color: C.mut, marginTop: 1 }}
+                <ParallelAmount
+                  text={parallel.text(by)}
+                  size={windowWidth < 600 ? 10 : 12}
                 />
               )}
             </Card>

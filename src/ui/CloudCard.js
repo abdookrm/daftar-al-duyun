@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
   Linking,
@@ -13,6 +13,7 @@ import { Card, In, M, Row, Sheet } from "./components";
 import { Icon } from "./Icon";
 import { C, G, Text } from "./theme";
 import { CloudProfile } from "./CloudProfile";
+import { localeOf } from "../i18n.js";
 import { CopyCode } from "./CopyCode";
 import { QrCode } from "./QrCode";
 import { QrScanner } from "./QrScanner";
@@ -22,7 +23,6 @@ import {
   uploadTelegramBackup,
   uploadTelegramStats,
   downloadTelegramBackup,
-  downloadTelegramStats,
   cleanupTelegramFiles,
   deleteTelegramMessage,
   cancelTelegramLink,
@@ -33,7 +33,7 @@ import {
   validateTelegramWorker,
 } from "../cloud";
 import { getTelegramStatus, telegramWorkerUrl } from "../telegram-worker";
-import { translateError } from "../i18n";
+import { translateError } from "../i18n.js";
 import { formatAmount } from "../format";
 import { backupTimestamp, mergeTelegramFileHistory } from "../cloud-core";
 import { backupProofFromLock, verifyBackupPassword } from "../backup-auth.js";
@@ -854,7 +854,6 @@ export const CloudCard = ({
           throw new Error(
             t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل إنشاء نسخة سحابية."),
           );
-        if (!(await confirmOldBackupDeletion(statsMessageId))) return;
         const id = await ensureChat();
         const result = await uploadTelegramStats(state, {
           workerUrl,
@@ -869,6 +868,7 @@ export const CloudCard = ({
         const messageId = String(result?.message_id || "");
         const previous = statsMessageId;
         const snapshot = result?.stats || null;
+        const removed = previous && previous !== messageId ? [previous] : [];
         const nextHistory = mergeTelegramFileHistory(
           fileHistory,
           [
@@ -881,7 +881,7 @@ export const CloudCard = ({
               date: uploadedAt,
             },
           ],
-          deleteOld && previous && previous !== messageId ? [previous] : [],
+          removed,
         );
         setStatsFileId(fileId);
         setStatsFileName(fileName);
@@ -899,13 +899,17 @@ export const CloudCard = ({
           telegramFileHistory: nextHistory,
           telegramStats: snapshot || stats,
         });
-        if (deleteOld && previous && previous !== messageId)
+        if (removed.length)
           deleteTelegramMessage({
             workerUrl,
             deviceToken,
             messageId: previous,
           }).catch(() => {});
-        setStatus(t("تم رفع الإحصائيات إلى محادثة تيليجرام."));
+        setStatus(
+          removed.length
+            ? t("تم رفع الإحصائيات وحذف النسخة القديمة من محادثة تيليجرام.")
+            : t("تم رفع الإحصائيات إلى محادثة تيليجرام."),
+        );
       } else if (kind === "restore-db") {
         if (!onRestore) throw new Error("استعادة النسخ غير متاحة الآن.");
         if (!lockConfig)
@@ -963,30 +967,6 @@ export const CloudCard = ({
           setSyncPassword("");
           setStatus(t("تم استعادة قاعدة البيانات من تيليجرام."));
         }
-      } else if (kind === "restore-stats") {
-        if (!lockConfig)
-          throw new Error(
-            t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة."),
-          );
-        const id = await ensureChat();
-        const result = await downloadTelegramStats({
-          workerUrl,
-          deviceToken,
-          messageId: statsMessageId,
-          fileId: statsFileId,
-          fileName: statsFileName,
-        });
-        setStats(result.stats);
-        onSave({
-          ...values(),
-          telegramChatId: id,
-          telegramLastStatsFileId: result.fileId,
-          telegramLastStatsFileName: result.name,
-          telegramLastStatsUploadedAt: new Date().toISOString(),
-          telegramStats: result.stats,
-        });
-        showAlert(t("تم استعادة الإحصائيات"), statsSummary(result.stats, t));
-        setStatus(t("تم استعادة الإحصائيات من تيليجرام."));
       } else if (kind === "sync-now") {
         if (!onSyncNow) throw new Error("المزامنة التلقائية غير متاحة الآن.");
         if (!lockConfig)
@@ -1019,7 +999,7 @@ export const CloudCard = ({
         setStatus(
           t("تمت مزامنة تيليجرام الآن: {date}", {
             date: new Date(result?.uploadedAt || Date.now()).toLocaleString(
-              lang === "en" ? "en" : "ar",
+              localeOf(lang),
             ),
           }),
         );
@@ -1340,7 +1320,7 @@ export const CloudCard = ({
                   ? t("آخر نسخة قاعدة بيانات: {name} · {date}", {
                       name: dbFileName || t("نسخة احتياطية"),
                       date: new Date(backupHealth.uploaded).toLocaleString(
-                        lang === "en" ? "en" : "ar",
+                        localeOf(lang),
                       ),
                     })
                   : t("لم تُرفع نسخة قاعدة بيانات بعد.")
@@ -1566,6 +1546,12 @@ export const CloudCard = ({
                   disabled={!!busy || !lockConfig}
                 />
               </ButtonRow>
+              <M
+                t={t(
+                  "عند رفع إحصائيات جديدة تُحذف نسخة الإحصائيات القديمة تلقائيًا. استعادة قاعدة البيانات تبقى متاحة من النسخ المختارة.",
+                )}
+                s={{ marginTop: 6, fontSize: 10, color: C.mut }}
+              />
               <ButtonRow style={{ marginTop: 8 }}>
                 <ActionButton
                   label={busy === "share" ? t("جارٍ…") : t("مشاركة نسخة")}
@@ -1635,7 +1621,7 @@ export const CloudCard = ({
                                   ? new Date(
                                       backupTimestamp(entry.date),
                                     ).toLocaleString(
-                                      lang === "en" ? "en" : "ar",
+                                      localeOf(lang),
                                     )
                                   : t("بدون تاريخ")
                               }
@@ -1704,16 +1690,6 @@ export const CloudCard = ({
                   variant="primary"
                   onPress={() => run("restore-db")}
                   disabled={!!busy || !lockConfig || !selectedBackup}
-                />
-                <ActionButton
-                  label={
-                    busy === "restore-stats"
-                      ? t("جارٍ…")
-                      : t("استعادة الإحصائيات")
-                  }
-                  variant="primary"
-                  onPress={() => run("restore-stats")}
-                  disabled={!!busy || !lockConfig}
                 />
                 <ActionButton
                   label={
@@ -1815,7 +1791,7 @@ export const CloudCard = ({
                 <M
                   t={t("آخر مزامنة: {date}", {
                     date: new Date(lastAutoSyncAt).toLocaleString(
-                      lang === "en" ? "en" : "ar",
+                      localeOf(lang),
                     ),
                   })}
                   s={{ marginTop: 6, fontSize: 10, color: C.mut }}

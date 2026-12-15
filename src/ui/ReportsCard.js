@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { ActionButton, ButtonRow } from "./ActionButton";
 import { Dropdown, M, Panel, Row } from "./components";
 import { C, G, R, Text } from "./theme";
 import { Segmented } from "./Segmented";
 import { showAlert } from "./dialogs";
-import { translateError } from "../i18n";
+import { isRtl, translateError } from "../i18n.js";
 import { buildPeriodReport } from "../reports-core.js";
 import { localDateKey } from "../format.js";
 import { shareReportCsv, shareReportPdf } from "../reports";
@@ -48,7 +48,7 @@ const PERIODS = ["day", "week", "month", "year"];
 const LIMITS = [7, 10, 15, 20, 30];
 
 export const ReportsCard = ({ state, t, lang, money }) => {
-  const dir = lang === "en" ? "ltr" : "rtl";
+  const dir = isRtl(lang) ? "rtl" : "ltr";
   const [period, setPeriod] = useState("month");
   const [anchor, setAnchor] = useState(() => localDateKey());
   const [side, setSide] = useState("all");

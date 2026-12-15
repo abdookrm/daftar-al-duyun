@@ -54,6 +54,8 @@ assert.ok(trimmed.some((item) => item.id === key));
 const imported = parseBackupJson(JSON.stringify(state));
 assert.equal(imported.contacts[0].n, "أحمد");
 assert.equal(imported.debts[0].ao, 100);
+assert.equal(imported.settings.currency, "SDG");
+assert.equal(imported.settings.cloud, undefined);
 assert.equal(imported.adapter, null);
 
 const legacyImported = parseBackupJson(
@@ -104,4 +106,4 @@ await assert.rejects(() => restoreAutoBackup("../data.json"));
 console.log(
   "ok - daily backups are created, listed, restored, pruned, and validated",
 );
-console.log("24/24 passed");
+console.log("26/26 passed");

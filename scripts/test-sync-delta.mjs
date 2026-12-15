@@ -149,6 +149,17 @@ assert.equal(outbox.pending({ at: 9999 }).length, 1);
 outbox.ack(["a"]);
 assert.equal(outbox.count, 0);
 
+const boundedOutbox = createOutbox({ ledgerId: "l_1", maxOps: 1 });
+boundedOutbox.add([
+  { opId: "o1", type: "contact.create", entityUuid: "c_1", payload: { n: "أ" } },
+  { opId: "o2", type: "contact.create", entityUuid: "c_2", payload: { n: "ب" } },
+]);
+assert.equal(boundedOutbox.count, 2);
+assert.equal(boundedOutbox.overflow, true);
+assert.equal(boundedOutbox.dropped, 0);
+boundedOutbox.ack(["o1"]);
+assert.equal(boundedOutbox.overflow, false);
+
 const restoredOutbox = outboxFromJSON(
   JSON.stringify({
     ledgerId: "l_1",

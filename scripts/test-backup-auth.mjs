@@ -51,6 +51,8 @@ const redacted = redactBackupState(
       lang: "ar",
       cloud: {
         telegramToken: "secret",
+        telegramDeviceToken: "device-secret",
+        telegramAccountToken: "account-secret",
         telegramChatId: "42",
         telegramChatAvatar: "data:image/jpeg;base64,AA==",
       },
@@ -60,6 +62,8 @@ const redacted = redactBackupState(
   proof,
 );
 assert.equal(redacted.settings.cloud.telegramToken, "");
+assert.equal(redacted.settings.cloud.telegramDeviceToken, "");
+assert.equal(redacted.settings.cloud.telegramAccountToken, "");
 assert.equal(redacted.settings.cloud.telegramChatAvatar, "");
 assert.deepEqual(redacted.settings.cloud.telegramBackupProof, proof);
 
@@ -95,4 +99,4 @@ assert.equal(historyRedacted.settings.cloud.telegramFileHistory[0].proof, undefi
 assert.equal(historyRedacted.settings.cloud.telegramFileHistory[0].messageId, "99");
 
 console.log("ok - app-lock backup proofs, password verification, captions, and redaction");
-console.log("19/19 passed");
+console.log("21/21 passed");

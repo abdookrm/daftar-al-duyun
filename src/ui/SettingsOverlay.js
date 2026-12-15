@@ -1,4 +1,3 @@
-import React from "react";
 import { StatusBar, TouchableOpacity as T, View } from "react-native";
 import { BlurBackdrop } from "./BlurBackdrop";
 import { Row } from "./components";

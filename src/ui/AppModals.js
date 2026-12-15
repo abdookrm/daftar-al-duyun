@@ -1,4 +1,3 @@
-import React from "react";
 import { AboutSheet } from "./AboutSheet";
 import { PinPrompt } from "./PinPrompt";
 import { TxModal, ContactModal, DebtModal } from "./Modals";
@@ -89,7 +88,13 @@ export const AppModals = ({
             commit((x) => {
               if (p.id)
                 x.pays = x.pays.map((q) =>
-                  q.id === p.id ? { ...q, ...v } : q,
+                  q.id === p.id
+                    ? {
+                        ...q,
+                        ...v,
+                        ty: q.ty === 1 ? 1 : v.a > 0 ? 3 : 0,
+                      }
+                    : q,
                 );
               else
                 x.pays.push({

@@ -1,4 +1,3 @@
-import React from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { C, Text } from "../theme";
 import {

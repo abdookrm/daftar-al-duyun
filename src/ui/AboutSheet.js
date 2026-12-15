@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, View } from "react-native";
 import { Btn, Card, H, M, Row, Sheet } from "./components";
 import { C, G, R, Text } from "./theme";
@@ -15,11 +15,12 @@ import {
   updateInstallNotice,
 } from "../update-install";
 import { isExperimentalMacFeatureDisabled } from "../experimental";
+import { isRtl, localeOf } from "../i18n.js";
 
 const formatReleaseDate = (value, lang) => {
   if (!value) return "";
   try {
-    return new Date(value).toLocaleDateString(lang === "ar" ? "ar" : "en", {
+    return new Date(value).toLocaleDateString(localeOf(lang), {
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -246,7 +247,7 @@ export const AboutSheet = ({ onClose, t, lang }) => {
                   fontSize: 12,
                   fontWeight: "600",
                   flexShrink: 1,
-                  textAlign: lang === "ar" ? "left" : "right",
+                  textAlign: isRtl(lang) ? "left" : "right",
                 }}
               >
                 {aboutDevice.model ||

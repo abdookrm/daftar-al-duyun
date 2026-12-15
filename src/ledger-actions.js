@@ -57,7 +57,18 @@ export function createLedgerActions({
         di: v.di,
         due: v.due,
       };
-      if (id) x.debts = x.debts.map((d) => (d.id === id ? { ...d, ...o } : d));
+      if (id)
+        x.debts = x.debts.map((d) => {
+          if (d.id !== id) return d;
+          const amountChanged = Number(d.ao) !== Number(o.ao);
+          return {
+            ...d,
+            ...o,
+            ...(amountChanged && d.settled && !d.writeOff
+              ? { settled: false, closed: "" }
+              : null),
+          };
+        });
       else x.debts.push({ id: x.nid++, ...o, settled: false });
     });
     syncDue(ref.current, !!v.due);

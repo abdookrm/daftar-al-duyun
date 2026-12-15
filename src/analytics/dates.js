@@ -1,4 +1,5 @@
 import { localDateKey } from "../format.js";
+import { localeOf } from "../i18n.js";
 
 export const num = (value) => {
   const parsed = Number(value);
@@ -76,7 +77,7 @@ export const daysBetween = (start, end) => {
 export const monthLabel = (key, lang) => {
   const date = dateOf(startOfMonthKey(key));
   if (!date) return key;
-  return date.toLocaleDateString(lang === "en" ? "en" : "ar", {
+  return date.toLocaleDateString(localeOf(lang), {
     month: "long",
     year: "numeric",
   });
@@ -85,7 +86,7 @@ export const monthLabel = (key, lang) => {
 export const dayLabel = (key, lang) => {
   const date = dateOf(key);
   if (!date) return key;
-  return date.toLocaleDateString(lang === "en" ? "en" : "ar", {
+  return date.toLocaleDateString(localeOf(lang), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -130,16 +131,17 @@ export const previousRangeFor = (period, range) => {
       end: addDaysKey(range.end, -7),
     };
   }
+  const span = Math.max(1, daysBetween(range.start, range.end));
   if (period === "year") {
-    return {
-      start: addYearsKey(range.start, -1),
-      end: addYearsKey(range.end, -1),
-    };
+    const start = addYearsKey(startOfYearKey(range.start), -1);
+    const naturalEnd = endOfYearKey(start);
+    const end = addDaysKey(start, span - 1);
+    return { start, end: end > naturalEnd ? naturalEnd : end };
   }
-  return {
-    start: addMonthsKey(startOfMonthKey(range.start), -1),
-    end: addMonthsKey(endOfMonthKey(range.start), -1),
-  };
+  const start = addMonthsKey(startOfMonthKey(range.start), -1);
+  const naturalEnd = endOfMonthKey(start);
+  const end = addDaysKey(start, span - 1);
+  return { start, end: end > naturalEnd ? naturalEnd : end };
 };
 
 export const periodLabel = (period, range, lang) => {

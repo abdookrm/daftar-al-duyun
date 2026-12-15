@@ -18,9 +18,7 @@ export default {
     "A payment is linked to a missing debt; export was stopped to protect the data.",
   "توجد معرفات مكررة في البيانات؛ لم يتم التصدير لحماية البيانات.":
     "Duplicate IDs were found; export was stopped to protect the data.",
-  "الجدول {table} غير موجود في الملف": "Table {table} is missing from the file",
-  "الجدول المطلوب غير موجود في الملف": "A required table is missing from the file",
-  "إنشاء قاعدة البيانات": "Create database",
+      "إنشاء قاعدة البيانات": "Create database",
   "إنشاء الجداول": "Create tables",
   "كتابة البيانات": "Write data",
   "تجهيز الملف": "Prepare file",
@@ -33,38 +31,22 @@ export default {
   "تعذّر إنشاء ملف قاعدة البيانات": "Could not create the database file",
   "مشاركة الملفات غير متاحة على هذا الجهاز":
     "File sharing is not available on this device",
-  "استيراد SQLite متاح في نسخة Android فقط.":
-    "SQLite import is available in the Android app only.",
-  "تصدير قاعدة بيانات دفتر الديون": "Export debt ledger database",
+    "تصدير قاعدة بيانات دفتر الديون": "Export debt ledger database",
   "المجلد الذي اخترته في الهاتف": "The folder you selected on the phone",
-  "مجلد التخزين المؤقت للتطبيق": "App cache folder",
-  "مجلد التنزيلات في المتصفح": "Browser downloads folder",
+    "مجلد التنزيلات في المتصفح": "Browser downloads folder",
   "localStorage غير متاح": "localStorage is not available",
 
   // Summary infographic and interactive chart
-  "الرصيد الصافي": "Net balance",
-  "صافي كل الأرصدة الحالية": "Net of all current balances",
-  "حجم الحركة": "Movement volume",
+      "حجم الحركة": "Movement volume",
   "{n} عملية": "{n} transactions",
-  "الداخل والخارج من كل الديون والدفعات، بما فيها المسددة والمصفرة.":
-    "Incoming and outgoing amounts from all debts and payments, including settled and zero balances.",
-  "الداخل": "Incoming",
+    "الداخل": "Incoming",
   "الخارج": "Outgoing",
   "{pct}% من الحركة": "{pct}% of movement",
-  "صافي التدفق": "Net flow",
-  "ديون: {d} · دفعات: {p} · مسددة: {s}":
+    "ديون: {d} · دفعات: {p} · مسددة: {s}":
     "Debts: {d} · Payments: {p} · Settled: {s}",
   "المتبقي لي": "Remaining owed to me",
   "المتبقي عليّ": "Remaining I owe",
-  "داخل": "Incoming",
-  "خارج": "Outgoing",
-  "صافي الحركة": "Net movement",
-  "ديون: {d} · دفعات: {p}": "Debts: {d} · Payments: {p}",
-  "اضغط على أي عمود لعرض التفاصيل.": "Tap any bar for details.",
-  "مسدّد": "Settled",
-  "فرق السيولة المتداولة خلال كامل السجل (لا يمثل صافي المركز الحالي)": "Difference in circulating liquidity across the full ledger (not the current net position)",
-  "لي: {to} | عليّ: {by}": "Owed to me: {to} | I owe: {by}",
-  "لا توجد حركة في هذه الفترة.": "No activity in this period.",
+            "مسدّد": "Settled",
 
   // Experimental macOS build notices
   "نسخة تجريبية لنظام macOS": "Experimental macOS build",
@@ -103,4 +85,5 @@ export default {
     "The update was downloaded and the macOS installer was opened. Complete the installation steps.",
   "تم تنزيل التحديث وفتح الأرشيف. استخرج التطبيق واستبدل النسخة القديمة في Applications.":
     "The update was downloaded and the archive was opened. Extract the app and replace the old copy in Applications.",
+  "متصفحك (localStorage: {path})": "Your browser (localStorage: {path})",
 };

@@ -1,4 +1,3 @@
-import React from "react";
 import { TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { glassBackdropStyle } from "./GlassSurface";
 import { Icon } from "./Icon";
@@ -65,8 +64,8 @@ export const ThemePicker = ({ value, mode, lang = "ar", onChange }) => {
           { theme: mode, themeStyle: family.id },
           mode,
         );
-        const label = family.label[lang === "en" ? "en" : "ar"];
-        const description = family.description[lang === "en" ? "en" : "ar"];
+        const label = family.label[lang === "ar" ? "ar" : "en"];
+        const description = family.description[lang === "ar" ? "ar" : "en"];
         return (
           <TouchableOpacity
             key={family.id}

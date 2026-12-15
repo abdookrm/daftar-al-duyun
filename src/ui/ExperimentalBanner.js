@@ -1,4 +1,3 @@
-import React from "react";
 import { View } from "react-native";
 import { C, Text, withAlpha } from "./theme";
 import { isExperimentalMac } from "../experimental";

@@ -8,6 +8,7 @@ import {
   monthBounds,
   shiftMonthKey,
 } from "../src/reports-core.js";
+import { ensureLang } from "../src/i18n.js";
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
@@ -213,6 +214,25 @@ test("period report respects the top customer limit and title", () => {
   assert.equal(report.topCustomers.length, 1);
   const csv = buildMonthlyReportCsv(report, { lang: "ar" });
   assert.match(csv, /تقرير أسبوعي/);
+});
+
+test("report labels and titles use the selected language", async () => {
+  await ensureLang("zh");
+  const report = buildPeriodReport(state, {
+    period: "week",
+    anchor: "2026-12-07",
+    lang: "zh",
+    topLimit: 1,
+    today: "2026-12-08",
+  });
+  const csv = buildMonthlyReportCsv(report, { lang: "zh" });
+  assert.match(csv, /周报/);
+  assert.match(csv, /客户/);
+  const html = buildMonthlyReportHtml(report, { lang: "zh" });
+  assert.match(html, /dir="ltr"/);
+  assert.match(html, /客户/);
+  assert.match(html, /周报/);
+  assert.match(html, /0 – 30 天/);
 });
 
 test("CSV and HTML include the summary and escape cells", () => {

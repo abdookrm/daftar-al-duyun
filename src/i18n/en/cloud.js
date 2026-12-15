@@ -1,7 +1,6 @@
 export default {
   // Cloud backup
-  "النسخ الاحتياطي السحابي": "Cloud backup",
-  "نسخة احتياطية دفتر الديون": "Debt ledger backup",
+    "نسخة احتياطية دفتر الديون": "Debt ledger backup",
   "استعادة من {source}": "Restore from {source}",
   Dropbox: "Dropbox",
   "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. المزامنة تحتاج إنترنت ورمز PIN، ولا تعمل قبل ربط الحساب. لا تُحفظ كلمة مرور Dropbox داخل التطبيق.":
@@ -10,22 +9,8 @@ export default {
     "Dropbox is not configured in this build. Update the app and try again.",
   "تعذّر رفع النسخة إلى Dropbox. تحقق من اتصال الإنترنت ثم أعد المحاولة.":
     "Could not upload the backup to Dropbox. Check your internet connection and try again.",
-  "أضف مفتاح التطبيق في ملف .env ثم أعد بناء التطبيق:":
-    "Add the app key to the .env file, then rebuild the app:",
-  "المفتاح عام وليس سرًا. لا تضع App Secret داخل التطبيق.":
-    "The key is public, not a secret. Never put the App Secret in the app.",
-  "أو الصق App Key هنا لحفظه على هذا الجهاز فقط:":
-    "Or paste the App Key here to save it on this device only:",
-  "حفظ المفتاح": "Save key",
-  "أدخل App Key أولًا.": "Enter the App Key first.",
-  "تم حفظ مفتاح Dropbox على هذا الجهاز.":
-    "Dropbox app key saved on this device.",
-  "تعذّر حفظ مفتاح Dropbox": "Could not save the Dropbox app key",
-  "Redirect URI الذي يجب تسجيله في Dropbox:":
-    "Redirect URI to register in Dropbox:",
-  "متصل: {name}": "Connected: {name}",
-  "رفع نسخة إلى Dropbox": "Upload a backup to Dropbox",
-  "تحديث القائمة": "Refresh list",
+                  "متصل: {name}": "Connected: {name}",
+    "تحديث القائمة": "Refresh list",
   "لا توجد نسخ في Dropbox بعد.": "No Dropbox backups yet.",
   "فصل Dropbox": "Disconnect Dropbox",
   "إكمال الربط يدويًا": "Complete linking manually",
@@ -43,65 +28,31 @@ export default {
   "تعذّر الاستعادة من Dropbox": "Could not restore from Dropbox",
   "تم فصل Dropbox.": "Dropbox disconnected.",
   "تعذّر فصل Dropbox": "Could not disconnect Dropbox",
-  "احفظ رقم واتساب ومعرف تيليجرام لاستخدام محادثتك الخاصة كنسخة احتياطية. واتساب لا يسمح بالرفع التلقائي من تطبيق شخصي، لذلك يفتح زر المشاركة محادثتك لاختيارها.":
-    "Save your WhatsApp number and Telegram username to use your private chat as a backup. WhatsApp does not allow automatic upload from a personal app, so the share button opens your chat for you to choose it.",
-  "رقم واتساب الخاص": "Your WhatsApp number",
-  "مثال: +249912345678": "Example: +249912345678",
-  "معرف تيليجرام بدون @": "Telegram username without @",
-  "مثال: username": "Example: username",
-  "توكن بوت تيليجرام": "Telegram bot token",
-  "التوكن من BotFather": "Token from BotFather",
-  "معرف محادثة تيليجرام": "Telegram chat ID",
-  "يُكتشف تلقائيًا بعد ربط المحادثة":
-    "Detected automatically after linking the chat",
-  "رقم واتساب الخاص (اختياري)": "Your WhatsApp number (optional)",
-  "معرف تيليجرام بدون @ (اختياري)": "Telegram username without @ (optional)",
-  "توكن بوت تيليجرام (اختياري)": "Telegram bot token (optional)",
-  "معرف محادثة تيليجرام (يُكتشف تلقائيًا)":
-    "Telegram chat ID (detected automatically)",
-  "لتيليجرام: أنشئ بوتًا عبر BotFather، أرسل له رسالة، ثم الصق التوكن واضغط ربط المحادثة.":
-    "For Telegram: create a bot with BotFather, send it a message, then paste the token and tap Link chat.",
-  "مشاركة نسخة": "Share a copy",
+                              "مشاركة نسخة": "Share a copy",
   "ربط تيليجرام": "Link Telegram",
-  "رفع إلى تيليجرام": "Upload to Telegram",
-  "جارٍ…": "Working…",
+    "جارٍ…": "Working…",
   "تم حفظ بيانات النسخ السحابي.": "Cloud backup details saved.",
   "تم فتح مشاركة الملف. اختر واتساب أو تيليجرام ثم المحادثة الخاصة بك.":
     "The share sheet is open. Choose WhatsApp or Telegram, then your private chat.",
   "تم ربط محادثة تيليجرام: {title}": "Telegram chat linked: {title}",
-  "تم رفع النسخة الاحتياطية إلى محادثة تيليجرام.":
-    "The backup was uploaded to the Telegram chat.",
-  "تعذّر النسخ السحابي": "Cloud backup failed",
-  "يبقى توكن البوت على جهازك ويُستبعد من ملف النسخة المشترك.":
-    "The bot token stays on your device and is excluded from the shared backup file.",
+    "تعذّر النسخ السحابي": "Cloud backup failed",
 
-  "الرصيد الصافي: {amount}": "Net balance: {amount}",
-  "المتبقي لي: {amount}": "Owed to me: {amount}",
+    "المتبقي لي: {amount}": "Owed to me: {amount}",
   "المتبقي عليّ: {amount}": "I owe: {amount}",
   "الزبائن: {n} · الديون: {d} · الدفعات: {p}":
     "Customers: {n} · Debts: {d} · Payments: {p}",
   "قاعدة بيانات دفتر الديون": "Debt ledger database",
   "إحصائيات دفتر الديون": "Debt ledger statistics",
-  "قاعدة بيانات": "Database",
-  إحصائيات: "Statistics",
+    إحصائيات: "Statistics",
   "نسخ قاعدة البيانات": "Back up database",
   "نسخ الإحصائيات": "Back up statistics",
-  "استعادة قاعدة البيانات": "Restore database",
-  "استعادة الإحصائيات": "Restore statistics",
-  "تم رفع قاعدة البيانات إلى محادثة تيليجرام.":
+      "تم رفع قاعدة البيانات إلى محادثة تيليجرام.":
     "The database was uploaded to the Telegram chat.",
   "تم رفع الإحصائيات إلى محادثة تيليجرام.":
     "The statistics were uploaded to the Telegram chat.",
   "تم استعادة قاعدة البيانات من تيليجرام.":
     "The database was restored from Telegram.",
-  "تم استعادة الإحصائيات": "Statistics restored",
-  "تم استعادة الإحصائيات من تيليجرام.":
-    "The statistics were restored from Telegram.",
-  "آخر قاعدة بيانات مرفوعة: {name} · {date}":
-    "Last uploaded database: {name} · {date}",
-  "آخر إحصائيات مرفوعة: {name} · {date}":
-    "Last uploaded statistics: {name} · {date}",
-  "ملخص الإحصائيات": "Statistics summary",
+          "ملخص الإحصائيات": "Statistics summary",
   "كل زر يرفع ملفًا منفصلًا: قاعدة البيانات الكاملة، أو الإحصائيات المجمعة فقط. الاستعادة تستخدم آخر ملف من النوع المحدد.":
     "Each button uploads a separate file: the full database, or aggregated statistics only. Restore uses the latest file of the selected type.",
   "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام المرتبطة. ارفع الإحصائيات أولًا.":
@@ -117,55 +68,27 @@ export default {
     "The file does not contain valid debt ledger statistics.",
   "تعذّر تجهيز الملف من تيليجرام.": "Could not prepare the file from Telegram.",
   "تعذّر تحميل الملف من تيليجرام.": "Could not download the file from Telegram.",
-  "مزامنة جهازين على الشبكة المحلية": "Sync two devices over the local network",
-  "الجهاز الذي يملك البيانات يستقبل الآخر عبر Wi-Fi مباشرة. لا يحتاج إنترنت ولا حسابًا سحابيًا. تُنقل لقطة مشفرة، ثم يستبدل الجهاز المستقبل بياناته بعد نسخة أمان.":
-    "The device that owns the data receives the other directly over Wi-Fi. No internet or cloud account is needed. An encrypted snapshot is transferred, and the receiving device replaces its data after a safety backup.",
-  "بدء استقبال جهاز آخر": "Start receiving another device",
-  "العنوان: {host}:{port} · الرمز: {code}":
+        "العنوان: {host}:{port} · الرمز: {code}":
     "Address: {host}:{port} · Code: {code}",
   "رمز الاقتران (انسخه إلى الجهاز الآخر):":
     "Pairing code (copy it to the other device):",
   "رمز الاقتران يحتوي مفتاح التشفير؛ لا تشاركه إلا مع جهازك.":
     "The pairing code contains the encryption key; share it only with your device.",
-  "التوكن: مشمول": "Token: included",
-  "التوكن: مستبعد": "Token: excluded",
-  "التوكن مستبعد افتراضيًا. عند تضمينه سينتقل إلى الجهاز الآخر داخل اللقطة المشفرة.":
-    "The token is excluded by default. If included, it moves to the other device inside the encrypted snapshot.",
-  "إعدادات اقتران الأجهزة غير صالحة.":
+        "إعدادات اقتران الأجهزة غير صالحة.":
     "The device pairing settings are invalid.",
-  "نسخ رمز الاقتران": "Copy pairing code",
-  إيقاف: "Stop",
-  "تم إيقاف استقبال المزامنة.": "Local sync receiving stopped.",
-  "المزامنة جاهزة على الشبكة المحلية.":
-    "Local sync is ready on the local network.",
-  "لا يُنقل ربط تيليجرام داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.":
+          "لا يُنقل ربط تيليجرام داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.":
     "Telegram linking is not transferred in the pairing package; link the chat on each device separately.",
   "تعذّر بدء المزامنة": "Could not start sync",
   "تعذّر إيقاف المزامنة": "Could not stop sync",
-  "تم نسخ رمز الاقتران.": "Pairing code copied.",
-  "تم فتح مشاركة رمز الاقتران.": "Pairing code share opened.",
-  "تعذّر نسخ رمز الاقتران": "Could not copy pairing code",
-  "الصق رمز الاقتران من الجهاز الذي يملك البيانات:":
-    "Paste the pairing code from the device that owns the data:",
-  "رمز الاقتران": "Pairing code",
-  "اختبار الاتصال": "Test connection",
-  "سحب البيانات": "Pull data",
-  "الجهاز متاح: {name} · لقطة {id}": "Device available: {name} · snapshot {id}",
-  جهاز: "Device",
+            "اختبار الاتصال": "Test connection",
+      جهاز: "Device",
   "تعذّر الاتصال بالجهاز.": "Could not reach the device.",
   "تعذّر اختبار الاتصال": "Connection test failed",
   "تعذّر جلب لقطة المزامنة.": "Could not fetch the sync snapshot.",
-  "استخدم الأسهم للتنقل بين الفترات، واضغط على أي عمود لعرض التفاصيل.":
-    "Use the arrows to move between periods, and tap any bar for details.",
-  "تمت مزامنة البيانات من الجهاز الآخر.": "Data synced from the other device.",
-  "تعذّرت المزامنة": "Sync failed",
-  "إذا كان التطبيق مفتوحًا عبر HTTPS فقد يمنع المتصفح الاتصال بعنوان HTTP محلي. استخدم نسخة سطح المكتب أو Android.":
-    "If the app is served over HTTPS, the browser may block a local HTTP address. Use the desktop or Android build.",
-  "يجب أن يكون الجهازان على نفس شبكة Wi-Fi. إذا كان الراوتر يعزل الأجهزة، استخدم نقطة اتصال من أحد الهاتفين.":
+      "تعذّرت المزامنة": "Sync failed",
+    "يجب أن يكون الجهازان على نفس شبكة Wi-Fi. إذا كان الراوتر يعزل الأجهزة، استخدم نقطة اتصال من أحد الهاتفين.":
     "Both devices must be on the same Wi-Fi network. If the router isolates devices, use a phone hotspot.",
-  "لا تُنقل إعدادات القفل أو توكن تيليجرام أو إعدادات الإضافات.":
-    "Lock settings, the Telegram token, and extension settings are not transferred.",
-  "المزامنة غير متاحة الآن.": "Sync is not available right now.",
+    "المزامنة غير متاحة الآن.": "Sync is not available right now.",
   "لقطة المزامنة غير صالحة.": "The sync snapshot is invalid.",
   "مفتاح المزامنة غير صالح.": "The sync key is invalid.",
   "nonce المزامنة غير صالح.": "The sync nonce is invalid.",
@@ -182,35 +105,16 @@ export default {
   "بيانات الاقتران غير صالحة.": "The pairing data is invalid.",
   "رمز مزامنة غير صالح": "Invalid sync code",
   "لقطة المزامنة غير صالحة": "Invalid sync snapshot",
-  "مزامنة الجهاز غير مفعّلة": "Device sync is not enabled",
-  "استعادة من تيليجرام تستخدم آخر نسخة رفعتها. إن لم تكن محفوظة، أرسل ملف JSON إلى البوت ثم اضغط استعادة.":
-    "Restore from Telegram uses the last backup you uploaded. If it is not stored, send a JSON file to the bot, then tap Restore.",
-  "استعادة من تيليجرام": "Restore from Telegram",
-  "تم استعادة النسخة الاحتياطية من تيليجرام.":
-    "The backup was restored from Telegram.",
-  "آخر نسخة مرفوعة: {name} · {date}": "Last uploaded backup: {name} · {date}",
-  "نسخة احتياطية": "Backup",
-  "لم يتم العثور على نسخة احتياطية في محادثة تيليجرام المرتبطة. أرسل ملف JSON إلى البوت أولًا.":
-    "No backup was found in the linked Telegram chat. Send a JSON file to the bot first.",
-  "لم يتم العثور على نسخة احتياطية. اربط المحادثة وأرسل ملف JSON إلى البوت أولًا.":
-    "No backup was found. Link the chat and send a JSON file to the bot first.",
-  "تعذّر تجهيز ملف النسخة الاحتياطية من تيليجرام.":
-    "Could not prepare the Telegram backup file.",
-  "تعذّر تحميل ملف النسخة الاحتياطية من تيليجرام.":
-    "Could not download the Telegram backup file.",
-  "الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.":
+                      "الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.":
     "The file in Telegram is not a valid JSON backup.",
   "الملف المرفوع في تيليجرام لا يحتوي بيانات دفتر الديون.":
     "The file in Telegram does not contain debt ledger data.",
   "النسخة الاحتياطية غير صالحة.": "The backup is invalid.",
-  "أدخل رمز PIN لتأكيد استعادة النسخة الاحتياطية.":
-    "Enter your PIN to confirm restoring the backup.",
-  "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد استعادة النسخة الاحتياطية.":
+    "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد استعادة النسخة الاحتياطية.":
     "Enter this device's PIN to confirm restoring the backup.",
   "سيتم استبدال البيانات الحالية بنسخة {name}: {c} زبون و{d} دين و{p} معاملة. هل تريد المتابعة؟":
     "The current data will be replaced with {name}: {c} customers, {d} debts, and {p} transactions. Continue?",
-  "استعادة نسخة احتياطية JSON": "Restore a JSON backup",
-  "اختر ملف JSON من الكمبيوتر، أو اسحبه وأفلته داخل نافذة التطبيق. استعادة SQLite متاحة على Android فقط.":
+    "اختر ملف JSON من الكمبيوتر، أو اسحبه وأفلته داخل نافذة التطبيق. استعادة SQLite متاحة على Android فقط.":
     "Choose a JSON file from your computer, or drag and drop it into the app window. SQLite restore is available on Android only.",
   "اختيار ملف JSON": "Choose JSON file",
   "تصدير JSON": "Export JSON",
@@ -228,9 +132,7 @@ export default {
   "استيراد SQLite غير متاح على سطح المكتب أو الويب. استخدم ملف JSON، أو استورد قاعدة البيانات على Android.":
     "SQLite import is not available on desktop or web. Use a JSON file, or import the database on Android.",
 
-  "اضغط «ربط المحادثة» ليُفتح البوت أو الميني أب. بعد ضغط Start يكتمل الربط تلقائيًا، ولا تحتاج إلى إنشاء بوت أو نسخ أي توكن.":
-    "Tap Link chat to open the bot or Mini App. After you press Start, linking completes automatically; you do not need to create a bot or copy a token.",
-  "بانتظار تأكيد الربط من تيليجرام…":
+    "بانتظار تأكيد الربط من تيليجرام…":
     "Waiting for Telegram to confirm the link…",
   "إن لم يكتمل الربط تلقائيًا استخدم الخطة البديلة أدناه.":
     "If linking does not complete automatically, use the fallback below.",
@@ -243,8 +145,7 @@ export default {
     "Scan the QR code from another device, or open Telegram and tap Approve. Linking does not complete before approval.",
   "امسح رمز QR بكاميرا تيليجرام من جهاز آخر، أو افتح الرابط على هذا الجهاز. لن يكتمل الربط قبل ضغط «موافقة» داخل تيليجرام.":
     "Scan the QR code with Telegram on another device, or open the link on this device. Linking does not complete before tapping Approve inside Telegram.",
-  "كود الربط: {code}": "Link code: {code}",
-  "طلب الربط من {name} بانتظار موافقتك.":
+    "طلب الربط من {name} بانتظار موافقتك.":
     "Link request from {name} is waiting for your approval.",
   "إلغاء طلب الربط": "Cancel link request",
   "بانتظار موافقة الحساب {name} داخل تيليجرام…":
@@ -264,9 +165,7 @@ export default {
   "تم رفض ربط المحادثة.": "Chat linking was rejected.",
   "اضغط «ربط المحادثة» ليظهر رمز QR. امسحه من جهاز آخر أو افتح تيليجرام، ثم اضغط «موافقة». لا يكتمل الربط قبل الموافقة، ولا تحتاج إلى إنشاء بوت أو نسخ أي توكن.":
     "Tap Link chat to show the QR code. Scan it from another device or open Telegram, then tap Approve. Linking does not complete before approval, and you do not need to create a bot or copy a token.",
-  "افتح تيليجرام واضغط Start. سيكتمل الربط تلقائيًا خلال ثوانٍ، أو استخدم /start {code} كخطة بديلة.":
-    "Open Telegram and press Start. Linking completes automatically in a few seconds, or use /start {code} as a fallback.",
-  "انتهت مهلة الربط التلقائي. أرسل /start {code} للبوت ثم اضغط «تأكيد الربط».":
+    "انتهت مهلة الربط التلقائي. أرسل /start {code} للبوت ثم اضغط «تأكيد الربط».":
     "Automatic linking timed out. Send /start {code} to the bot, then tap Confirm link.",
   "تم ربط المحادثة بالفعل.": "The chat is already linked.",
   "صحة النسخة الاحتياطية": "Backup health",
@@ -308,8 +207,7 @@ export default {
   "تم حذف النسخة من Dropbox.": "The backup was deleted from Dropbox.",
   "تم حذف النسخة من السحابة.": "The backup was deleted from the cloud.",
   "تعذّر حذف النسخة": "Could not delete the backup",
-  "اربط محادثة تيليجرام أولًا.": "Link a Telegram chat first.",
-  "مسار النسخة الاحتياطية غير صالح.": "The backup path is not valid.",
+    "مسار النسخة الاحتياطية غير صالح.": "The backup path is not valid.",
 
   "تأكيد حذف النسخة": "Confirm backup deletion",
   "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد حذف النسخة نهائيًا.":
@@ -352,8 +250,7 @@ export default {
   "اربط حسابك لرفع نسخة سحابية مشفرة.":
     "Link your account to upload an encrypted cloud backup.",
 
-  "حساب تيليجرام": "Telegram account",
-  "سجّل الدخول عبر Telegram Login Widget لربط هويتك بدفتر الديون. لا نرى كلمة مرورك.":
+    "سجّل الدخول عبر Telegram Login Widget لربط هويتك بدفتر الديون. لا نرى كلمة مرورك.":
     "Sign in with the Telegram Login Widget to link your identity to the debt ledger. We never see your password.",
   مرتبط: "Linked",
   "غير مرتبط": "Not linked",
@@ -363,8 +260,7 @@ export default {
     "The account is linked. Link the bot chat to enable cloud backups.",
   "تسجيل الخروج": "Sign out",
   "الدخول بحساب تيليجرام": "Sign in with Telegram",
-  "تم تسجيل الدخول بحساب تيليجرام.": "Signed in with Telegram.",
-  "أكمل تسجيل الدخول في نافذة تيليجرام ثم عد إلى التطبيق.":
+    "أكمل تسجيل الدخول في نافذة تيليجرام ثم عد إلى التطبيق.":
     "Complete sign-in in the Telegram window, then return to the app.",
   "تسجيل الخروج من حساب تيليجرام": "Sign out of Telegram",
   "هل تريد تسجيل الخروج؟": "Do you want to sign out?",
@@ -412,12 +308,7 @@ export default {
   "جهاز آخر يستعيد من هذه النسخة الآن. حاول لاحقًا.":
     "Another device is restoring from this backup now. Try again later.",
   "لا يمكن حذف آخر نسخة احتياطية.": "The last backup cannot be deleted.",
-  "تعارض يحتاج مراجعة": "A conflict needs review",
-  "اختر النسخة التي تريد الاحتفاظ بها. لن تُرفع النسخة السحابية قبل الحسم.":
-    "Choose which version to keep. The cloud backup will not upload until you decide.",
-  "احتفظ بتغييري": "Keep my change",
-  "استخدم السحابة": "Use the cloud version",
-  "مزامنة مشفرة بين الأجهزة عبر حساب Dropbox. تحتاج إنترنت ورمز PIN، ولا تعمل دون ربط الحساب.":
+          "مزامنة مشفرة بين الأجهزة عبر حساب Dropbox. تحتاج إنترنت ورمز PIN، ولا تعمل دون ربط الحساب.":
     "Encrypted sync between devices through Dropbox. It needs internet and a PIN, and does not work without linking the account.",
   "نسخة كاملة مشفرة إلى محادثتك مع إحصاءات البوت. ليست مزامنة لحظية، وتحتاج ربط المحادثة.":
     "A full encrypted snapshot to your chat with bot statistics. It is not real-time sync and needs a linked chat.",

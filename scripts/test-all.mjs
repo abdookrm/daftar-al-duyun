@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 const scripts = [
   "test:imports",
   "test:format",
+  "test:fonts",
   "test:compat",
   "test:a11y",
   "test:performance",
@@ -46,6 +47,7 @@ const scripts = [
   "test:telegram-miniapp",
   "test:upgrade",
   "test:i18n",
+  "test:i18n-usage",
   "release:check",
 ];
 

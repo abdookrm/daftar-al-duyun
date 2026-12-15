@@ -1,15 +1,16 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { Btn, Card, Dropdown, M, Row } from "./components";
 import { C, R, Text, nativeRTL } from "./theme";
 import { ExtensionQuoteRows } from "./ExtensionQuotes";
 import { effectiveConfig } from "../extensions-unified.js";
 import { currencyLabel, currencyOptions } from "../currencies.js";
+import { isRtl, localeOf } from "../i18n.js";
 
 const formatUpdated = (value, lang) => {
   const date = new Date(value);
   if (!value || Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(lang === "en" ? "en" : "ar", {
+  return date.toLocaleString(localeOf(lang), {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -95,7 +96,7 @@ export const ExtensionsCard = ({
   showRefreshAll = true,
 }) => {
   const [category, setCategory] = useState("all");
-  const dir = lang === "en" ? "ltr" : "rtl";
+  const dir = isRtl(lang) ? "rtl" : "ltr";
   const chipsDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
   const categories = useMemo(() => {
     if (installedOnly) return [];
@@ -233,7 +234,7 @@ export const ExtensionsCard = ({
                       flex: 1,
                       fontWeight: "800",
                       color: C.tx,
-                      textAlign: lang === "ar" ? "right" : "left",
+                      textAlign: isRtl(lang) ? "right" : "left",
                     }}
                   >
                     {lang === "ar" ? item.nameAr : item.name}

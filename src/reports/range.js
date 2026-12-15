@@ -1,4 +1,5 @@
 import { currencyOf, localDateKey } from "../format.js";
+import { localeOf, translate } from "../i18n.js";
 
 const num = (value) => {
   const parsed = Number(value);
@@ -59,7 +60,7 @@ export const monthLabel = (key, lang) => {
     .split("-")
     .map(Number);
   return new Date(year, month - 1, 1).toLocaleDateString(
-    lang === "ar" ? "ar" : "en",
+    localeOf(lang),
     { month: "long", year: "numeric" },
   );
 };
@@ -69,7 +70,7 @@ const dayLabel = (key, lang) => {
     .split("-")
     .map(Number);
   const date = new Date(year, month - 1, day);
-  return date.toLocaleDateString(lang === "ar" ? "ar" : "en", {
+  return date.toLocaleDateString(localeOf(lang), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -90,12 +91,10 @@ const debtContact = (state, debt) =>
   ) || null;
 
 const debtTitle = (debt, lang) =>
-  debt?.desc || (lang === "ar" ? "حساب بدون وصف" : "Account without description");
+  debt?.desc || translate(lang, "حساب بدون وصف");
 
 const paymentTitle = (payment, lang) =>
-  payment?.n ||
-  payment?.r ||
-  (lang === "ar" ? "دفعة بدون وصف" : "Payment without description");
+  payment?.n || payment?.r || translate(lang, "دفعة بدون وصف");
 
 export const buildRangeReport = (
   state,
@@ -278,7 +277,7 @@ export const buildRangeReport = (
     if (!customers.has(String(id))) {
       customers.set(String(id), {
         id,
-        name: contact?.n || (lang === "ar" ? "زبون محذوف" : "Deleted customer"),
+        name: contact?.n || translate(lang, "زبون محذوف"),
         phone: contact?.ph || "",
         newDebts: 0,
         payments: 0,

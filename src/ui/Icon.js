@@ -1,4 +1,3 @@
-import React from "react";
 import Svg, { Circle, Ellipse, G, Line, Path, Rect } from "react-native-svg";
 import { C } from "./theme";
 

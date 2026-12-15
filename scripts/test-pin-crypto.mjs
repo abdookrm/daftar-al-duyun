@@ -14,9 +14,9 @@ assert.match(hash, /^[0-9a-f]{64}$/);
 assert.equal(await verifyPinHash("1234", { salt, hash, iterations: 10000 }), true);
 assert.equal(await verifyPinHash("4321", { salt, hash, iterations: 10000 }), false);
 assert.equal(await verifyPinHash("1234", { salt, hash: "00" }), false);
-assert.equal(pinHashNeedsUpgrade({ v: 2, iterations: 30000 }), false);
+assert.equal(pinHashNeedsUpgrade({ v: 2, iterations: 30000 }), true);
 assert.equal(pinHashNeedsUpgrade({ v: 2, iterations: 10000 }), true);
-assert.equal(pinHashNeedsUpgrade({ v: 2, iterations: 120000 }), false);
+assert.equal(pinHashNeedsUpgrade({ v: 2, iterations: 210000 }), false);
 assert.equal(pinHashNeedsUpgrade({ v: 2, iterations: 1000000 }), false);
 assert.equal(pinHashNeedsUpgrade({ v: 1 }), true);
 

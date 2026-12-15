@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { AUDIT_LIMIT, TRASH_LIMIT } from "../trash-core";
-import { Btn, Card, In, M, Row, Sheet } from "../ui/components";
+import { Btn, Card, Dropdown, In, M, Row, Sheet } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
 import { BackupSettings } from "../ui/BackupSettings";
 import { CurrencyCard } from "../ui/CurrencyCard";
@@ -14,6 +14,7 @@ import { ThemePicker } from "../ui/ThemePicker";
 import { View } from "react-native";
 import { inspectState } from "../state";
 import { isExperimentalMacFeatureDisabled } from "../experimental";
+import { LANG_LABELS, SUPPORTED_LANGS } from "../i18n.js";
 import { showAlert } from "../ui/dialogs";
 
 export const SettingsContent = ({ ctx }) => {
@@ -67,10 +68,11 @@ export const SettingsContent = ({ ctx }) => {
     setCurrency,
     setFontScale,
     setHideAmounts,
+    setLanguage,
     setLiveStatsEnabled,
     setNotificationsEnabled,
+    setParallelScope,
     setSecondaryCurrency,
-    setShowParallelTotals,
     setTheme,
     setThemeStyle,
     setTiles,
@@ -88,7 +90,6 @@ export const SettingsContent = ({ ctx }) => {
     t,
     tileMode,
     toggleExtension,
-    toggleLanguage,
     updateExtensionConfig,
     updateLockConfig,
     webImport,
@@ -118,23 +119,33 @@ export const SettingsContent = ({ ctx }) => {
       <CurrencyCard
         currency={currency}
         secondaryCurrency={secondaryCurrency}
-        showParallelTotals={liveStats?.showParallelTotals === true}
         lang={lang}
         t={t}
         setCurrency={setCurrency}
         setSecondaryCurrency={setSecondaryCurrency}
-        setShowParallelTotals={setShowParallelTotals}
         parallelRate={parallelRate}
         parallelStatus={parallelStatus}
         onOpenExtensions={onOpenExtensions}
       />
       <Card>
         <Text style={{ fontWeight: "700" }}>{t("اللغة / Language")}</Text>
-        <Btn
-          t={t(S.settings?.lang === "en" ? "العربية" : "English")}
-          c={C.mut}
-          s={{ marginTop: 8 }}
-          on={toggleLanguage}
+        <M
+          t={t(
+            "يمكنك تغيير اللغة في أي وقت. الترجمات الجديدة آلية وقابلة للمراجعة.",
+          )}
+          s={{ marginVertical: 6 }}
+        />
+        <Dropdown
+          label={LANG_LABELS[lang]}
+          options={SUPPORTED_LANGS.map((code) => [code, LANG_LABELS[code]])}
+          value={lang}
+          onSelect={setLanguage}
+          accessibilityLabel={t("اللغة / Language")}
+          searchable
+          searchPlaceholder={t("ابحث عن لغة…")}
+          emptyLabel={t("لا توجد نتائج.")}
+          showChevron
+          s={{ width: "100%" }}
         />
       </Card>
       <Card>
@@ -280,6 +291,10 @@ export const SettingsContent = ({ ctx }) => {
     <LiveStatsSettingsCard
       enabled={liveStats?.enabled === true}
       onToggle={setLiveStatsEnabled}
+      parallelScope={liveStats?.parallelScope || "off"}
+      onParallelScope={setParallelScope}
+      parallelRate={parallelRate}
+      parallelStatus={parallelStatus}
       t={t}
     />
   );

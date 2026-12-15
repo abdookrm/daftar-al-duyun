@@ -2,8 +2,7 @@ export default {
   // Statistics center
   "الإحصائيات": "Statistics",
   "مركز الإحصائيات": "Statistics center",
-  "صافي المركز": "Net position",
-  "لي {to} · عليّ {by} · حركة {volume}": "Owed to me {to} · I owe {by} · movement {volume}",
+    "لي {to} · عليّ {by} · حركة {volume}": "Owed to me {to} · I owe {by} · movement {volume}",
   "توزيع الأرصدة": "Balance distribution",
   "لي {to}% · عليّ {by}%": "Owed to me {to}% · I owe {by}%",
   "لي {value}": "Owed to me {value}",
@@ -17,9 +16,7 @@ export default {
   "التغير {value}": "Change {value}",
   "نشاط {pct}": "Activity {pct}",
   "حركة الرصيد": "Balance movement",
-  "بداية + إضافات − خصومات = نهاية، دون دمج «لي» مع «عليّ».":
-    "Opening + additions − reductions = closing, without combining owed-to-me and I-owe.",
-  "رصيد بداية الفترة": "Opening balance",
+    "رصيد بداية الفترة": "Opening balance",
   "رصيد نهاية الفترة": "Closing balance",
   "إجمالي الإضافات": "Total additions",
   "الخصومات والدفعات": "Reductions and payments",
@@ -28,8 +25,7 @@ export default {
   "جديد": "New",
   "{value} · {pct}": "{value} · {pct}",
   "اتجاه الحركة": "Movement trend",
-  "الإضافات والخصومات خلال الفترة المختارة.": "Additions and reductions during the selected period.",
-  "عرض النافذة": "Open window",
+    "عرض النافذة": "Open window",
   "إضافات": "Additions",
   "خصومات": "Reductions",
   "آخر رصيد: {value}": "Latest balance: {value}",
@@ -58,8 +54,7 @@ export default {
   "عرض الكل": "View all",
   "{n} عملية · رصيد {balance}": "{n} operations · balance {balance}",
   "ديون {d} · دفعات {p}": "Debts {d} · payments {p}",
-  "بقية الزبائن ({n})": "Other customers ({n})",
-  "لا توجد حركة في هذه الفترة.": "No activity in this period.",
+    "لا توجد حركة في هذه الفترة.": "No activity in this period.",
   "زبون محذوف": "Deleted customer",
   "فئات المبالغ والتكرار": "Amount and frequency bands",
   "توزيع العمليات على شرائح المبلغ، وتكرار التعامل لكل زبون.":
@@ -77,8 +72,7 @@ export default {
   "أعلى العمليات": "Top operations",
   "مرتبة حسب المبلغ، مع صف تجميعي لبقية العمليات.":
     "Sorted by amount, with a summary row for the remaining operations.",
-  "بقية العمليات ({n})": "Other operations ({n})",
-  "لا توجد عمليات في هذه الفترة.": "No operations in this period.",
+    "لا توجد عمليات في هذه الفترة.": "No operations in this period.",
   "دين": "Debt",
   "دفعة": "Payment",
   "آخر تحديث: {date}": "Last updated: {date}",
@@ -91,12 +85,7 @@ export default {
   "متوسط متحرك {value}": "Moving average {value}",
   "كل الزبائن": "All customers",
   "كل العمليات": "All operations",
-  "أقل من 10": "Under 10",
-  "10 – 50": "10 – 50",
-  "50 – 100": "50 – 100",
-  "100 – 500": "100 – 500",
-  "أكثر من 500": "Over 500",
-  "عملية واحدة": "One operation",
+            "عملية واحدة": "One operation",
   "2 – 3 عمليات": "2 – 3 operations",
   "4 – 6 عمليات": "4 – 6 operations",
   "7 – 10 عمليات": "7 – 10 operations",
@@ -117,22 +106,17 @@ export default {
     "The yearly PDF is condensed into monthly totals; CSV keeps the full details.",
   "تعذّر تصدير التقرير. أعد المحاولة أو صدّر تقريرًا شهريًا.":
     "Could not export the report. Try again or export a monthly report.",
-  "تعذّر إنشاء ملف PDF. أعد المحاولة أو صدّر تقريرًا شهريًا.":
-    "Could not create the PDF file. Try again or export a monthly report.",
-  "الفترة": "Period",
+    "الفترة": "Period",
 
   // Screen tabs and statistics cache
-  "يُحسب الملخص والإحصائيات عند فتح تبويبهما فقط، وتُحفظ نتائج الإحصائيات في ذاكرة مؤقتة.":
-    "Summary and statistics are computed only when opened, and statistics results are cached.",
-  "تحديث الإحصائيات": "Refresh statistics",
+    "تحديث الإحصائيات": "Refresh statistics",
   "تُحدَّث الإحصائيات تلقائيًا في نهاية كل يوم.":
     "Statistics are refreshed automatically at the end of each day.",
   "تم إيقاف المحاولات مؤقتًا. حاول بعد {n} ثانية.":
     "Too many attempts. Try again in {n} seconds.",
   "مشاركة الملخص": "Share summary",
   "ملخص دفتر الديون": "Debt ledger summary",
-  "صافي المركز: {value}": "Net position: {value}",
-  "لي: {value}": "Owed to me: {value}",
+    "لي: {value}": "Owed to me: {value}",
   "عليّ: {value}": "I owe: {value}",
   "الفترة: {label}": "Period: {label}",
   "ديون جديدة: {value} ({n})": "New debts: {value} ({n})",
@@ -143,13 +127,11 @@ export default {
   "نسبة المدفوعات إلى إجمالي المستحق (رصيد البداية + الديون الجديدة).": "Payments as a share of total due (opening balance + new debts).",
   "نسبة المدفوعات إلى ديون الفترة الجديدة فقط.": "Payments as a share of new debts only.",
   "إضافات {a} · خصومات {r}": "Additions {a} · reductions {r}",
-  "لي: {to} | عليّ: {by}": "Owed to me: {to} | I owe: {by}",
-  "بقية الزبائن": "Other customers",
+    "بقية الزبائن": "Other customers",
   "بقية العمليات": "Other operations",
   "فتح بطاقة الزبون": "Open customer card",
   "لا توجد ديون مفتوحة في هذه الفئة.": "No open debts in this band.",
-  "مقياس جذري يقلل تأثير القيم الشاذة، واضغط على أي عمود لعرض القيمة الحقيقية.": "A square-root scale reduces the effect of outliers; tap any bar to see the actual value.",
-  "حركة الديون": "Debt movement",
+    "حركة الديون": "Debt movement",
   "الديون الجديدة والمعدومة خلال الفترة المختارة.": "New and written-off debts during the selected period.",
   "ديون جديدة": "New debts",
   "ديون معدومة": "Written-off debts",
@@ -159,19 +141,11 @@ export default {
   "ديون معدومة: {value} ({n})": "Written-off debts: {value} ({n})",
   "بداية + إضافات (شاملة المعدومة) − خصومات − ديون معدومة = نهاية، دون دمج «لي» مع «عليّ».": "Opening + additions (including written-off debts) − reductions − written-off debts = closing, without merging owed-to-me and I-owe.",
   "ديون معدومة خلال الفترة": "Written-off debts during the period",
-  "ديون معدومة من الرصيد السابق": "Written off from the previous balance",
-  "معدوم: {n} · لي {to} · عليّ {by}": "Written off: {n} · owed to me {to} · I owe {by}",
+    "معدوم: {n} · لي {to} · عليّ {by}": "Written off: {n} · owed to me {to} · I owe {by}",
   "الداخل والخارج من الديون والدفعات، بما فيها المسددة والمصفرة، دون الديون المعدومة.": "Inflows and outflows from debts and payments, including settled and zeroed ones, excluding written-off debts.",
-  "استخدم الأسهم للتنقل بين الفترات، واسحب على الرسم لعرض القيم والتغير اليومي.":
-    "Use the arrows to move between periods, and drag on the chart to inspect values and the daily change.",
-  "اسحب على الرسم لعرض القيم": "Drag on the chart to inspect values",
-  "اضغط على يوم لعرض قيمه، واسحب المخطط أفقيًا عند الحاجة.":
+      "اضغط على يوم لعرض قيمه، واسحب المخطط أفقيًا عند الحاجة.":
     "Tap a day to inspect its values, and swipe the chart horizontally when needed.",
-  "صافي التدفق التراكمي مع أعمدة حجم العمليات اليومية.":
-    "Cumulative net flow with daily operation-volume bars.",
-  "مقياس جذري لأعمدة الحجم يقلل تأثير القيم الشاذة؛ اسحب على الرسم لعرض القيم الحقيقية.":
-    "A square-root scale for volume bars reduces the effect of outliers; drag on the chart to see actual values.",
-  "شلال التغير في الرصيد": "Balance waterfall",
+      "شلال التغير في الرصيد": "Balance waterfall",
   "رصيد البداية + الإضافات − الخصومات = رصيد النهاية.":
     "Opening balance + additions − deductions = closing balance.",
   "حركة الرصيد خلال الفترة المختارة، بالقيم الحقيقية.":
@@ -187,8 +161,7 @@ export default {
     "No active balances to analyze concentration.",
   "أكبر زبون": "Largest customer",
   "الثاني والثالث": "Second and third",
-  "{n} زبون · {pct}": "{n} customers · {pct}",
-  "تركّز مرتفع: أكثر من نصف الرصيد لدى زبون واحد":
+    "تركّز مرتفع: أكثر من نصف الرصيد لدى زبون واحد":
     "High concentration: more than half of the balance is with one customer",
   "تركّز متوسط: يُنصح بمتابعة كبار العملاء بانتظام":
     "Medium concentration: monitor major customers regularly",

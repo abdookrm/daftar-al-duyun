@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dimensions, FlatList, Modal, View } from "react-native";
 import { Btn, In, M, Row } from "./components";
 import { C, Text } from "./theme";
 import { MONTHS_AR, MONTHS_EN, pad2 } from "./helpers";
 import { dateLabel, isIsoDate } from "../format";
+import { isRtl, localeOf } from "../i18n.js";
 
 const WHEEL_ITEM_HEIGHT = 42;
 const WheelColumn = ({ data, value, onChange, width }) => {
@@ -104,8 +105,16 @@ export const DatePickerModal = ({ value, onSave, onClose, lang, t }) => {
   if (!years.some((item) => item.value === year))
     years.push({ value: year, label: String(year) });
   years.sort((left, right) => left.value - right.value);
-  const months = (lang === "ar" ? MONTHS_AR : MONTHS_EN).map(
-    (label, index) => ({ value: index, label }),
+  const months = (isRtl(lang) ? MONTHS_AR : MONTHS_EN).map(
+    (fallback, index) => {
+      let label = fallback;
+      try {
+        label = new Intl.DateTimeFormat(localeOf(lang), {
+          month: "long",
+        }).format(new Date(2020, index, 1));
+      } catch (error) {}
+      return { value: index, label };
+    },
   );
   const days = Array.from({ length: maxDay }, (_, index) => ({
     value: index + 1,
@@ -187,7 +196,13 @@ export const DatePickerModal = ({ value, onSave, onClose, lang, t }) => {
             />
             <Btn
               t={t("تم")}
-              on={() => onSave(`${year}-${pad2(month + 1)}-${pad2(day)}`)}
+              on={() =>
+                onSave(
+                  `${year}-${pad2(month + 1)}-${pad2(
+                    Math.min(day, maxDay),
+                  )}`,
+                )
+              }
               s={{ flex: 1, marginHorizontal: 3 }}
             />
           </Row>

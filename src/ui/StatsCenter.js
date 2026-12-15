@@ -44,6 +44,7 @@ import {
   LiquidityCard,
 } from "./AnalyticsCard.js";
 import { DetailSheet } from "./stats/DetailSheet.js";
+import { localeOf } from "../i18n.js";
 import { showAlert } from "./dialogs";
 import {
   ProgressivePlaceholder,
@@ -477,7 +478,7 @@ export const StatsCenter = ({
           <M
             t={t("آخر تحديث: {time}", {
               time: new Date(lastRefresh).toLocaleTimeString(
-                lang === "en" ? "en" : "ar",
+                localeOf(lang),
               ),
             })}
             s={{ fontSize: 10 }}
@@ -581,7 +582,7 @@ export const StatsCenter = ({
               {!!parallel?.enabled && (
                 <M
                   t={parallel.text(report.combined.net)}
-                  s={{ fontSize: 9, marginTop: 1 }}
+                  s={{ fontSize: 11, marginTop: 1 }}
                 />
               )}
               <M
@@ -643,7 +644,7 @@ export const StatsCenter = ({
                     <M
                       t={parallel.text(report.combined.to)}
                       s={{
-                        fontSize: 9,
+                        fontSize: 11,
                         color: C.mut,
                         marginTop: 1,
                         textAlign: rtl ? "right" : "left",
@@ -664,7 +665,7 @@ export const StatsCenter = ({
                     <M
                       t={parallel.text(report.combined.by)}
                       s={{
-                        fontSize: 9,
+                        fontSize: 11,
                         color: C.mut,
                         marginTop: 1,
                         textAlign: rtl ? "left" : "right",

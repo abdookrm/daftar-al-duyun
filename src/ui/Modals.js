@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { TouchableOpacity as T } from "react-native";
 import { showAlert } from "./dialogs";
 import { ActionButton } from "./ActionButton";

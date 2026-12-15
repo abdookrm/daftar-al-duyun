@@ -12,7 +12,7 @@ const seeded = {
     ...(demo.settings || {}),
     liveStats: {
       enabled: true,
-      showParallelTotals: true,
+      parallelScope: "all",
       ...(demo.settings?.liveStats || {}),
     },
   },

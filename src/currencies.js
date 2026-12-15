@@ -1488,13 +1488,13 @@ export function flagOf(meta) {
 export function currencyName(code, lang = "ar") {
   const meta = currencyMeta(code);
   if (!meta) return String(code || "");
-  return lang === "en" ? meta.nameEn : meta.nameAr;
+  return lang === "ar" ? meta.nameAr : meta.nameEn;
 }
 
 export function countryName(code, lang = "ar") {
   const meta = currencyMeta(code);
   if (!meta) return "";
-  return lang === "en" ? meta.countryEn : meta.countryAr;
+  return lang === "ar" ? meta.countryAr : meta.countryEn;
 }
 
 export function currencyLabel(
@@ -1504,8 +1504,8 @@ export function currencyLabel(
 ) {
   const meta = currencyMeta(code);
   if (!meta) return String(code || "");
-  const name = lang === "en" ? meta.nameEn : meta.nameAr;
-  const country = lang === "en" ? meta.countryEn : meta.countryAr;
+  const name = lang === "ar" ? meta.nameAr : meta.nameEn;
+  const country = lang === "ar" ? meta.countryAr : meta.countryEn;
   const base = `${flagOf(meta)} ${meta.code} — ${name}`;
   return compact || !withCountry ? base : `${base} · ${country}`;
 }

@@ -26,6 +26,7 @@ export function parseBackupJson(text) {
     contacts: state.contacts,
     debts: state.debts,
     pays: state.pays,
+    settings: { currency: state.settings.currency },
     warnings: {},
     adapter: Array.isArray(input.customers) ? "legacy-json" : null,
   };

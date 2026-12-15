@@ -124,7 +124,7 @@ assert.equal(report.waterfall.steps.at(-1).kind, "closing");
 assert.equal(report.waterfall.steps[2].type, "payment");
 assert.equal(report.waterfall.steps[2].paymentId, 20);
 assert.equal(report.weekly.length, 1);
-assert.equal(report.weekly[0].start, "2026-11-30");
+assert.equal(report.weekly[0].start, "2026-11-28");
 assert.equal(report.weekly[0].additions, 1000);
 assert.equal(report.weekly[0].deductions, 800);
 assert.equal(report.weekly[0].net, 200);

@@ -100,10 +100,12 @@ export const createOutbox = ({
     ops: coalesceOps(ops),
   };
 
-  const trim = () => {
-    if (state.ops.length > maxOps)
-      state.ops = state.ops.slice(state.ops.length - maxOps);
+  // maxOps is a warning threshold: trimming here would silently lose unsynced edits.
+  let overflow = false;
+  const checkOverflow = () => {
+    overflow = state.ops.length > maxOps;
   };
+  checkOverflow();
 
   return {
     get ledgerId() {
@@ -122,7 +124,7 @@ export const createOutbox = ({
       const additions = list(incoming).filter((entry) => entry?.type);
       if (!additions.length) return [];
       state.ops = coalesceOps([...state.ops, ...additions]);
-      trim();
+      checkOverflow();
       return additions;
     },
     pending({ limit = 200, maxBytes = 512 * 1024, at = now() } = {}) {
@@ -145,6 +147,7 @@ export const createOutbox = ({
       if (!ids.size) return 0;
       const before = state.ops.length;
       state.ops = state.ops.filter((entry) => !ids.has(String(entry.opId)));
+      checkOverflow();
       return before - state.ops.length;
     },
     fail(opIds, { at = now(), baseDelay = 1000, maxDelay = 300000 } = {}) {
@@ -179,16 +182,24 @@ export const createOutbox = ({
       if (typeof predicate !== "function") return 0;
       const before = state.ops.length;
       state.ops = state.ops.filter((entry) => !predicate(entry));
+      checkOverflow();
       return before - state.ops.length;
     },
     clear() {
       state.ops = [];
+      checkOverflow();
     },
     get count() {
       return state.ops.length;
     },
     get bytes() {
       return byteSize(state.ops);
+    },
+    get overflow() {
+      return overflow;
+    },
+    get dropped() {
+      return 0;
     },
     hasPending() {
       return state.ops.length > 0;

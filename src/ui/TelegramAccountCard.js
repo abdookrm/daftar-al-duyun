@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { ActionButton, ButtonRow } from "./ActionButton";
 import { Card, M, Row } from "./components";
 import { CloudProfile } from "./CloudProfile";
 import { C, G, R, Text } from "./theme";
 import { showAlert } from "./dialogs";
-import { translateError } from "../i18n";
+import { translateError } from "../i18n.js";
 import { telegramWorkerUrl } from "../telegram-worker";
 import {
   beginTelegramLogin,

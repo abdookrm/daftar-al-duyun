@@ -4,7 +4,7 @@ import {
   buildYearSeries,
 } from "../charts";
 import { dateLabel, localDateKey } from "../format";
-import { translate } from "../i18n";
+import { isRtl, translate } from "../i18n.js";
 import {
   MONTHS_AR,
   MONTHS_AR_SHORT,
@@ -22,7 +22,7 @@ const page = ({ kind, title, heading, buildData, list, index, move, lang }) => {
     key: kind,
     title,
     heading: typeof heading === "function" ? heading(period) : heading,
-    data: lang === "ar" ? data.reverse() : data,
+    data: isRtl(lang) ? data.reverse() : data,
     canPrev: current > 0,
     canNext: current < list.length - 1,
     onPrev: () => move(kind, -1),
@@ -39,9 +39,9 @@ export const buildChartPages = ({
   active,
 }) => {
   if (!state || !active) return [];
-  const weekdays = lang === "ar" ? WEEKDAYS_AR : WEEKDAYS_EN;
-  const months = lang === "ar" ? MONTHS_AR : MONTHS_EN;
-  const shortMonths = lang === "ar" ? MONTHS_AR_SHORT : MONTHS_EN;
+  const weekdays = isRtl(lang) ? WEEKDAYS_AR : WEEKDAYS_EN;
+  const months = isRtl(lang) ? MONTHS_AR : MONTHS_EN;
+  const shortMonths = isRtl(lang) ? MONTHS_AR_SHORT : MONTHS_EN;
   return [
     page({
       kind: "week",

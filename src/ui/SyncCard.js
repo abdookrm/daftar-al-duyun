@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import * as Crypto from "expo-crypto";
 import { showAlert } from "./dialogs";
@@ -9,7 +9,7 @@ import { CopyCode } from "./CopyCode";
 import { QrCode } from "./QrCode";
 import { QrScanner } from "./QrScanner";
 import { C, G, Text } from "./theme";
-import { translateError } from "../i18n";
+import { translateError } from "../i18n.js";
 import {
   buildPairingString,
   buildSyncSnapshot,

@@ -133,6 +133,7 @@ export const redactBackupState = (state, proof) => {
         ...(state?.settings?.cloud || {}),
         telegramToken: "",
         telegramDeviceToken: "",
+        telegramAccountToken: "",
         telegramChatAvatar: "",
         telegramBackupProof: proof || "",
         ...(Array.isArray(history)

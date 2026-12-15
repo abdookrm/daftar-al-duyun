@@ -1,4 +1,3 @@
-import React from "react";
 import { TouchableOpacity as T } from "react-native";
 import { Icon } from "../Icon";
 import { Row } from "../components";

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform, Switch, View } from "react-native";
 import { Btn, Card, In, M, Row } from "./components";
 import { C, R, Text } from "./theme";
@@ -140,7 +140,7 @@ export function SecurityCard({ config, onChange, t }) {
       <Text style={{ fontWeight: "700" }}>{t("قفل التطبيق")}</Text>
       <M
         t={t(
-          "احمِ التطبيق برمز PIN أو بصمة الجهاز عند الفتح أو العودة من الخلفية.",
+          "احمِ التطبيق برمز PIN أو بصمة الجهاز عند فتحه فقط. يبقى الرمز في ذاكرة الجلسة للنسخ والمزامنة، ويُطلب مرة أخرى عند استعادة نسخة تستبدل البيانات الحالية.",
         )}
         s={{ marginVertical: 6 }}
       />

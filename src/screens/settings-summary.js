@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import { installedIds } from "../extensions-core.js";
 import { C } from "../ui/theme";
 import { themeFamilyLabel } from "../ui/themes.js";
+import { LANG_LABELS, normalizeLang } from "../i18n.js";
 
 export const settingsSummaryFor = ({
   id,
@@ -29,7 +30,7 @@ export const settingsSummaryFor = ({
         : C.isDark
           ? t("داكن")
           : t("فاتح");
-    return `${currency} · ${lang === "en" ? "English" : "العربية"} · ${themeFamilyLabel(
+    return `${currency} · ${LANG_LABELS[normalizeLang(lang)]} · ${themeFamilyLabel(
       S?.settings?.themeStyle,
       lang,
     )} · ${modeLabel} · ${Math.round(fontScale * 100)}%`;

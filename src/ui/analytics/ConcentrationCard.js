@@ -1,0 +1,239 @@
+import { useContext } from "react";
+import { View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
+import { M } from "../components";
+import { C, DirContext, G, Text, dataColor, withAlpha } from "../theme";
+import { Section, Money, pctText, round } from "../stats/primitives.js";
+import { FadeIn, useMeasuredWidth } from "./shared.js";
+
+const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
+  <View
+    style={{
+      flexDirection: rtl ? "row-reverse" : "row",
+      alignItems: "flex-start",
+      gap: 6,
+      marginTop: 8,
+    }}
+  >
+    <View
+      style={{
+        width: 9,
+        height: 9,
+        borderRadius: 5,
+        backgroundColor: color,
+        marginTop: 3,
+      }}
+    />
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <View
+        style={{
+          flexDirection: rtl ? "row-reverse" : "row",
+          alignItems: "center",
+          gap: 6,
+        }}
+      >
+        <M t={title} s={{ fontSize: 10, fontWeight: "700", color: C.tx }} />
+        <Text
+          style={{
+            color: C.mut,
+            fontSize: 9,
+            fontWeight: "700",
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {pctText(share)}
+        </Text>
+      </View>
+      <View
+        style={{
+          flexDirection: rtl ? "row-reverse" : "row",
+          alignItems: "center",
+          gap: 5,
+          marginTop: 2,
+        }}
+      >
+        <M
+          t={name}
+          numberOfLines={1}
+          s={{
+            flexShrink: 1,
+            fontSize: 9,
+            textAlign: rtl ? "right" : "left",
+          }}
+        />
+        <Money value={value} money={money} style={{ fontSize: 10 }} />
+      </View>
+    </View>
+  </View>
+);
+
+const Concentration = ({ concentration, money, t }) => {
+  const [width, onLayout] = useMeasuredWidth();
+  const rtl = useContext(DirContext) === "rtl";
+  const total = Number(concentration?.total) || 0;
+  const segments = (concentration?.segments || []).filter(
+    (segment) => segment.share > 0,
+  );
+  const donutSize = Math.min(176, Math.max(136, width * 0.46));
+  const strokeWidth = 16;
+  const radius = (donutSize - strokeWidth) / 2;
+  const center = donutSize / 2;
+  const circumference = 2 * Math.PI * radius;
+  const risk = concentration?.risk || "low";
+  const riskColor =
+    risk === "high" ? C.danger : risk === "medium" ? C.warning : G;
+  const riskText =
+    risk === "high"
+      ? t("تركّز مرتفع: أكثر من نصف الرصيد لدى زبون واحد")
+      : risk === "medium"
+        ? t("تركّز متوسط: يُنصح بمتابعة كبار العملاء بانتظام")
+        : t("توزيع متوازن ومخاطر منخفضة");
+  let offset = 0;
+  const arcs = segments.map((segment, index) => {
+    const length = (segment.share / 100) * circumference;
+    const arc = {
+      ...segment,
+      color: dataColor(index),
+      length,
+      offset,
+    };
+    offset += length;
+    return arc;
+  });
+  return (
+    <Section
+      title={t("مؤشر التركّز والمخاطر")}
+      subtitle={t("توزيع الأرصدة النشطة بين أكبر الزبائن وبقية المحفظة.")}
+      t={t}
+    >
+      {total <= 0 ? (
+        <M t={t("لا توجد أرصدة نشطة لتحليل التركّز.")} s={{ fontSize: 11 }} />
+      ) : (
+        <FadeIn trigger={`${concentration?.topShare}-${total}`}>
+          <View onLayout={onLayout}>
+            <View
+              style={{
+                flexDirection: rtl ? "row-reverse" : "row",
+                alignItems: "center",
+                gap: 12,
+                flexWrap: "wrap",
+              }}
+            >
+              <View style={{ width: donutSize, height: donutSize, alignSelf: "center" }}>
+                <Svg width={donutSize} height={donutSize}>
+                  <Circle
+                    cx={center}
+                    cy={center}
+                    r={radius}
+                    fill="none"
+                    stroke={C.soft}
+                    strokeWidth={strokeWidth}
+                  />
+                  {arcs.map((arc) => (
+                    <Circle
+                      key={`donut-${arc.id}`}
+                      cx={center}
+                      cy={center}
+                      r={radius}
+                      fill="none"
+                      stroke={arc.color}
+                      strokeWidth={strokeWidth}
+                      strokeLinecap="butt"
+                      strokeDasharray={`${Math.max(0, arc.length - 1.5)} ${Math.max(0, circumference - arc.length + 1.5)}`}
+                      strokeDashoffset={-arc.offset}
+                      transform={`rotate(-90 ${center} ${center})`}
+                    />
+                  ))}
+                </Svg>
+                <View
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: riskColor,
+                      fontSize: 23,
+                      fontWeight: "900",
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {`${round(concentration?.topShare)}%`}
+                  </Text>
+                  <M
+                    t={t("أكبر زبون")}
+                    s={{ fontSize: 9, textAlign: "center", color: C.mut }}
+                  />
+                </View>
+              </View>
+              <View style={{ flex: 1, minWidth: 150 }}>
+                <LegendRow
+                  color={dataColor(0)}
+                  title={t("أكبر زبون")}
+                  name={concentration?.top?.name || t("زبون")}
+                  share={concentration?.top?.share}
+                  value={concentration?.top?.amount || 0}
+                  money={money}
+                  rtl={rtl}
+                />
+                <LegendRow
+                  color={dataColor(1)}
+                  title={t("الثاني والثالث")}
+                  name={t("{n} زبون", {
+                    n: concentration?.next?.count || 0,
+                  })}
+                  share={concentration?.next?.share}
+                  value={concentration?.next?.amount || 0}
+                  money={money}
+                  rtl={rtl}
+                />
+                <LegendRow
+                  color={dataColor(2)}
+                  title={t("بقية الزبائن")}
+                  name={t("{n} زبون", {
+                    n: concentration?.rest?.count || 0,
+                  })}
+                  share={concentration?.rest?.share}
+                  value={concentration?.rest?.amount || 0}
+                  money={money}
+                  rtl={rtl}
+                />
+              </View>
+            </View>
+            <View
+              style={{
+                marginTop: 10,
+                padding: 8,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: withAlpha(riskColor, 0.35),
+                backgroundColor: withAlpha(riskColor, 0.1),
+              }}
+            >
+              <Text
+                style={{
+                  color: riskColor,
+                  fontWeight: "800",
+                  fontSize: 10,
+                  lineHeight: 15,
+                }}
+              >
+                {riskText}
+              </Text>
+            </View>
+          </View>
+        </FadeIn>
+      )}
+    </Section>
+  );
+};
+
+export const ConcentrationCard = ({ stats, money, t }) => (
+  <Concentration concentration={stats?.concentration} money={money} t={t} />
+);

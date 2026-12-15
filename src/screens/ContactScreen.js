@@ -2,8 +2,9 @@ import React from "react";
 import { Btn, M, Row } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
 import { FlatList, View } from "react-native";
-import { countText, translateError } from "../i18n";
-import { parallelTotalsEnabled } from "../live-stats-core.js";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { countText, isRtl, translateError } from "../i18n.js";
+import { parallelAllEnabled } from "../live-stats-core.js";
 import { shareContactStatement, shareContactStatementPdf } from "../statement";
 import { showAlert } from "../ui/dialogs";
 import { ParallelAmount } from "../ui/LiveStats";
@@ -30,6 +31,7 @@ export const ContactScreen = ({ ctx }) => {
     settleContact,
     t,
   } = ctx;
+  const insets = useSafeAreaInsets();
   const [statementBusy, setStatementBusy] = React.useState(false);
   const isSettled =
     cds.length > 0 && Math.abs(Number(contactTotal) || 0) < 0.005;
@@ -66,7 +68,7 @@ export const ContactScreen = ({ ctx }) => {
         <View style={{ padding: 16, paddingBottom: 8 }}>
           <Btn
             t={t("رجوع")}
-            icon={lang === "en" ? "arrowLeft" : "arrowRight"}
+            icon={isRtl(lang) ? "arrowRight" : "arrowLeft"}
             iconSize={15}
             c={C.mut}
             on={() => setSub(null)}
@@ -146,9 +148,10 @@ export const ContactScreen = ({ ctx }) => {
               >
                 {money(contactTotal)}
               </Text>
-              {parallelTotalsEnabled(liveStats) && (
+              {parallelAllEnabled(liveStats) && (
                 <ParallelAmount
                   text={parallelMoney(contactTotal)}
+                  size={11}
                   style={{ textAlign: "center" }}
                 />
               )}
@@ -245,7 +248,9 @@ export const ContactScreen = ({ ctx }) => {
         />
         <View
           style={{
-            padding: 12,
+            paddingHorizontal: 10,
+            paddingTop: 8,
+            paddingBottom: Math.max(10, insets.bottom + 6),
             borderTopWidth: 1,
             borderColor: C.bd,
             backgroundColor: C.card,
@@ -253,45 +258,43 @@ export const ContactScreen = ({ ctx }) => {
         >
           <Row>
             <Btn
-              t={t("+ دين جديد")}
+              t={t("+ دين")}
               on={() => newDebt(ct.id)}
-              s={{ flex: 1, marginHorizontal: 3 }}
+              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
             />
             <Btn
-              t={t("سداد الدين الكلي")}
+              t={t("سداد كلي")}
               c={G}
               on={() => settleContact(ct)}
-              s={{ flex: 1, marginHorizontal: 3 }}
+              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
             />
-          </Row>
-          <Row s={{ marginTop: 8 }}>
             <Btn
-              t={statementBusy ? t("جارٍ تجهيز الكشف…") : t("كشف حساب PDF")}
+              t={statementBusy ? t("جارٍ…") : t("كشف PDF")}
               c={C.pri}
               disabled={statementBusy}
               on={exportPdf}
-              s={{ flex: 2, marginHorizontal: 3 }}
+              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
             />
+          </Row>
+          <Row s={{ marginTop: 6 }}>
             <Btn
               t={t("CSV")}
               c={C.mut}
               disabled={statementBusy}
               on={exportCsv}
-              s={{ flex: 1, marginHorizontal: 3 }}
+              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
             />
-          </Row>
-          <Row s={{ marginTop: 8 }}>
             <Btn
-              t={t("تعديل البيانات")}
+              t={t("تعديل")}
               c={C.mut}
               on={() => setM({ k: "name", c: ct })}
-              s={{ flex: 1, marginHorizontal: 3 }}
+              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
             />
             <Btn
-              t={t("حذف الزبون")}
+              t={t("حذف")}
               c={R}
               on={() => removeContact(ct, () => setSub(null))}
-              s={{ flex: 1, marginHorizontal: 3 }}
+              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
             />
           </Row>
         </View>

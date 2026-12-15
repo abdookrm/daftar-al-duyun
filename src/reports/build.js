@@ -1,5 +1,6 @@
 import { buildAnalytics, rangeForPeriod } from "../analytics-core.js";
 import { localDateKey } from "../format.js";
+import { translate } from "../i18n.js";
 import {
   buildRangeReport,
   datePart,
@@ -74,9 +75,12 @@ export function buildPeriodReport(
   };
 }
 
-export const reportTitle = (period, ar) => {
-  if (period === "day") return ar ? "تقرير يومي" : "Daily report";
-  if (period === "week") return ar ? "تقرير أسبوعي" : "Weekly report";
-  if (period === "year") return ar ? "تقرير سنوي" : "Yearly report";
-  return ar ? "تقرير شهري" : "Monthly report";
+const reportTitleKeys = {
+  day: "تقرير يومي",
+  week: "تقرير أسبوعي",
+  year: "تقرير سنوي",
+  month: "تقرير شهري",
 };
+
+export const reportTitle = (period, lang = "ar") =>
+  translate(lang, reportTitleKeys[period] || reportTitleKeys.month);

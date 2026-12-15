@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Platform, TouchableOpacity as T, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { ActionButton } from "./ActionButton";

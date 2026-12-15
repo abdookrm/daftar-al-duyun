@@ -4,6 +4,7 @@ import { getDeviceInfo } from "./update.js";
 import { readSecret, writeSecret } from "./secret-store.js";
 import { telegramWorkerUrl } from "./telegram-worker.js";
 import { STORAGE_NAMESPACE, scopedKey } from "./build-info.js";
+import { localeOf } from "./i18n.js";
 
 const INSTALL_ID_KEY = "daftar-al-duyun.install-id";
 const PING_KEY = "daftar-al-duyun.install-ping";
@@ -105,7 +106,7 @@ export async function trackInstall({
         device.identity?.identitySource ||
         (device.buildId ? "manifest" : "runtime"),
       identity: device.identity || null,
-      locale: lang === "en" ? "en" : "ar",
+      locale: localeOf(lang),
     });
     const web = Platform.OS === "web";
     const response = await fetch(

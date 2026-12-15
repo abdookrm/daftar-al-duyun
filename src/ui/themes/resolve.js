@@ -35,4 +35,4 @@ export const themeFamily = (id) =>
   THEME_FAMILIES.find((family) => family.id === id) || THEME_FAMILIES[0];
 
 export const themeFamilyLabel = (id, lang = "ar") =>
-  themeFamily(id).label[lang === "en" ? "en" : "ar"];
+  themeFamily(id).label[lang === "ar" ? "ar" : "en"];

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, Easing, TouchableOpacity as T, View } from "react-native";
 import { Icon } from "./Icon";
 import { C, Text } from "./theme";
@@ -93,14 +93,14 @@ export const LiveShareBar = ({
   );
 };
 
-export const ParallelAmount = ({ text, style }) =>
+export const ParallelAmount = ({ text, style, size = 10 }) =>
   text ? (
     <Text
       numberOfLines={1}
       style={[
         {
           color: C.mut,
-          fontSize: 9,
+          fontSize: size,
           fontWeight: "500",
           fontVariant: ["tabular-nums"],
           marginTop: 1,

@@ -12,8 +12,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Segmented } from "../ui/Segmented";
 import { col } from "../ui/helpers";
-import { countText, translateError } from "../i18n";
-import { customerShare, parallelTotalsEnabled } from "../live-stats-core.js";
+import { countText, translateError } from "../i18n.js";
+import { customerShare, parallelAllEnabled } from "../live-stats-core.js";
 import { shareContactStatementPdf } from "../statement";
 import { showAlert } from "../ui/dialogs";
 import { LiveShareBar, LiveStatsFab, ParallelAmount } from "../ui/LiveStats";
@@ -760,9 +760,13 @@ export const DebtsScreen = ({ ctx }) => {
                         >
                           {money(x.val)}
                         </Text>
-                        {parallelTotalsEnabled(liveStats) && (
+                        {parallelAllEnabled(liveStats) && (
                           <ParallelAmount
                             text={parallelMoney(x.val)}
+                            size={Math.max(
+                              10,
+                              Math.round(densitySpec.net * 0.55),
+                            )}
                             style={{
                               textAlign: dir === "rtl" ? "left" : "right",
                             }}

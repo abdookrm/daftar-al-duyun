@@ -1,4 +1,3 @@
-import React from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { Btn, M, Panel, Row } from "../components";
 import { C, G, R, Text, withAlpha } from "../theme";

@@ -1,4 +1,4 @@
-import React, { useContext, useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { Btn, Card, H, In, M, Row } from "./components";
 import { Icon } from "./Icon";

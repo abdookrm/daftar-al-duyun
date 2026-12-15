@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { HomeScreen } from "./src/screens/HomeScreen";
 import { DebtsScreen } from "./src/screens/DebtsScreen";
 import { DebtScreen } from "./src/screens/DebtScreen";
 import { ContactScreen } from "./src/screens/ContactScreen";
@@ -61,7 +60,15 @@ import {
   completeDropboxAuth,
   completeDropboxAuthFromCurrentUrl,
 } from "./src/dropbox";
-import { translate, translateError } from "./src/i18n";
+import {
+  ensureLang,
+  isRtl,
+  localeOf,
+  normalizeLang,
+  onLangLoaded,
+  translate,
+  translateError,
+} from "./src/i18n";
 import { currencyOf, formatAmount } from "./src/format";
 import { fetchExtensionCatalog, fetchExtensionData } from "./src/extensions";
 import {
@@ -111,6 +118,8 @@ import {
   formatParallelAmount,
   liveStatsSettings,
   mergeP2PResults,
+  parallelAllEnabled,
+  parallelHomeEnabled,
   parallelTotalsEnabled,
   subAccountShares,
 } from "./src/live-stats-core.js";
@@ -228,7 +237,12 @@ function AppContent() {
       }),
     [settingsOpen, windowWidth],
   );
-  const lang = S?.settings?.lang === "en" ? "en" : "ar";
+  const lang = normalizeLang(S?.settings?.lang);
+  const [, setLangRevision] = useState(0);
+  useEffect(() => {
+    ensureLang(lang);
+  }, [lang]);
+  useEffect(() => onLangLoaded(() => setLangRevision((value) => value + 1)), []);
   const webImport = Platform.OS === "web";
   applyTheme(S?.settings || {}, systemScheme === "dark" ? "dark" : "light");
   const fontScale = Math.max(
@@ -241,6 +255,12 @@ function AppContent() {
   useEffect(() => {
     setAuditNameDraft(String(S?.settings?.auditName || ""));
   }, [S?.settings?.auditName]);
+  useEffect(() => {
+    const savedSort = S?.settings?.sort;
+    if (["name", "date", "amt", "due"].includes(savedSort))
+      setSort(savedSort);
+    setAsc(S?.settings?.sortAsc !== false);
+  }, [S?.settings?.sort, S?.settings?.sortAsc]);
   const currency = currencyOf(S);
   const liveStats = useMemo(
     () => liveStatsSettings(S),
@@ -252,7 +272,7 @@ function AppContent() {
       : `\u200E${formatAmount(value, currency)}\u200E`;
   const parallelMoney = (value) => formatParallelAmount(value, parallelRate);
   const t = (text, vars) => translate(lang, text, vars);
-  const dir = lang === "ar" ? "rtl" : "ltr";
+  const dir = isRtl(lang) ? "rtl" : "ltr";
   const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
   const density = S?.settings?.density || "comfortable";
   const densityScale = Math.max(
@@ -296,7 +316,8 @@ function AppContent() {
         settings: migrateExtensionSettings(hydratedBase.settings),
       };
       ensureRecordUuids(hydrated);
-      const loadedLang = hydrated.settings?.lang === "en" ? "en" : "ar";
+      const loadedLang = normalizeLang(hydrated.settings?.lang);
+      await ensureLang(loadedLang);
       const tt = (text) => translate(loadedLang, text);
       ref.current = hydrated;
       setS(hydrated);
@@ -1142,7 +1163,7 @@ function AppContent() {
     return startDailyStats({
       getState: () => ref.current,
       getSignature: () => dataSignatureRef.current,
-      getLang: () => (ref.current?.settings?.lang === "en" ? "en" : "ar"),
+      getLang: () => normalizeLang(ref.current?.settings?.lang),
     });
   }, [Boolean(S)]);
   useEffect(() => {
@@ -1193,7 +1214,7 @@ function AppContent() {
         onFallback: (announcement) => {
           if (!active) return;
           showAlert(
-            lang === "en" ? "Daftar alert" : "إشعار من دفتر الديون",
+            lang === "ar" ? "إشعار من دفتر الديون" : "Daftar alert",
             announcement.text,
           );
         },
@@ -1522,11 +1543,19 @@ function AppContent() {
   ]);
   const parallelTotals = useMemo(
     () => ({
-      enabled: parallelTotalsEnabled(liveStats) && Boolean(parallelRate),
+      enabled: parallelHomeEnabled(liveStats) && Boolean(parallelRate),
       text: (value) => formatParallelAmount(value, parallelRate),
       rate: parallelRate,
     }),
-    [liveStats.enabled, liveStats.showParallelTotals, parallelRate],
+    [liveStats.parallelScope, parallelRate],
+  );
+  const parallelAllTotals = useMemo(
+    () => ({
+      enabled: parallelAllEnabled(liveStats) && Boolean(parallelRate),
+      text: (value) => formatParallelAmount(value, parallelRate),
+      rate: parallelRate,
+    }),
+    [liveStats.parallelScope, parallelRate],
   );
   const fetchExtensionInto = async (extension, isAlive = () => true) => {
     const id = extension.id;
@@ -1658,7 +1687,7 @@ function AppContent() {
         ? (a, b) => Math.abs(a.val) - Math.abs(b.val)
         : sort === "date"
           ? (a, b) => a.di.localeCompare(b.di)
-          : (a, b) => a.name.localeCompare(b.name, lang === "ar" ? "ar" : "en");
+          : (a, b) => a.name.localeCompare(b.name, localeOf(lang));
     if (sort === "due")
       return r.sort((a, b) => {
         if (!a.due && !b.due) return 0;
@@ -1884,10 +1913,8 @@ function AppContent() {
     saveDebt,
     settleDebt,
     writeOffDebt,
-    settleContacts,
     settleContact,
     delDebt,
-    removeContacts,
     removeContact,
     toggleContactSelection,
     clearContactSelection,
@@ -1952,37 +1979,6 @@ function AppContent() {
       />
     </View>
   );
-  const Home = (
-    <HomeScreen
-      ctx={{
-        S,
-        ShareBar,
-        by,
-        chartPages,
-        chartWidth,
-        cn,
-        currency,
-        dueAlerts,
-        dueText,
-        homeActive,
-        lang,
-        ledgerTotals,
-        money,
-        outstandingBy,
-        outstandingTo,
-        parallel: parallelTotals,
-        rowDirection,
-        setSub,
-        setSummaryOpen,
-        setSummaryView,
-        sg,
-        t,
-        to,
-        windowWidth,
-      }}
-    />
-  );
-
   const Tabs = (
     <Segmented
       items={[
@@ -2019,21 +2015,31 @@ function AppContent() {
             ["week", t("هذا الأسبوع")],
           ];
   const addPayment = (d) => setM({ k: "tx", p: { d: d.id } });
+  const clampDensityScale = (value) =>
+    Math.max(0.5, Math.min(1.5, Math.round((Number(value) || 1) * 100) / 100));
   const setDensityScale = (value) =>
-    commit((x) => {
-      x.settings = {
-        ...(x.settings || {}),
-        densityScale: Math.max(0.5, Math.min(1.5, Number(value) || 1)),
-      };
-    });
-  const adjustDensity = (delta) =>
-    setDensityScale(Math.round((densityScale + delta) * 10) / 10);
+    commit(
+      (x) => {
+        const current = clampDensityScale(x.settings?.densityScale);
+        const next = clampDensityScale(value);
+        if (next === current) return;
+        x.settings = { ...(x.settings || {}), densityScale: next };
+      },
+      { audit: false },
+    );
+  const adjustDensity = (delta) => {
+    const current = clampDensityScale(
+      ref.current?.settings?.densityScale ?? densityScale,
+    );
+    const next = clampDensityScale(current + delta);
+    if (next !== current) setDensityScale(next);
+  };
   const setTiles = (value) =>
     commit((x) => {
       x.settings = { ...(x.settings || {}), tiles: Boolean(value) };
     });
   const sortFields =
-    lang === "ar"
+    isRtl(lang)
       ? [
           ["name", t("الاسم"), "أ"],
           ["date", t("التاريخ"), "ت"],
@@ -2053,8 +2059,19 @@ function AppContent() {
   const sortKey = `${sort}:${asc ? 1 : 0}`;
   const setSortKey = (value) => {
     const [nextSort, direction] = String(value).split(":");
+    const nextAsc = direction === "1";
     setSort(nextSort);
-    setAsc(direction === "1");
+    setAsc(nextAsc);
+    commit(
+      (x) => {
+        x.settings = {
+          ...(x.settings || {}),
+          sort: nextSort,
+          sortAsc: nextAsc,
+        };
+      },
+      { audit: false },
+    );
   };
   const filterLabel =
     filterOptions.find(([key]) => key === filter)?.[1] || t("الكل");
@@ -2218,11 +2235,12 @@ function AppContent() {
   );
 
   const {
+    setLanguage,
     toggleLanguage,
     setCurrency,
     setLiveStatsEnabled,
     setSecondaryCurrency,
-    setShowParallelTotals,
+    setParallelScope,
     setLiquidity,
     setTheme,
     setThemeStyle,
@@ -2279,12 +2297,9 @@ function AppContent() {
   const {
     refreshBackups,
     restoreBackup,
-    confirmRestoreState,
     restoreTelegramBackup,
     restoreDropboxBackup,
     restoreLanSync,
-    importAdapterText,
-    importWarningText,
     importDatabase,
     integrityIssueText,
   } = createBackupActions({
@@ -2392,10 +2407,11 @@ function AppContent() {
         setCurrency,
         setFontScale,
         setHideAmounts,
+        setLanguage,
         setLiveStatsEnabled,
         setNotificationsEnabled,
+        setParallelScope,
         setSecondaryCurrency,
-        setShowParallelTotals,
         setTheme,
         setThemeStyle,
         setTiles,
@@ -2523,7 +2539,7 @@ function AppContent() {
               lang,
               money,
               dataSignature,
-              parallel: parallelTotals,
+              parallel: parallelAllTotals,
               liquidity: Number(S?.settings?.liquidity) || 0,
               onLiquidityChange: setLiquidity,
               openWhatsApp,

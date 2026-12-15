@@ -76,7 +76,9 @@
     "test:e2e": "node scripts/test-e2e.mjs",
     "test:telegram-login": "node scripts/test-telegram-login.mjs",
     "test:v9": "node scripts/test-v9.mjs",
-    "test:dropbox-sync": "node scripts/test-sync-delta.mjs"
+    "test:dropbox-sync": "node scripts/test-sync-delta.mjs",
+    "test:fonts": "node scripts/test-fonts.mjs",
+    "test:i18n-usage": "node scripts/test-i18n-usage.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",
@@ -99,7 +101,6 @@
     "expo-secure-store": "~58.0.4",
     "expo-sharing": "~58.0.24",
     "expo-sqlite": "~58.0.19",
-    "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",

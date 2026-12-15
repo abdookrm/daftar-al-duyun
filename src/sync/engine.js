@@ -96,6 +96,7 @@ export const createSyncEngine = ({
       lastRevision,
       baseRevision,
       pending: outbox.count,
+      overflow: Boolean(outbox.overflow),
       conflicts: summarizeConflicts(conflicts),
       conflictDetails: conflicts,
     });
@@ -401,6 +402,7 @@ export const createSyncEngine = ({
       lastRevision,
       baseRevision,
       pending: outbox.count,
+      overflow: Boolean(outbox.overflow),
       conflicts: summarizeConflicts(conflicts),
       conflictDetails: conflicts,
     }),

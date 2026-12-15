@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Btn, M } from "./components";

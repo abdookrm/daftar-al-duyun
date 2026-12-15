@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { Btn, Card, M, Row } from "./components";
 import { C, G, R, Text } from "./theme";

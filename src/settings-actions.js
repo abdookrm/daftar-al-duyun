@@ -1,5 +1,6 @@
 import { restoreTrashEntry } from "./trash-core";
 import { themeFamilyLabel } from "./ui/themes";
+import { localeOf, nextLang, normalizeLang } from "./i18n.js";
 import {
   defaultSecondaryCurrency,
   normalizeCurrencyCode,
@@ -12,11 +13,18 @@ export function createSettingsActions({
   auditNameDraft,
   showAlert,
 }) {
+  const setLanguage = (next) =>
+    commit((x) => {
+      x.settings = {
+        ...(x.settings || {}),
+        lang: normalizeLang(next),
+      };
+    });
   const toggleLanguage = () =>
     commit((x) => {
       x.settings = {
         ...(x.settings || {}),
-        lang: x.settings?.lang === "ar" ? "en" : "ar",
+        lang: nextLang(x.settings?.lang),
       };
     });
   const setCurrency = (code) =>
@@ -66,24 +74,31 @@ export function createSettingsActions({
         },
       };
     });
-  const setShowParallelTotals = (enabled) =>
+  const setParallelScope = (scope) =>
     commit(
       (x) => {
+        const next = ["off", "home", "all"].includes(scope) ? scope : "off";
         x.settings = {
           ...(x.settings || {}),
           liveStats: {
             ...(x.settings?.liveStats || {}),
-            showParallelTotals: Boolean(enabled),
+            parallelScope: next,
+            showParallelTotals: next !== "off",
           },
         };
       },
       {
         action: "settings",
-        details: enabled
-          ? t("إظهار الإجماليات بالسوق الموازي")
-          : t("إخفاء الإجماليات بالسوق الموازي"),
+        details:
+          scope === "all"
+            ? t("عرض السوق الموازي على كل المبالغ")
+            : scope === "home"
+              ? t("عرض السوق الموازي في الشاشة الرئيسية")
+              : t("إخفاء السوق الموازي"),
       },
     );
+  const setShowParallelTotals = (enabled) =>
+    setParallelScope(enabled ? "all" : "off");
   const setLiquidity = (value) =>
     commit((x) => {
       x.settings = {
@@ -240,7 +255,7 @@ export function createSettingsActions({
   const auditStamp = (at) => {
     const date = new Date(at);
     if (Number.isNaN(date.getTime())) return String(at || "");
-    return date.toLocaleString(lang === "ar" ? "ar" : "en", {
+    return date.toLocaleString(localeOf(lang), {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -250,10 +265,12 @@ export function createSettingsActions({
   };
 
   return {
+    setLanguage,
     toggleLanguage,
     setCurrency,
     setLiveStatsEnabled,
     setSecondaryCurrency,
+    setParallelScope,
     setShowParallelTotals,
     setLiquidity,
     setTheme,

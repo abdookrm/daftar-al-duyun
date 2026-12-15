@@ -1,16 +1,32 @@
 import { normalizeCurrencyCode, secondaryCurrencyOf } from "./currencies.js";
 
+export const PARALLEL_SCOPES = ["off", "home", "all"];
+
+export function parallelScopeOf(liveStats) {
+  const raw = liveStats?.parallelScope;
+  if (PARALLEL_SCOPES.includes(raw)) return raw;
+  return liveStats?.showParallelTotals === true ? "all" : "off";
+}
+
 export function liveStatsSettings(state) {
   const raw = state?.settings?.liveStats;
+  const parallelScope = parallelScopeOf(raw);
   return {
     enabled: raw?.enabled === true,
     secondaryCurrency: secondaryCurrencyOf(state),
-    showParallelTotals: raw?.showParallelTotals === true,
+    showParallelTotals: parallelScope !== "off",
+    parallelScope,
   };
 }
 
 export const parallelTotalsEnabled = (liveStats) =>
-  Boolean(liveStats?.enabled && liveStats?.showParallelTotals);
+  parallelScopeOf(liveStats) !== "off";
+
+export const parallelHomeEnabled = (liveStats) =>
+  ["home", "all"].includes(parallelScopeOf(liveStats));
+
+export const parallelAllEnabled = (liveStats) =>
+  parallelScopeOf(liveStats) === "all";
 
 export function customerShare(row, totals) {
   const toSide = (Number(row?.val) || 0) >= 0;

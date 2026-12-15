@@ -1,5 +1,7 @@
 import { formatAmount } from "../format.js";
 import { reportTitle } from "./build.js";
+import { isRtl } from "../i18n.js";
+import { reportLabels } from "../report-labels.js";
 
 const csvCell = (value) => {
   const text = value == null ? "" : String(value);
@@ -16,76 +18,14 @@ const csvCell = (value) => {
 const csvRow = (values) => values.map(csvCell).join(",");
 
 export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
-  const ar = lang === "ar";
+  const ar = isRtl(lang);
+  const labels = reportLabels(lang);
   const money = (value) => formatAmount(value, report.currency);
-  const labels = ar
-    ? {
-        title: reportTitle(report.period, true),
-        period: "الفترة",
-        asOf: "حتى تاريخ",
-        currency: "العملة",
-        side: "التصفية",
-        all: "الكل",
-        summary: "الملخص",
-        newDebts: "ديون جديدة",
-        toMe: "لي",
-        byMe: "عليّ",
-        net: "صافي",
-        payments: "مدفوعات",
-        netEffect: "صافي أثر المدفوعات",
-        netChange: "تغير الفترة",
-        overdue: "المتأخرات",
-        writtenOff: "ديون معدومة",
-        zeroDebts: "ديون بمبلغ صفر",
-        count: "العدد",
-        top: "أعلى الزبائن",
-        customer: "الزبون",
-        phone: "الهاتف",
-        activity: "النشاط",
-        newDebtDetails: "تفاصيل الديون الجديدة",
-        paymentDetails: "تفاصيل المدفوعات",
-        date: "التاريخ",
-        description: "الوصف",
-        amount: "المبلغ",
-        direction: "الاتجاه",
-        none: "لا توجد بيانات",
-      }
-    : {
-        title: reportTitle(report.period, false),
-        period: "Period",
-        asOf: "As of",
-        currency: "Currency",
-        side: "Filter",
-        all: "All",
-        summary: "Summary",
-        newDebts: "New debts",
-        toMe: "Owed to me",
-        byMe: "I owe",
-        net: "Net",
-        payments: "Payments",
-        netEffect: "Payment net effect",
-        netChange: "Period change",
-        overdue: "Overdue",
-        writtenOff: "Written-off debts",
-        zeroDebts: "Zero-amount debts",
-        count: "Count",
-        top: "Top customers",
-        customer: "Customer",
-        phone: "Phone",
-        activity: "Activity",
-        newDebtDetails: "New debt details",
-        paymentDetails: "Payment details",
-        date: "Date",
-        description: "Description",
-        amount: "Amount",
-        direction: "Direction",
-        none: "No data",
-      };
   const lines = [];
   lines.push(
     csvRow([
       lang === "ar" ? "دفتر الديون" : "Daftar Al-Duyun",
-      labels.title,
+      reportTitle(report.period, lang),
       report.label,
     ]),
   );

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { ActionButton } from "./ActionButton";
 import { Btn, Card, M, Row, Sheet } from "./components";
@@ -6,7 +6,7 @@ import { C, G, Text } from "./theme";
 import { dateLabel } from "../format";
 import { exportDb } from "../dbfile";
 import { showAlert } from "./dialogs";
-import { translateError } from "../i18n";
+import { translateError } from "../i18n.js";
 import { unlinkTelegramWorker } from "../telegram-worker";
 import {
   disconnectDropbox,

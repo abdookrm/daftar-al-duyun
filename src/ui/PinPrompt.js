@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Btn, In, M, Row, Sheet } from "./components";
 import { C, R, Text } from "./theme";
 

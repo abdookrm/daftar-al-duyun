@@ -5,6 +5,7 @@ import { readSecret, writeSecret } from "./secret-store";
 import { scopedKey } from "./build-info";
 import { telegramWorkerUrl } from "./telegram-worker";
 import { isExperimentalMacFeatureDisabled } from "./experimental";
+import { normalizeLang } from "./i18n.js";
 
 const CURSOR_KEY = scopedKey("daftar-al-duyun.announcements.cursor");
 const CHECK_KEY = scopedKey("daftar-al-duyun.announcements.checked");
@@ -84,7 +85,7 @@ export const fetchAnnouncements = async ({
 
 const deliverAnnouncement = async (announcement, lang = "ar") => {
   if (isExperimentalMacFeatureDisabled("notifications")) return false;
-  const title = lang === "en" ? "Daftar alert" : "إشعار من دفتر الديون";
+  const title = normalizeLang(lang) === "ar" ? "إشعار من دفتر الديون" : "Daftar alert";
   const body = String(announcement?.text || "").trim();
   if (!body) return false;
 

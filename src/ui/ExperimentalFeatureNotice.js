@@ -1,4 +1,3 @@
-import React from "react";
 import { View } from "react-native";
 import { Card, M } from "./components";
 import { C, Text, withAlpha } from "./theme";

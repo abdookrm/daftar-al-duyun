@@ -1,5 +1,8 @@
+import { APP_FONT_STACK } from "../fonts.js";
 import { formatAmount } from "../format.js";
 import { reportTitle } from "./build.js";
+import { isRtl, normalizeLang, translate } from "../i18n.js";
+import { reportLabels } from "../report-labels.js";
 
 const escapeHtml = (value) =>
   String(value == null ? "" : value)
@@ -10,94 +13,10 @@ const escapeHtml = (value) =>
     .replace(/'/g, "&#39;");
 
 export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
-  const ar = lang === "ar";
+  const ar = isRtl(lang);
+  const labels = reportLabels(lang);
   const money = (value) => formatAmount(value, report.currency);
-  const title = reportTitle(report.period, ar);
-  const labels = ar
-    ? {
-        period: "الفترة",
-        asOf: "حتى تاريخ",
-        currency: "العملة",
-        side: "التصفية",
-        all: "الكل",
-        newDebts: "ديون جديدة",
-        payments: "مدفوعات",
-        netChange: "تغير الفترة",
-        overdue: "المتأخرات",
-        writtenOff: "ديون معدومة",
-        zeroDebts: "ديون بمبلغ صفر",
-        top: "أعلى الزبائن",
-        customer: "الزبون",
-        activity: "النشاط",
-        newDebtDetails: "تفاصيل الديون الجديدة",
-        paymentDetails: "تفاصيل المدفوعات",
-        date: "التاريخ",
-        description: "الوصف",
-        amount: "المبلغ",
-        count: "العدد",
-        none: "لا توجد بيانات",
-        movement: "حركة الرصيد",
-        opening: "رصيد البداية",
-        additions: "الإضافات",
-        reductions: "الخصومات",
-        closing: "رصيد النهاية",
-        toMe: "لي",
-        byMe: "عليّ",
-        aging: "أعمار الديون",
-        bucket: "الفئة",
-        customers: "الزبائن",
-        share: "النسبة",
-        amountBands: "فئات المبالغ",
-        frequency: "فئات التكرار",
-        operations: "العمليات",
-        monthlySummary: "الملخص الشهري",
-        month: "الشهر",
-        total: "الإجمالي",
-        annualHint:
-          "التقرير السنوي مختصر بإجماليات شهرية. لتفاصيل الحركات اليومية، صدّر تقريرًا شهريًا أو ملف CSV.",
-      }
-    : {
-        period: "Period",
-        asOf: "As of",
-        currency: "Currency",
-        side: "Filter",
-        all: "All",
-        newDebts: "New debts",
-        payments: "Payments",
-        netChange: "Period change",
-        overdue: "Overdue",
-        writtenOff: "Written-off debts",
-        zeroDebts: "Zero-amount debts",
-        top: "Top customers",
-        customer: "Customer",
-        activity: "Activity",
-        newDebtDetails: "New debt details",
-        paymentDetails: "Payment details",
-        date: "Date",
-        description: "Description",
-        amount: "Amount",
-        count: "Count",
-        none: "No data",
-        movement: "Balance movement",
-        opening: "Opening balance",
-        additions: "Additions",
-        reductions: "Reductions",
-        closing: "Closing balance",
-        toMe: "Owed to me",
-        byMe: "I owe",
-        aging: "Debt aging",
-        bucket: "Band",
-        customers: "Customers",
-        share: "Share",
-        amountBands: "Amount bands",
-        frequency: "Frequency bands",
-        operations: "Operations",
-        monthlySummary: "Monthly summary",
-        month: "Month",
-        total: "Total",
-        annualHint:
-          "The yearly report is condensed into monthly totals. For daily transaction details, export a monthly report or CSV.",
-      };
+  const title = reportTitle(report.period, lang);
   const table = (head, rows) =>
     `<table><thead><tr>${head
       .map((cell) => `<th>${escapeHtml(cell)}</th>`)
@@ -114,7 +33,7 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
         : `<tr><td colspan="${head.length}">${escapeHtml(labels.none)}</td></tr>`
     }</tbody></table>`;
   const analytics = report.analytics;
-  const labelOf = (label) => (label ? label[ar ? "ar" : "en"] : "");
+  const labelOf = (label) => (label?.ar ? translate(lang, label.ar) : "");
   const sideLabel = (side) => (side === "to" ? labels.toMe : labels.byMe);
   const analyticsSides =
     report.side === "to" || report.side === "by" ? [report.side] : ["to", "by"];
@@ -226,7 +145,7 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
       )}<p class="muted">${escapeHtml(labels.annualHint)}</p>`
     : "";
   return `<!doctype html>
-<html lang="${ar ? "ar" : "en"}" dir="${ar ? "rtl" : "ltr"}">
+<html lang="${normalizeLang(lang)}" dir="${ar ? "rtl" : "ltr"}">
 <head>
 <meta charset="utf-8" />
 <title>${escapeHtml(title)} - ${escapeHtml(report.label)}</title>
@@ -235,7 +154,7 @@ export function buildMonthlyReportHtml(report, { lang = "ar" } = {}) {
   @media print {
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; color: #1c2430; font-size: 12px; }
+  body { font-family: ${APP_FONT_STACK}; color: #1c2430; font-size: 12px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 15px; margin: 18px 0 6px; }
   .muted { color: #6b7686; }

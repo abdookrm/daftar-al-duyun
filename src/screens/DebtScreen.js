@@ -1,4 +1,3 @@
-import React from "react";
 import { ActionButton, ButtonRow } from "../ui/ActionButton";
 import { Btn, Card, M, Row } from "../ui/components";
 import { Icon } from "../ui/Icon";
@@ -6,7 +5,7 @@ import { C, R, Text } from "../ui/theme";
 import { FlatList, TouchableOpacity as T, View } from "react-native";
 import { col } from "../ui/helpers";
 import { dateLabel } from "../format";
-import { parallelTotalsEnabled } from "../live-stats-core.js";
+import { parallelAllEnabled } from "../live-stats-core.js";
 import { ParallelAmount } from "../ui/LiveStats";
 
 export const DebtScreen = ({ ctx }) => {
@@ -98,8 +97,8 @@ export const DebtScreen = ({ ctx }) => {
               >
                 {money(sg(dbt))}
               </Text>
-              {parallelTotalsEnabled(liveStats) && (
-                <ParallelAmount text={parallelMoney(sg(dbt))} />
+              {parallelAllEnabled(liveStats) && (
+                <ParallelAmount text={parallelMoney(sg(dbt))} size={13} />
               )}
             </View>
             {dbt.writeOff ? (

@@ -230,7 +230,9 @@ export const buildExecutiveBrief = ({
   const reductions = Math.max(0, num(movement?.reductions));
   const dailyCollection = calendarDays ? reductions / calendarDays : 0;
   const collectionDays =
-    dailyCollection > 0.005 ? round(closing / dailyCollection, 1) : null;
+    closing > 0 && dailyCollection > 0.005
+      ? round(closing / dailyCollection, 1)
+      : null;
   const stagnantCustomers = rows.filter(
     (row) =>
       num(row.balance) > 0.005 &&

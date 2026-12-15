@@ -1,4 +1,3 @@
-import React from "react";
 import { ScrollView, View } from "react-native";
 import { Btn, H, M, Row, Sheet } from "../components";
 import { C, G, Text } from "../theme";

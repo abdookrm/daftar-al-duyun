@@ -1,4 +1,7 @@
+import { APP_FONT_STACK } from "./fonts.js";
 import { currencyOf, dateLabel, formatAmount, localDateKey } from "./format.js";
+import { isRtl, normalizeLang, translate } from "./i18n.js";
+import { statementLabels } from "./report-labels.js";
 
 const isoDateKey = (value) => {
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value || ""));
@@ -25,156 +28,15 @@ const dayGap = (from, to) => {
 const weekStartKey = (iso) => {
   const date = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return "";
-  const offset = (date.getUTCDay() + 6) % 7;
+  const offset = (date.getUTCDay() + 1) % 7;
   date.setUTCDate(date.getUTCDate() - offset);
   return date.toISOString().slice(0, 10);
 };
 
 const roundReport = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
-const debtTitle = (debt, lang) => {
-  if (debt.desc) return debt.desc;
-  return lang === "ar" ? "حساب بدون وصف" : "Account without description";
-};
-
-const labelsFor = (ar) =>
-  ar
-    ? {
-        title: "كشف حساب",
-        customer: "الزبون",
-        phone: "الهاتف",
-        currency: "العملة",
-        generated: "تاريخ الكشف",
-        to: "لي",
-        by: "عليّ",
-        balance: "الرصيد",
-        totalDebt: "إجمالي الديون",
-        totalPaid: "إجمالي المسدد",
-        outstanding: "إجمالي المتبقي",
-        overdue: "المتأخر",
-        dueSoon: "قريب الاستحقاق",
-        collectionRate: "نسبة التحصيل",
-        paymentsCount: "عدد الدفعات",
-        debtsCount: "عدد الديون",
-        openDebts: "ديون مفتوحة",
-        settledDebts: "ديون مسددة",
-        writtenOff: "ديون معدومة",
-        averagePayment: "متوسط الدفعة",
-        averageInterval: "متوسط الفترة بين الدفعات",
-        lastPayment: "آخر دفعة",
-        onTimeRate: "السداد في الموعد",
-        nextDue: "الاستحقاق القادم",
-        debts: "تفاصيل الديون",
-        payments: "تفاصيل الدفعات",
-        date: "التاريخ",
-        due: "الاستحقاق",
-        description: "الوصف",
-        principal: "الأصل",
-        paid: "المسدد",
-        remaining: "المتبقي",
-        status: "الحالة",
-        amount: "المبلغ",
-        balanceAfter: "المتبقي بعد الحركة",
-        none: "لا توجد بيانات",
-        note: "هذا الكشف معلوماتي ومبني على البيانات المسجلة في دفتر الديون حتى تاريخ إنشائه.",
-        print: "طباعة / حفظ PDF",
-        printHint:
-          "لفعّل الألوان في ملف PDF اختر «رسومات الخلفية» في نافذة الطباعة.",
-        waterfall: "دائرة حركة الرصيد",
-        chartHint:
-          "تبدأ الدائرة من رصيد البداية عند الأعلى وتنتهي برصيد النهاية بعد دورة كاملة. تظهر الدفعات حول المحيط الخارجي، والتفاصيل الكاملة في جدول الدفعات.",
-        weekly: "الإحصائيات الأسبوعية",
-        weeklyHint:
-          "كل أسبوع في صف مستقل: الإضافات والخصومات وصافي الحركة والرصيد التراكمي.",
-        paymentsGrid: "شبكة الدفعات",
-        paymentsGridHint:
-          "كل الدفعات في شبكة مكثفة على صفحة واحدة، مرتبة من الأحدث إلى الأقدم.",
-        week: "الأسبوع",
-        net: "الصافي",
-        balanceAfterWeek: "الرصيد بعد الأسبوع",
-        period: "المدة",
-        density: "الكثافة",
-        opening: "الرصيد في البداية",
-        closing: "الرصيد النهائي",
-        addition: "إضافة",
-        deduction: "خصم",
-        other: "أخرى",
-        statuses: {
-          open: "مفتوح",
-          dueSoon: "قريب الاستحقاق",
-          overdue: "متأخر",
-          settled: "مسدد",
-          writtenOff: "معدم",
-        },
-      }
-    : {
-        title: "Account statement",
-        customer: "Customer",
-        phone: "Phone",
-        currency: "Currency",
-        generated: "Statement date",
-        to: "Owed to me",
-        by: "I owe",
-        balance: "Balance",
-        totalDebt: "Total debts",
-        totalPaid: "Total paid",
-        outstanding: "Total outstanding",
-        overdue: "Overdue",
-        dueSoon: "Due soon",
-        collectionRate: "Collection rate",
-        paymentsCount: "Payments",
-        debtsCount: "Debts",
-        openDebts: "Open debts",
-        settledDebts: "Settled debts",
-        writtenOff: "Written-off debts",
-        averagePayment: "Average payment",
-        averageInterval: "Average payment interval",
-        lastPayment: "Last payment",
-        onTimeRate: "Paid on time",
-        nextDue: "Next due",
-        debts: "Debt details",
-        payments: "Payment details",
-        date: "Date",
-        due: "Due",
-        description: "Description",
-        principal: "Principal",
-        paid: "Paid",
-        remaining: "Remaining",
-        status: "Status",
-        amount: "Amount",
-        balanceAfter: "Balance after",
-        none: "No data",
-        note: "This statement is informational and is based on the data recorded in Daftar Al-Duyun at the time it was generated.",
-        print: "Print / Save PDF",
-        printHint:
-          "Enable background graphics in the print dialog for full color.",
-        waterfall: "Balance movement circle",
-        chartHint:
-          "The circle starts at the opening balance at the top and ends at the closing balance after a full turn. Payments appear around the outer ring, with full details in the payments table.",
-        weekly: "Weekly statistics",
-        weeklyHint:
-          "Each week gets its own row: additions, deductions, net movement, and cumulative balance.",
-        paymentsGrid: "Payments grid",
-        paymentsGridHint:
-          "All payments in one dense grid on a single page, newest first.",
-        week: "Week",
-        net: "Net",
-        balanceAfterWeek: "Balance after week",
-        period: "Period",
-        density: "Density",
-        opening: "Opening balance",
-        closing: "Closing balance",
-        addition: "Addition",
-        deduction: "Deduction",
-        other: "Other",
-        statuses: {
-          open: "Open",
-          dueSoon: "Due soon",
-          overdue: "Overdue",
-          settled: "Settled",
-          writtenOff: "Written off",
-        },
-      };
+const debtTitle = (debt, lang) =>
+  debt.desc || translate(lang, "حساب بدون وصف");
 
 const statusOf = (debt, balance, today) => {
   const writeOffDate = isoDateKey(debt?.writeOff?.date);
@@ -219,7 +81,7 @@ export function buildContactStatementReport(
     (item) => Number(item.id) === Number(contactId),
   );
   if (!contact)
-    throw new Error(lang === "ar" ? "الزبون غير موجود" : "Customer not found");
+    throw new Error(translate(lang, "الزبون غير موجود"));
 
   const debts = (state?.debts || [])
     .filter((item) => Number(item.c) === Number(contactId))
@@ -316,7 +178,7 @@ export function buildContactStatementReport(
         entries.push({
           date: writeOffDate,
           type: "writeOff",
-          description: lang === "ar" ? "إعدام الدين" : "Debt written off",
+          description: translate(lang, "إعدام الدين"),
           amount: adjustment,
           balance: running,
         });
@@ -664,8 +526,8 @@ const buildCircularBalanceSvg = (report, labels, money, date, ar) => {
 };
 
 export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
-  const ar = lang === "ar";
-  const labels = labelsFor(ar);
+  const ar = isRtl(lang);
+  const labels = statementLabels(lang);
   const summary = report.summary;
   const money = (value) => formatAmount(value, report.currency);
   const date = (value) => (value ? dateLabel(value) : labels.none);
@@ -712,7 +574,7 @@ export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
     : `<tr><td colspan="4" class="empty">${escapeHtml(labels.none)}</td></tr>`;
 
   return `<!doctype html>
-<html lang="${ar ? "ar" : "en"}" dir="${ar ? "rtl" : "ltr"}">
+<html lang="${normalizeLang(lang)}" dir="${ar ? "rtl" : "ltr"}">
 <head>
 <meta charset="utf-8" />
 <title>${escapeHtml(labels.title)} — ${escapeHtml(report.contact.name)}</title>
@@ -731,7 +593,7 @@ export function buildContactStatementHtml(report, { lang = "ar" } = {}) {
   .preview-actions button { border: 0; border-radius: 999px; padding: 6px 11px; background: #ffffff; color: #0f172a; font: inherit; font-weight: 800; cursor: pointer; white-space: nowrap; }
   .preview-actions span { line-height: 1.35; }
   * { box-sizing: border-box; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif; color: #1c2430; font-size: 10.5px; line-height: 1.45; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: ${APP_FONT_STACK}; color: #1c2430; font-size: 10.5px; line-height: 1.45; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   h1 { font-size: 20px; margin: 0 0 3px; }
   h2 { font-size: 13px; margin: 12px 0 5px; page-break-after: avoid; }
   .muted { color: #64748b; }

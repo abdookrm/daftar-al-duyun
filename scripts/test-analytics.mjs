@@ -7,7 +7,11 @@ import {
   buildHeatmap,
   rangeForPeriod,
 } from "../src/analytics-core.js";
-import { addDaysKey } from "../src/analytics/dates.js";
+import {
+  addDaysKey,
+  previousRangeFor,
+  startOfWeekKey,
+} from "../src/analytics/dates.js";
 import { amountBuckets } from "../src/analytics/operations.js";
 
 const state = {
@@ -43,6 +47,19 @@ assert.deepEqual(rangeForPeriod("month", "2026-12-07", "2026-12-07"), {
   start: "2026-12-01",
   end: "2026-12-07",
 });
+assert.equal(startOfWeekKey("2026-12-07"), "2026-12-05");
+assert.deepEqual(
+  previousRangeFor("month", { start: "2026-12-01", end: "2026-12-07" }),
+  { start: "2026-11-01", end: "2026-11-07" },
+);
+assert.deepEqual(
+  previousRangeFor("month", { start: "2026-12-01", end: "2026-12-31" }),
+  { start: "2026-11-01", end: "2026-11-30" },
+);
+assert.deepEqual(
+  previousRangeFor("year", { start: "2026-01-01", end: "2026-03-15" }),
+  { start: "2025-01-01", end: "2025-03-15" },
+);
 
 const report = buildAnalytics(state, {
   period: "month",
@@ -120,11 +137,11 @@ assert.deepEqual(report.to.waterfall, {
 assert.equal(report.to.concentration.topShare, 100);
 assert.equal(report.to.concentration.risk, "high");
 assert.equal(report.to.concentration.top.name, "أحمد");
-assert.equal(report.to.compare.rates.avgPerCalendarDay.previous, 3.33);
+assert.equal(report.to.compare.rates.avgPerCalendarDay.previous, 14.29);
 assert.equal(report.to.compare.rates.avgPerCalendarDay.current, 34.29);
-assert.equal(report.to.compare.rates.avgPerCalendarDay.pct, 929.7);
-assert.equal(report.by.compare.rates.avgPerCalendarDay.previous, 1.67);
-assert.equal(report.by.compare.rates.avgPerCalendarDay.pct, 840.7);
+assert.equal(report.to.compare.rates.avgPerCalendarDay.pct, 140);
+assert.equal(report.by.compare.rates.avgPerCalendarDay.previous, 0);
+assert.equal(report.by.compare.rates.avgPerCalendarDay.pct, null);
 assert.equal(report.to.compare.rates.collectionRate.previous, 0);
 assert.equal(report.by.compare.rates.collectionRate.previous, 0);
 assert.equal(report.by.compare.rates.collectionRate.delta, 23.1);
@@ -134,7 +151,7 @@ const previousPaid = buildAnalytics(
     ...state,
     pays: [
       ...state.pays,
-      { id: 24, d: 10, a: -40, dt: "2026-11-20" },
+      { id: 24, d: 10, a: -40, dt: "2026-11-03" },
     ],
   },
   { period: "month", anchor: "2026-12-07", today: "2026-12-07", lang: "ar" },

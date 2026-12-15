@@ -1,3 +1,5 @@
+import { translate } from "./i18n.js";
+
 const text = (ar, en) => ({ ar, en });
 
 export const SETTINGS_GROUPS = [
@@ -594,7 +596,10 @@ const ALLOWED_SCOPES = new Set(["device", "cloud", "data", "account"]);
 export const labelOf = (value, lang) => {
   if (!value) return "";
   if (typeof value === "string") return value;
-  return String(value[lang] ?? value.ar ?? value.en ?? "");
+  const direct = value[lang];
+  if (direct) return String(direct);
+  const source = value.ar ?? value.en ?? "";
+  return lang === "ar" ? String(source) : translate(lang, source);
 };
 
 export const sectionById = (id) =>

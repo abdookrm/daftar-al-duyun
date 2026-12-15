@@ -2,7 +2,7 @@ import { Linking } from "react-native";
 import { showAlert } from "./dialogs";
 import * as Contacts from "expo-contacts";
 import { dateLabel, formatNumber, localDateKey, pad2 } from "../format";
-import { translateError } from "../i18n";
+import { translateError } from "../i18n.js";
 import { G, R } from "./theme";
 
 export const f = formatNumber;

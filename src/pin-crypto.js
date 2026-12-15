@@ -3,8 +3,8 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 
 // A 4-8 digit PIN is low-entropy; progressive lockout is the primary defense.
-// 30k keeps unlock responsive on Hermes while still slowing offline guessing.
-export const PBKDF2_ITERATIONS = 30000;
+// Match the backup KDF cost so a leaked lock hash is not cheaper to attack.
+export const PBKDF2_ITERATIONS = 210000;
 export const MAX_PBKDF2_ITERATIONS = 1000000;
 export const PBKDF2_KEY_BYTES = 32;
 export const MAX_FAILED_ATTEMPTS = 5;

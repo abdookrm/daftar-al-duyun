@@ -19,7 +19,9 @@ export const formatNumber = (value) => {
 export const formatAmount = (value, currency = DEFAULT_CURRENCY) => {
   const n = Number(value);
   const safe = Number.isFinite(n) ? n : 0;
-  return `${safe < 0 ? "-" : ""}${formatNumber(safe)} ${currency}`;
+  const rounded = Math.round(Math.abs(safe) * 100) / 100;
+  const sign = safe < 0 && rounded > 0 ? "-" : "";
+  return `${sign}${formatNumber(rounded)} ${currency}`;
 };
 
 export const isIsoDate = (value) => {

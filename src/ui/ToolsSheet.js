@@ -1,4 +1,3 @@
-import React from "react";
 import { HomeScreen } from "../screens/HomeScreen";
 import { AdditionsCenter } from "./AdditionsCenter";
 import { Segmented } from "./Segmented";

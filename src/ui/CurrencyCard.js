@@ -1,4 +1,3 @@
-import React from "react";
 import { View } from "react-native";
 import { Btn, Card, Dropdown, M, Row } from "./components";
 import { C, Text } from "./theme";
@@ -8,12 +7,10 @@ import { formatParallelRate } from "../live-stats-core.js";
 export const CurrencyCard = ({
   currency,
   secondaryCurrency,
-  showParallelTotals,
   lang,
   t,
   setCurrency,
   setSecondaryCurrency,
-  setShowParallelTotals,
   parallelRate,
   parallelStatus,
   onOpenExtensions,
@@ -88,7 +85,7 @@ export const CurrencyCard = ({
             rateText
               ? t("متوسط السوق الموازي: {rate}", { rate: rateText })
               : statusText ||
-                t("شغّل الإحصائيات الحية لعرض المقابل على بطاقات الزبائن.")
+                t("اختر عرض السوق الموازي من إعدادات الإحصائيات الحية.")
           }
           s={{
             flex: 1,
@@ -106,21 +103,9 @@ export const CurrencyCard = ({
           />
         )}
       </Row>
-      <Btn
-        t={
-          showParallelTotals
-            ? t("إخفاء إجماليات السوق الموازي")
-            : t("إظهار إجماليات السوق الموازي")
-        }
-        c={showParallelTotals ? C.pri : C.mut}
-        on={() => setShowParallelTotals(!showParallelTotals)}
-        s={{ marginTop: 8 }}
-      />
       <M
-        t={t(
-          "عند التفعيل تظهر الإجماليات في الإحصائيات بسعر السوق الموازي بخط أصغر.",
-        )}
-        s={{ fontSize: 10, marginTop: 4 }}
+        t={t("يُدار عرض السوق الموازي من إعدادات الإحصائيات الحية.")}
+        s={{ fontSize: 10, marginTop: 6 }}
       />
     </Card>
   );

@@ -8,7 +8,7 @@
     "en": "Manage customer debts, payments, and reports"
   },
   "description": {
-    "ar": "تطبيق محلي لإدارة حسابات العملاء والديون والدفعات والتقارير والنسخ الاحتياطي، مع دعم العربية والإنجليزية.",
-    "en": "A local-first app for customer accounts, debts, payments, reports, and backups, with Arabic and English support."
+    "ar": "تطبيق محلي لإدارة حسابات العملاء والديون والدفعات والتقارير والنسخ الاحتياطي، مع دعم تسع لغات واتجاهي RTL وLTR.",
+    "en": "A local-first app for customer accounts, debts, payments, reports, and backups, with nine languages and RTL/LTR support."
   }
 }

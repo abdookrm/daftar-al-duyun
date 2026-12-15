@@ -134,7 +134,7 @@ export const loginPageHtml = ({ botUsername, state, returnTo, error = "" }) => {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>تسجيل الدخول بحساب تيليجرام</title>
 <style>
-body{font-family:system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;background:#f4f7f5;color:#10251a;margin:0;display:grid;min-height:100vh;place-items:center}
+body{font-family:"Noto Sans Arabic","Noto Naskh Arabic","Noto Sans","Noto Sans CJK SC","Noto Sans CJK TC","Noto Sans CJK JP","Noto Sans CJK KR","Noto Sans SC","Noto Sans Devanagari","Noto Sans Bengali","Segoe UI","PingFang SC","Hiragino Sans","Microsoft YaHei","Microsoft JhengHei","Malgun Gothic","Yu Gothic UI","Nirmala UI","Vrinda","Bangla Sangam MN","Kohinoor Devanagari","Arial Unicode MS",system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";background:#f4f7f5;color:#10251a;margin:0;display:grid;min-height:100vh;place-items:center}
 main{width:min(420px,92vw);background:#fff;border:1px solid #d8e4dc;border-radius:18px;padding:24px;box-shadow:0 18px 60px rgba(16,37,26,.12);text-align:center}
 h1{font-size:20px;margin:0 0 8px}p{color:#52665b;line-height:1.7;margin:0 0 18px}
 #status{min-height:24px;color:#b42318;font-size:13px;margin-top:14px}

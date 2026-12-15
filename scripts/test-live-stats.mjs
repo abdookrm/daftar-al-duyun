@@ -17,6 +17,8 @@ import {
   formatParallelRate,
   liveStatsSettings,
   mergeP2PResults,
+  parallelAllEnabled,
+  parallelHomeEnabled,
   parallelTotalsEnabled,
   subAccountShares,
 } from "../src/live-stats-core.js";
@@ -59,16 +61,41 @@ assert.deepEqual(liveStatsSettings(state), {
   enabled: true,
   secondaryCurrency: "USD",
   showParallelTotals: true,
+  parallelScope: "all",
 });
 assert.equal(secondaryCurrencyOf(state), "USD");
 assert.ok(DEFAULT_SECONDARY_ORDER.includes("USD"));
 assert.equal(parallelTotalsEnabled(liveStatsSettings(state)), true);
+assert.equal(parallelHomeEnabled(liveStatsSettings(state)), true);
+assert.equal(parallelAllEnabled(liveStatsSettings(state)), true);
 assert.equal(
   parallelTotalsEnabled(
     liveStatsSettings({
       settings: {
         currency: "SDG",
         liveStats: { enabled: false, showParallelTotals: true },
+      },
+    }),
+  ),
+  true,
+);
+assert.equal(
+  parallelHomeEnabled(
+    liveStatsSettings({
+      settings: {
+        currency: "SDG",
+        liveStats: { enabled: true, parallelScope: "home" },
+      },
+    }),
+  ),
+  true,
+);
+assert.equal(
+  parallelAllEnabled(
+    liveStatsSettings({
+      settings: {
+        currency: "SDG",
+        liveStats: { enabled: true, parallelScope: "home" },
       },
     }),
   ),

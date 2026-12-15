@@ -1,4 +1,3 @@
-import React from "react";
 import { ScrollView, TouchableOpacity as T, View } from "react-native";
 import { ActionButton } from "./ActionButton";
 import { Card, H, M, Metric, Row } from "./components";

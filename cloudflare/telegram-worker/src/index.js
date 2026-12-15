@@ -72,6 +72,15 @@ class HttpError extends Error {
   }
 }
 
+const safeEqual = (left, right) => {
+  const a = String(left || "");
+  const b = String(right || "");
+  let diff = a.length ^ b.length;
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1)
+    diff |= (a.charCodeAt(index) || 0) ^ (b.charCodeAt(index) || 0);
+  return diff === 0;
+};
+
 const clientIp = (request) =>
   String(
     request.headers.get("cf-connecting-ip") ||
@@ -2777,7 +2786,7 @@ const deviceFromRequest = async (request, env) => {
 
 const handleWebhook = async (request, env) => {
   const secret = request.headers.get("x-telegram-bot-api-secret-token");
-  if (!env.TELEGRAM_WEBHOOK_SECRET || secret !== env.TELEGRAM_WEBHOOK_SECRET)
+  if (!env.TELEGRAM_WEBHOOK_SECRET || !safeEqual(secret, env.TELEGRAM_WEBHOOK_SECRET))
     return new Response("forbidden", { status: 403 });
   const update = await request.json().catch(() => null);
   const callback = update?.callback_query;
@@ -3229,7 +3238,7 @@ const linkStatus = async (request, env) => {
   const link = JSON.parse(raw);
   if (link.clientSecretHash) {
     const provided = String(url.searchParams.get("secret") || "").trim();
-    if (!provided || (await sha256Hex(provided)) !== link.clientSecretHash)
+    if (!provided || !safeEqual(await sha256Hex(provided), link.clientSecretHash))
       throw new HttpError(
         "تحقق الربط غير صالح. أعد إنشاء كود الربط من التطبيق.",
         403,
