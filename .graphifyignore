@@ -1,0 +1,22 @@
+# Generated and vendored content that should not enter the code graph.
+node_modules/
+.git/
+.expo/
+dist/
+web-build/
+android/
+ios/
+desktop/electron/node_modules/
+desktop/electron/web/
+desktop/electron/dist/
+desktop/electron/out/
+.flatpak-builder/
+flatpak/build-dir/
+flatpak/.flatpak-builder/
+flatpak/repo/
+mac-artifacts-1.3.9/
+screenshots/
+docs/screenshots/
+graphify-out/
+*.min.js
+*.map

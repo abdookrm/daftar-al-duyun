@@ -26,6 +26,19 @@
 - `npm run sync:bot` — مزامنة إصدار البوت وتوليد `miniapp-page.js` من `miniapp.html`.
 - `npm run release:check` — التحقق من اتساق الإصدار.
 
+## Graphify — خريطة الكود (اختياري)
+
+- أداة محلية لفهم البنية وتتبع الاستدعاءات، وليست اعتمادًا للتطبيق.
+- التفاصيل: `docs/graphify.md`.
+- إن وُجد `graphify-out/graph.json`، استخدمه قبل `grep`:
+  - `npm run graph:query -- "cloud backup"`
+  - `npm run graph:def -- hashPin`
+  - `npm run graph:callers -- hashPin`
+- `npm run graph:build` للبناء الأولي، و`npm run graph:update` بعد التغييرات الكبيرة.
+- استخدم الإنجليزية أو أسماء الدوال؛ الاستعلام بالعربية قد لا يطابق العقد.
+- لا تُضف `graphify-out/` إلى Git، ولا تشغّل `graphify hook install` في هذا المستودع.
+- Graphify لا يغني عن `npm run test:ci` أو التحقق من RTL والترجمات والإصدارات.
+
 ## الترجمة واللغات
 
 - اللغات المدعومة: `ar, en, zh, es, hi, pt, ru, fr, bn`، وتُعرّف في `src/i18n.js` عبر `SUPPORTED_LANGS` و`LANG_LABELS`.

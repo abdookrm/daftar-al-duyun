@@ -78,7 +78,15 @@
     "test:v9": "node scripts/test-v9.mjs",
     "test:dropbox-sync": "node scripts/test-sync-delta.mjs",
     "test:fonts": "node scripts/test-fonts.mjs",
-    "test:i18n-usage": "node scripts/test-i18n-usage.mjs"
+    "test:i18n-usage": "node scripts/test-i18n-usage.mjs",
+    "graph:build": "graphify extract . --code-only --no-cluster",
+    "graph:update": "graphify update .",
+    "graph:query": "graphify query",
+    "graph:def": "graphify def",
+    "graph:callers": "graphify callers",
+    "graph:path": "graphify path",
+    "graph:doctor": "graphify --version",
+    "graph:map": "graphify cluster-only . --no-label"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",

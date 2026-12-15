@@ -31,3 +31,6 @@ flatpak/build-dir/
 flatpak/.flatpak-builder/
 flatpak/repo/
 *.flatpak
+
+# Graphify local code graph output
+graphify-out/

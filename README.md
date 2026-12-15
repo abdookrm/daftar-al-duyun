@@ -178,6 +178,16 @@ npx expo start
 npx expo export --platform web
 ```
 
+### Graphify (اختياري)
+
+أداة محلية لبناء خريطة كود قابلة للاستعلام. لا تُشحن مع التطبيق ولا تُضاف إلى اعتماداته. التفاصيل في [`docs/graphify.md`](docs/graphify.md).
+
+```bash
+uv tool install graphifyy
+npm run graph:build
+npm run graph:query -- "cloud backup"
+```
+
 ### نسخة سطح المكتب
 
 ```bash
