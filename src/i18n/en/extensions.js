@@ -45,15 +45,8 @@ export default {
       "لا توجد إضافات في هذا التصنيف.": "No extensions in this category.",
   "يُحمّل الكتالوج من GitHub. أسعار الأسهم والسلع والمؤشرات عبر TradingView غير رسمية وقد تتوقف أو تُحجب على الويب، مع Yahoo كبديل احتياطي.":
     "The catalog is loaded from GitHub. TradingView stock, commodity, and index quotes are unofficial and may stop or be blocked on the web, with Yahoo as a fallback.",
-          "ربط المحادثة": "Link chat",
-  "البوت: {name}": "Bot: {name}",
       "كود الربط: {code}": "Link code: {code}",
         "تأكيد الربط": "Confirm link",
-    "إعادة الربط": "Re-link",
-  "كود جديد": "New code",
-      "لم يتم العثور على الربط بعد. أرسل: /start {code} إلى البوت من حسابك الخاص ثم أعد المحاولة.":
-    "The link was not found yet. Send /start {code} to the bot from your own account, then try again.",
-  "تم التحقق من الاتصال: {name}": "Connection verified: {name}",
   "اربط محادثة تيليجرام أولًا.": "Link a Telegram chat first.",
     "جلسة ربط تيليجرام غير صالحة. أعد ربط المحادثة.":
     "The Telegram link session is invalid. Link the chat again.",

@@ -46,7 +46,7 @@
   </screenshots>
 
   <releases>
-    <release version="1.4.4" date="2026-12-15">
+    <release version="1.4.5" date="2026-12-07">
       <description><p>Nine-language support with lazy translation loading, shared font fallbacks, unified report labels, stronger PIN hashing, non-dropping sync outbox, and backup and Worker secret hardening.</p></description>
     </release>
     <release version="1.4.3" date="2026-12-14">

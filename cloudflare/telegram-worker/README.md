@@ -258,12 +258,16 @@ https://daftar-telegram-worker.<account>.workers.dev/app
 
 ### من أين تأتي البيانات
 
-الـ Worker يقرأ **آخر نسخة قاعدة بيانات** رفعها التطبيق إلى المحادثة المرتبطة. إن لم توجد نسخة، تظهر رسالة تطلب رفع نسخة من التطبيق أولًا.
+يعرض Mini App **ملخصًا تجميعيًا فقط** يبنيه التطبيق من حالته المحلية ويرسله إلى:
 
-- النسخ المشفرة بـPIN لا يستطيع Worker قراءتها. يرفع التطبيق حقل `miniApp` مع النسخة، ويرسله مرة عند بدء التشغيل إلى `POST /api/miniapp/dataset`؛ يخزنه Worker في `miniapp-dataset:<chatId>` ويستخدمه إذا طابق آخر `messageId`.
-- تُبنى البيانات مرة واحدة لكل نسخة وتُخزَّن مؤقتًا في KV لمدة 7 أيام.
-- الحد الأقصى لحجم النسخة التي تعالجها اللوحة هو 8MB.
-- إذا رفعت نسخة جديدة، تظهر بياناتها تلقائيًا عند إعادة فتح اللوحة.
+- `POST /api/miniapp/summary`
+- `POST /api/beta/miniapp/summary`
+
+- الملخص يحتوي أعدادًا ومجاميع ونشاطًا وحالة نسخة Dropbox وحالة الإشعارات فقط.
+- لا يحتوي أسماء أو هواتف أو ملاحظات أو دفترًا كاملًا.
+- يخزنه Worker في `miniapp-summary:<chatId>` لمدة 90 يومًا.
+- `GET /api/miniapp/summary` يعيد الملخص أو `needsSummary: true`، ولا يعيد أي `data`.
+- لا يقرأ Worker نسخ قاعدة البيانات ولا يحاول فك تشفيرها.
 
 ### العزل بين المستخدمين
 
@@ -335,8 +339,8 @@ npm run sync:bot
 | Method   | Path                                   | Auth                | الوظيفة                                                          |
 | -------- | -------------------------------------- | ------------------- | ---------------------------------------------------------------- |
 | GET      | `/app`                                 | Telegram Mini App   | صفحة لوحة الإحصائيات                                             |
-| GET      | `/api/miniapp/summary`                 | Telegram `initData` | بيانات المحادثة المرتبطة فقط                                     |
-| POST     | `/api/miniapp/dataset`                 | `deviceToken`       | حفظ بيانات اللوحة المقنّعة لآخر نسخة مشفرة                        |
+| GET      | `/api/miniapp/summary`                 | Telegram `initData` | ملخص تجميعي فقط أو `needsSummary`                                |
+| POST     | `/api/miniapp/summary`                 | `deviceToken`       | حفظ الملخص التجميعي (بلا أسماء أو ملاحظات)                       |
 | GET      | `/api/health`                          | لا                  | فحص الخدمة وإصدار الـ Worker                                     |
 | POST/GET | `/api/link/start`                      | لا                  | إنشاء كود و رابط البوت                                           |
 | GET      | `/api/link/status?code=...&secret=...` | سر العميل           | انتظار الربط وإصدار `deviceToken` بعد الموافقة فقط               |
@@ -363,8 +367,8 @@ npm run sync:bot
 - `startTelegramLink` يستدعي `POST /api/link/start` ويفتح رابط البوت.
 - `pollTelegramLink` يستدعي `GET /api/link/status?code=...&secret=...`، ولا يحفظ `deviceToken` قبل تأكيد المستخدم داخل التطبيق.
 - `validateTelegramWorker` يستدعي `GET /api/me`.
-- `uploadWorkerFile` يستدعي `POST /api/backup` مع `FormData` و`Authorization: Bearer`.
-- `listTelegramBackups` و`downloadTelegramBackup` و`downloadTelegramStats` و`deleteTelegramMessage` تستدعي مسارات `/api/backups` و`/api/backup/:messageId`.
+- `uploadMiniAppSummary` يستدعي `POST /api/miniapp/summary` بالملخص التجميعي فقط.
+- مسارات النسخ القديمة (`/api/backup`, `/api/backups`) باقية للتوافق، لكن التطبيق لا يستخدمها للنسخ أو المزامنة.
 - `unlinkTelegramWorker` يستدعي `POST /api/unlink`.
 
 يُخزَّن `deviceToken` في التخزين الآمن (SecureStore على Android، وElectron `safeStorage` على سطح المكتب) ولا يُحفظ داخل ملف البيانات أو النسخ المشتركة. تبقى بيانات العرض `telegramChatId` و`telegramChatTitle` و`telegramChatUserId` و`telegramChatAvatar` للعرض فقط، وتُزال الصورة من النسخ المشتركة. لا حاجة إلى `telegramToken` بعد الآن.

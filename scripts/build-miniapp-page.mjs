@@ -25,8 +25,8 @@ if (!raw.includes("__APP_VERSION__"))
 const html = raw.replaceAll("__APP_VERSION__", version);
 const betaHtml = html
   .replace(
-    "<title>دفتر الديون — لوحة الإحصائيات</title>",
-    "<title>دفتر الديون — لوحة الإحصائيات (بيتا)</title>",
+    "<title>دفتر الديون — مركز التحكم</title>",
+    "<title>دفتر الديون — مركز التحكم (بيتا Beta)</title>",
   )
   .replace(
     "</style>",
@@ -34,11 +34,7 @@ const betaHtml = html
   )
   .replace(
     "<body>",
-    '<body><div class="beta-banner">🧪 نسخة بيتا — البيانات معزولة عن الإنتاج</div>',
-  )
-  .replace(
-    '<h1>${esc(t("appTitle"))}</h1>',
-    '<h1>${esc(t("appTitle"))} — Beta</h1>',
+    '<body><div class="beta-banner">🧪 نسخة بيتا — Beta — البيانات معزولة عن الإنتاج</div>',
   )
   .replace('fetch("/api/miniapp/summary"', 'fetch("/api/beta/miniapp/summary"');
 await writeFile(

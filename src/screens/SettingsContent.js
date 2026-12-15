@@ -54,7 +54,6 @@ export const SettingsContent = ({ ctx }) => {
     restoreDropboxBackup,
     restoreFromTrash,
     restoreLanSync,
-    restoreTelegramBackup,
     requestLockPin,
     requestLockSecret,
     requestBackupSecret,
@@ -77,7 +76,6 @@ export const SettingsContent = ({ ctx }) => {
     setThemeStyle,
     setTiles,
     settingsSectionInfo,
-    syncTelegramNow,
     dropboxSyncNow,
     createDropboxBackup,
     deleteDropboxBackup,
@@ -331,12 +329,10 @@ export const SettingsContent = ({ ctx }) => {
       onRestoreBackup={restoreBackup}
       onRestoreDropboxBackup={restoreDropboxBackup}
       onRestoreLanSync={restoreLanSync}
-      onRestoreTelegramBackup={restoreTelegramBackup}
       requestLockPin={requestLockPin}
       requestLockSecret={requestLockSecret}
       requestBackupSecret={requestBackupSecret}
       onSaveCloud={saveCloud}
-      onSyncTelegramNow={syncTelegramNow}
       onSyncDropboxNow={dropboxSyncNow}
       onCreateDropboxBackup={createDropboxBackup}
       onDeleteDropboxBackup={deleteDropboxBackup}

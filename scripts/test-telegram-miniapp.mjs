@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import worker from "../cloudflare/telegram-worker/src/index.js";
-import { buildMiniAppDataset } from "../cloudflare/telegram-worker/src/miniapp-data.js";
+import { buildMiniAppSummary } from "../src/miniapp-summary.js";
 import { APP_VERSION } from "../cloudflare/telegram-worker/src/version.js";
 
 const appVersion = JSON.parse(
@@ -211,33 +211,22 @@ const backup88 = {
   pays: [],
 };
 
-const dataset = buildMiniAppDataset(backup77, {
-  source: {
-    messageId: "1",
-    fileName: "daftar-al-duyun-db-2026-12-07.json",
-    date: "1765200000",
-  },
+const aggregate = buildMiniAppSummary(backup77, {
+  appVersion: "1.4.5-beta.1",
   generatedAt: "2026-12-07T12:00:00.000Z",
 });
-assert.equal(dataset.summary.owedToMe, 700);
-assert.equal(dataset.summary.owedByMe, 400);
-assert.equal(dataset.summary.net, 300);
-assert.equal(dataset.summary.totalPrincipal, 1700);
-assert.equal(dataset.summary.totalPaid, 600);
-assert.equal(dataset.summary.collectionRate, 35.29);
-assert.equal(dataset.counts.debts, 3);
-assert.equal(dataset.counts.open, 2);
-assert.equal(dataset.counts.settled, 1);
-assert.equal(dataset.counts.overdue, 1);
-assert.equal(dataset.aging.total.d90_plus.amount, 700);
-assert.equal(dataset.contacts.find((contact) => contact.id === "1").toMe, 700);
-assert.equal(dataset.contacts.find((contact) => contact.id === "2").byMe, 400);
-assert.equal(
-  dataset.contacts.find((contact) => contact.id === "1").phone,
-  "+••••••••5678",
-);
-assert.equal(dataset.debts.find((debt) => debt.id === "10").status, "overdue");
-assert.equal(dataset.debts.find((debt) => debt.id === "12").status, "settled");
+assert.equal(aggregate.format, "daftar-al-duyun-miniapp-summary");
+assert.equal(aggregate.counts.contacts, 2);
+assert.equal(aggregate.counts.debts, 3);
+assert.equal(aggregate.counts.openDebts, 2);
+assert.equal(aggregate.counts.overdueDebts, 1);
+assert.equal(aggregate.totals.owedToMe, 700);
+assert.equal(aggregate.totals.owedByMe, 400);
+assert.equal(aggregate.totals.net, 300);
+assert.equal(aggregate.currency, "SDG");
+assert.ok(!JSON.stringify(aggregate).includes("أحمد"));
+assert.ok(!JSON.stringify(aggregate).includes("قرض"));
+assert.ok(!JSON.stringify(aggregate).includes("دفعة"));
 
 const files = new Map([
   ["file-77", { path: "backup-77.json", state: backup77 }],
@@ -447,12 +436,12 @@ assert.equal(response.status, 200);
 const payload = await response.json();
 assert.equal(payload.ok, true);
 assert.equal(payload.viewer.userId, "77");
-assert.equal(payload.data.summary.owedToMe, 700);
-assert.equal(payload.data.contacts.length, 2);
-assert.equal(payload.data.source.messageId, "1");
+assert.equal(payload.data, null);
+assert.equal(payload.summary, null);
+assert.equal(payload.needsSummary, true);
 assert.equal(payload.announcements.length, 1);
 assert.equal(payload.announcements[0].text, "إشعار تجريبي داخل التطبيق المصغر");
-assert.ok(env.KV.map.has("miniapp:77:1"));
+assert.ok(!env.KV.map.has("miniapp:77:1"));
 
 const betaSummaryRequest = (initData) =>
   new Request("https://worker.test/api/beta/miniapp/summary", {
@@ -462,13 +451,9 @@ response = await worker.fetch(betaSummaryRequest(init77), env);
 assert.equal(response.status, 200);
 const betaPayload = await response.json();
 assert.equal(betaPayload.viewer.beta, true);
-assert.equal(betaPayload.data.source.messageId, "3");
-assert.equal(
-  betaPayload.data.source.fileName,
-  "daftar-al-duyun-db-beta-2026-12-07.json",
-);
-assert.ok(env.KV.map.has("beta:miniapp-beta:77:3"));
-assert.ok(!env.KV.map.has("miniapp-beta:77:3"));
+assert.equal(betaPayload.data, null);
+assert.equal(betaPayload.needsSummary, true);
+assert.ok(!env.KV.map.has("beta:miniapp-beta:77:3"));
 
 const betaForm = new FormData();
 betaForm.append(
@@ -564,7 +549,8 @@ env.KV.map.delete("beta:miniapp-beta:77:9");
 response = await worker.fetch(betaSummaryRequest(init77), env);
 assert.equal(response.status, 200);
 const betaFromD1 = await response.json();
-assert.equal(betaFromD1.data.source.messageId, "9");
+assert.equal(betaFromD1.data, null);
+assert.equal(betaFromD1.needsSummary, true);
 
 response = await worker.fetch(
   new Request("https://worker.test/api/beta/backup/9", {
@@ -637,11 +623,7 @@ for (const path of [
 const callsAfterFirst = getFileCalls;
 response = await worker.fetch(summaryRequest(init77), env);
 assert.equal(response.status, 200);
-assert.equal(
-  getFileCalls,
-  callsAfterFirst,
-  "cached summary must not re-download the backup",
-);
+assert.equal(getFileCalls, callsAfterFirst);
 
 const groupInit = await signInitData(77, {
   chat: { id: -1001, type: "group" },
@@ -661,10 +643,9 @@ const init88 = await signInitData(88);
 response = await worker.fetch(summaryRequest(init88), env);
 assert.equal(response.status, 200);
 const other = await response.json();
-assert.equal(other.data.summary.owedToMe, 50);
-assert.equal(other.data.contacts[0].name, "Other User Contact");
+assert.equal(other.data, null);
+assert.equal(other.needsSummary, true);
 assert.ok(!JSON.stringify(other).includes("أحمد"));
-assert.ok(!JSON.stringify(other).includes('"id":"10"'));
 
 const init99 = await signInitData(99);
 response = await worker.fetch(summaryRequest(init99), env);
@@ -978,12 +959,6 @@ uploadForm.append("kind", "database");
 uploadForm.append("fileName", "db-88.json");
 uploadForm.append("caption", "قاعدة بيانات دفتر الديون");
 uploadForm.append("stats", JSON.stringify(sidecarStats));
-uploadForm.append(
-  "miniApp",
-  JSON.stringify(
-    buildMiniAppDataset(backup77, { source: { fileName: "db-88.json" } }),
-  ),
-);
 response = await worker.fetch(
   new Request("https://worker.test/api/backup", {
     method: "POST",
@@ -1004,32 +979,11 @@ assert.match(archived.caption, /Test User|Other User/);
 const storedSidecar = JSON.parse(env.KV.map.get("stats:88"));
 assert.equal(storedSidecar.totals.net, 1250);
 assert.equal(storedSidecar.source.messageId, "9");
-assert.ok(env.KV.map.has("miniapp-dataset:88"));
-env.KV.map.delete("miniapp-dataset:88");
-response = await worker.fetch(
-  new Request("https://worker.test/api/miniapp/dataset", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer token-88",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      dataset: buildMiniAppDataset(backup77, {
-        source: { fileName: "app-state" },
-      }),
-    }),
-  }),
-  env,
-);
-assert.equal(response.status, 200);
-assert.equal((await response.json()).messageId, "9");
-
 response = await worker.fetch(summaryRequest(init88), env);
 assert.equal(response.status, 200);
-const storedDatasetPayload = await response.json();
-assert.equal(storedDatasetPayload.data.source.messageId, "9");
-assert.equal(storedDatasetPayload.data.summary.owedToMe, 700);
-assert.ok(!env.KV.map.has("miniapp:88:9"));
+const summaryWithoutDataset = await response.json();
+assert.equal(summaryWithoutDataset.data, null);
+assert.equal(summaryWithoutDataset.needsSummary, true);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/stats", 88), env);
@@ -1047,6 +1001,81 @@ response = await worker.fetch(
 assert.equal(response.status, 200);
 assert.equal(env.KV.map.has("stats:88"), false);
 
+const summaryPayload = {
+  format: "daftar-al-duyun-miniapp-summary",
+  version: 1,
+  generatedAt: "2026-12-07T12:30:00.000Z",
+  appVersion: appVersion,
+  currency: "SDG",
+  counts: {
+    contacts: 2,
+    debts: 3,
+    openDebts: 2,
+    settledDebts: 1,
+    overdueDebts: 1,
+    dueSoonDebts: 0,
+    payments: 3,
+  },
+  totals: {
+    owedToMe: 700,
+    owedByMe: 400,
+    net: 300,
+    paymentsIn: 600,
+    paymentsOut: 0,
+    volume: 1700,
+  },
+  activity: { lastDebtAt: "2026-03-01", lastPaymentAt: "2026-03-05" },
+  backup: { provider: "dropbox", lastBackupAt: "2026-12-07T12:00:00.000Z", status: "linked" },
+  notifications: { enabled: true },
+  contacts: [{ n: "must-not-be-stored" }],
+  debts: [{ desc: "must-not-be-stored" }],
+};
+response = await worker.fetch(
+  new Request("https://worker.test/api/miniapp/summary", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer token-77",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ summary: summaryPayload }),
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const uploadedSummary = await response.json();
+assert.equal(uploadedSummary.summary.totals.net, 300);
+const storedSummary = JSON.parse(env.KV.map.get("miniapp-summary:77"));
+assert.equal(storedSummary.counts.openDebts, 2);
+assert.equal(storedSummary.contacts, undefined);
+assert.equal(storedSummary.debts, undefined);
+assert.ok(!JSON.stringify(storedSummary).includes("must-not-be-stored"));
+
+response = await worker.fetch(summaryRequest(init77), env);
+assert.equal(response.status, 200);
+const summaryOnly = await response.json();
+assert.equal(summaryOnly.summary.totals.net, 300);
+assert.equal(summaryOnly.summary.backup.status, "linked");
+assert.equal(summaryOnly.data, null);
+assert.ok(!JSON.stringify(summaryOnly).includes("أحمد"));
+assert.ok(!JSON.stringify(summaryOnly).includes("must-not-be-stored"));
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/miniapp/summary", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer token-77",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ summary: { format: "wrong" } }),
+  }),
+  env,
+);
+assert.equal(response.status, 400);
+assert.equal((await response.json()).code, "invalid_summary");
+
 console.log(
-  "ok - Mini App validates initData, isolates beta data, caches, serves /app and /app-beta, indexes D1 snapshots, and stores per-user stats sidecars",
+  "ok - Mini App validates initData, isolates beta data, serves /app and /app-beta, indexes D1 snapshots, and stores per-user stats sidecars",
+);
+console.log(
+  "ok - Mini App stores aggregate summaries without names, notes, or full ledger data",
 );

@@ -1,6 +1,7 @@
 export default {
+  "إلغاء الربط يوقف الإشعارات والتنبيهات لهذه المحادثة. لا تُحذف بياناتك المحلية.": "Unlinking stops notifications and alerts for this chat. Your local data is not deleted.",
+  "اربط حسابك لتصلك الإشعارات والتنبيهات، ويعرض Mini App ملخصًا تجميعيًا فقط.": "Link your account for notifications and alerts. Mini App shows an aggregate summary only.",
   // Cloud backup
-    "نسخة احتياطية دفتر الديون": "Debt ledger backup",
   "استعادة من {source}": "Restore from {source}",
   Dropbox: "Dropbox",
   "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. المزامنة تحتاج إنترنت ورمز PIN، ولا تعمل قبل ربط الحساب. لا تُحفظ كلمة مرور Dropbox داخل التطبيق.":
@@ -28,33 +29,15 @@ export default {
   "تعذّر الاستعادة من Dropbox": "Could not restore from Dropbox",
   "تم فصل Dropbox.": "Dropbox disconnected.",
   "تعذّر فصل Dropbox": "Could not disconnect Dropbox",
-                              "مشاركة نسخة": "Share a copy",
-  "ربط تيليجرام": "Link Telegram",
+  "الإشعارات": "Notifications",
+  "تعذّر الربط": "Could not link",
+  "حساب تيليجرام للإشعارات والتنبيهات.":
+    "Telegram account for notifications and alerts.",
+  "فتح البوت": "Open bot",
+  "مركز التحكم": "Control center",
     "جارٍ…": "Working…",
-  "تم حفظ بيانات النسخ السحابي.": "Cloud backup details saved.",
-  "تم فتح مشاركة الملف. اختر واتساب أو تيليجرام ثم المحادثة الخاصة بك.":
-    "The share sheet is open. Choose WhatsApp or Telegram, then your private chat.",
   "تم ربط محادثة تيليجرام: {title}": "Telegram chat linked: {title}",
-    "تعذّر النسخ السحابي": "Cloud backup failed",
-
-    "المتبقي لي: {amount}": "Owed to me: {amount}",
-  "المتبقي عليّ: {amount}": "I owe: {amount}",
-  "الزبائن: {n} · الديون: {d} · الدفعات: {p}":
-    "Customers: {n} · Debts: {d} · Payments: {p}",
-  "قاعدة بيانات دفتر الديون": "Debt ledger database",
-  "إحصائيات دفتر الديون": "Debt ledger statistics",
     إحصائيات: "Statistics",
-  "نسخ قاعدة البيانات": "Back up database",
-  "نسخ الإحصائيات": "Back up statistics",
-      "تم رفع قاعدة البيانات إلى محادثة تيليجرام.":
-    "The database was uploaded to the Telegram chat.",
-  "تم رفع الإحصائيات إلى محادثة تيليجرام.":
-    "The statistics were uploaded to the Telegram chat.",
-  "تم استعادة قاعدة البيانات من تيليجرام.":
-    "The database was restored from Telegram.",
-          "ملخص الإحصائيات": "Statistics summary",
-  "كل زر يرفع ملفًا منفصلًا: قاعدة البيانات الكاملة، أو الإحصائيات المجمعة فقط. الاستعادة تستخدم آخر ملف من النوع المحدد.":
-    "Each button uploads a separate file: the full database, or aggregated statistics only. Restore uses the latest file of the selected type.",
   "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام المرتبطة. ارفع الإحصائيات أولًا.":
     "No statistics file was found in the linked Telegram chat. Upload statistics first.",
   "لم يتم العثور على نسخة قاعدة بيانات في محادثة تيليجرام المرتبطة. ارفع النسخة أولًا.":
@@ -134,50 +117,15 @@ export default {
 
     "بانتظار تأكيد الربط من تيليجرام…":
     "Waiting for Telegram to confirm the link…",
-  "إن لم يكتمل الربط تلقائيًا استخدم الخطة البديلة أدناه.":
-    "If linking does not complete automatically, use the fallback below.",
-  "امسح الرمز بكاميرا تيليجرام من جهاز آخر.":
-    "Scan the code with Telegram's camera from another device.",
-  "أمر الربط الاحتياطي (اضغط للنسخ):": "Fallback link command (tap to copy):",
-  "رابط الربط السريع (اضغط للنسخ):": "Quick link URL (tap to copy):",
-  "فتح تيليجرام": "Open Telegram",
-  "امسح رمز QR من جهاز آخر، أو افتح تيليجرام ثم اضغط «موافقة». لن يكتمل الربط قبل الموافقة.":
-    "Scan the QR code from another device, or open Telegram and tap Approve. Linking does not complete before approval.",
-  "امسح رمز QR بكاميرا تيليجرام من جهاز آخر، أو افتح الرابط على هذا الجهاز. لن يكتمل الربط قبل ضغط «موافقة» داخل تيليجرام.":
-    "Scan the QR code with Telegram on another device, or open the link on this device. Linking does not complete before tapping Approve inside Telegram.",
-    "طلب الربط من {name} بانتظار موافقتك.":
-    "Link request from {name} is waiting for your approval.",
-  "إلغاء طلب الربط": "Cancel link request",
   "بانتظار موافقة الحساب {name} داخل تيليجرام…":
     "Waiting for {name} to approve inside Telegram…",
   "تم إلغاء طلب الربط.": "The link request was cancelled.",
   "عرض الإعدادات": "View settings",
-  "عرض نافذة QR": "Show QR window",
-  "تمت الموافقة من {name}. أكد الربط داخل التطبيق.":
-    "Approved by {name}. Confirm the link inside the app.",
   "تمت الموافقة. أكد الربط داخل التطبيق.":
     "Approved. Confirm the link inside the app.",
-  "تأكيد ربط المحادثة": "Confirm chat link",
-  "تمت الموافقة داخل تيليجرام. راجع الحساب ثم أكد الربط داخل التطبيق.":
-    "Approval was completed inside Telegram. Review the account, then confirm the link inside the app.",
-  "الحساب: {name}": "Account: {name}",
   "ربط الحساب": "Link account",
-  "تم رفض ربط المحادثة.": "Chat linking was rejected.",
-  "اضغط «ربط المحادثة» ليظهر رمز QR. امسحه من جهاز آخر أو افتح تيليجرام، ثم اضغط «موافقة». لا يكتمل الربط قبل الموافقة، ولا تحتاج إلى إنشاء بوت أو نسخ أي توكن.":
-    "Tap Link chat to show the QR code. Scan it from another device or open Telegram, then tap Approve. Linking does not complete before approval, and you do not need to create a bot or copy a token.",
     "انتهت مهلة الربط التلقائي. أرسل /start {code} للبوت ثم اضغط «تأكيد الربط».":
     "Automatic linking timed out. Send /start {code} to the bot, then tap Confirm link.",
-  "تم ربط المحادثة بالفعل.": "The chat is already linked.",
-  "صحة النسخة الاحتياطية": "Backup health",
-  "آخر نسخة قاعدة بيانات: {name} · {date}":
-    "Last database backup: {name} · {date}",
-  "لم تُرفع نسخة قاعدة بيانات بعد.": "No database backup has been uploaded yet.",
-  "السجلات المحلية: {contacts} عميل · {debts} دين · {pays} دفعة":
-    "Local records: {contacts} customers · {debts} debts · {pays} payments",
-  "لا توجد نسخة سحابية بعد. ارفع نسخة الآن.":
-    "There is no cloud backup yet. Upload one now.",
-  "النسخة أقدم من 7 أيام ({days} يوم). ارفع نسخة جديدة لتحديث الميني أب.":
-    "The backup is older than 7 days ({days} days). Upload a new one to refresh the Mini App.",
   "مسح رمز QR": "Scan QR code",
   "وجّه الكاميرا نحو رمز QR. لا تشارك رمز QR مع جهاز أو شخص غير موثوق.":
     "Point the camera at a QR code. Do not share a QR code with an untrusted device or person.",
@@ -188,24 +136,13 @@ export default {
   "يحتاج التطبيق إلى إذن الكاميرا لمسح الرمز.":
     "The app needs camera permission to scan the code.",
   "السماح بالكاميرا": "Allow camera",
-  "مسح رمز QR بالكاميرا": "Scan QR with camera",
-  "رمز QR لا يحتوي رابط تيليجرام صالحًا.":
-    "The QR code does not contain a valid Telegram link.",
-  "تم فتح رابط الربط من الرمز. أكمل الموافقة داخل تيليجرام.":
-    "Opened the link from the QR code. Complete the approval inside Telegram.",
-  "تعذّر فتح رابط تيليجرام من الرمز.":
-    "Could not open the Telegram link from the QR code.",
   "تم رفض ربط المحادثة من تيليجرام.":
     "Chat linking was rejected from Telegram.",
   // Cloud backup deletion
   "حذف النسخة": "Delete backup",
-  "حذف النسخة المختارة": "Delete selected backup",
   "سيتم حذف النسخة {name} من Dropbox نهائيًا. هل تريد المتابعة؟":
     "The backup {name} will be permanently deleted from Dropbox. Continue?",
-  "سيتم حذف النسخة {name} من تيليجرام نهائيًا. هل تريد المتابعة؟":
-    "The backup {name} will be permanently deleted from Telegram. Continue?",
   "تم حذف النسخة من Dropbox.": "The backup was deleted from Dropbox.",
-  "تم حذف النسخة من السحابة.": "The backup was deleted from the cloud.",
   "تعذّر حذف النسخة": "Could not delete the backup",
     "مسار النسخة الاحتياطية غير صالح.": "The backup path is not valid.",
 
@@ -219,10 +156,6 @@ export default {
   "تشفير النسخة الاحتياطية": "Encrypt backup",
   "أدخل رمز PIN لتشفير النسخة الاحتياطية.":
     "Enter a PIN to encrypt the backup.",
-  "أدخل رمز PIN لتشفير النسخة قبل رفعها. لن تتمكن من استعادتها على جهاز آخر بدون هذا الرمز.":
-    "Enter a PIN to encrypt the backup before uploading. You cannot restore it on another device without this PIN.",
-  "أدخل رمز PIN لتشفير النسخة قبل مزامنتها.":
-    "Enter a PIN to encrypt the backup before syncing.",
   "أدخل رمز PIN لتشفير النسخة قبل رفعها إلى Dropbox. لن تتمكن من استعادتها بدون هذا الرمز.":
     "Enter a PIN to encrypt the backup before uploading it to Dropbox. You cannot restore it without this PIN.",
   "تم إلغاء إدخال رمز PIN.": "PIN entry was cancelled.",
@@ -231,22 +164,8 @@ export default {
     "Enter a PIN to decrypt the backup.",
   "أدخل رمز PIN الخاص بالنسخة الاحتياطية لاستعادتها.":
     "Enter the backup PIN to restore it.",
-  "أدخل رمز PIN الخاص بالنسخة السحابية.": "Enter the cloud backup PIN.",
-  "النسخ الجديدة مشفرة برمز PIN. النسخ القديمة غير المشفرة تُتحقق مقابل قفل التطبيق الحالي.":
-    "New backups are encrypted with a PIN. Older unencrypted backups are checked against the current app lock.",
-  "هذه نسخة قديمة غير مشفرة. أعد رفع نسخة جديدة لتأمينها.":
-    "This is an old unencrypted backup. Upload a new encrypted backup to secure it.",
-  "نسخة قاعدة البيانات تُشفّر بـPIN قبل الرفع. احتفظ بالرمز للاستعادة على جهاز آخر.":
-    "The database backup is encrypted with a PIN before upload. Keep the PIN to restore it on another device.",
   "نسخة قاعدة البيانات تُشفّر بـPIN قبل رفعها إلى Dropbox. احتفظ بالرمز للاستعادة على جهاز آخر.":
     "The database backup is encrypted with a PIN before uploading to Dropbox. Keep the PIN to restore it on another device.",
-  "المشاركة اليدوية تصدّر ملفًا غير مشفر. شاركه فقط مع جهة موثوقة.":
-    "Manual sharing exports an unencrypted file. Share it only with a trusted party.",
-  "اختر النسخة التي تريد مزامنتها، ثم أدخل رمز PIN الخاص بها قبل الاستعادة.":
-    "Select the backup to sync, then enter its PIN before restoring.",
-  "رمز PIN الخاص بالنسخة": "Backup PIN",
-  "اربط البوت لرفع نسخ مشفرة يوميًا.":
-    "Link the bot to upload encrypted backups daily.",
   "اربط حسابك لرفع نسخة سحابية مشفرة.":
     "Link your account to upload an encrypted cloud backup.",
 
@@ -287,11 +206,6 @@ export default {
   "استعادة الزبون": "Restore customer",
   "أرشفة زبون": "Archive customer",
   "استعادة زبون": "Restore customer",
-
-  "حذف النسخة السحابية القديمة": "Delete old cloud backup",
-  "سيتم حذف النسخة القديمة بعد نجاح الرفع الجديد. هل تريد المتابعة؟":
-    "The old backup will be deleted after the new upload succeeds. Continue?",
-  "حذف القديمة": "Delete old",
   "مزامنة الآن": "Sync now",
   "إنشاء نسخة كاملة": "Create a full backup",
   "مزامنة Dropbox": "Dropbox sync",
@@ -310,18 +224,12 @@ export default {
   "لا يمكن حذف آخر نسخة احتياطية.": "The last backup cannot be deleted.",
           "مزامنة مشفرة بين الأجهزة عبر حساب Dropbox. تحتاج إنترنت ورمز PIN، ولا تعمل دون ربط الحساب.":
     "Encrypted sync between devices through Dropbox. It needs internet and a PIN, and does not work without linking the account.",
-  "نسخة كاملة مشفرة إلى محادثتك مع إحصاءات البوت. ليست مزامنة لحظية، وتحتاج ربط المحادثة.":
-    "A full encrypted snapshot to your chat with bot statistics. It is not real-time sync and needs a linked chat.",
   "مزامنة مباشرة بين جهازين على نفس شبكة Wi-Fi. لا تعمل عبر الإنترنت أو بين شبكتين مختلفتين.":
     "Direct sync between two devices on the same Wi-Fi network. It does not work over the internet or across different networks.",
   "نسخ يومية على هذا الجهاز فقط. لا تنتقل تلقائيًا إلى جهاز آخر.":
     "Daily backups on this device only. They do not move to another device automatically.",
   "نقل يدوي عبر JSON أو SQLite. الاستعادة تستبدل البيانات الحالية بعد نسخة أمان.":
     "Manual transfer with JSON or SQLite. Restore replaces current data after taking a safety backup.",
-
-  "اربط محادثتك الخاصة لرفع نسخة كاملة مشفرة وإحصاءات البوت. هذه نسخة دورية وليست مزامنة لحظية، وتحتاج ربط المحادثة.":
-    "Link your private chat to upload a full encrypted snapshot and bot statistics. This is a periodic backup, not real-time sync, and it needs a linked chat.",
-
   "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا. تعمل على نفس شبكة Wi-Fi فقط، ولا تمر عبر الإنترنت.":
     "Pair the two devices once, then each device can send its copy or receive the other device's copy over Wi-Fi. An encrypted snapshot is transferred, and the pairing is saved for later unpairing. It works only on the same Wi-Fi network and does not go through the internet.",
   "تعارضات معلقة: {n}": "Pending conflicts: {n}",

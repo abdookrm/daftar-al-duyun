@@ -206,7 +206,6 @@ export async function uploadWorkerFile({
   revision = 0,
   baseRevision = 0,
   deviceId = "",
-  miniApp = null,
   force = false,
 } = {}) {
   if (!String(deviceToken || "").trim())
@@ -232,11 +231,6 @@ export async function uploadWorkerFile({
   if (baseRevision)
     form.append("baseRevision", String(Math.max(0, Number(baseRevision) || 0)));
   if (deviceId) form.append("deviceId", String(deviceId));
-  if (miniApp)
-    form.append(
-      "miniApp",
-      typeof miniApp === "string" ? miniApp : JSON.stringify(miniApp),
-    );
   if (force) form.append("force", "1");
   const payload = await request(workerUrl, apiPath("/api/backup"), {
     deviceToken,
@@ -256,21 +250,21 @@ export async function uploadWorkerFile({
   };
 }
 
-export async function uploadMiniAppDataset({
+export async function uploadMiniAppSummary({
   workerUrl,
   deviceToken,
-  dataset,
+  summary,
 } = {}) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
-  if (!dataset) throw new Error("بيانات اللوحة غير صالحة.");
-  const payload = await request(workerUrl, apiPath("/api/miniapp/dataset"), {
+  if (!summary) throw new Error("ملخص اللوحة غير صالح.");
+  const payload = await request(workerUrl, apiPath("/api/miniapp/summary"), {
     deviceToken,
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ dataset }),
+    body: JSON.stringify({ summary }),
   });
-  return { messageId: String(payload.messageId || "") };
+  return { updatedAt: String(payload.updatedAt || "") };
 }
 
 export async function uploadWorkerSnapshot({
@@ -285,7 +279,6 @@ export async function uploadWorkerSnapshot({
   caption = "",
   revision = 0,
   baseRevision = 0,
-  miniApp = null,
 } = {}) {
   if (!String(deviceToken || "").trim())
     throw new Error("اربط محادثة تيليجرام أولًا.");
@@ -306,11 +299,6 @@ export async function uploadWorkerSnapshot({
     form.append("revision", String(Math.max(0, Number(revision) || 0)));
   if (baseRevision)
     form.append("baseRevision", String(Math.max(0, Number(baseRevision) || 0)));
-  if (miniApp)
-    form.append(
-      "miniApp",
-      typeof miniApp === "string" ? miniApp : JSON.stringify(miniApp),
-    );
   if (caption) form.append("caption", String(caption));
   const payload = await request(workerUrl, apiPath("/api/cloud/v2/snapshot"), {
     deviceToken,

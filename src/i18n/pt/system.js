@@ -50,7 +50,6 @@ export default {
   "Dropbox معطّل في النسخة التجريبية لنظام macOS.": "O Dropbox está desativado na versão experimental do macOS.",
   "مزامنة الأجهزة معطّلة في النسخة التجريبية لنظام macOS.": "A sincronização de dispositivos está desativada na versão experimental do macOS.",
   "الإشعارات معطلة في النسخة التجريبية لنظام macOS.": "As notificações estão desativadas na versão experimental do macOS.",
-  "مسح QR بالكاميرا معطّل في النسخة التجريبية لنظام macOS. استخدم رمز QR أو أمر الربط.": "A digitalização QR da câmera está desativada na versão experimental do macOS. Use o código QR ou o comando de emparelhamento.",
   "التحديث التلقائي معطّل في النسخة التجريبية. فُتحت صفحة الإصدار للتنزيل اليدوي.": "As atualizações automáticas estão desativadas na versão experimental. A página de lançamento foi aberta para download manual.",
   "التحديث التلقائي معطّل في النسخة التجريبية. نزّل الحزمة الجديدة من صفحة الإصدار وثبّتها يدويًا.": "As atualizações automáticas estão desativadas na versão experimental. Baixe o novo pacote na página de lançamento e instale-o manualmente.",
   "فتح صفحة التنزيل اليدوي": "Abrir página de download manual",

@@ -142,7 +142,7 @@ export function createBackupActions({
       return false;
     }
   };
-  const restoreTelegramBackup = async ({
+  const restoreCloudBackup = async ({
     state: incoming,
     name,
     source,
@@ -152,7 +152,7 @@ export function createBackupActions({
     const normalized = normalizeState(incoming);
     return confirmRestoreState(
       incoming,
-      t("استعادة من {source}", { source: source || t("تيليجرام") }),
+      t("استعادة من {source}", { source: source || t("نسخة احتياطية") }),
       t(
         "سيتم استبدال البيانات الحالية بنسخة {name}: {c} زبون و{d} دين و{p} معاملة. هل تريد المتابعة؟",
         {
@@ -167,7 +167,7 @@ export function createBackupActions({
     );
   };
   const restoreDropboxBackup = ({ state: incoming, name, verified = false } = {}) =>
-    restoreTelegramBackup({
+    restoreCloudBackup({
       state: incoming,
       name,
       source: "Dropbox",
@@ -371,7 +371,7 @@ export function createBackupActions({
     refreshBackups,
     restoreBackup,
     confirmRestoreState,
-    restoreTelegramBackup,
+    restoreCloudBackup,
     restoreDropboxBackup,
     restoreLanSync,
     importAdapterText,

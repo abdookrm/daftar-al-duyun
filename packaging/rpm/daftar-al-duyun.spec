@@ -1,9 +1,9 @@
-%global commit 1.4.4
+%global commit 1.4.5
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.4.4
+Version:        1.4.5
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later
@@ -121,7 +121,7 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor &>/dev/null || :
 %license %{_licensedir}/%{name}/LICENSES.chromium.html
 
 %changelog
-* Mon Dec 15 2026 <secret-hidden> <<secret-hidden>@users.noreply.github.com> - 1.4.4-1
+* Mon Dec 15 2026 <secret-hidden> <<secret-hidden>@users.noreply.github.com> - 1.4.5-1
 - Add nine-language support with lazy translation loading, shared font fallbacks, unified report labels, stronger PIN hashing, non-dropping sync outbox, and backup and Worker secret hardening.
 
 * Mon Dec 14 2026 <secret-hidden> <<secret-hidden>@users.noreply.github.com> - 1.4.3-1

@@ -75,7 +75,7 @@ EXPO_PUBLIC_CHANNEL=beta EXPO_PUBLIC_BUILD_ID=1.4.0-beta+local npm start
   <img src="docs/screenshots/windows/windows-debts.png" width="280" alt="Windows — الديون">
   <img src="docs/screenshots/windows/windows-stats.png" width="280" alt="Windows — الإحصائيات">
   <img src="docs/screenshots/windows/windows-settings.png" width="280" alt="Windows — الإعدادات">
-  <img src="docs/screenshots/windows/windows-cloud.png" width="280" alt="Windows — النسخ السحابي وتيليجرام">
+  <img src="docs/screenshots/windows/windows-cloud.png" width="280" alt="Windows — النسخ الاحتياطي والإشعارات">
   <img src="docs/screenshots/windows/windows-sync.png" width="280" alt="Windows — مزامنة الأجهزة">
 </p>
 </details>
@@ -87,7 +87,7 @@ EXPO_PUBLIC_CHANNEL=beta EXPO_PUBLIC_BUILD_ID=1.4.0-beta+local npm start
   <img src="docs/screenshots/linux/linux-debts.png" width="280" alt="Linux — الديون">
   <img src="docs/screenshots/linux/linux-stats.png" width="280" alt="Linux — الإحصائيات">
   <img src="docs/screenshots/linux/linux-settings.png" width="280" alt="Linux — الإعدادات">
-  <img src="docs/screenshots/linux/linux-cloud.png" width="280" alt="Linux — النسخ السحابي وتيليجرام">
+  <img src="docs/screenshots/linux/linux-cloud.png" width="280" alt="Linux — النسخ الاحتياطي والإشعارات">
   <img src="docs/screenshots/linux/linux-sync.png" width="280" alt="Linux — مزامنة الأجهزة">
 </p>
 </details>
@@ -109,7 +109,7 @@ EXPO_PUBLIC_CHANNEL=beta EXPO_PUBLIC_BUILD_ID=1.4.0-beta+local npm start
 ### النسخ والمزامنة
 - نسخ احتياطي محلي تلقائي، وتصدير واستعادة JSON.
 - استيراد SQLite على Android، واستعادة JSON على الويب وسطح المكتب.
-- نسخ سحابي عبر تيليجرام وDropbox مع استعادة من أي جهاز.
+- نسخ سحابي مشفّر عبر Dropbox مع استعادة من أي جهاز، وإشعارات تيليجرام وملخص Mini App تجميعي فقط.
 - مزامنة LAN مشفرة بين جهازين عبر رمز اقتران، دون حساب سحابي.
 
 ### التخصيص والأمان
@@ -375,10 +375,10 @@ base64 -w0 release.keystore
 - يُحتفظ بآخر **50** نسخة في سجل المحادثة، ويُطلب من `getUpdates` حتى **100** تحديث في الطلب.
 - حدود الإرسال العامة في Bot API هي نحو **30 رسالة في الثانية**، مع حدود أشد في المجموعات؛ لذلك يعتمد الوسيط على طلبات متتابعة وليس دفعات متوازية.
 - الملفات تبقى في محادثة المستخدم مع البوت، وليست في تخزين دائم خاص بالتطبيق. حذف الرسالة أو المحادثة يحذف النسخة.
-- إذا تجاوزت النسخة 8 ميغابايت، صدّر JSON محليًا أو استخدم Dropbox بدل تيليجرام.
-- نسخ قاعدة البيانات الجديدة إلى تيليجرام وDropbox مشفرة بـPIN. لا تُرفع الأسرار أو توكن الجهاز. النسخ القديمة غير المشفرة تبقى قابلة للاستعادة، لكن أعد رفع نسخة جديدة لتأمينها.
+- إذا تجاوزت النسخة حد الرفع، صدّر JSON محليًا أو استخدم Dropbox.
+- نسخ Dropbox مشفرة بـPIN. لا تُرفع الأسرار أو توكن الجهاز. أعد رفع نسخة جديدة لتأمين النسخ القديمة غير المشفرة.
 - لكل نسخة مشفرة PIN الخاص بها وقت الرفع. تغيير PIN التطبيق لا يعيد تشفير النسخ القديمة؛ استعادتها تحتاج PIN القديم، بينما النسخ الجديدة تستخدم PIN الجديد.
-- زر المشاركة اليدوية يصدّر ملفًا غير مشفر. شاركه فقط مع جهة موثوقة، أو استخدم نسخة تيليجرام/Dropbox المشفرة.
+- زر المشاركة اليدوية يصدّر ملفًا غير مشفر. شاركه فقط مع جهة موثوقة، أو استخدم نسخة Dropbox المشفرة.
 - يجب أن يستخدم عنوان وسيط تيليجرام HTTPS. `http://localhost` مسموح للتطوير فقط.
 
 ## البيانات والخصوصية

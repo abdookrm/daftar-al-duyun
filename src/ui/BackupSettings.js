@@ -14,7 +14,7 @@ import {
   subscribeDropboxSession,
 } from "../dropbox";
 import { clearSyncPairing, readSyncPairing } from "../sync-pairing";
-import { CloudCard } from "./CloudCard";
+import { TelegramControlCard } from "./TelegramControlCard";
 import { DropboxCard } from "./DropboxCard";
 import { SyncCard } from "./SyncCard";
 import { ExperimentalFeatureNotice } from "./ExperimentalFeatureNotice";
@@ -131,12 +131,10 @@ export const BackupSettings = ({
   onRestoreBackup,
   onRestoreDropboxBackup,
   onRestoreLanSync,
-  onRestoreTelegramBackup,
   requestLockPin,
   requestLockSecret,
   requestBackupSecret,
   onSaveCloud,
-  onSyncTelegramNow,
   onSyncDropboxNow,
   onCreateDropboxBackup,
   onDeleteDropboxBackup,
@@ -201,43 +199,6 @@ export const BackupSettings = ({
       if (id === "dropbox") {
         await disconnectDropbox();
         setDropboxSession(null);
-      } else if (id === "telegram") {
-        if (!lockConfig) {
-          showAlert(
-            t("تعذّر إلغاء الربط"),
-            t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل مزامنة النسخة."),
-          );
-          return;
-        }
-        await unlinkTelegramWorker({
-          workerUrl: cloud.telegramWorkerUrl,
-          deviceToken: cloud.telegramDeviceToken,
-        }).catch(() => null);
-        onSaveCloud({
-          ...cloud,
-          telegram: "",
-          telegramDeviceToken: "",
-          telegramChatId: "",
-          telegramChatTitle: "",
-          telegramChatUserId: "",
-          telegramChatAvatar: "",
-          telegramChatPhotoPath: "",
-          telegramBackupProof: null,
-          telegramLastFileId: "",
-          telegramLastFileName: "",
-          telegramLastUploadedAt: "",
-          telegramLastDbFileId: "",
-          telegramLastDbFileName: "",
-          telegramLastDbUploadedAt: "",
-          telegramLastDbMessageId: "",
-          telegramLastStatsFileId: "",
-          telegramLastStatsFileName: "",
-          telegramLastStatsUploadedAt: "",
-          telegramLastStatsMessageId: "",
-          telegramLastAutoSyncAt: "",
-          telegramFileHistory: [],
-          telegramStats: null,
-        });
       } else if (id === "lan") {
         await clearSyncPairing();
         setLanPairing(null);
@@ -255,7 +216,7 @@ export const BackupSettings = ({
   );
   const telegramDetail = telegramLinked
     ? cloud.telegramChatTitle || t("محادثة تيليجرام")
-    : t("اربط البوت لرفع نسخ مشفرة يوميًا.");
+    : t("حساب تيليجرام للإشعارات والتنبيهات.");
 
   const dropboxDisabled = isExperimentalMacFeatureDisabled("dropbox");
   const lanDisabled = isExperimentalMacFeatureDisabled("lanSync");
@@ -289,7 +250,7 @@ export const BackupSettings = ({
 
   const serviceTitle = {
     dropbox: t("Dropbox"),
-    telegram: t("تيليجرام والنسخ السحابي"),
+    telegram: t("تيليجرام"),
     lan: t("مزامنة الأجهزة"),
     local: t("النسخ التلقائية"),
     transfer: t("الاستيراد والتصدير"),
@@ -335,15 +296,10 @@ export const BackupSettings = ({
       );
     if (service === "telegram")
       return (
-        <CloudCard
+        <TelegramControlCard
           state={state}
           settings={state.settings}
-          lockConfig={lockConfig}
           onSave={onSaveCloud}
-          onRestore={onRestoreTelegramBackup}
-          requestLockPin={requestLockPin}
-          requestLockSecret={requestLockSecret}
-          onSyncNow={onSyncTelegramNow}
           t={t}
           lang={lang}
         />
@@ -502,15 +458,11 @@ export const BackupSettings = ({
           status={telegramLinked ? t("مرتبط") : t("غير مرتبط")}
           detail={telegramDetail}
           description={t(
-            "نسخة كاملة مشفرة إلى محادثتك مع إحصاءات البوت. ليست مزامنة لحظية، وتحتاج ربط المحادثة.",
+            "اربط حسابك لتصلك الإشعارات والتنبيهات، ويعرض Mini App ملخصًا تجميعيًا فقط.",
           )}
           hint={telegramLinked ? t("عرض الإعدادات") : ""}
-          action={actionLabel("telegram", telegramLinked)}
-          onPress={
-            telegramLinked
-              ? () => disconnectService("telegram")
-              : () => openService("telegram")
-          }
+          action={telegramLinked ? t("إدارة") : t("ربط")}
+          onPress={() => openService("telegram")}
           onNamePress={() => openService("telegram")}
         />
         <ServiceRow

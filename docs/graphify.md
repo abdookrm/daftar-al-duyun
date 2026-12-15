@@ -66,7 +66,7 @@ npm run graph:path -- "AppContent" "src/store.js::backup"
 
 | الموضوع | الملفات التي يظهرها الرسم عادة |
 |---|---|
-| النسخ الاحتياطي | `src/store.js`, `src/store.web.js`, `src/cloud-core.js`, `src/ui/CloudCard.js` |
+| النسخ الاحتياطي | `src/store.js`, `src/store.web.js`, `src/cloud-core.js`, `src/ui/DropboxCard.js` |
 | المزامنة | `src/sync/outbox-store.js`, `src/cloud-config.js` |
 | تيليجرام | `src/telegram-worker.js`, `cloudflare/telegram-worker/src/telegram-login.js` |
 | قفل PIN | `src/pin-crypto.js`, `src/lock.js`, `src/ui/SecurityCard.js` |

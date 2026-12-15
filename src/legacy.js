@@ -43,6 +43,8 @@ const CUSTOMER_TABLES = [
   "users",
   "user",
 ];
+const ACCOUNT_LEDGER_TABLES = ["acountclient", "acount_details"];
+const ACCOUNT_LEDGER_TYPES = ["typeacount"];
 const TRANSACTION_TABLES = [
   "transactions",
   "transaction",
@@ -272,9 +274,150 @@ const mapCustomersTransactions = ({ customers, transactions }) => {
   };
 };
 
+const accountLedgerDeleted = (row) => {
+  const value = clean(row?.deleted_at);
+  return Boolean(value && !/^0+(?:[-/ :.T]0+)*$/.test(value));
+};
+
+const mapAccountLedger = ({ accounts, details, types = [], currencies = [] }) => {
+  const warnings = {
+    skippedContacts: 0,
+    duplicateContacts: 0,
+    createdContacts: 0,
+    orphanDebts: 0,
+    duplicateDebts: 0,
+    skippedDebts: 0,
+    orphanPayments: 0,
+    skippedPayments: 0,
+    syntheticPayments: 0,
+    invalidDates: 0,
+    missingContactsTable: 0,
+    missingPaymentsTable: 0,
+    legacyCustomerTransactions: 0,
+    syntheticDebts: 0,
+    skippedTransactions: 0,
+    accountLedgerAccounts: 0,
+    accountLedgerEntries: 0,
+    accountLedgerSkippedEntries: 0,
+    accountLedgerSkippedAccounts: 0,
+    accountLedgerInactiveAccounts: 0,
+    accountLedgerUnknownCurrency: 0,
+  };
+  const typeById = new Map(
+    (Array.isArray(types) ? types : []).map((row) => [
+      clean(row?.id),
+      clean(row?.category_name ?? row?.name),
+    ]),
+  );
+  const currencyCode = clean(
+    (Array.isArray(currencies) ? currencies : [])
+      .map((row) => row?.code)
+      .find((value) => /^[A-Za-z]{3}$/.test(clean(value))),
+  ).toUpperCase();
+  if (!currencyCode) warnings.accountLedgerUnknownCurrency = 1;
+
+  const contactRows = [];
+  const debtRows = [];
+  const paymentRows = [];
+  let paymentNumber = 1;
+  (Array.isArray(accounts) ? accounts : []).forEach((row) => {
+    const account = row && typeof row === "object" ? row : {};
+    if (accountLedgerDeleted(account)) {
+      warnings.accountLedgerSkippedAccounts += 1;
+      return;
+    }
+    const accountId = clean(account.id ?? account._id ?? account.idClient);
+    if (!accountId) {
+      warnings.accountLedgerSkippedAccounts += 1;
+      return;
+    }
+    const accountDetails = (Array.isArray(details) ? details : [])
+      .filter(
+        (entry) =>
+          clean(entry?.idAcount ?? entry?.idAccount ?? entry?.account_id) ===
+            accountId && !accountLedgerDeleted(entry),
+      )
+      .sort(
+        (left, right) =>
+          Number(left?.id || 0) - Number(right?.id || 0) ||
+          clean(left?.date).localeCompare(clean(right?.date)),
+      );
+    if (!accountDetails.length) {
+      warnings.accountLedgerSkippedAccounts += 1;
+      return;
+    }
+    const contactKey = `account-ledger-contact-${accountId}`;
+    const debtKey = `account-ledger-debt-${accountId}`;
+    const category = typeById.get(clean(account.idTypeAcount)) || "";
+    const first = accountDetails[0] || {};
+    const sum = accountDetails.reduce(
+      (total, entry) => total + numberValue(entry?.balence ?? entry?.balance),
+      0,
+    );
+    const debtor = sum >= 0;
+    contactRows.push({
+      _id: contactKey,
+      contact_uuid: contactKey,
+      name: clean(account.acount_name ?? account.name) || "بدون اسم",
+      phone: clean(account.phone ?? account.phone_number),
+    });
+    if (clean(account.status) === "0") warnings.accountLedgerInactiveAccounts += 1;
+    debtRows.push({
+      _id: debtKey,
+      uuid: debtKey,
+      contact_uuid: contactKey,
+      description: category || "حساب",
+      category,
+      amount_owed: 0,
+      date_incurred: first.date ?? first.created_at ?? "",
+      debtor: debtor ? "1" : "0",
+      settled: Math.abs(sum) < 0.005 ? "1" : "0",
+    });
+    for (const entry of accountDetails) {
+      const amount = numberValue(entry?.balence ?? entry?.balance);
+      if (Math.abs(amount) < 0.005) {
+        warnings.accountLedgerSkippedEntries += 1;
+        continue;
+      }
+      paymentRows.push({
+        payment_id: `account-ledger-payment-${accountId}-${paymentNumber++}`,
+        debt_id_fk: debtKey,
+        payment_date: entry?.date ?? entry?.created_at ?? "",
+        amount: String(amount),
+        description: clean(entry?.details ?? entry?.description),
+        type: amount > 0 ? "3" : "0",
+      });
+    }
+    warnings.accountLedgerAccounts += 1;
+    warnings.accountLedgerEntries += accountDetails.length;
+  });
+
+  const mapped = mapLegacyRows({
+    contacts: contactRows,
+    debts: debtRows,
+    payments: paymentRows,
+  });
+  if (currencyCode) mapped.state.settings.currency = currencyCode;
+  return {
+    ...mapped,
+    adapter: "account-ledger-v7",
+    warnings: { ...mapped.warnings, ...warnings },
+  };
+};
+
 export const mapLegacyTables = ({ tables = [], rows = {}, columns = {} } = {}) => {
   const tableList = tables.map(lower);
   const rowFor = (name) => (name ? rows[name] || rows[lower(name)] || [] : []);
+  const accountTable = pickTable(tableList, ACCOUNT_LEDGER_TABLES);
+  const accountDetailsTable = tableList.find((table) => table === "acount_details");
+  if (accountTable && accountDetailsTable) {
+    return mapAccountLedger({
+      accounts: rowFor(accountTable),
+      details: rowFor(accountDetailsTable),
+      types: rowFor(pickTable(tableList, ACCOUNT_LEDGER_TYPES)),
+      currencies: rowFor(pickTable(tableList, ["curency", "currency"])),
+    });
+  }
   const contactTable = pickTable(tableList, CONTACT_TABLES);
   const debtTable = pickTable(tableList, DEBT_TABLES);
   const firstTableWithColumns = (names, required) =>
@@ -350,4 +493,5 @@ export const legacyTableNames = {
   payments: PAYMENT_TABLES,
   customers: CUSTOMER_TABLES,
   transactions: TRANSACTION_TABLES,
+  accountLedger: [...ACCOUNT_LEDGER_TABLES, ...ACCOUNT_LEDGER_TYPES, "curency", "currency"],
 };

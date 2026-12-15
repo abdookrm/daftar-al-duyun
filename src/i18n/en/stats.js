@@ -240,7 +240,6 @@ export default {
   "الاستحقاق: {date}": "Due: {date}",
   "الرصيد التراكمي منفصل عن حركة الفترة. «لي» و«عليّ» سجلان مستقلان ولا يُدجان في أي بطاقة.":
     "Running balance is separate from period movement. Owed-to-me and I-owe are independent ledgers and are never combined in any card.",
-  "الفرق بين السجلين: {amount}": "Difference between ledgers: {amount}",
   "فرق التدفق": "Flow difference",
   "التدفق التراكمي مع أعمدة حجم العمليات اليومية.":
     "Cumulative flow with daily operation-volume columns.",

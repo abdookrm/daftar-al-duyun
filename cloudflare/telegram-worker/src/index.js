@@ -7,7 +7,6 @@ import {
   linkedDeviceForChat,
   validateTelegramInitData,
 } from "./miniapp-auth.js";
-import { MINIAPP_FORMAT, buildMiniAppDataset } from "./miniapp-data.js";
 import {
   TelegramLoginError,
   allowedLoginReturn,
@@ -20,6 +19,11 @@ const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
 };
+
+const MINIAPP_SUMMARY_FORMAT = "daftar-al-duyun-miniapp-summary";
+const MINIAPP_SUMMARY_VERSION = 1;
+const MINIAPP_SUMMARY_MAX_BYTES = 64 * 1024;
+const MINIAPP_SUMMARY_TTL_SECONDS = 90 * 24 * 60 * 60;
 
 const htmlCsp = (scriptSrc) =>
   `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://t.me https://*.telegram.org; connect-src 'self'; frame-src 'self' https://oauth.telegram.org https://t.me https://*.telegram.org; frame-ancestors 'self' https://telegram.org https://*.telegram.org https://web.telegram.org https://*.t.me`;
@@ -55,7 +59,6 @@ const INSTALL_TTL_SECONDS = 365 * 24 * 60 * 60;
 const INSTALL_ACTIVE_MS = 30 * 24 * 60 * 60 * 1000;
 const INSTALL_NEW_7D_MS = 7 * 24 * 60 * 60 * 1000;
 const INSTALL_NEW_30D_MS = 30 * 24 * 60 * 60 * 1000;
-const MINIAPP_CACHE_SECONDS = 7 * 24 * 60 * 60;
 const GITHUB_RELEASES_CACHE_SECONDS = 15 * 60;
 const GITHUB_STALE_CACHE_SECONDS = 7 * 24 * 60 * 60;
 const DEFAULT_GITHUB_REPO = "abdookrm/daftar-al-duyun";
@@ -563,26 +566,6 @@ const statsText = (stats) => {
     .join("\n");
 };
 
-const statsTextFromDataset = (data) => {
-  const sourceName = String(data?.source?.fileName || "");
-  return `${statsText({
-    currency: data?.currency,
-    generatedAt: data?.source?.uploadedAt || data?.generatedAt,
-    totals: {
-      net: data?.summary?.net,
-      owedToMe: data?.summary?.owedToMe,
-      owedByMe: data?.summary?.owedByMe,
-    },
-    counts: {
-      contacts: data?.counts?.contacts,
-      debts: data?.counts?.debts,
-      payments: data?.counts?.payments,
-      openDebts: data?.counts?.open,
-      overdueDebts: data?.counts?.overdue,
-    },
-  })}\n\n📦 المصدر: آخر قاعدة بيانات مرفوعة${sourceName ? ` (${sourceName})` : ""}`;
-};
-
 const linkedChat = async (env, chatId) => {
   const id = String(chatId);
   const prefix = `chat:${id}:`;
@@ -857,7 +840,8 @@ const entryDateText = (entry) => {
 const unlinkChat = async (env, chatId) => {
   const id = String(chatId);
   await env.KV.delete(`stats:${id}`);
-  await env.KV.delete(`miniapp-dataset:${id}`);
+  await env.KV.delete(`miniapp-summary:${id}`);
+  await betaStore(env).delete(betaKey(env, `miniapp-summary:${id}`));
   for (const prefix of [`miniapp:${id}:`, `miniapp-beta:${id}:`]) {
     const cache = await env.KV.list({ prefix, limit: 1000 });
     for (const key of cache.keys) await env.KV.delete(key.name);
@@ -920,35 +904,18 @@ const sendStats = async (env, chatId) => {
       await reply(env, chatId, statsText(stats));
       return;
     } catch (error) {
-      if (!sidecar) {
-        const database = await latestDatabaseBackup(env, chatId);
-        if (!database) throw error;
-      }
+      if (!sidecar) throw error;
     }
   }
   if (sidecar) {
     await reply(env, chatId, statsText(sidecar));
     return;
   }
-  const database = await latestDatabaseBackup(env, chatId);
-  if (!database) {
-    await reply(
-      env,
-      chatId,
-      "لا توجد إحصائيات مرفوعة بعد. من التطبيق اضغط «نسخ الإحصائيات» أو ارفع قاعدة البيانات، ثم أرسل /stats مرة أخرى.",
-    );
-    return;
-  }
-  try {
-    const data = await loadMiniAppDataset(env, chatId);
-    await reply(env, chatId, statsTextFromDataset(data));
-  } catch (error) {
-    await reply(
-      env,
-      chatId,
-      "آخر قاعدة بيانات موجودة، لكنها مشفّرة بـPIN ولا يستطيع البوت قراءتها. اضغط «نسخ الإحصائيات» في التطبيق أو أعد رفع قاعدة البيانات من الإصدار الجديد ثم أرسل /stats.",
-    );
-  }
+  await reply(
+    env,
+    chatId,
+    "لا توجد إحصائيات مرفوعة بعد. من التطبيق اضغط «نسخ الإحصائيات» ثم أرسل /stats مرة أخرى.",
+  );
 };
 
 const handleStatsCommand = async (env, message) => {
@@ -2491,114 +2458,6 @@ const handleCallbackQuery = async (env, callback) => {
   }
 };
 
-const downloadTelegramFileText = async (env, fileId) => {
-  const file = await tg(env, "getFile", { file_id: fileId });
-  if (!file?.file_path)
-    throw new HttpError("تعذّر العثور على ملف النسخة الاحتياطية.", 404);
-  if (Number(file.file_size || 0) > MAX_BACKUP_BYTES)
-    throw new HttpError(
-      "النسخة الاحتياطية أكبر من الحد المسموح لعرضها في اللوحة.",
-      413,
-    );
-  const response = await fetch(
-    `https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,
-  );
-  if (!response.ok)
-    throw new HttpError("تعذّر تنزيل النسخة الاحتياطية من تيليجرام.", 502);
-  const length = Number(response.headers.get("content-length") || 0);
-  if (length > MAX_BACKUP_BYTES)
-    throw new HttpError(
-      "النسخة الاحتياطية أكبر من الحد المسموح لعرضها في اللوحة.",
-      413,
-    );
-  const text = await response.text();
-  if (text.length > MAX_BACKUP_BYTES)
-    throw new HttpError(
-      "النسخة الاحتياطية أكبر من الحد المسموح لعرضها في اللوحة.",
-      413,
-    );
-  return text;
-};
-
-const loadMiniAppDataset = async (env, chatId, { beta = false } = {}) => {
-  let latest = await latestDatabaseBackup(env, chatId, beta);
-  if (!latest) {
-    const cloudLatest = await latestCloudSnapshot(env, chatId, { beta });
-    if (cloudLatest)
-      latest = {
-        messageId: cloudLatest.messageId,
-        fileId: cloudLatest.fileId,
-        fileName: cloudLatest.fileName,
-        date: String(Math.floor((cloudLatest.createdAt || 0) / 1000)),
-      };
-  }
-  if (!latest)
-    throw new HttpError(
-      "لا توجد نسخة قاعدة بيانات مرفوعة بعد. ارفع نسخة من التطبيق ثم أعد فتح اللوحة.",
-      404,
-      "no_backup",
-    );
-  const cacheKey = beta
-    ? `miniapp-beta:${String(chatId)}:${String(latest.messageId)}`
-    : `miniapp:${String(chatId)}:${String(latest.messageId)}`;
-  const store = beta ? betaStore(env) : env.KV;
-  const datasetStorageKey = miniAppDatasetKey(env, chatId, beta);
-  const storedDataset = await store.get(datasetStorageKey);
-  if (storedDataset) {
-    try {
-      const data = JSON.parse(storedDataset);
-      if (
-        data?.format === MINIAPP_FORMAT &&
-        String(data.source?.messageId || "") === String(latest.messageId || "")
-      )
-        return data;
-    } catch (error) {}
-  }
-  const cacheStorageKey = beta ? betaKey(env, cacheKey) : cacheKey;
-  const cached = await store.get(cacheStorageKey);
-  if (cached) {
-    try {
-      const data = JSON.parse(cached);
-      if (data?.format === "daftar-al-duyun-miniapp") return data;
-    } catch (error) {}
-  }
-
-  const text = await downloadTelegramFileText(env, latest.fileId);
-  let state;
-  try {
-    state = JSON.parse(text);
-  } catch (error) {
-    throw new HttpError("النسخة الاحتياطية في تيليجرام ليست JSON صالحًا.", 422);
-  }
-  if (state?.format === "daftar-al-duyun-backup")
-    throw new HttpError(
-      "النسخة الاحتياطية مشفرة بـPIN ولا يستطيع البوت قراءتها. افتح التطبيق المحدث مرة واحدة ليُرسل بيانات اللوحة، ثم أعد فتح اللوحة.",
-      422,
-      "encrypted_backup",
-    );
-  let data;
-  try {
-    data = buildMiniAppDataset(state, {
-      source: {
-        messageId: latest.messageId,
-        fileName: latest.fileName,
-        date: latest.date,
-      },
-    });
-  } catch (error) {
-    throw new HttpError(
-      error?.message || "تعذّر تحليل بيانات النسخة الاحتياطية.",
-      422,
-    );
-  }
-  try {
-    await store.put(cacheStorageKey, JSON.stringify(data), {
-      expirationTtl: MINIAPP_CACHE_SECONDS,
-    });
-  } catch (error) {}
-  return data;
-};
-
 const miniAppViewer = async (request, env, { beta = false } = {}) => {
   const initData = request.headers.get("x-telegram-init-data") || "";
   let auth;
@@ -2625,87 +2484,151 @@ const miniAppViewer = async (request, env, { beta = false } = {}) => {
   return { auth, device: linked.device };
 };
 
-const uploadMiniAppDataset = async (request, env, { beta = false } = {}) => {
-  const device = await deviceFromRequest(request, env);
-  if (beta) requireBetaAccess(env, device);
-  await rateLimit(env, request, "miniapp-dataset", 30, 60);
-  const text = await request.text();
-  if (text.length > MAX_BACKUP_BYTES)
-    throw new HttpError("بيانات اللوحة أكبر من الحد المسموح.", 413);
-  let body;
-  try {
-    body = JSON.parse(text);
-  } catch (error) {
-    throw new HttpError("بيانات اللوحة غير صالحة.", 400);
-  }
-  const dataset = body?.dataset;
-  if (!dataset || dataset.format !== MINIAPP_FORMAT)
-    throw new HttpError("بيانات اللوحة غير صالحة.", 400);
-  const latest =
-    (await latestDatabaseBackup(env, device.chatId, beta)) ||
-    (await latestCloudSnapshot(env, device.chatId, { beta }));
-  if (!latest)
-    throw new HttpError(
-      "لا توجد نسخة قاعدة بيانات مرفوعة بعد. ارفع نسخة من التطبيق أولًا.",
-      404,
-      "no_backup",
-    );
-  const store = beta ? betaStore(env) : env.KV;
-  const existing = await store.get(miniAppDatasetKey(env, device.chatId, beta));
-  if (existing) {
-    try {
-      const current = JSON.parse(existing);
-      if (
-        current?.format === MINIAPP_FORMAT &&
-        String(current.source?.messageId || "") ===
-          String(latest.messageId || "")
-      )
-        return ok(
-          { messageId: String(latest.messageId || ""), stored: false },
-          env,
-        );
-    } catch (error) {}
-  }
-  await storeMiniAppDataset(env, {
-    chatId: device.chatId,
-    beta,
-    dataset,
-    message: {
-      message_id: latest.messageId,
-      date:
-        latest.date ||
-        String(Math.floor((Number(latest.createdAt) || 0) / 1000)),
-    },
-    fileName: latest.fileName,
-  });
-  return ok({ messageId: String(latest.messageId || "") }, env);
+const miniAppSummaryKey = (env, chatId, beta = false) =>
+  beta
+    ? betaKey(env, `miniapp-summary:${chatId}`)
+    : `miniapp-summary:${chatId}`;
+
+const miniAppSummaryNumber = (value, { min = -1e15, max = 1e15 } = {}) => {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 0;
+  return Math.min(max, Math.max(min, number));
 };
+
+const miniAppSummaryCount = (value) =>
+  Math.max(0, Math.min(1e9, Math.floor(miniAppSummaryNumber(value))));
+
+const miniAppSummaryText = (value, max = 80) =>
+  String(value == null ? "" : value).slice(0, max);
+
+const sanitizeMiniAppSummary = (input) => {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new HttpError("ملخص اللوحة غير صالح.", 400, "invalid_summary");
+  if (input.format !== MINIAPP_SUMMARY_FORMAT)
+    throw new HttpError("ملخص اللوحة غير صالح.", 400, "invalid_summary");
+  const counts = input.counts && typeof input.counts === "object" ? input.counts : {};
+  const totals = input.totals && typeof input.totals === "object" ? input.totals : {};
+  const activity = input.activity && typeof input.activity === "object" ? input.activity : {};
+  const backup = input.backup && typeof input.backup === "object" ? input.backup : {};
+  const notifications =
+    input.notifications && typeof input.notifications === "object"
+      ? input.notifications
+      : {};
+  const backupStatus = ["linked", "not_linked", "unknown", "error"].includes(
+    String(backup.status || ""),
+  )
+    ? String(backup.status)
+    : "unknown";
+  return {
+    format: MINIAPP_SUMMARY_FORMAT,
+    version: MINIAPP_SUMMARY_VERSION,
+    generatedAt: miniAppSummaryText(input.generatedAt, 40) || new Date().toISOString(),
+    appVersion: miniAppSummaryText(input.appVersion, 40),
+    currency: miniAppSummaryText(input.currency, 8).toUpperCase(),
+    counts: {
+      contacts: miniAppSummaryCount(counts.contacts),
+      debts: miniAppSummaryCount(counts.debts),
+      openDebts: miniAppSummaryCount(counts.openDebts),
+      settledDebts: miniAppSummaryCount(counts.settledDebts),
+      overdueDebts: miniAppSummaryCount(counts.overdueDebts),
+      dueSoonDebts: miniAppSummaryCount(counts.dueSoonDebts),
+      payments: miniAppSummaryCount(counts.payments),
+    },
+    totals: {
+      owedToMe: miniAppSummaryNumber(totals.owedToMe),
+      owedByMe: miniAppSummaryNumber(totals.owedByMe),
+      net: miniAppSummaryNumber(totals.net),
+      paymentsIn: miniAppSummaryNumber(totals.paymentsIn),
+      paymentsOut: miniAppSummaryNumber(totals.paymentsOut),
+      volume: miniAppSummaryNumber(totals.volume),
+    },
+    activity: {
+      lastDebtAt: miniAppSummaryText(activity.lastDebtAt, 40),
+      lastPaymentAt: miniAppSummaryText(activity.lastPaymentAt, 40),
+    },
+    backup: {
+      provider: "dropbox",
+      lastBackupAt: miniAppSummaryText(backup.lastBackupAt, 40),
+      status: backupStatus,
+    },
+    notifications: {
+      enabled: Boolean(notifications.enabled),
+    },
+  };
+};
+
+const miniAppViewerPayload = (viewer, beta) => ({
+  name:
+    [viewer.auth.user.firstName, viewer.auth.user.lastName]
+      .filter(Boolean)
+      .join(" ") ||
+    viewer.auth.user.username ||
+    viewer.auth.userId,
+  userId: viewer.auth.userId,
+  languageCode: viewer.auth.user.languageCode,
+  beta,
+});
 
 const handleMiniAppSummary = async (request, env, { beta = false } = {}) => {
   const viewer = await miniAppViewer(request, env, { beta });
-  const data = await loadMiniAppDataset(env, viewer.auth.userId, { beta });
   const announcements = await readAnnouncements(env, {
     mode: "all",
     limit: 3,
   }).catch(() => []);
+  const store = beta ? betaStore(env) : env.KV;
+  const raw = await store.get(
+    miniAppSummaryKey(env, viewer.auth.userId, beta),
+  );
+  if (raw) {
+    try {
+      const summary = sanitizeMiniAppSummary(JSON.parse(raw));
+      return ok(
+        {
+          viewer: miniAppViewerPayload(viewer, beta),
+          summary,
+          data: null,
+          announcements,
+        },
+        env,
+      );
+    } catch (error) {}
+  }
   return ok(
     {
-      viewer: {
-        name:
-          [viewer.auth.user.firstName, viewer.auth.user.lastName]
-            .filter(Boolean)
-            .join(" ") ||
-          viewer.auth.user.username ||
-          viewer.auth.userId,
-        userId: viewer.auth.userId,
-        languageCode: viewer.auth.user.languageCode,
-        beta,
-      },
-      data,
+      viewer: miniAppViewerPayload(viewer, beta),
+      summary: null,
+      data: null,
+      needsSummary: true,
       announcements,
     },
     env,
   );
+
+};
+
+const uploadMiniAppSummary = async (request, env, { beta = false } = {}) => {
+  const device = await deviceFromRequest(request, env);
+  if (beta) requireBetaAccess(env, device);
+  if (!device.chatId)
+    throw new HttpError("أعد ربط محادثة تيليجرام أولًا.", 409, "not_linked");
+  await rateLimit(env, request, "miniapp-summary", 30, 60);
+  const text = await request.text();
+  if (text.length > MINIAPP_SUMMARY_MAX_BYTES)
+    throw new HttpError("ملخص اللوحة أكبر من الحد المسموح.", 413);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch (error) {
+    throw new HttpError("ملخص اللوحة غير صالح.", 400, "invalid_summary");
+  }
+  const summary = sanitizeMiniAppSummary(body?.summary || body);
+  const store = beta ? betaStore(env) : env.KV;
+  await store.put(
+    miniAppSummaryKey(env, device.chatId, beta),
+    JSON.stringify(summary),
+    { expirationTtl: MINIAPP_SUMMARY_TTL_SECONDS },
+  );
+  return ok({ summary, updatedAt: summary.generatedAt }, env);
 };
 
 const storeMessage = async (
@@ -3387,58 +3310,11 @@ const snapshotFromEntry = (entry, beta = false) =>
       }
     : null;
 
-const miniAppDatasetKey = (env, chatId, beta = false) =>
-  beta
-    ? betaKey(env, `miniapp-dataset:${chatId}`)
-    : `miniapp-dataset:${chatId}`;
-
-const readMiniAppDatasetField = (form) => {
-  const field = form.get("miniApp");
-  if (!field || typeof field !== "string" || field.length > MAX_BACKUP_BYTES)
-    return null;
-  try {
-    const parsed = JSON.parse(field);
-    return parsed &&
-      typeof parsed === "object" &&
-      parsed.format === MINIAPP_FORMAT
-      ? parsed
-      : null;
-  } catch (error) {
-    return null;
-  }
-};
-
-const storeMiniAppDataset = async (
-  env,
-  { chatId, beta = false, dataset, message, fileName },
-) => {
-  if (!dataset) return;
-  const store = beta ? betaStore(env) : env.KV;
-  const key = miniAppDatasetKey(env, chatId, beta);
-  const sourceDate = Number(message?.date);
-  const source = {
-    ...(dataset.source || {}),
-    messageId: String(message?.message_id || ""),
-    fileName,
-    date: String(message?.date || ""),
-    uploadedAt:
-      Number.isFinite(sourceDate) && sourceDate > 0
-        ? new Date(sourceDate * 1000).toISOString()
-        : dataset.generatedAt || "",
-  };
-  try {
-    await store.put(key, JSON.stringify({ ...dataset, source }), {
-      expirationTtl: INSTALL_TTL_SECONDS,
-    });
-  } catch (error) {}
-};
-
 const uploadCloudSnapshot = async (request, env, { beta = false } = {}) => {
   const device = await deviceFromRequest(request, env);
   if (beta) requireBetaAccess(env, device);
   const form = await request.formData();
   const file = form.get("file") || form.get("document");
-  const miniAppDataset = readMiniAppDatasetField(form);
   if (!file || typeof file === "string")
     throw new HttpError("أرفق لقطة كاملة من دفتر الديون.", 400);
   if (Number(file.size || 0) > MAX_BACKUP_BYTES)
@@ -3512,13 +3388,6 @@ const uploadCloudSnapshot = async (request, env, { beta = false } = {}) => {
     deviceId,
     sha256: computedSha256,
     channel: snapshotChannel(beta),
-  });
-  await storeMiniAppDataset(env, {
-    chatId: device.chatId,
-    beta,
-    dataset: miniAppDataset,
-    message,
-    fileName,
   });
   if (revision > 0) {
     const headStore = beta ? betaStore(env) : env.KV;
@@ -3627,7 +3496,6 @@ const uploadBackup = async (request, env, { beta = false } = {}) => {
   if (beta) requireBetaAccess(env, device);
   const form = await request.formData();
   const file = form.get("file") || form.get("document");
-  const miniAppDataset = readMiniAppDatasetField(form);
   if (!file || typeof file === "string")
     throw new HttpError("أرفق ملف النسخة الاحتياطية.", 400);
   if (Number(file.size || 0) > MAX_BACKUP_BYTES)
@@ -3692,14 +3560,6 @@ const uploadBackup = async (request, env, { beta = false } = {}) => {
       telegramChatId: storageChatId,
     },
   );
-  if (kind === "database")
-    await storeMiniAppDataset(env, {
-      chatId: device.chatId,
-      beta,
-      dataset: miniAppDataset,
-      message,
-      fileName,
-    });
   if (statsSnapshot) {
     const statsStore = beta ? betaStore(env) : env.KV;
     const statsKey = beta
@@ -4101,20 +3961,20 @@ const handleRequest = async (request, env) => {
       );
     if (url.pathname === "/api/notifications" && request.method === "GET")
       return await listAnnouncements(request, env);
-    if (url.pathname === "/api/miniapp/dataset" && request.method === "POST")
-      return await uploadMiniAppDataset(request, env);
-    if (
-      url.pathname === "/api/beta/miniapp/dataset" &&
-      request.method === "POST"
-    )
-      return await uploadMiniAppDataset(request, env, { beta: true });
     if (url.pathname === "/api/miniapp/summary" && request.method === "GET")
       return await handleMiniAppSummary(request, env);
+    if (url.pathname === "/api/miniapp/summary" && request.method === "POST")
+      return await uploadMiniAppSummary(request, env);
     if (
       url.pathname === "/api/beta/miniapp/summary" &&
       request.method === "GET"
     )
       return await handleMiniAppSummary(request, env, { beta: true });
+    if (
+      url.pathname === "/api/beta/miniapp/summary" &&
+      request.method === "POST"
+    )
+      return await uploadMiniAppSummary(request, env, { beta: true });
     if (url.pathname === "/api/beta/backups" && request.method === "GET")
       return await listBackups(request, env, url, { beta: true });
     if (url.pathname === "/api/beta/backup" && request.method === "POST")

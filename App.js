@@ -45,12 +45,9 @@ import {
   updateInstallNotice,
 } from "./src/update-install";
 import {
-  deleteTelegramMessage,
-  uploadTelegramBackup,
-  uploadTelegramStats,
-} from "./src/cloud";
-import { mergeTelegramFileHistory } from "./src/cloud-core";
-import { telegramWorkerUrl, uploadMiniAppDataset } from "./src/telegram-worker";
+  telegramWorkerUrl,
+  uploadMiniAppSummary,
+} from "./src/telegram-worker";
 import {
   clearWebTelegramLoginParams,
   completeTelegramLogin,
@@ -59,6 +56,7 @@ import {
 import {
   completeDropboxAuth,
   completeDropboxAuthFromCurrentUrl,
+  readDropboxSession,
 } from "./src/dropbox";
 import {
   ensureLang,
@@ -84,7 +82,7 @@ import {
   syncDueNotifications,
 } from "./src/notifications";
 import { syncAnnouncements } from "./src/announcements";
-import { buildMiniAppDataset } from "./cloudflare/telegram-worker/src/miniapp-data.js";
+import { buildMiniAppSummary } from "./src/miniapp-summary.js";
 import {
   C,
   DirContext,
@@ -124,11 +122,7 @@ import {
   subAccountShares,
 } from "./src/live-stats-core.js";
 import { createBackupActions } from "./src/backup-actions.js";
-import {
-  AUTO_SYNC_DELAY_MS,
-  BACKGROUND_LOCK_GRACE_MS,
-  canAutoSync,
-} from "./src/cloud-config";
+import { BACKGROUND_LOCK_GRACE_MS } from "./src/cloud-config";
 import { ToolsSheet } from "./src/ui/ToolsSheet";
 import {
   buildEffectiveExtensions,
@@ -943,8 +937,6 @@ function AppContent() {
   useEffect(() => {
     setAuditNameDraft(S?.settings?.auditName || "");
   }, [S?.settings?.auditName]);
-  const syncTelegramRef = useRef(null);
-  const syncInFlight = useRef(null);
   const dropboxSyncNow = async (pinOverride = "") => {
     const sync = syncRef.current;
     if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
@@ -984,157 +976,6 @@ function AppContent() {
   useEffect(() => {
     if (locked) backupPinRef.current = "";
   }, [locked]);
-  const syncTelegramNow = (pinOverride = "") => {
-    if (syncInFlight.current) return syncInFlight.current;
-    const run = async () => {
-      const current = ref.current;
-      const cloud = current?.settings?.cloud || {};
-      const deviceToken = String(cloud.telegramDeviceToken || "").trim();
-      const chatId = String(cloud.telegramChatId || "").trim();
-      const workerUrl = telegramWorkerUrl(cloud.telegramWorkerUrl);
-      if (!deviceToken)
-        throw new Error(t("اربط محادثة تيليجرام أولًا من الإعدادات."));
-      if (!lockConfig)
-        throw new Error(
-          t("فعّل قفل التطبيق أولًا من الأمان والقفل قبل المزامنة السحابية."),
-        );
-      const pin = String(pinOverride || backupPinRef.current || "");
-      if (!/^\d{4,8}$/.test(pin))
-        throw new Error(
-          t("أدخل رمز PIN مرة واحدة بعد فتح التطبيق لتشفير النسخة الاحتياطية."),
-        );
-      const telegramRevision =
-        Number(
-          current?.settings?.sync?.telegramRevision ||
-            current?.settings?.cloud?.telegramRevision,
-        ) || 0;
-      const nextTelegramRevision = telegramRevision + 1;
-      const [dbResult, statsResult] = await Promise.all([
-        uploadTelegramBackup(current, {
-          workerUrl,
-          deviceToken,
-          appVersion: String(Constants.expoConfig?.version || ""),
-          dialogTitle: t("قاعدة بيانات دفتر الديون"),
-          pin,
-          deviceId: String(
-            syncRef.current?.deviceId ||
-              current?.settings?.sync?.deviceId ||
-              "",
-          ),
-          revision: nextTelegramRevision,
-          baseRevision: telegramRevision,
-        }),
-        uploadTelegramStats(current, {
-          workerUrl,
-          deviceToken,
-          appVersion: String(Constants.expoConfig?.version || ""),
-          dialogTitle: t("إحصائيات دفتر الديون"),
-        }),
-      ]);
-      const uploadedAt = new Date().toISOString();
-      const dbDocument = dbResult?.document || {};
-      const statsDocument = statsResult?.document || {};
-      const dbMessageId = String(dbResult?.message_id || "");
-      const statsMessageId = String(statsResult?.message_id || "");
-      const old = cloud.telegramDeleteOld
-        ? [
-            cloud.telegramLastDbMessageId,
-            cloud.telegramLastStatsMessageId,
-          ].filter(
-            (messageId) =>
-              messageId &&
-              String(messageId) !== dbMessageId &&
-              String(messageId) !== statsMessageId,
-          )
-        : [];
-      if (old.length)
-        await Promise.all(
-          old.map((messageId) =>
-            deleteTelegramMessage({
-              workerUrl,
-              deviceToken,
-              messageId,
-            }).catch(() => null),
-          ),
-        );
-      const history = mergeTelegramFileHistory(
-        cloud.telegramFileHistory,
-        [
-          {
-            messageId: dbMessageId,
-            kind: "database",
-            chatId,
-            fileId: String(dbDocument.file_id || ""),
-            fileName: String(dbDocument.file_name || ""),
-            date: uploadedAt,
-          },
-          {
-            messageId: statsMessageId,
-            kind: "stats",
-            chatId,
-            fileId: String(statsDocument.file_id || ""),
-            fileName: String(statsDocument.file_name || ""),
-            date: uploadedAt,
-          },
-        ],
-        old,
-      );
-      const latest = ref.current;
-      const next = {
-        ...latest,
-        settings: {
-          ...(latest.settings || {}),
-          cloud: {
-            ...(latest.settings?.cloud || {}),
-            telegramLastFileId: String(dbDocument.file_id || ""),
-            telegramLastFileName: String(dbDocument.file_name || ""),
-            telegramLastUploadedAt: uploadedAt,
-            telegramLastDbFileId: String(dbDocument.file_id || ""),
-            telegramLastDbFileName: String(dbDocument.file_name || ""),
-            telegramLastDbUploadedAt: uploadedAt,
-            telegramLastDbMessageId: dbMessageId,
-            telegramLastStatsFileId: String(statsDocument.file_id || ""),
-            telegramLastStatsFileName: String(statsDocument.file_name || ""),
-            telegramLastStatsUploadedAt: uploadedAt,
-            telegramLastStatsMessageId: statsMessageId,
-            telegramLastAutoSyncAt: uploadedAt,
-            telegramFileHistory: history,
-            telegramBackupProof: "",
-            telegramStats: statsResult?.stats || undefined,
-            telegramRevision: nextTelegramRevision,
-          },
-          sync: {
-            ...(latest.settings?.sync || {}),
-            telegramRevision: nextTelegramRevision,
-          },
-        },
-      };
-      ref.current = next;
-      setS(next);
-      setDataRevision((v) => v + 1);
-      persistSafe(next);
-      return {
-        uploadedAt,
-        history,
-        db: {
-          fileId: String(dbDocument.file_id || ""),
-          fileName: String(dbDocument.file_name || ""),
-          messageId: dbMessageId,
-        },
-        stats: {
-          fileId: String(statsDocument.file_id || ""),
-          fileName: String(statsDocument.file_name || ""),
-          messageId: statsMessageId,
-          snapshot: statsResult?.stats || null,
-        },
-      };
-    };
-    syncInFlight.current = run().finally(() => {
-      syncInFlight.current = null;
-    });
-    return syncInFlight.current;
-  };
-  syncTelegramRef.current = syncTelegramNow;
   const dataSignature = useMemo(
     () =>
       S
@@ -1180,23 +1021,30 @@ function AppContent() {
   }, [Boolean(S), S?.settings?.cloud?.telegramChatId]);
   useEffect(() => {
     if (!S || !telegramDeviceToken) return undefined;
-    const timer = setTimeout(() => {
-      let dataset;
+    const timer = setTimeout(async () => {
+      const session = await readDropboxSession().catch(() => null);
+      let summary;
       try {
-        dataset = buildMiniAppDataset(S, {
-          source: { fileName: "app-state" },
+        summary = buildMiniAppSummary(ref.current || S, {
+          appVersion: String(Constants.expoConfig?.version || ""),
+          backup: { status: session?.refreshToken ? "linked" : "not_linked" },
         });
       } catch (error) {
         return;
       }
-      uploadMiniAppDataset({
+      uploadMiniAppSummary({
         workerUrl: S.settings?.cloud?.telegramWorkerUrl,
         deviceToken: telegramDeviceToken,
-        dataset,
+        summary,
       }).catch(() => {});
-    }, 2000);
+    }, 3000);
     return () => clearTimeout(timer);
-  }, [Boolean(S), telegramDeviceToken, S?.settings?.cloud?.telegramWorkerUrl]);
+  }, [
+    Boolean(S),
+    telegramDeviceToken,
+    S?.settings?.cloud?.telegramWorkerUrl,
+    dataSignature,
+  ]);
   useEffect(() => {
     if (!S) return undefined;
     const workerUrl = S.settings?.cloud?.telegramWorkerUrl;
@@ -1235,44 +1083,6 @@ function AppContent() {
     S?.settings?.cloud?.telegramWorkerUrl,
     S?.settings?.notificationsEnabled,
     lang,
-  ]);
-  const autoSyncStarted = useRef(null);
-  const autoSyncAttemptAt = useRef(0);
-  useEffect(() => {
-    if (!S) return undefined;
-    const cloud = S.settings?.cloud;
-    if (!cloud?.telegramAutoSync) {
-      autoSyncStarted.current = false;
-      return undefined;
-    }
-    if (!cloud.telegramDeviceToken || !lockConfig) {
-      autoSyncStarted.current = false;
-      return undefined;
-    }
-    if (autoSyncStarted.current === null) {
-      autoSyncStarted.current = true;
-      return undefined;
-    }
-    if (
-      !canAutoSync(cloud.telegramLastAutoSyncAt) ||
-      !canAutoSync(autoSyncAttemptAt.current)
-    ) {
-      autoSyncStarted.current = true;
-      return undefined;
-    }
-    autoSyncStarted.current = true;
-    const timer = setTimeout(() => {
-      autoSyncAttemptAt.current = Date.now();
-      syncTelegramRef.current?.().catch(() => {});
-    }, AUTO_SYNC_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [
-    dataSignature,
-    S?.settings?.cloud?.telegramAutoSync,
-    S?.settings?.cloud?.telegramDeviceToken,
-    S?.settings?.cloud?.telegramWorkerUrl,
-    S?.settings?.cloud?.telegramLastAutoSyncAt,
-    Boolean(lockConfig),
   ]);
   const openWhatsApp = async (phone) => {
     const digits = phoneDigits(phone);
@@ -2297,7 +2107,6 @@ function AppContent() {
   const {
     refreshBackups,
     restoreBackup,
-    restoreTelegramBackup,
     restoreDropboxBackup,
     restoreLanSync,
     importDatabase,
@@ -2393,7 +2202,6 @@ function AppContent() {
         restoreDropboxBackup,
         restoreFromTrash,
         restoreLanSync,
-        restoreTelegramBackup,
         requestLockPin,
         requestLockSecret,
         requestBackupSecret,
@@ -2416,7 +2224,6 @@ function AppContent() {
         setThemeStyle,
         setTiles,
         settingsSectionInfo,
-        syncTelegramNow,
         dropboxSyncNow,
         createDropboxBackup,
         deleteDropboxBackup,

@@ -185,7 +185,6 @@ export default {
   "تغير الفترة": "Mudança de período",
   "الاستحقاق: {date}": "Due: {date}",
   "الرصيد التراكمي منفصل عن حركة الفترة. «لي» و«عليّ» سجلان مستقلان ولا يُدجان في أي بطاقة.": "O saldo corrente é separado do movimento do período. Devido a mim e devido a mim são livros contábeis independentes e nunca são combinados em nenhum cartão.",
-  "الفرق بين السجلين: {amount}": "Diferença entre livros contábeis: {amount}",
   "فرق التدفق": "Diferença de fluxo",
   "التدفق التراكمي مع أعمدة حجم العمليات اليومية.": "Fluxo cumulativo com colunas diárias de volume de operação.",
   "النسبة الدقيقة": "Taxa exata",

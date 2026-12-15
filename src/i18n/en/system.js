@@ -72,8 +72,6 @@ export default {
     "Device sync is disabled in the experimental macOS build.",
   "الإشعارات معطلة في النسخة التجريبية لنظام macOS.":
     "Notifications are disabled in the experimental macOS build.",
-  "مسح QR بالكاميرا معطّل في النسخة التجريبية لنظام macOS. استخدم رمز QR أو أمر الربط.":
-    "Camera QR scanning is disabled in the experimental macOS build. Use the QR code or the pairing command.",
   "التحديث التلقائي معطّل في النسخة التجريبية. فُتحت صفحة الإصدار للتنزيل اليدوي.":
     "Automatic updates are disabled in the experimental build. The release page was opened for a manual download.",
   "التحديث التلقائي معطّل في النسخة التجريبية. نزّل الحزمة الجديدة من صفحة الإصدار وثبّتها يدويًا.":
