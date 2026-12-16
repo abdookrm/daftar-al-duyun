@@ -538,7 +538,7 @@ response = await worker.fetch(
       installId: "install-dropbox-1234",
       chatId: "77",
       platform: "android",
-      version: "1.4.6",
+      version: "1.4.7",
       accountName: "Dropbox Test",
     }),
   }),

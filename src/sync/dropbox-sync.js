@@ -83,6 +83,8 @@ export const createDropboxSync = async ({
     initialConflicts: Array.isArray(meta.conflictDetails)
       ? meta.conflictDetails
       : [],
+    initialLastSyncAt: meta.lastSyncAt || "",
+    initialLastBackupAt: meta.lastBackupAt || "",
     pin: async () => currentPin,
     onMeta: (value) => {
       writeSyncMeta(ledgerId, value).catch(() => {});

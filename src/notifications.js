@@ -1,6 +1,10 @@
 import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { dateLabel } from "./format.js";
+import {
+  buildDueNotificationContent,
+  buildDueNotificationSignature,
+} from "./notification-content.js";
 import { dueDateAt } from "./notification-schedule.js";
 import { isExperimentalMacFeatureDisabled } from "./experimental";
 
@@ -115,6 +119,7 @@ const runSync = async ({
   t,
   ask = false,
   enabled = true,
+  details = false,
 }) => {
   if (Platform.OS === "web") return;
   await setupNotifications();
@@ -148,27 +153,25 @@ const runSync = async ({
       const when = dueDateAt(debt.due, daysBefore);
       if (!when) continue;
       const identifier = `due-${daysBefore}-${debt.id}`;
-      const title =
-        daysBefore === 0 ? t("تذكير بموعد استحقاق") : t("تذكير قبل الاستحقاق");
-      const body =
-        daysBefore === 0
-          ? last
-            ? t(
-                "الدين «{desc}» للزبون {name} مستحق بتاريخ {date}. آخر عملية: {last}.",
-                { desc: description, name, date: dateLabel(debt.due), last },
-              )
-            : t("الدين «{desc}» للزبون {name} مستحق بتاريخ {date}.", {
-                desc: description,
-                name,
-                date: dateLabel(debt.due),
-              })
-          : t("الدين «{desc}» للزبون {name} مستحق بعد {n} يوم ({date}).", {
-              desc: description,
-              name,
-              n: daysBefore,
-              date: dateLabel(debt.due),
-            });
-      const signature = `${debt.due}|${daysBefore}|${description}|${name}|${last}|${title}`;
+      const { title, body } = buildDueNotificationContent({
+        daysBefore,
+        description,
+        name,
+        date: dateLabel(debt.due),
+        last,
+        details,
+        t,
+      });
+      const signature = buildDueNotificationSignature({
+        due: debt.due,
+        daysBefore,
+        description,
+        name,
+        last,
+        details,
+        title,
+        body,
+      });
       wanted.add(identifier);
       if (existing.get(identifier)?.content?.data?.signature === signature)
         continue;

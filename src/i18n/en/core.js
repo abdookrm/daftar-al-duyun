@@ -210,7 +210,6 @@ export default {
     "ابدأ من أحد الجهازين ثم امسح رمز الاقتران.":
     "Start on either device, then scan the pairing code.",
   "ربط": "Link",
-    "حالة ارتباطات التطبيق": "App connection status",
   "{n} من {total} مرتبطة": "{n} of {total} linked",
       "النسخ المحلي": "Local backups",
   "نسخ تلقائية يومية، واستيراد أو تصدير يدوي للبيانات.":

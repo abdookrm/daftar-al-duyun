@@ -241,7 +241,6 @@ export const BackupSettings = ({
 
   const availableServices = [
     { linked: dropboxLinked, disabled: dropboxDisabled },
-    { linked: telegramLinked, disabled: false },
     { linked: lanLinked, disabled: lanDisabled },
   ].filter((item) => !item.disabled);
   const linkedCount = availableServices.filter((item) => item.linked).length;
@@ -407,7 +406,7 @@ export const BackupSettings = ({
       <Card>
         <Row>
           <Text style={{ color: C.tx, fontWeight: "800", fontSize: 15 }}>
-            {t("حالة ارتباطات التطبيق")}
+            {t("النسخ والمزامنة")}
           </Text>
           <M
             t={t("{n} من {total} مرتبطة", {
@@ -453,19 +452,6 @@ export const BackupSettings = ({
           onNamePress={() => openService("dropbox")}
         />
         <ServiceRow
-          linked={telegramLinked}
-          name={t("تيليجرام")}
-          status={telegramLinked ? t("مرتبط") : t("غير مرتبط")}
-          detail={telegramDetail}
-          description={t(
-            "اربط حسابك لتصلك الإشعارات والتنبيهات، ويعرض Mini App ملخصًا تجميعيًا فقط.",
-          )}
-          hint={telegramLinked ? t("عرض الإعدادات") : ""}
-          action={telegramLinked ? t("إدارة") : t("ربط")}
-          onPress={() => openService("telegram")}
-          onNamePress={() => openService("telegram")}
-        />
-        <ServiceRow
           linked={lanLinked}
           name={t("مزامنة الأجهزة")}
           status={
@@ -485,6 +471,31 @@ export const BackupSettings = ({
               : () => openService("lan")
           }
           onNamePress={() => openService("lan")}
+        />
+      </Card>
+
+      <Card>
+        <Text style={{ color: C.tx, fontWeight: "800", fontSize: 15 }}>
+          {t("الإشعارات")}
+        </Text>
+        <M
+          t={t(
+            "تيليجرام للإشعارات والتنبيهات وملخص Mini App فقط، وليس للنسخ الاحتياطي.",
+          )}
+          s={{ marginTop: 4, marginBottom: 4 }}
+        />
+        <ServiceRow
+          linked={telegramLinked}
+          name={t("تيليجرام")}
+          status={telegramLinked ? t("مرتبط") : t("غير مرتبط")}
+          detail={telegramDetail}
+          description={t(
+            "اربط حسابك لتصلك الإشعارات والتنبيهات، ويعرض Mini App ملخصًا تجميعيًا فقط.",
+          )}
+          hint={telegramLinked ? t("عرض الإعدادات") : ""}
+          action={telegramLinked ? t("إدارة") : t("ربط")}
+          onPress={() => openService("telegram")}
+          onNamePress={() => openService("telegram")}
         />
       </Card>
 

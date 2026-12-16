@@ -12,6 +12,8 @@ export const settingsSummaryFor = ({
   t,
   fontScale,
   lockConfig,
+  notificationPermission = "loading",
+  dropboxLinked = false,
 }) => {
   const cloud = S?.settings?.cloud || {};
   if (id === "profile") {
@@ -38,14 +40,19 @@ export const settingsSummaryFor = ({
   if (id === "statistics")
     return S?.settings?.liveStats?.enabled ? t("مفعّلة") : t("متوقفة");
   if (id === "security") return lockConfig ? t("مفعّل") : t("غير مفعّل");
-  if (id === "notifications")
-    return S?.settings?.notificationsEnabled === false
-      ? t("معطّلة")
-      : t("مفعّلة");
+  if (id === "notifications") {
+    if (S?.settings?.notificationsEnabled === false) return t("معطّلة");
+    if (notificationPermission === "granted") return t("مفعّلة");
+    if (notificationPermission === "loading") return t("جارٍ الفحص…");
+    if (notificationPermission === "unavailable")
+      return t("غير متاحة على هذا الجهاز");
+    if (notificationPermission === "denied")
+      return t("صلاحية الإشعارات مرفوضة");
+    return t("بانتظار الصلاحية");
+  }
   if (id === "backup") {
-    if (!cloud.telegramDeviceToken) return t("تيليجرام غير متصل");
-    const name = cloud.telegramChatTitle || t("تيليجرام متصل");
-    return lockConfig ? name : `${name} · ${t("القفل مطلوب")}`;
+    if (!dropboxLinked) return t("غير مرتبط");
+    return lockConfig ? t("Dropbox") : t("القفل مطلوب");
   }
   if (id === "data")
     return t("{audit} حدث · {trash} عنصر", {

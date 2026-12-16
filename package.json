@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -55,7 +55,7 @@
     "test:cloud-config": "node scripts/test-cloud-config.mjs",
     "test:telegram-bot": "node scripts/test-telegram-bot.mjs",
     "demo:store": "node scripts/generate-demo-store.mjs",
-    "screenshots:docs": "npm run export:web && node scripts/capture-docs-screenshots.mjs",
+    "screenshots:docs": "npm run export:web && node scripts/capture-docs-screenshots.mjs && npm run docs:assets",
     "build:miniapp": "node scripts/sync-bot-version.mjs && node scripts/build-miniapp-page.mjs",
     "sync:bot": "npm run build:miniapp",
     "test:telegram-miniapp": "node scripts/test-telegram-miniapp.mjs",
@@ -94,7 +94,9 @@
     "graph:callers": "graphify callers",
     "graph:path": "graphify path",
     "graph:doctor": "graphify --version",
-    "graph:map": "graphify cluster-only . --no-label"
+    "graph:map": "graphify cluster-only . --no-label",
+    "docs:assets": "node scripts/update-readme-assets.mjs",
+    "test:docs": "node scripts/test-readme-assets.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",

@@ -1,0 +1,51 @@
+{
+  "version": "1.4.7",
+  "capturedAt": "2026-12-16T14:03:40.035Z",
+  "viewport": {
+    "width": 700,
+    "height": 1000,
+    "deviceScaleFactor": 2
+  },
+  "screens": [
+    {
+      "id": "home",
+      "title": "الديون والزبائن",
+      "light": "linux/linux-home.png",
+      "dark": "dark/dark-home.png"
+    },
+    {
+      "id": "summary",
+      "title": "ملخص الديون",
+      "light": "linux/linux-summary.png",
+      "dark": "dark/dark-summary.png"
+    },
+    {
+      "id": "contact",
+      "title": "حساب زبون",
+      "light": "linux/linux-contact.png"
+    },
+    {
+      "id": "stats",
+      "title": "مركز الإحصائيات",
+      "light": "linux/linux-stats.png",
+      "dark": "dark/dark-stats.png"
+    },
+    {
+      "id": "settings",
+      "title": "الإعدادات",
+      "light": "linux/linux-settings.png",
+      "dark": "dark/dark-settings.png"
+    },
+    {
+      "id": "cloud",
+      "title": "النسخ والمزامنة",
+      "light": "linux/linux-cloud.png",
+      "dark": "dark/dark-cloud.png"
+    },
+    {
+      "id": "sync",
+      "title": "مزامنة الأجهزة",
+      "light": "linux/linux-sync.png"
+    }
+  ]
+}

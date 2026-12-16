@@ -212,7 +212,7 @@ const backup88 = {
 };
 
 const aggregate = buildMiniAppSummary(backup77, {
-  appVersion: "1.4.6-beta.2",
+  appVersion: "1.4.7",
   generatedAt: "2026-12-07T12:00:00.000Z",
 });
 assert.equal(aggregate.format, "daftar-al-duyun-miniapp-summary");

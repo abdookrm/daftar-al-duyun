@@ -41,6 +41,7 @@ export const SettingsContent = ({ ctx }) => {
     liveStats,
     lockConfig,
     notificationsEnabled,
+    notificationDetails,
     onNotificationPermissionChange,
     onOpenDebts,
     onOpenExtensions,
@@ -70,6 +71,7 @@ export const SettingsContent = ({ ctx }) => {
     setLanguage,
     setLiveStatsEnabled,
     setNotificationsEnabled,
+    setNotificationDetails,
     setParallelScope,
     setSecondaryCurrency,
     setTheme,
@@ -312,7 +314,9 @@ export const SettingsContent = ({ ctx }) => {
       <NotificationsCard
         t={t}
         enabled={notificationsEnabled}
+        details={notificationDetails}
         onToggle={setNotificationsEnabled}
+        onToggleDetails={setNotificationDetails}
         onPermissionChange={onNotificationPermissionChange}
       />
     );

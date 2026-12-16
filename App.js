@@ -78,6 +78,7 @@ import {
 import ErrorBoundary from "./src/ErrorBoundary";
 import { daysUntil } from "./src/charts";
 import {
+  notificationPermissionStatus,
   setupNotifications,
   subscribeNotificationResponses,
   syncDueNotifications,
@@ -289,6 +290,9 @@ function AppContent() {
   const backupPinRef = useRef("");
   const syncRef = useRef(null);
   const [syncStatus, setSyncStatus] = useState(null);
+  const [dropboxLinked, setDropboxLinked] = useState(false);
+  const [notificationPermission, setNotificationPermission] =
+    useState("loading");
   const installChatRef = useRef("");
   const initialUrlHandled = useRef(false);
   const importDbRef = useRef(null);
@@ -366,6 +370,7 @@ function AppContent() {
       if (!alive) return;
       const linked = Boolean(session?.refreshToken);
       if (session?.account) dropboxAccountRef.current = session.account;
+      setDropboxLinked(linked);
       const previous = dropboxLinkedRef.current;
       dropboxLinkedRef.current = linked;
       if (previous === null || previous === linked) return;
@@ -1056,7 +1061,10 @@ function AppContent() {
       try {
         summary = buildMiniAppSummary(ref.current || S, {
           appVersion: String(Constants.expoConfig?.version || ""),
-          backup: { status: session?.refreshToken ? "linked" : "not_linked" },
+          backup: {
+            status: session?.refreshToken ? "linked" : "not_linked",
+            lastBackupAt: syncStatus?.lastBackupAt || "",
+          },
         });
       } catch (error) {
         return;
@@ -1073,6 +1081,7 @@ function AppContent() {
     telegramDeviceToken,
     S?.settings?.cloud?.telegramWorkerUrl,
     dataSignature,
+    syncStatus?.lastBackupAt,
   ]);
   useEffect(() => {
     if (!S) return undefined;
@@ -1189,10 +1198,11 @@ function AppContent() {
       t,
       ask,
       enabled: state.settings?.notificationsEnabled !== false,
+      details: state.settings?.notificationDetails === true,
     }).catch(() => {});
   };
-  const refreshDueNotifications = () => {
-    if (S) syncDue(S, true);
+  const refreshDueNotifications = (status) => {
+    if (status) setNotificationPermission(status);
   };
   const dueSignature = useMemo(
     () =>
@@ -1208,10 +1218,31 @@ function AppContent() {
             .map(([id, item]) => `${id}:${item.ts}`)
             .join(
               ",",
-            )}::${S.settings?.notificationsEnabled === false ? "off" : "on"}`
+            )}::${S.settings?.notificationsEnabled === false ? "off" : "on"}::${
+            S.settings?.notificationDetails === true ? "details" : "generic"
+          }::${notificationPermission}`
         : "",
-    [S, PB, lastActivity],
+    [S, PB, lastActivity, notificationPermission],
   );
+  useEffect(() => {
+    if (isExperimentalMacFeatureDisabled("notifications")) {
+      setNotificationPermission("unavailable");
+      return undefined;
+    }
+    let active = true;
+    const refreshPermission = () =>
+      notificationPermissionStatus()
+        .then((status) => active && setNotificationPermission(status))
+        .catch(() => active && setNotificationPermission("unavailable"));
+    refreshPermission();
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") refreshPermission();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
   useEffect(() => {
     if (isExperimentalMacFeatureDisabled("notifications")) return;
     setupNotifications();
@@ -2087,6 +2118,7 @@ function AppContent() {
     setHideAmounts,
     saveCloud,
     setNotificationsEnabled,
+    setNotificationDetails,
     setAuditEnabled,
     saveAuditName,
     clearAudit,
@@ -2170,7 +2202,17 @@ function AppContent() {
     />
   );
   const settingsSummaryFor = (id) =>
-    buildSettingsSummary({ id, S, currency, lang, t, fontScale, lockConfig });
+    buildSettingsSummary({
+      id,
+      S,
+      currency,
+      lang,
+      t,
+      fontScale,
+      lockConfig,
+      notificationPermission,
+      dropboxLinked,
+    });
   const activeThemeMode =
     S?.settings?.theme === "dark" || S?.settings?.theme === "auto"
       ? S.settings.theme
@@ -2218,6 +2260,7 @@ function AppContent() {
         liveStats,
         lockConfig,
         notificationsEnabled: S?.settings?.notificationsEnabled !== false,
+        notificationDetails: S?.settings?.notificationDetails === true,
         onNotificationPermissionChange: refreshDueNotifications,
         onOpenDebts: openDebtsFromSettings,
         onOpenExtensions: () => setSettingsSection("extensions"),
@@ -2247,6 +2290,7 @@ function AppContent() {
         setLanguage,
         setLiveStatsEnabled,
         setNotificationsEnabled,
+        setNotificationDetails,
         setParallelScope,
         setSecondaryCurrency,
         setTheme,

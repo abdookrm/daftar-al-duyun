@@ -61,6 +61,8 @@ export const createSyncEngine = ({
   onMeta = () => {},
   baseRevision: initialBaseRevision = 0,
   initialConflicts = [],
+  initialLastSyncAt = "",
+  initialLastBackupAt = "",
   now = () => new Date().toISOString(),
 } = {}) => {
   if (!ledgerId) throw new Error("ledgerId مطلوب.");
@@ -72,6 +74,8 @@ export const createSyncEngine = ({
   let lastRevision = Math.max(0, Number(outbox.lastRevision) || 0);
   let baseRevision = Math.max(0, Number(initialBaseRevision) || 0);
   let conflicts = list(initialConflicts);
+  let lastSyncAt = String(initialLastSyncAt || "");
+  let lastBackupAt = String(initialLastBackupAt || "");
   const seen = new Set();
 
   const adoptState = (value) => {
@@ -99,6 +103,8 @@ export const createSyncEngine = ({
       overflow: Boolean(outbox.overflow),
       conflicts: summarizeConflicts(conflicts),
       conflictDetails: conflicts,
+      lastSyncAt,
+      lastBackupAt,
     });
   };
 
@@ -224,6 +230,8 @@ export const createSyncEngine = ({
   const sync = async ({ pin: pinOverride } = {}) => {
     const pulled = await pull({ pin: pinOverride });
     const pushed = conflicts.some(blockingConflict) ? null : await push();
+    lastSyncAt = now();
+    persistMeta();
     await log.heartbeat({ lastBaseRevision: lastRevision, lastRevision });
     return {
       pulled,
@@ -297,6 +305,7 @@ export const createSyncEngine = ({
       throw error;
     }
     baseRevision = revision;
+    lastBackupAt = now();
     persistMeta();
     await log.heartbeat({ lastBaseRevision: revision, lastRevision });
     return { ...base, manifest };
@@ -328,6 +337,8 @@ export const createSyncEngine = ({
     cursor = "";
     seen.clear();
     conflicts = [];
+    lastSyncAt = "";
+    lastBackupAt = "";
     persistMeta();
   };
 
@@ -405,6 +416,8 @@ export const createSyncEngine = ({
       overflow: Boolean(outbox.overflow),
       conflicts: summarizeConflicts(conflicts),
       conflictDetails: conflicts,
+      lastSyncAt,
+      lastBackupAt,
     }),
   };
 };

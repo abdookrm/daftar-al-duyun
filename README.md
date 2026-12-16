@@ -1,8 +1,117 @@
+<div align="center">
+  <img src="assets/icon.png" width="96" height="96" alt="أيقونة دفتر الديون" />
+  <h1>دفتر الديون</h1>
+  <p><strong>دفتر حسابات عربي أولًا للديون والمعاملات.<br>محلي، مشفّر، ويعمل على Android وLinux وWindows والويب.</strong></p>
+  <p>
+    <img src="docs/badges/version.svg" alt="الإصدار الحالي">
+    <img src="docs/badges/license.svg" alt="الترخيص">
+    <img src="docs/badges/platforms.svg" alt="المنصات">
+    <img src="docs/badges/languages.svg" alt="اللغات">
+  </p>
+  <p>
+    <a href="#لقطات-الشاشة">لقطات الشاشة</a> ·
+    <a href="#التثبيت">التثبيت</a> ·
+    <a href="#الميزات-الحالية">الميزات</a> ·
+    <a href="#التشغيل-المحلي">التطوير</a> ·
+    <a href="https://github.com/<secret-hidden>/daftar-al-duyun/releases/latest">الإصدارات</a>
+  </p>
+</div>
 
-# دفتر الديون
+<!-- latest-release:start -->
+<p align="center"><strong>أحدث إصدار:</strong> <a href="release-notes/1.4.7.md">1.4.7 — Trust &amp; Polish</a></p>
+<!-- latest-release:end -->
 
-تطبيق متعدد المنصات لإدارة حسابات الديون والمعاملات مع العملاء، يعمل على Android وLinux وWindows والويب. بُني بواجهة React Native وExpo، مع غلاف Electron لسطح المكتب، ويدعم تسع لغات (العربية والإنجليزية والصينية والإسبانية والهندية والبرتغالية والروسية والفرنسية والبنغالية) مع اتجاهي RTL وLTR، ويحفظ البيانات محليًا في SQLite أو تخزين المتصفح/سطح المكتب حسب المنصة. أُوقف دعم نسخة macOS نهائيًا، ولا تُبنى لها حزم أو تُضاف خطط مستقبلية.
+> **1.4.7 — Trust & Polish:** إشعارات استحقاق تحافظ على الخصوصية افتراضيًا، حالة صلاحية أوضح، صحة مزامنة ونسخ في Dropbox وMini App، وتنظيف الترجمات.
 
+## لمحة سريعة
+
+| المبدأ | ماذا يعني؟ |
+|---|---|
+| **محلي أولًا** | بياناتك في SQLite أو تخزين المتصفح/سطح المكتب. لا حساب سحابي إلزامي ولا رفع تلقائي لبيانات الديون. |
+| **خصوصية افتراضية** | إشعارات عامة بلا أسماء أو أوصاف على شاشة القفل، نسخ Dropbox مشفّرة بـPIN، وقفل PIN/بصمة. |
+| **يعمل في كل مكان** | تطبيق واحد على Android وLinux وWindows والويب، بواجهة RTL/LTR وتسع لغات. |
+| **مزامنة مرنة** | Dropbox مشفّر بين الأجهزة، أو مزامنة LAN مباشرة عبر Wi-Fi دون حساب سحابي، مع كشف التعارضات وحلها. |
+| **تقارير عملية** | ملخص «لي/عليّ/الصافي»، مركز إحصائيات، تقارير يومية/أسبوعية/شهرية/سنوية، وكشوف CSV أو PDF. |
+| **قابل للتخصيص** | ثيمات فاتحة وداكنة، أحجام خط، إعدادات قابلة للبحث، كتالوج إضافات أسعار، وسجل تدقيق اختياري. |
+
+## لقطات الشاشة
+
+<!-- screenshots:start -->
+<p align="center"><sub>آخر تحديث: <strong>الإصدار 1.4.7</strong> · 2026-12-16 · بيانات تجريبية</sub></p>
+<p align="center"><sub>تُحدَّث اللقطات تلقائيًا بعد كل إصدار ناجح عبر <code>Sync Screenshots</code>.</sub></p>
+<p align="center"><sub>اللقطات من واجهة سطح المكتب/الويب؛ واجهة Android مطابقة مع اختلاف عناصر النظام.</sub></p>
+
+<table>
+<tr>
+<td align="center" width="33%">
+  <a href="docs/screenshots/linux/linux-home.png"><img src="docs/screenshots/linux/linux-home.png" width="240" alt="الديون والزبائن"></a><br>
+  <sub><strong>الديون والزبائن</strong></sub>
+</td>
+<td align="center" width="33%">
+  <a href="docs/screenshots/linux/linux-summary.png"><img src="docs/screenshots/linux/linux-summary.png" width="240" alt="ملخص الديون"></a><br>
+  <sub><strong>ملخص الديون</strong></sub>
+</td>
+<td align="center" width="33%">
+  <a href="docs/screenshots/linux/linux-contact.png"><img src="docs/screenshots/linux/linux-contact.png" width="240" alt="حساب زبون"></a><br>
+  <sub><strong>حساب زبون</strong></sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="33%">
+  <a href="docs/screenshots/linux/linux-stats.png"><img src="docs/screenshots/linux/linux-stats.png" width="240" alt="مركز الإحصائيات"></a><br>
+  <sub><strong>مركز الإحصائيات</strong></sub>
+</td>
+<td align="center" width="33%">
+  <a href="docs/screenshots/linux/linux-settings.png"><img src="docs/screenshots/linux/linux-settings.png" width="240" alt="الإعدادات"></a><br>
+  <sub><strong>الإعدادات</strong></sub>
+</td>
+<td align="center" width="33%">
+  <a href="docs/screenshots/linux/linux-cloud.png"><img src="docs/screenshots/linux/linux-cloud.png" width="240" alt="النسخ والمزامنة"></a><br>
+  <sub><strong>النسخ والمزامنة</strong></sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="33%">
+  <a href="docs/screenshots/linux/linux-sync.png"><img src="docs/screenshots/linux/linux-sync.png" width="240" alt="مزامنة الأجهزة"></a><br>
+  <sub><strong>مزامنة الأجهزة</strong></sub>
+</td>
+</tr>
+</table>
+
+<details>
+<summary><strong>الوضع الداكن</strong></summary>
+
+<table>
+<tr>
+<td align="center" width="33%">
+  <a href="docs/screenshots/dark/dark-home.png"><img src="docs/screenshots/dark/dark-home.png" width="240" alt="الديون والزبائن"></a><br>
+  <sub><strong>الديون والزبائن</strong></sub>
+</td>
+<td align="center" width="33%">
+  <a href="docs/screenshots/dark/dark-summary.png"><img src="docs/screenshots/dark/dark-summary.png" width="240" alt="ملخص الديون"></a><br>
+  <sub><strong>ملخص الديون</strong></sub>
+</td>
+<td align="center" width="33%">
+  <a href="docs/screenshots/dark/dark-stats.png"><img src="docs/screenshots/dark/dark-stats.png" width="240" alt="مركز الإحصائيات"></a><br>
+  <sub><strong>مركز الإحصائيات</strong></sub>
+</td>
+</tr>
+<tr>
+<td align="center" width="33%">
+  <a href="docs/screenshots/dark/dark-settings.png"><img src="docs/screenshots/dark/dark-settings.png" width="240" alt="الإعدادات"></a><br>
+  <sub><strong>الإعدادات</strong></sub>
+</td>
+<td align="center" width="33%">
+  <a href="docs/screenshots/dark/dark-cloud.png"><img src="docs/screenshots/dark/dark-cloud.png" width="240" alt="النسخ والمزامنة"></a><br>
+  <sub><strong>النسخ والمزامنة</strong></sub>
+</td>
+</tr>
+</table>
+
+</details>
+
+<p align="center"><a href="docs/screenshots/README.md">عرض جميع اللقطات</a></p>
+<!-- screenshots:end -->
 
 ## التثبيت
 
@@ -64,34 +173,6 @@ EXPO_PUBLIC_CHANNEL=beta EXPO_PUBLIC_BUILD_ID=1.4.0-beta+local npm start
 
 راجع قسم [التشغيل المحلي](#التشغيل-المحلي) لبناء التطبيق وتشغيله من الكود المصدري.
 
-## لقطات الشاشة
-
-لقطات من داخل التطبيق ببيانات تجريبية لأغراض العرض فقط. اضغط على أي صورة لعرضها بالحجم الكامل. تُحدَّث هذه اللقطات تلقائيًا بعد كل إصدار.
-
-<details open>
-<summary><strong>Windows</strong> — الملخص، الديون، الإحصائيات، الإعدادات، السحابة، المزامنة</summary>
-<p align="center">
-  <img src="docs/screenshots/windows/windows-summary.png" width="280" alt="Windows — الملخص">
-  <img src="docs/screenshots/windows/windows-debts.png" width="280" alt="Windows — الديون">
-  <img src="docs/screenshots/windows/windows-stats.png" width="280" alt="Windows — الإحصائيات">
-  <img src="docs/screenshots/windows/windows-settings.png" width="280" alt="Windows — الإعدادات">
-  <img src="docs/screenshots/windows/windows-cloud.png" width="280" alt="Windows — النسخ الاحتياطي والإشعارات">
-  <img src="docs/screenshots/windows/windows-sync.png" width="280" alt="Windows — مزامنة الأجهزة">
-</p>
-</details>
-
-<details open>
-<summary><strong>Linux</strong> — الملخص، الديون، الإحصائيات، الإعدادات، السحابة، المزامنة</summary>
-<p align="center">
-  <img src="docs/screenshots/linux/linux-summary.png" width="280" alt="Linux — الملخص">
-  <img src="docs/screenshots/linux/linux-debts.png" width="280" alt="Linux — الديون">
-  <img src="docs/screenshots/linux/linux-stats.png" width="280" alt="Linux — الإحصائيات">
-  <img src="docs/screenshots/linux/linux-settings.png" width="280" alt="Linux — الإعدادات">
-  <img src="docs/screenshots/linux/linux-cloud.png" width="280" alt="Linux — النسخ الاحتياطي والإشعارات">
-  <img src="docs/screenshots/linux/linux-sync.png" width="280" alt="Linux — مزامنة الأجهزة">
-</p>
-</details>
-
 ## الميزات الحالية
 
 ### الديون والزبائن
@@ -150,6 +231,7 @@ EXPO_PUBLIC_CHANNEL=beta EXPO_PUBLIC_BUILD_ID=1.4.0-beta+local npm start
 
 الخطة التفصيلية مرتبة حسب سهولة التنفيذ في [`TODO.md`](TODO.md). أبرز المحطات:
 
+- **1.4.7 (Trust & Polish):** إشعارات استحقاق تحافظ على الخصوصية افتراضيًا، حالة صلاحية أوضح، صحة مزامنة ونسخ في Dropbox وMini App، وتنظيف الترجمات.
 - **1.4.6-beta (البيتا الثانية، منشورة):** إصلاح ربط تيليجرام على Android، إزالة قناة الأرشيف من النسخ نهائيًا، وإضافة قناة إحصاءات المطور وأحداث Dropbox.
 - **1.4.4:** دعم تسع لغات مع تحميل كسول للترجمات، نظام خطوط موحّد، تسميات تقارير مشتركة، تقوية PIN والمزامنة، وإصلاحات النسخ الاحتياطي والأمان.
 - **1.4.3:** ثيمات أردوازي ورملي وحبري، الوضع التلقائي، تحسين الزجاج، وإعادة تصميم كشف الحساب مع معاينة ملونة وإصلاح الدين المعدوم.
@@ -186,6 +268,7 @@ npx expo export --platform web
 npm run check:quality   # كود ميت + حدود البنية + قواعد ast-grep
 npm run size:check      # ميزانية حزمة الويب
 npm run test:coverage   # تغطية الاختبارات
+npm run test:docs       # تحقق من README واللقطات والشارات
 ```
 
 التفاصيل في [`docs/tooling.md`](docs/tooling.md).
@@ -301,9 +384,10 @@ Dropbox يحتاج **App Key** عامًا وقت البناء. لا تضع **App
 2. زد `android.versionCode` عند الحاجة.
 3. أنشئ ملفًا مطابقًا في `release-notes/<version>.md`.
 4. اكتب في الملف تغييرات ذلك الإصدار فقط، بالعربية والإنجليزية.
-5. ادفع التعديلات إلى `main`.
+5. شغّل `npm run docs:assets` لتحديث شارات README وسطر أحدث إصدار.
+6. ادفع التعديلات إلى `main`.
 
-بعد نجاح البناء، ينشئ GitHub Actions Release بنفس رقم الإصدار ويرفق ملفات APK وسجل التغييرات عند الدفع إلى `main` أو عند تشغيل الـworkflow مع `publish=true`.
+بعد نجاح البناء، ينشئ GitHub Actions Release بنفس رقم الإصدار ويرفق ملفات APK وسجل التغييرات عند الدفع إلى `main` أو عند تشغيل الـworkflow مع `publish=true`. بعد ذلك يشغّل workflow `Sync Screenshots` التقاط الواجهة من نسخة الويب، ويحدّث README و`docs/screenshots` و`docs/badges` تلقائيًا.
 
 ### إصدار بيتا قبل النشر المستقر
 

@@ -394,13 +394,38 @@ export const DropboxCard = ({
                 />
               </ButtonRow>
               {syncStatus ? (
-                <M
-                  t={t("آخر إصدار: {rev} · تغييرات معلقة: {pending}", {
-                    rev: syncStatus.lastRevision || 0,
-                    pending: syncStatus.pending || 0,
-                  })}
-                  s={{ marginTop: 6 }}
-                />
+                <View style={{ marginTop: 6, gap: 2 }}>
+                  <M
+                    t={t("آخر إصدار: {rev} · تغييرات معلقة: {pending}", {
+                      rev: syncStatus.lastRevision || 0,
+                      pending: syncStatus.pending || 0,
+                    })}
+                  />
+                  <M
+                    t={t("آخر مزامنة: {date}", {
+                      date: syncStatus.lastSyncAt
+                        ? formatDate(syncStatus.lastSyncAt)
+                        : t("لم تتم بعد"),
+                    })}
+                  />
+                  <M
+                    t={t("آخر نسخة كاملة: {date}", {
+                      date: syncStatus.lastBackupAt
+                        ? formatDate(syncStatus.lastBackupAt)
+                        : t("لم تتم بعد"),
+                    })}
+                  />
+                  {syncStatus.lastBackupAt &&
+                  Date.now() - new Date(syncStatus.lastBackupAt).getTime() >
+                    7 * 24 * 60 * 60 * 1000 ? (
+                    <M
+                      t={t(
+                        "مرّ أكثر من 7 أيام دون نسخة كاملة. أنشئ نسخة جديدة.",
+                      )}
+                      s={{ color: C.danger || "#b91c1c", fontWeight: "700" }}
+                    />
+                  ) : null}
+                </View>
               ) : null}
               {syncStatus?.conflictDetails?.length ? (
                 <View style={{ marginTop: 8, gap: 8 }}>

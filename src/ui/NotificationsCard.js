@@ -21,7 +21,9 @@ const statusLabel = (status, t) => {
 export const NotificationsCard = ({
   t,
   enabled,
+  details,
   onToggle,
+  onToggleDetails,
   onPermissionChange,
 }) => {
   const [status, setStatus] = useState("loading");
@@ -40,24 +42,30 @@ export const NotificationsCard = ({
     return () => subscription.remove();
   }, []);
 
+  const unavailable = status === "unavailable";
+  const granted = status === "granted";
+  const active = enabled && granted;
+
   const toggle = async () => {
-    if (enabled) {
+    if (active) {
       onToggle(false);
       return;
     }
     setBusy("toggle");
-    onToggle(true);
     try {
-      const next = await requestNotificationPermission();
+      const next = granted ? "granted" : await requestNotificationPermission();
       setStatus(next);
-      if (next === "granted") onPermissionChange?.();
-      if (next === "denied")
+      if (next === "granted") onToggle(true);
+      onPermissionChange?.(next);
+      if (next === "denied") {
         showAlert(
           t("صلاحية الإشعارات مرفوضة"),
           t("افتح إعدادات النظام للسماح بالإشعارات."),
         );
+      }
     } catch {
       setStatus("unavailable");
+      onPermissionChange?.("unavailable");
     } finally {
       setBusy("");
     }
@@ -68,12 +76,16 @@ export const NotificationsCard = ({
     try {
       const next = await requestNotificationPermission();
       setStatus(next);
-      if (next === "granted") onPermissionChange?.();
-      else if (next === "denied")
+      if (next === "granted") onToggle(true);
+      onPermissionChange?.(next);
+      if (next === "denied")
         showAlert(
           t("صلاحية الإشعارات مرفوضة"),
           t("افتح إعدادات النظام للسماح بالإشعارات."),
         );
+    } catch {
+      setStatus("unavailable");
+      onPermissionChange?.("unavailable");
     } finally {
       setBusy("");
     }
@@ -94,21 +106,26 @@ export const NotificationsCard = ({
     }
   };
 
-  const unavailable = status === "unavailable";
-  const granted = status === "granted";
-
   return (
     <Card>
       <Row>
         <ViewTitle t={t("تذكيرات الاستحقاق")} />
         <Text
           style={{
-            color: enabled ? G : C.mut,
+            color: active ? G : C.mut,
             fontWeight: "800",
             fontSize: 12,
           }}
         >
-          {enabled ? t("مفعّلة") : t("معطّلة")}
+          {status === "loading"
+            ? t("جارٍ الفحص…")
+            : active
+              ? t("مفعّلة")
+              : enabled
+                ? status === "denied"
+                  ? t("صلاحية الإشعارات مرفوضة")
+                  : t("بانتظار الصلاحية")
+                : t("معطّلة")}
         </Text>
       </Row>
       <M
@@ -124,15 +141,17 @@ export const NotificationsCard = ({
       />
       <Row s={{ flexWrap: "wrap", gap: 8, marginTop: 10 }}>
         <Btn
-          t={enabled ? t("تعطيل") : t("تفعيل")}
-          c={enabled ? R : G}
+          t={active ? t("تعطيل") : t("تفعيل")}
+          c={active ? R : G}
           on={toggle}
           disabled={unavailable || !!busy}
           s={{ minWidth: 100 }}
         />
         {!unavailable && !granted && (
           <Btn
-            t={status === "denied" ? t("فتح إعدادات النظام") : t("طلب الصلاحية")}
+            t={
+              status === "denied" ? t("فتح إعدادات النظام") : t("طلب الصلاحية")
+            }
             c={C.mut}
             on={status === "denied" ? openNotificationSettings : request}
             disabled={!!busy}
@@ -147,11 +166,22 @@ export const NotificationsCard = ({
           />
         )}
       </Row>
-      {unavailable && (
-        <M
-          t={t("الإشعارات غير متاحة على هذا الجهاز.")}
-          s={{ marginTop: 8 }}
+      <Row s={{ flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+        <Btn
+          t={details ? t("إخفاء التفاصيل") : t("إظهار التفاصيل")}
+          c={details ? R : C.mut}
+          on={() => onToggleDetails?.(!details)}
+          disabled={!!busy}
         />
+      </Row>
+      <M
+        t={t(
+          "افتراضيًا لا تُظهر الإشعارات أسماء الزبائن أو أوصاف الديون على شاشة القفل.",
+        )}
+        s={{ marginTop: 6, fontSize: 10 }}
+      />
+      {unavailable && (
+        <M t={t("الإشعارات غير متاحة على هذا الجهاز.")} s={{ marginTop: 8 }} />
       )}
     </Card>
   );

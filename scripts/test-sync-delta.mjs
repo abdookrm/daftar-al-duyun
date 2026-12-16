@@ -151,8 +151,18 @@ assert.equal(outbox.count, 0);
 
 const boundedOutbox = createOutbox({ ledgerId: "l_1", maxOps: 1 });
 boundedOutbox.add([
-  { opId: "o1", type: "contact.create", entityUuid: "c_1", payload: { n: "أ" } },
-  { opId: "o2", type: "contact.create", entityUuid: "c_2", payload: { n: "ب" } },
+  {
+    opId: "o1",
+    type: "contact.create",
+    entityUuid: "c_1",
+    payload: { n: "أ" },
+  },
+  {
+    opId: "o2",
+    type: "contact.create",
+    entityUuid: "c_2",
+    payload: { n: "ب" },
+  },
 ]);
 assert.equal(boundedOutbox.count, 2);
 assert.equal(boundedOutbox.overflow, true);
@@ -475,6 +485,8 @@ assert.equal(outboxA.count, 1);
 const pushed = await engineA.sync();
 assert.ok(pushed.pushed);
 assert.equal(outboxA.count, 0);
+assert.equal(engineA.status().lastSyncAt, at);
+assert.equal(engineA.status().lastBackupAt, "");
 
 console.log("sync delta checks passed");
 
@@ -541,6 +553,10 @@ const engineC3 = createSyncEngine({
 });
 await engineC3.pull();
 await engineC1.backup();
+assert.equal(engineC1.status().lastBackupAt, at);
+engineC1.reset();
+assert.equal(engineC1.status().lastSyncAt, "");
+assert.equal(engineC1.status().lastBackupAt, "");
 await assert.rejects(
   () => engineC3.backup(),
   (error) => error.code === "backup_device_conflict",

@@ -359,8 +359,8 @@ export const SETTINGS_SECTIONS = [
         scope: "cloud",
         title: text("النسخ السحابي", "Cloud backup"),
         description: text(
-          "ربط تيليجرام، النسخ والاستعادة والمزامنة اليومية، وDropbox.",
-          "Telegram linking, backup, restore, daily sync, and Dropbox.",
+          "نسخ Dropbox المشفّر والمزامنة، وربط تيليجرام للإشعارات والملخص.",
+          "Encrypted Dropbox backup and sync, plus Telegram for alerts and summary.",
         ),
         keywords: [
           "سحابي",

@@ -102,7 +102,7 @@ globalThis.fetch = async (url, options = {}) => {
       const body = JSON.parse(options.body);
       assert.match(body.clientSecret, /^client-secret-/);
       if (body.platform) assert.equal(body.platform, "android");
-      if (body.appVersion) assert.equal(body.appVersion, "1.4.6");
+      if (body.appVersion) assert.equal(body.appVersion, "1.4.7");
     }
     return json({
       ok: true,
@@ -203,7 +203,7 @@ assert.equal(secretStarted.code, "ABCD2345");
 const contextualStarted = await startTelegramLink(
   WORKER,
   "client-secret-1234567890",
-  { platform: "android", appVersion: "1.4.6" },
+  { platform: "android", appVersion: "1.4.7" },
 );
 assert.equal(contextualStarted.code, "ABCD2345");
 

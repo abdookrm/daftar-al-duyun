@@ -51,18 +51,25 @@ jobs:
       - name: Capture screenshots
         run: node scripts/capture-docs-screenshots.mjs
 
+      - name: Refresh README badges and screenshot gallery
+        run: npm run docs:assets
+
+      - name: Verify README assets
+        run: npm run test:docs
+
       - name: Commit updated screenshots
         shell: bash
         run: |
           set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
           git config user.name "openhands"
           git config user.email "openhands@all-hands.dev"
-          git add docs/screenshots screenshots/material-light screenshots/gallery.html
+          git add README.md docs/screenshots docs/badges screenshots/material-light screenshots/material-dark screenshots/gallery.html
           if git diff --cached --quiet; then
             echo "No screenshot changes"
             exit 0
           fi
-          git commit -m "Sync screenshots after release" -m "Co-authored-by: openhands <openhands@all-hands.dev>"
+          git commit -m "docs: sync screenshots for v${VERSION}" -m "Co-authored-by: openhands <openhands@all-hands.dev>"
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then
               exit 0

@@ -181,7 +181,6 @@ export default {
     "ابدأ من أحد الجهازين ثم امسح رمز الاقتران.": "Comience en cualquiera de los dispositivos, luego escanee el código de emparejamiento.",
   "ربط": "Enlace",
   "اسم الملف: {name}\nالموقع: {location}": "File name: {name}\nLocation: {location}",
-  "حالة ارتباطات التطبيق": "Estado de conexión de la aplicación",
   "{n} من {total} مرتبطة": "{n} de {total} vinculado",
   "مرتبط": "Vinculado",
   "غير مرتبط": "No vinculado",

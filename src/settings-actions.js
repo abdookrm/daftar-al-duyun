@@ -171,6 +171,21 @@ export function createSettingsActions({
         details: enabled ? t("تفعيل الإشعارات") : t("تعطيل الإشعارات"),
       },
     );
+  const setNotificationDetails = (enabled) =>
+    commit(
+      (x) => {
+        x.settings = {
+          ...(x.settings || {}),
+          notificationDetails: Boolean(enabled),
+        };
+      },
+      {
+        action: "settings",
+        details: enabled
+          ? t("إظهار تفاصيل الإشعارات")
+          : t("إخفاء تفاصيل الإشعارات"),
+      },
+    );
   const setAuditEnabled = (enabled) =>
     commit(
       (x) => {
@@ -279,6 +294,7 @@ export function createSettingsActions({
     setHideAmounts,
     saveCloud,
     setNotificationsEnabled,
+    setNotificationDetails,
     setAuditEnabled,
     saveAuditName,
     clearAudit,

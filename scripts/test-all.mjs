@@ -49,6 +49,7 @@ const scripts = [
   "test:upgrade",
   "test:i18n",
   "test:i18n-usage",
+  "test:docs",
   "release:check",
 ];
 

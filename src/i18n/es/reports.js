@@ -29,8 +29,6 @@ export default {
   "تم حذف الزبون": "Cliente eliminado",
   "تم حذف العملية": "Transacción eliminada",
   "تمت استعادة {n} عنصر.": "{n} elementos restaurados.",
-  "تيليجرام غير متصل": "Telegrama no conectado",
-  "تيليجرام متصل": "Telegrama conectado",
   "حجم الخط": "Tamaño del texto",
   "حذف {n} زبائن": "Eliminar {n} clientes",
   "حذف دين": "Eliminar deuda",
