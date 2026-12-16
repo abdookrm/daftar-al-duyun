@@ -1,11 +1,24 @@
 name: Flatpak Build
 
 on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to package (empty = current app.json version)"
+        required: false
+        type: string
+        default: ""
+      source_rev:
+        description: "Commit SHA to build (empty = tag or github.sha)"
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       tag:
         description: "Release tag to package (empty = current app.json version)"
         required: false
+        type: string
         default: ""
 
 permissions:
@@ -24,7 +37,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tag || github.sha }}
+          ref: ${{ inputs.source_rev || inputs.tag || github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -62,7 +75,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.source_rev || inputs.tag || github.sha }}
           fetch-depth: 0
 
       - name: Download npm sources
@@ -101,13 +114,17 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch --tags --force
           TAG_SHA=$(git rev-parse "${TAG}^{commit}")
+          if [ -n "${{ inputs.source_rev }}" ] && [ "$TAG_SHA" != "${{ inputs.source_rev }}" ]; then
+            echo "::error::Release tag $TAG points to $TAG_SHA, not ${{ inputs.source_rev }}."
+            exit 1
+          fi
           git checkout --force "$TAG_SHA"
           echo "source_rev=$TAG_SHA" >> "$GITHUB_OUTPUT"
           echo "Release tag $TAG points to $TAG_SHA."
 
       - name: Use current Flatpak build recipe
         shell: bash
-        run: git show "${{ github.sha }}:flatpak/manifest.template.yml" > flatpak/manifest.template.yml
+        run: git show "${{ inputs.source_rev || github.sha }}:flatpak/manifest.template.yml" > flatpak/manifest.template.yml
 
       - name: Prepare Flatpak metadata
         shell: bash

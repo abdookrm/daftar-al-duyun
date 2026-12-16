@@ -1,6 +1,6 @@
 # Flatpak
 
-هذه الحزمة تبني نسخة سطح المكتب من `daftar-al-duyun` من الكود المصدري، لا من ملف AppImage جاهز. شغّل `Flatpak Build` يدويًا بعد اكتمال بناء سطح المكتب حتى تُبنى من نفس الالتزام (commit) بدل وسم الإصدار.
+هذه الحزمة تبني نسخة سطح المكتب من `daftar-al-duyun` من الكود المصدري، لا من ملف AppImage جاهز. يُستدعى `Flatpak Build` تلقائيًا من `Desktop Release Build` بعد اكتمال حزم سطح المكتب حتى تُبنى من نفس الالتزام (commit)، ويمكن تشغيله يدويًا عند الحاجة.
 
 ## الملفات
 
@@ -53,7 +53,7 @@ flatpak run io.github.abdookrm.daftar_al_duyun
 
 ## البناء الآلي
 
-`.github/workflows/flatpak-build.yml` يُشغّل يدويًا عبر `workflow_dispatch` بعد دفع الالتزام المطلوب. يبني الحزمة من ذلك الالتزام ويرفع الملف إلى نفس GitHub Release إن كان موجودًا، وإلا يبقى كـArtifact.
+`.github/workflows/flatpak-build.yml` reusable workflow يستدعيه `Desktop Release Build` تلقائيًا بعد رفع حزم سطح المكتب، ويمكن تشغيله يدويًا عبر `workflow_dispatch` من الالتزام المطلوب. يبني الحزمة من ذلك الالتزام ويرفع الملف إلى نفس GitHub Release إن كان موجودًا، وإلا يبقى كـArtifact.
 
 قبل البناء يولد workflow ملف `node-sources.json` من `package-lock.json` في مهمة نظيفة بلا `node_modules`، ثم ينسخ تثبيت Flatpak من طبقة صورة الحاوية إلى الطبقة القابلة للكتابة عند اكتشاف خطأ `Invalid cross-device link`. هذا يمنع فشل `ENOTCACHED` بعد تغيير الحزم وفشل تحديث SDK على بعض خوادم GitHub.
 

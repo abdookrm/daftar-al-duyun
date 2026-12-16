@@ -393,3 +393,10 @@ npm run test:docs          # تحقق من الشارات والمسارات و�
 - أي تغيير في نص واجهة يظهر في اللقطات يحتاج تحديث محددات `scripts/capture-docs-screenshots.mjs` (مثل «النسخ المحلي» بدل «حالة ارتباطات التطبيق»).
 - لا تُضِف لقطة للإشعارات من نسخة الويب؛ الويب يعرض «غير متاحة على هذا الجهاز» و«بانتظار الصلاحية»، وهي حالة غير مناسبة للمعرض. صوّر الإشعارات من Android عند الحاجة.
 - عند تغيير بنية مسار `docs/screenshots` حدّث `syncDocs()` في سكربت الالتقاط ومولّد `docs/screenshots/README.md` و`screenshots/gallery.html` معًا، لأن مساراتها نسبية مختلفة.
+
+## ذاكرة أتمتة Flatpak (2026-12-16)
+
+- `Desktop Release Build` يستدعي `flatpak-build.yml` عبر `workflow_call` بعد نجاح `publish`، مع `tag` من `needs.publish.outputs.version` و`source_rev` من `workflow_run.head_sha || github.sha`.
+- `flatpak-build.yml` يدعم `workflow_dispatch` أيضًا. `source_rev` يحدد الالتزام، و`tag` يحدد الإصدار.
+- لا تُعِد trigger `workflow_run` القديم على Desktop؛ كان يستخدم SHA الفرع الافتراضي أحيانًا فيبني إصدارًا سابقًا.
+- `publish` job في Desktop يصدّر `version` و`verified`؛ لا تحذف هذين الـoutputs.

@@ -376,7 +376,7 @@ Dropbox يحتاج **App Key** عامًا وقت البناء. لا تضع **App
 
 يتم البناء من خلال الملف `.github/workflows/android-github-build.yml` عند الدفع إلى فرع `main`. يستخدم المشروع أرقام Semantic Versioning مثل `1.1.0` و`1.2.2`.
 
-بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android. أما Flatpak فيُبنى يدويًا من نفس الالتزام عبر `.github/workflows/flatpak-build.yml` ثم يُرفع إلى الإصدار نفسه. macOS غير مدعوم ولا يُبنى في سير العمل.
+بعد نجاح بناء Android، ينفّذ `.github/workflows/desktop-release.yml` بناء Linux وWindows ويرفع الحزم إلى نفس GitHub Release. لا يُنشئ سطح المكتب إصدارًا منفصلًا، ولا يلمس مفاتيح Android. بعد نجاح رفع حزم سطح المكتب، يستدعي `Desktop Release Build` workflow `Flatpak Build` تلقائيًا من نفس الالتزام ويُرفع Flatpak إلى الإصدار نفسه. يمكن تشغيل Flatpak يدويًا عند الحاجة. macOS غير مدعوم ولا يُبنى في سير العمل.
 
 عند إنشاء إصدار جديد:
 
@@ -495,7 +495,7 @@ base64 -w0 release.keystore
 
 ## بناء Flatpak من المصدر
 
-يتوفر ملف Flatpak في `flatpak/` مع AppStream metadata وأيقونة 512×512. البناء من الكود المصدري باستخدام Node SDK extension ومصادر npm الكاملة في `flatpak/node-sources.json`، ثم Electron 45.6.1 الرسمي. البناء الآلي يتم يدويًا من Actions عبر `.github/workflows/flatpak-build.yml` من الالتزام المحدد. تفاصيل إرسال Flathub في `flatpak/README.md`.
+يتوفر ملف Flatpak في `flatpak/` مع AppStream metadata وأيقونة 512×512. البناء من الكود المصدري باستخدام Node SDK extension ومصادر npm الكاملة في `flatpak/node-sources.json`، ثم Electron 45.6.1 الرسمي. البناء الآلي يتم تلقائيًا من `Desktop Release Build` عبر `.github/workflows/flatpak-build.yml` من الالتزام المحدد، مع إمكانية التشغيل اليدوي. تفاصيل إرسال Flathub في `flatpak/README.md`.
 
 ```bash
 flatpak-builder --user --install --force-clean \
