@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 import { C, Text } from "./theme";
 import { showAlert } from "./dialogs";
 import { translateError } from "../i18n.js";
+import { logError } from "../error-log.js";
 import {
   beginDropboxAuth,
   completeDropboxAuth,
@@ -113,6 +114,7 @@ export const DropboxCard = ({
       setSyncBases(Array.isArray(nextSyncBases) ? nextSyncBases : []);
       setStatus(t("تم تحديث قائمة نسخ Dropbox."));
     } catch (error) {
+      logError(error, "Dropbox list backups");
       setStatus(translateError(lang, error));
     } finally {
       setBusy("");
@@ -155,6 +157,7 @@ export const DropboxCard = ({
     try {
       await beginDropboxAuth();
     } catch (error) {
+      logError(error, "Dropbox connect");
       showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error));
     } finally {
       setBusy("");
@@ -176,6 +179,7 @@ export const DropboxCard = ({
         setStatus(t("لم يكتمل الربط. تحقق من الرابط وحاول مرة أخرى."));
       }
     } catch (error) {
+      logError(error, "Dropbox manual connect");
       showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error));
     } finally {
       setBusy("");
@@ -202,6 +206,7 @@ export const DropboxCard = ({
       setStatus(t("تم رفع النسخة إلى Dropbox."));
       await loadBackups();
     } catch (error) {
+      logError(error, "Dropbox backup");
       setProgress(null);
       showAlert(t("تعذّر النسخ إلى Dropbox"), translateError(lang, error));
     } finally {
@@ -236,6 +241,7 @@ export const DropboxCard = ({
       );
       await loadBackups();
     } catch (error) {
+      logError(error, "Dropbox sync");
       setProgress(null);
       showAlert(t("تعذّر مزامنة Dropbox"), translateError(lang, error));
     } finally {
@@ -252,6 +258,7 @@ export const DropboxCard = ({
       await onResolveConflict(entry, choice);
       setStatus(t("تم حل التعارض."));
     } catch (error) {
+      logError(error, "Dropbox resolve conflict");
       showAlert(t("تعذّر حل التعارض"), translateError(lang, error));
     } finally {
       setBusy("");
@@ -292,6 +299,7 @@ export const DropboxCard = ({
       await onRestore({ state: incoming, name: entry.name, verified: true });
       updateProgress({ phase: "done", value: 1 });
     } catch (error) {
+      logError(error, "Dropbox restore");
       setProgress(null);
       showAlert(t("تعذّر الاستعادة من Dropbox"), translateError(lang, error));
     } finally {
@@ -323,6 +331,7 @@ export const DropboxCard = ({
       updateProgress({ phase: "done", value: 1 });
       setStatus(t("تمت استعادة نسخة المزامنة (bases)."));
     } catch (error) {
+      logError(error, "Dropbox restore sync base");
       setProgress(null);
       showAlert(t("تعذّر استعادة نسخة المزامنة"), translateError(lang, error));
     } finally {
@@ -368,6 +377,7 @@ export const DropboxCard = ({
               );
               setStatus(t("تم حذف النسخة من Dropbox."));
             } catch (error) {
+              logError(error, "Dropbox delete backup");
               const code = error?.code || "";
               const message =
                 code === "active_base"
@@ -401,6 +411,7 @@ export const DropboxCard = ({
       setBackups([]);
       setStatus(t("تم فصل Dropbox."));
     } catch (error) {
+      logError(error, "Dropbox disconnect");
       showAlert(t("تعذّر فصل Dropbox"), translateError(lang, error));
     } finally {
       setBusy("");

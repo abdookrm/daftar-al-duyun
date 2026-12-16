@@ -352,6 +352,7 @@ npm run sync:bot
 | POST     | `/api/link/cancel`                     | سر العميل           | إلغاء طلب ربط معلّق، أو سحب ربط مؤكد قبل حفظه في التطبيق          |
 | POST     | `/api/install`                         | لا                  | تسجيل تثبيت/نشاط مجهول الهوية للإحصائيات                         |
 | POST     | `/api/developer/event`                 | لا                  | تسجيل حدث مطور: تثبيت، تحديث، ربط/فك ربط تيليجرام أو Dropbox     |
+| POST     | `/api/developer/error-log`             | لا                  | رفع سجل أخطاء نصي إلى قناة المطور، بحد 512 كيلوبايت             |
 | GET      | `/api/setup?key=...`                   | `SETUP_KEY`         | ربط webhook تلقائيًا من المتصفح                                   |
 | GET      | `/api/me`                              | Bearer              | بيانات المحادثة المرتبطة                                         |
 | GET      | `/api/status`                          | Bearer              | حالة الربط وآخر نسخة قاعدة بيانات وآخر إحصائيات                  |
@@ -434,6 +435,16 @@ compact summary to the statistics channel. Backups never go to this channel.
 If `DEV_STATS_CHAT_ID` is empty, events are stored but no channel messages are
 sent. `ARCHIVE_CHAT_ID` is kept only as a legacy fallback for the statistics
 channel; it is no longer used for backup storage.
+
+## Error log channel
+
+Set `DEV_ERRORS_CHAT_ID` to a private channel where the bot is an administrator
+to receive error-log text files from the app. If it is empty, the worker uses
+`DEV_STATS_CHAT_ID`. The app stores recent errors locally and only sends them
+when the user presses **Send error log** in the About screen; nothing is sent
+automatically. The worker accepts `POST /api/developer/error-log`, caps the log
+at 512 KB, redacts bot tokens and bearer values, and uploads the result as a
+`.txt` document. Logs go to the channel, never to the user's bot chat.
 
 ## Cloud v2 (optional D1)
 

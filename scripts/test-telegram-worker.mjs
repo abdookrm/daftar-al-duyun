@@ -11,6 +11,7 @@ import {
   getTelegramStatus,
   listTelegramBackups,
   pollTelegramLink,
+  sendErrorLog,
   startTelegramLink,
   telegramWorkerUrl,
   requireTelegramWorkerUrl,
@@ -97,6 +98,14 @@ globalThis.fetch = async (url, options = {}) => {
   const target = String(url);
   const method = options.method || "GET";
   calls.push({ url: target, method, options });
+  if (target === `${WORKER}/api/developer/error-log`) {
+    const body = JSON.parse(options.body);
+    assert.equal(body.log, "error log text");
+    assert.equal(body.appVersion, "1.4.7");
+    assert.equal(body.platform, "android");
+    assert.equal(body.locale, "ar");
+    return json({ ok: true, sent: true, messageId: 42 });
+  }
   if (target === `${WORKER}/api/link/start`) {
     if (options.body) {
       const body = JSON.parse(options.body);
@@ -325,6 +334,14 @@ assert.equal(
   ),
   true,
 );
+
+const errorLog = await sendErrorLog(WORKER, "error log text", {
+  appVersion: "1.4.7",
+  platform: "android",
+  locale: "ar",
+});
+assert.equal(errorLog.sent, true);
+assert.equal(errorLog.messageId, 42);
 
 assert.equal(
   telegramWorkerUrl("worker.example.com/"),

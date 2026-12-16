@@ -1,6 +1,7 @@
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { C } from "./ui/theme";
+import { logError } from "./error-log.js";
 
 export default class ErrorBoundary extends React.Component {
   state = { error: null };
@@ -10,7 +11,9 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
-    console.error("Unexpected app error", error, info);
+    logError(error, "ErrorBoundary");
+    if (info?.componentStack)
+      logError(info.componentStack, "ErrorBoundary stack");
   }
 
   render() {

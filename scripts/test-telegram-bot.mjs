@@ -578,6 +578,34 @@ assert.ok(
   ),
 );
 
+response = await worker.fetch(
+  new Request("https://worker.test/api/developer/error-log", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      log: "Error: backup failed\n    at backup.js:1:1",
+      appVersion: "1.4.7",
+      platform: "android",
+      locale: "ar",
+    }),
+  }),
+  channelEnv,
+);
+assert.equal(response.status, 200);
+const errorLogPayload = await response.json();
+assert.equal(errorLogPayload.sent, true);
+assert.equal(errorLogPayload.messageId, 99);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/developer/error-log", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ log: "   " }),
+  }),
+  channelEnv,
+);
+assert.equal(response.status, 400);
+
 sent.length = 0;
 response = await worker.fetch(webhook("/dev", 99), channelEnv);
 assert.equal(response.status, 200);

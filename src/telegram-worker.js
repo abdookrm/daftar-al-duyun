@@ -608,3 +608,21 @@ export async function unlinkTelegramWorker({ workerUrl, deviceToken } = {}) {
 export async function resolveTelegramChatPhoto() {
   return "";
 }
+
+export async function sendErrorLog(workerUrl, log, context = {}) {
+  const payload = await request(workerUrl, "/api/developer/error-log", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      log: String(log || "").slice(0, 500000),
+      appVersion: String(context.appVersion || "").slice(0, 40),
+      platform: String(context.platform || "").slice(0, 32),
+      locale: String(context.locale || "").slice(0, 12),
+      at: Date.now(),
+    }),
+  });
+  return {
+    sent: Boolean(payload.sent),
+    messageId: Number(payload.messageId) || 0,
+  };
+}

@@ -276,7 +276,7 @@ Mini App (المرحلة الأولى)
 - قناة تحديث بيتا من GitHub prereleases.
 - Mini App بيتا: `/app-beta`, `/beta`, allowlist `BETA_TELEGRAM_USER_IDS`, ومسارات `/api/beta/*`.
 - سحابة v2 اختيارية: D1 (`DB`) + Full Snapshot، مع fallback إلى KV؛ النسخ تُرسل إلى محادثة المستخدم لا إلى قناة أرشيف.
-- قناة إحصاءات المطور الاختيارية `DEV_STATS_CHAT_ID`: تثبيت/تحديث/ربط/فك ربط، وملخص `/dev`. `ARCHIVE_CHAT_ID` fallback قديم للإحصاءات فقط.
+- قناة إحصاءات المطور الاختيارية `DEV_STATS_CHAT_ID`: تثبيت/تحديث/ربط/فك ربط، وملخص `/dev`. `DEV_ERRORS_CHAT_ID` قناة اختيارية لملفات سجلات الأخطاء وترجع إلى `DEV_STATS_CHAT_ID`. `ARCHIVE_CHAT_ID` fallback قديم للإحصاءات فقط.
 - نسخ قاعدة البيانات السحابية مشفرة بـPIN عبر `src/backup-crypto.js` (PBKDF2-SHA256 + XChaCha20-Poly1305)؛ النسخ القديمة غير المشفرة تُقبل للاستعادة فقط.
 - Mini App يعرض ملخصًا تجميعيًا فقط من `miniapp-summary:<chatId>`؛ لا يستطيع فك تشفير نسخ PIN ولا يستقبل دفترًا كاملًا.
 - لكل نسخة مفتاحها المشتق من PIN وقت الرفع. تغيير PIN لا يعيد تشفير النسخ القديمة؛ استعادتها تحتاج PIN القديم، والنسخ الجديدة تستخدم PIN الجديد.
@@ -408,3 +408,4 @@ npm run test:docs          # تحقق من الشارات والمسارات و�
 - `createDropboxSync` يسلسل `sync/backup/restoreBase/deleteBackup/resolveConflict` عبر queue لمنع تداخل العمليات عند إعادة فتح النافذة أثناء عملية جارية.
 - على Android/iOS تُستخدم `FileSystem.uploadAsync` لرفع ملفات المزامنة بدل `fetch` النصي؛ `fetch` يبقى للويب.
 - بطاقة Dropbox تعرض شريط تقدم فعليًا للرفع (native upload task) وللتنزيل (XHR progress)، مع مراحل sync/base/manifest/apply، وزر حذف لكل نسخة مزامنة بجانب زر الاستعادة.
+- سجلات الأخطاء: `src/error-log.js` يحتفظ بآخر 200 خطأ محليًا (ملف على الجهاز أو localStorage)، ويعترض `console.error` وأخطاء RN/المتصفح، و`showAlert` يسجل العناوين التي تبدأ بـ«تعذّر/فشل/خطأ». زر «إرسال سجل الأخطاء» في شاشة حول التطبيق يرسل ملفًا نصيًا عبر `POST /api/developer/error-log` إلى `DEV_ERRORS_CHAT_ID` أو `DEV_STATS_CHAT_ID`، وليس إلى محادثة البوت.

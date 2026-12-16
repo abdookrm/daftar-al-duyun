@@ -1,8 +1,13 @@
 import { Alert, Platform } from "react-native";
+import { logError } from "../error-log.js";
 
 const web = () => Platform.OS === "web" && typeof window !== "undefined";
+const errorAlert = (title) =>
+  /تعذّر|فشل|خطأ|could not|failed|error/i.test(String(title || ""));
 
 export function showAlert(title, message, buttons, options) {
+  if (errorAlert(title))
+    logError(`${String(title || "")}: ${String(message || "")}`, "alert");
   if (!web()) return Alert.alert(title, message, buttons, options);
   const text = [title, message].filter(Boolean).join("\n\n");
   const list = Array.isArray(buttons) ? buttons : [];

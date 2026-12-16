@@ -258,6 +258,7 @@ export const AppModals = ({
           onClose={() => setAboutOpen(false)}
           t={t}
           lang={lang}
+          workerUrl={S?.settings?.cloud?.telegramWorkerUrl || ""}
         />
       )}
     </>

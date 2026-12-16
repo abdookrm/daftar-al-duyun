@@ -41,6 +41,7 @@ const scripts = [
   "test:daily-stats",
   "test:pin-crypto",
   "test:secret-sanitize",
+  "test:error-log",
   "test:telegram-worker",
   "test:cloud-config",
   "test:telegram-bot",

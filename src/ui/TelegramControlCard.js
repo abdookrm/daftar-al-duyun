@@ -8,6 +8,7 @@ import { CloudProfile } from "./CloudProfile";
 import { showAlert } from "./dialogs";
 import { C, Text } from "./theme";
 import { translateError } from "../i18n.js";
+import { logError } from "../error-log.js";
 import {
   cancelTelegramLink,
   pollTelegramLink,
@@ -186,6 +187,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
         t("افتح البوت من حسابك الخاص وأرسل الأمر ثم اضغط «تأكيد الربط»."),
       );
     } catch (error) {
+      logError(error, "Telegram link");
       showAlert(t("تعذّر الربط"), translateError(lang, error));
     } finally {
       setBusy("");
@@ -258,6 +260,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
               setTelegram("");
               setStatus(t("تم إلغاء ربط المحادثة. يمكنك ربط محادثة أخرى."));
             } catch (error) {
+              logError(error, "Telegram unlink");
               showAlert(t("تعذّر إلغاء الربط"), translateError(lang, error));
             } finally {
               setBusy("");

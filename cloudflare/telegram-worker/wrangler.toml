@@ -14,6 +14,8 @@ BETA_TELEGRAM_USER_IDS = ""
 # Telegram and Dropbox link events). Backups are always sent to the user's own
 # chat and never to this channel.
 DEV_STATS_CHAT_ID = "-1005629819724"
+# Private channel for error-log files. Empty falls back to DEV_STATS_CHAT_ID.
+DEV_ERRORS_CHAT_ID = ""
 # Legacy backup archive. Keep empty; backups now go to each user's chat.
 ARCHIVE_CHAT_ID = ""
 

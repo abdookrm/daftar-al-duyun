@@ -60,6 +60,7 @@ const INSTALL_ACTIVE_MS = 30 * 24 * 60 * 60 * 1000;
 const INSTALL_NEW_7D_MS = 7 * 24 * 60 * 60 * 1000;
 const INSTALL_NEW_30D_MS = 30 * 24 * 60 * 60 * 1000;
 const DEVELOPER_EVENT_PREFIX = "analytics:event:";
+const ERROR_LOG_MAX_BYTES = 512 * 1024;
 const DEVELOPER_EVENT_TTL_SECONDS = 365 * 24 * 60 * 60;
 const DEVELOPER_EVENT_LIMIT = 5000;
 const DEVELOPER_EVENT_TYPES = new Set([
@@ -1135,12 +1136,36 @@ const devDate = (value) => {
 const developerStatsChatId = (env) =>
   String(env.DEV_STATS_CHAT_ID || env.ARCHIVE_CHAT_ID || "").trim();
 
+const developerErrorsChatId = (env) =>
+  String(
+    env.DEV_ERRORS_CHAT_ID ||
+      env.DEV_STATS_CHAT_ID ||
+      env.ARCHIVE_CHAT_ID ||
+      "",
+  ).trim();
+
 const developerText = (value, max = 96) =>
   String(value == null ? "" : value)
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
+
+const cleanErrorLogText = (value) =>
+  String(value == null ? "" : value)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .replace(/bot\d+:[A-Za-z0-9_-]+/g, "bot[redacted]")
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1[redacted]")
+    .replace(
+      /((?:access|refresh|device|account)[_-]?token["'\s:=]+)[^\s"',}]+/gi,
+      "$1[redacted]",
+    )
+    .replace(
+      /((?:client[_-]?secret|password|pin)["'\s:=]+)[^\s"',}]+/gi,
+      "$1[redacted]",
+    )
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[email]")
+    .slice(0, ERROR_LOG_MAX_BYTES);
 
 const developerEventLabel = (type) =>
   ({
@@ -3503,6 +3528,41 @@ const recordDeveloperEventRequest = async (request, env) => {
   return ok({ recorded: true }, env);
 };
 
+const recordErrorLogRequest = async (request, env) => {
+  await rateLimit(env, request, "developer-error-log", 10, 60);
+  const body = await request.json().catch(() => null);
+  const log = cleanErrorLogText(body?.log);
+  if (!log.trim())
+    throw new HttpError("سجل الأخطاء فارغ أو غير صالح.", 400, "invalid_log");
+  const target = developerErrorsChatId(env);
+  if (!target)
+    throw new HttpError(
+      "قناة سجلات الأخطاء غير مهيأة.",
+      503,
+      "errors_channel_missing",
+    );
+  const at = new Date();
+  const fileName = `daftar-errors-${at.toISOString().replace(/[:.]/g, "-")}.txt`;
+  const meta = [
+    "Daftar al-Duyun error log",
+    `Generated: ${at.toISOString()}`,
+    `App: ${developerText(body?.appVersion, 40) || "unknown"}`,
+    `Platform: ${developerText(body?.platform, 32) || "unknown"}`,
+    `Locale: ${developerText(body?.locale, 12) || "unknown"}`,
+  ].join("\n");
+  const file = new Blob([`${meta}\n\n${log}`], {
+    type: "text/plain;charset=utf-8",
+  });
+  const message = await sendDocument(
+    env,
+    target,
+    file,
+    fileName,
+    "سجل أخطاء دفتر الديون",
+  );
+  return ok({ sent: true, messageId: message?.message_id || 0 }, env);
+};
+
 const setupWebhook = async (request, env, url) => {
   const key = String(url.searchParams.get("key") || "");
   if (!env.SETUP_KEY || key !== env.SETUP_KEY)
@@ -4413,6 +4473,8 @@ const handleRequest = async (request, env) => {
       return await linkCancel(request, env);
     if (url.pathname === "/api/developer/event" && request.method === "POST")
       return await recordDeveloperEventRequest(request, env);
+    if (url.pathname === "/api/developer/error-log" && request.method === "POST")
+      return await recordErrorLogRequest(request, env);
     if (url.pathname === "/api/install" && request.method === "POST") {
       await rateLimit(env, request, "install", 60, 60);
       return await recordInstall(request, env);

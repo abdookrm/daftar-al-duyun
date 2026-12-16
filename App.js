@@ -76,6 +76,7 @@ import {
   setInstalled,
 } from "./src/extensions-core.js";
 import ErrorBoundary from "./src/ErrorBoundary";
+import { installErrorLogging } from "./src/error-log.js";
 import { daysUntil } from "./src/charts";
 import {
   notificationPermissionStatus,
@@ -147,6 +148,8 @@ import {
   upgradeLockConfig,
   verifyLockPin,
 } from "./src/lock";
+
+installErrorLogging();
 
 const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 
