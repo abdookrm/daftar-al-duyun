@@ -135,26 +135,26 @@ export const createDropboxSync = async ({
       persist().catch(() => {});
       return ops;
     },
-    sync: (nextPin = "") =>
+    sync: (nextPin = "", onProgress) =>
       exclusive(async () => {
         setPin(nextPin || currentPin);
-        const result = await engine.sync();
+        const result = await engine.sync({ onProgress });
         await persist();
         reflect();
         return result;
       }),
-    backup: (nextPin = "") =>
+    backup: (nextPin = "", onProgress) =>
       exclusive(async () => {
         setPin(nextPin || currentPin);
-        const result = await engine.backup();
+        const result = await engine.backup({ onProgress });
         await persist();
         reflect();
         return result;
       }),
-    restoreBase: (path, nextPin = "") =>
+    restoreBase: (path, nextPin = "", onProgress) =>
       exclusive(async () => {
         setPin(nextPin || currentPin);
-        const result = await engine.restoreBase(path);
+        const result = await engine.restoreBase(path, { onProgress });
         await persist();
         reflect();
         return result;

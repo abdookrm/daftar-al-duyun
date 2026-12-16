@@ -92,10 +92,18 @@ export const createSyncEngine = ({
     setState(next);
   };
 
-  const heartbeat = () =>
-    log
-      .heartbeat({ lastBaseRevision: lastRevision, lastRevision })
-      .catch(() => {});
+  const heartbeat = () => {
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(resolve, 15000);
+    });
+    return Promise.race([
+      log
+        .heartbeat({ lastBaseRevision: lastRevision, lastRevision })
+        .catch(() => {}),
+      timeout,
+    ]).finally(() => clearTimeout(timer));
+  };
 
   const persistMeta = () => {
     onMeta({
@@ -232,9 +240,12 @@ export const createSyncEngine = ({
     return { ...result, revision, delta };
   };
 
-  const sync = async ({ pin: pinOverride } = {}) => {
+  const sync = async ({ pin: pinOverride, onProgress } = {}) => {
+    onProgress?.({ phase: "sync", value: 0.02 });
     const pulled = await pull({ pin: pinOverride });
+    onProgress?.({ phase: "sync", value: 0.06 });
     const pushed = conflicts.some(blockingConflict) ? null : await push();
+    onProgress?.({ phase: "sync", value: 0.08 });
     lastSyncAt = now();
     persistMeta();
     await heartbeat();
@@ -246,8 +257,8 @@ export const createSyncEngine = ({
     };
   };
 
-  const backup = async ({ pin: pinOverride } = {}) => {
-    await sync({ pin: pinOverride });
+  const backup = async ({ pin: pinOverride, onProgress } = {}) => {
+    await sync({ pin: pinOverride, onProgress });
     if (conflicts.some(blockingConflict)) {
       const error = new Error(
         "توجد تعارضات مالية أو حذف لم تُحل. راجع التعارضات قبل إنشاء نسخة.",
@@ -278,10 +289,24 @@ export const createSyncEngine = ({
       error.code = "backup_device_conflict";
       throw error;
     }
+    onProgress?.({ phase: "base", value: 0.1 });
     const base = await log.pushBase(getState(), {
       revision,
       pin: pinOverride,
+      onProgress: (progress) => {
+        const ratio =
+          Number(progress?.total) > 0
+            ? Math.min(1, Number(progress.loaded) / Number(progress.total))
+            : 0;
+        onProgress?.({
+          phase: "base",
+          value: 0.1 + 0.7 * ratio,
+          loaded: progress?.loaded,
+          total: progress?.total,
+        });
+      },
     });
+    onProgress?.({ phase: "manifest", value: 0.82 });
     let written = false;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
@@ -293,7 +318,24 @@ export const createSyncEngine = ({
             latestRevision: revision,
             deviceId,
           },
-          { expectedRev: manifest?.rev },
+          {
+            expectedRev: manifest?.rev,
+            onProgress: (progress) => {
+              const ratio =
+                Number(progress?.total) > 0
+                  ? Math.min(
+                      1,
+                      Number(progress.loaded) / Number(progress.total),
+                    )
+                  : 0;
+              onProgress?.({
+                phase: "manifest",
+                value: 0.82 + 0.1 * ratio,
+                loaded: progress?.loaded,
+                total: progress?.total,
+              });
+            },
+          },
         );
         written = true;
         break;
@@ -312,12 +354,28 @@ export const createSyncEngine = ({
     baseRevision = revision;
     lastBackupAt = now();
     persistMeta();
+    onProgress?.({ phase: "done", value: 1 });
     await heartbeat();
     return { ...base, manifest };
   };
 
-  const restoreBase = async (path) => {
-    const base = await log.readBase(path);
+  const restoreBase = async (path, { onProgress } = {}) => {
+    onProgress?.({ phase: "download", value: 0.02 });
+    const base = await log.readBase(path, {
+      onProgress: (progress) => {
+        const ratio =
+          Number(progress?.total) > 0
+            ? Math.min(1, Number(progress.loaded) / Number(progress.total))
+            : 0;
+        onProgress?.({
+          phase: "download",
+          value: 0.02 + 0.68 * ratio,
+          loaded: progress?.loaded,
+          total: progress?.total,
+        });
+      },
+    });
+    onProgress?.({ phase: "apply", value: 0.78 });
     adoptState(base.state);
     outbox.clear();
     baseRevision = Math.max(0, Number(base.revision) || 0);
@@ -327,6 +385,7 @@ export const createSyncEngine = ({
     seen.clear();
     conflicts = [];
     persistMeta();
+    onProgress?.({ phase: "done", value: 1 });
     return {
       path,
       revision: Number(base.revision) || 0,

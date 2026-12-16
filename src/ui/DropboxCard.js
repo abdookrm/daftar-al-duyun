@@ -27,7 +27,11 @@ const formatDate = (value) => {
 };
 
 const entryPath = (entry) =>
-  entry?.path_lower || entry?.path_display || entry?.name || "";
+  entry?.path_lower ||
+  entry?.path_display ||
+  entry?.path ||
+  entry?.name ||
+  "";
 
 const formatBytes = (value) => {
   const size = Number(value);
@@ -61,9 +65,42 @@ export const DropboxCard = ({
   const [syncBases, setSyncBases] = useState([]);
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
+  const [progress, setProgress] = useState(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualUrl, setManualUrl] = useState("");
   const desktop = Boolean(globalThis.daftarDesktop?.isDesktop);
+
+  const updateProgress = (value) => {
+    const ratio = Math.max(0, Math.min(1, Number(value?.value) || 0));
+    const labels = {
+      sync: t("جارٍ مزامنة التغييرات…"),
+      base: t("جارٍ رفع النسخة…"),
+      manifest: t("جارٍ تثبيت النسخة…"),
+      download: t("جارٍ تنزيل النسخة…"),
+      apply: t("جارٍ استعادة البيانات…"),
+      done: t("اكتمل"),
+    };
+    setProgress({
+      value: ratio,
+      label: labels[value?.phase] || t("جارٍ…"),
+      detail:
+        Number(value?.total) > 0
+          ? `${formatBytes(value.loaded) || "0 B"} / ${formatBytes(value.total)}`
+          : "",
+    });
+  };
+  const updateByteProgress = (phase, value, start, span) => {
+    const ratio =
+      Number(value?.total) > 0
+        ? Math.min(1, Number(value.loaded) / Number(value.total))
+        : 0;
+    updateProgress({
+      phase,
+      value: start + span * ratio,
+      loaded: value?.loaded,
+      total: value?.total,
+    });
+  };
 
   const loadBackups = async () => {
     setBusy("list");
@@ -148,6 +185,7 @@ export const DropboxCard = ({
   const upload = async () => {
     setBusy("upload");
     setStatus("");
+    setProgress({ value: 0.01, label: t("جارٍ تجهيز النسخة…"), detail: "" });
     try {
       if (!requestLockSecret)
         throw new Error(t("أدخل رمز PIN لتشفير النسخة الاحتياطية."));
@@ -158,11 +196,13 @@ export const DropboxCard = ({
         ),
       );
       if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
-      if (onCreateBackup) await onCreateBackup(pin);
+      if (onCreateBackup) await onCreateBackup(pin, updateProgress);
       else await uploadDropboxBackup(state, { pin });
+      updateProgress({ phase: "done", value: 1 });
       setStatus(t("تم رفع النسخة إلى Dropbox."));
       await loadBackups();
     } catch (error) {
+      setProgress(null);
       showAlert(t("تعذّر النسخ إلى Dropbox"), translateError(lang, error));
     } finally {
       setBusy("");
@@ -172,6 +212,11 @@ export const DropboxCard = ({
   const sync = async () => {
     setBusy("sync");
     setStatus("");
+    setProgress({
+      value: 0.01,
+      label: t("جارٍ مزامنة التغييرات…"),
+      detail: "",
+    });
     try {
       if (!onSyncNow) throw new Error(t("المزامنة غير مهيأة بعد."));
       const askPin = requestLockSecret || requestLockPin;
@@ -182,7 +227,8 @@ export const DropboxCard = ({
           )
         : "";
       if (askPin && !pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
-      const result = await onSyncNow(pin);
+      const result = await onSyncNow(pin, updateProgress);
+      updateProgress({ phase: "done", value: 1 });
       setStatus(
         result?.pushed
           ? t("تمت مزامنة التغييرات المحلية.")
@@ -190,6 +236,7 @@ export const DropboxCard = ({
       );
       await loadBackups();
     } catch (error) {
+      setProgress(null);
       showAlert(t("تعذّر مزامنة Dropbox"), translateError(lang, error));
     } finally {
       setBusy("");
@@ -214,6 +261,11 @@ export const DropboxCard = ({
   const restore = async (entry) => {
     setBusy(`restore:${entry.path_lower || entry.name}`);
     setStatus("");
+    setProgress({
+      value: 0.01,
+      label: t("جارٍ تنزيل النسخة…"),
+      detail: "",
+    });
     const path = entry.path_lower || entry.path_display;
     try {
       await onLeaseBackup?.(path);
@@ -227,12 +279,20 @@ export const DropboxCard = ({
       if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
       const raw = await downloadDropboxBackup(
         entry.path_lower || entry.path_display,
+        {
+          onProgress: (value) =>
+            updateByteProgress("download", value, 0.02, 0.68),
+        },
       );
+      updateProgress({ phase: "apply", value: 0.78 });
       const incoming = isEncryptedBackup(raw)
         ? await decryptBackupState(raw, pin)
         : JSON.parse(raw);
+      updateProgress({ phase: "apply", value: 0.9 });
       await onRestore({ state: incoming, name: entry.name, verified: true });
+      updateProgress({ phase: "done", value: 1 });
     } catch (error) {
+      setProgress(null);
       showAlert(t("تعذّر الاستعادة من Dropbox"), translateError(lang, error));
     } finally {
       await onReleaseBackup?.(path);
@@ -245,6 +305,11 @@ export const DropboxCard = ({
     if (!path || !onRestoreSyncBase) return;
     setBusy(`restore-sync:${path}`);
     setStatus("");
+    setProgress({
+      value: 0.01,
+      label: t("جارٍ تنزيل النسخة…"),
+      detail: "",
+    });
     try {
       const askPin = requestLockSecret || requestLockPin;
       if (!askPin)
@@ -254,20 +319,22 @@ export const DropboxCard = ({
         t("أدخل رمز PIN الخاص بهذه النسخة لاستعادتها."),
       );
       if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
-      await onRestoreSyncBase(path, pin);
+      await onRestoreSyncBase(path, pin, updateProgress);
+      updateProgress({ phase: "done", value: 1 });
       setStatus(t("تمت استعادة نسخة المزامنة (bases)."));
     } catch (error) {
+      setProgress(null);
       showAlert(t("تعذّر استعادة نسخة المزامنة"), translateError(lang, error));
     } finally {
       setBusy("");
     }
   };
 
-  const deleteBackup = (entry) => {
+  const deleteEntry = (entry, { list, setList }) => {
     const path = entryPath(entry);
     if (!path) return;
     const key = `delete:${path}`;
-    const lastBackup = backups.length <= 1;
+    const lastBackup = list.length <= 1;
     showAlert(
       t("حذف النسخة"),
       [
@@ -296,7 +363,7 @@ export const DropboxCard = ({
             try {
               if (onDeleteBackup) await onDeleteBackup(path, { force: false });
               else await deleteDropboxBackup(path);
-              setBackups((current) =>
+              setList((current) =>
                 current.filter((item) => entryPath(item) !== path),
               );
               setStatus(t("تم حذف النسخة من Dropbox."));
@@ -321,6 +388,10 @@ export const DropboxCard = ({
       ],
     );
   };
+  const deleteBackup = (entry) =>
+    deleteEntry(entry, { list: backups, setList: setBackups });
+  const deleteSyncBase = (entry) =>
+    deleteEntry(entry, { list: syncBases, setList: setSyncBases });
 
   const disconnect = async () => {
     setBusy("disconnect");
@@ -393,6 +464,34 @@ export const DropboxCard = ({
                   disabled={!!busy}
                 />
               </ButtonRow>
+              {progress ? (
+                <View style={{ marginTop: 10, gap: 4 }}>
+                  <M t={progress.label} s={{ fontWeight: "700" }} />
+                  <View
+                    style={{
+                      height: 7,
+                      borderRadius: 4,
+                      backgroundColor: C.bd,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: `${Math.round((progress.value || 0) * 100)}%`,
+                        height: "100%",
+                        backgroundColor: C.pri,
+                      }}
+                    />
+                  </View>
+                  <M
+                    t={
+                      progress.detail ||
+                      `${Math.round((progress.value || 0) * 100)}%`
+                    }
+                    s={{ fontSize: 10 }}
+                  />
+                </View>
+              ) : null}
               {syncStatus ? (
                 <View style={{ marginTop: 6, gap: 2 }}>
                   <M
@@ -554,6 +653,18 @@ export const DropboxCard = ({
                         onPress={() => restoreSyncBase(entry)}
                         disabled={!!busy}
                         style={{ flexGrow: 0, minWidth: 92 }}
+                      />
+                      <ActionButton
+                        label={
+                          busy === `delete:${path}`
+                            ? t("جارٍ…")
+                            : t("حذف")
+                        }
+                        variant="danger"
+                        size="sm"
+                        onPress={() => deleteSyncBase(entry)}
+                        disabled={!!busy}
+                        style={{ flexGrow: 0, minWidth: 72 }}
                       />
                     </Row>
                   );

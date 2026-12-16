@@ -240,4 +240,11 @@ export default {
   "تم حل التعارض.": "Conflict resolved.",
   "تعذّر حل التعارض": "Could not resolve the conflict",
   "حل التعارضات غير مهيأ بعد.": "Conflict resolution is not ready yet.",
+  'جارٍ تجهيز النسخة…': 'Preparing the backup…',
+  'جارٍ مزامنة التغييرات…': 'Syncing changes…',
+  'جارٍ رفع النسخة…': 'Uploading the backup…',
+  'جارٍ تثبيت النسخة…': 'Finalizing the backup…',
+  'جارٍ تنزيل النسخة…': 'Downloading the backup…',
+  'جارٍ استعادة البيانات…': 'Restoring data…',
+  'اكتمل': 'Done',
 };

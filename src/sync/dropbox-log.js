@@ -167,11 +167,11 @@ export const createDropboxLog = ({
   const upload = async (
     path,
     value,
-    { mode = "add", rev, returnExisting = true } = {},
+    { mode = "add", rev, returnExisting = true, onProgress } = {},
   ) => {
     const text = await seal(value);
     try {
-      return await transport.upload(path, text, { mode, rev });
+      return await transport.upload(path, text, { mode, rev, onProgress });
     } catch (error) {
       if (
         mode === "add" &&
@@ -185,9 +185,9 @@ export const createDropboxLog = ({
     }
   };
 
-  const read = async (path) => {
+  const read = async (path, { onProgress } = {}) => {
     try {
-      const text = await transport.download(path);
+      const text = await transport.download(path, { onProgress });
       return await open(text);
     } catch (error) {
       if (/not_found|not found|404/i.test(String(error?.message || error)))
@@ -196,8 +196,8 @@ export const createDropboxLog = ({
     }
   };
 
-  const readBase = async (path) => {
-    const value = await read(path);
+  const readBase = async (path, options = {}) => {
+    const value = await read(path, options);
     if (!value || value.format !== "daftar-al-duyun-base" || !value.state)
       throw new Error("ملف النسخة الأساسية غير صالح.");
     return value;
@@ -238,7 +238,7 @@ export const createDropboxLog = ({
     return { path, metadata };
   };
 
-  const pushBase = async (state, { revision, pin: _pin } = {}) => {
+  const pushBase = async (state, { revision, pin: _pin, onProgress } = {}) => {
     await ensure(basesRoot);
     const stateSnapshot = sanitizeStateForStorage(state);
     const payload = {
@@ -259,7 +259,7 @@ export const createDropboxLog = ({
       state: stateSnapshot,
     });
     const path = basePath(payload.revision, contentHash);
-    const metadata = await upload(path, payload);
+    const metadata = await upload(path, payload, { onProgress });
     return { path, revision: payload.revision, metadata };
   };
 
@@ -279,7 +279,7 @@ export const createDropboxLog = ({
     return { ...value, rev: metadata?.rev || value.rev };
   };
 
-  const writeManifest = async (manifest, { expectedRev } = {}) => {
+  const writeManifest = async (manifest, { expectedRev, onProgress } = {}) => {
     await ensure(ledgerRoot);
     const { unreadable: _unreadable, ...manifestData } = manifest || {};
     const next = {
@@ -292,6 +292,7 @@ export const createDropboxLog = ({
         mode: expectedRev ? "update" : "add",
         rev: expectedRev,
         returnExisting: false,
+        onProgress,
       });
     } catch (error) {
       if (manifest.unreadable && (isConflict(error) || isBadRequest(error))) {
@@ -305,6 +306,7 @@ export const createDropboxLog = ({
               mode: "update",
               rev: metadata.rev,
               returnExisting: false,
+              onProgress,
             });
           } catch (retryError) {
             if (isConflict(retryError) || isBadRequest(retryError))

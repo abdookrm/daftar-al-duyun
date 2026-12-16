@@ -487,7 +487,54 @@ const dropboxError = (status, text, path = "") => {
   return new Error(path ? `${detail} (${path})` : detail);
 };
 
-const uploadNative = async (arg, json, attempt = 0) => {
+const contentText = async (path, arg, attempt = 0, onProgress) => {
+  if (Platform.OS === "web" || typeof XMLHttpRequest === "undefined") {
+    const response = await content(path, arg);
+    onProgress?.({ loaded: 1, total: 1 });
+    return response.text();
+  }
+  const token = await accessToken();
+  try {
+    return await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${CONTENT_URL}/${path}`);
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+      xhr.setRequestHeader("Dropbox-API-Arg", JSON.stringify(arg));
+      xhr.responseType = "text";
+      xhr.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0)
+          onProgress?.({ loaded: event.loaded, total: event.total });
+      };
+      xhr.onload = async () => {
+        if (xhr.status === 401 && attempt === 0) {
+          try {
+            await refreshAccessToken();
+            resolve(await contentText(path, arg, 1, onProgress));
+          } catch (error) {
+            reject(error);
+          }
+          return;
+        }
+        if (xhr.status < 200 || xhr.status >= 300) {
+          reject(dropboxError(xhr.status, xhr.responseText, path));
+          return;
+        }
+        onProgress?.({ loaded: 1, total: 1 });
+        resolve(xhr.responseText);
+      };
+      xhr.onerror = () => reject(new Error("fetch failed"));
+      xhr.send();
+    });
+  } catch (error) {
+    if (attempt < 2 && retryable(error)) {
+      await sleep(1000 * (attempt + 1));
+      return contentText(path, arg, attempt + 1, onProgress);
+    }
+    throw error;
+  }
+};
+
+const uploadNative = async (arg, json, attempt = 0, onProgress) => {
   const token = await accessToken();
   const dir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
   if (!dir) throw new Error("تعذّر تجهيز ملف النسخة الاحتياطية.");
@@ -496,22 +543,30 @@ const uploadNative = async (arg, json, attempt = 0) => {
     .slice(2)}.json`;
   await FileSystem.writeAsStringAsync(uri, json);
   try {
-    const result = await FileSystem.uploadAsync(
-      `${CONTENT_URL}/files/upload`,
-      uri,
-      {
-        httpMethod: "POST",
-        uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Dropbox-API-Arg": JSON.stringify(arg),
-          "Content-Type": "application/octet-stream",
-        },
+    const url = `${CONTENT_URL}/files/upload`;
+    const options = {
+      httpMethod: "POST",
+      uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Dropbox-API-Arg": JSON.stringify(arg),
+        "Content-Type": "application/octet-stream",
       },
-    );
+    };
+    const result =
+      onProgress && FileSystem.createUploadTask
+        ? await FileSystem.createUploadTask(url, uri, options, (data) => {
+            if (Number(data?.totalBytesExpectedToSend) > 0)
+              onProgress({
+                loaded: Number(data.totalBytesSent) || 0,
+                total: Number(data.totalBytesExpectedToSend) || 0,
+              });
+          }).uploadAsync()
+        : await FileSystem.uploadAsync(url, uri, options);
+    if (!result) throw new Error("تعذّر رفع الملف إلى Dropbox.");
     if (result.status === 401 && attempt === 0) {
       await refreshAccessToken();
-      return uploadNative(arg, json, 1);
+      return uploadNative(arg, json, 1, onProgress);
     }
     if (result.status < 200 || result.status >= 300)
       throw dropboxError(result.status, result.body);
@@ -519,7 +574,7 @@ const uploadNative = async (arg, json, attempt = 0) => {
   } catch (error) {
     if (attempt < 2 && retryable(error)) {
       await sleep(1000 * (attempt + 1));
-      return uploadNative(arg, json, attempt + 1);
+      return uploadNative(arg, json, attempt + 1, onProgress);
     }
     throw error;
   } finally {
@@ -527,7 +582,8 @@ const uploadNative = async (arg, json, attempt = 0) => {
   }
 };
 
-const uploadFetch = async (arg, json) => {
+const uploadFetch = async (arg, json, onProgress) => {
+  onProgress?.({ loaded: 0, total: 1 });
   const response = await content(
     "files/upload",
     arg,
@@ -535,7 +591,9 @@ const uploadFetch = async (arg, json) => {
     0,
     "application/octet-stream",
   );
-  return response.json();
+  const payload = await response.json();
+  onProgress?.({ loaded: 1, total: 1 });
+  return payload;
 };
 
 export async function uploadDropboxBackup(state, { pin = "" } = {}) {
@@ -609,10 +667,9 @@ export async function listDropboxBackups() {
   }
 }
 
-export async function downloadDropboxBackup(path) {
+export async function downloadDropboxBackup(path, { onProgress } = {}) {
   assertDropboxEnabled();
-  const response = await content("files/download", { path });
-  return response.text();
+  return contentText("files/download", { path }, 0, onProgress);
 }
 
 export async function deleteDropboxBackup(path) {
@@ -652,13 +709,14 @@ export const dropboxTransport = {
       limit: 2000,
     }),
   listContinue: (cursor) => api("files/list_folder/continue", { cursor }),
-  download: async (path) => {
-    const response = await content("files/download", { path });
-    return response.text();
-  },
-  upload: async (path, text, { mode = "add", rev } = {}) => {
+  download: async (path, { onProgress } = {}) =>
+    contentText("files/download", { path }, 0, onProgress),
+  upload: async (path, text, { mode = "add", rev, onProgress } = {}) => {
     const large = await uploadLargeFile(path, text, { mode, rev });
-    if (large) return large;
+    if (large) {
+      onProgress?.({ loaded: 1, total: 1 });
+      return large;
+    }
     const arg = {
       path,
       mode,
@@ -668,15 +726,8 @@ export const dropboxTransport = {
     };
     if (mode === "update" && rev) arg.rev = rev;
     if (Platform.OS !== "web" && FileSystem.uploadAsync)
-      return await uploadNative(arg, text);
-    const response = await content(
-      "files/upload",
-      arg,
-      text,
-      0,
-      "application/octet-stream",
-    );
-    return response.json();
+      return await uploadNative(arg, text, 0, onProgress);
+    return await uploadFetch(arg, text, onProgress);
   },
   delete: (path) => api("files/delete_v2", { path }),
   getMetadata: async (path) => {

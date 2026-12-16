@@ -971,17 +971,17 @@ function AppContent() {
   useEffect(() => {
     setAuditNameDraft(S?.settings?.auditName || "");
   }, [S?.settings?.auditName]);
-  const dropboxSyncNow = async (pinOverride = "") => {
+  const dropboxSyncNow = async (pinOverride = "", onProgress) => {
     const sync = syncRef.current;
     if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
     const pin = String(pinOverride || backupPinRef.current || "");
-    return sync.sync(pin);
+    return sync.sync(pin, onProgress);
   };
-  const createDropboxBackup = async (pinOverride = "") => {
+  const createDropboxBackup = async (pinOverride = "", onProgress) => {
     const sync = syncRef.current;
     if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
     const pin = String(pinOverride || backupPinRef.current || "");
-    return sync.backup(pin);
+    return sync.backup(pin, onProgress);
   };
   const deleteDropboxBackup = async (path, options = {}) => {
     const sync = syncRef.current;
@@ -993,10 +993,10 @@ function AppContent() {
     if (!sync) return [];
     return sync.listBackups();
   };
-  const restoreDropboxSyncBase = async (path, pin) => {
+  const restoreDropboxSyncBase = async (path, pin, onProgress) => {
     const sync = syncRef.current;
     if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
-    return sync.restoreBase(path, pin);
+    return sync.restoreBase(path, pin, onProgress);
   };
   const resolveDropboxConflict = (conflict, choice) =>
     syncRef.current?.resolveConflict(conflict, choice);

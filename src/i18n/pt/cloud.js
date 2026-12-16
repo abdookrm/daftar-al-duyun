@@ -173,4 +173,11 @@ export default {
   "تم حل التعارض.": "Conflito resolvido.",
   "تعذّر حل التعارض": "Não foi possível resolver o conflito",
   "حل التعارضات غير مهيأ بعد.": "A resolução de conflitos ainda não está pronta.",
+  'جارٍ تجهيز النسخة…': 'Preparando o backup…',
+  'جارٍ مزامنة التغييرات…': 'Sincronizando alterações…',
+  'جارٍ رفع النسخة…': 'Enviando o backup…',
+  'جارٍ تثبيت النسخة…': 'Finalizando o backup…',
+  'جارٍ تنزيل النسخة…': 'Baixando o backup…',
+  'جارٍ استعادة البيانات…': 'Restaurando dados…',
+  'اكتمل': 'Concluído',
 };

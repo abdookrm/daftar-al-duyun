@@ -407,3 +407,4 @@ npm run test:docs          # تحقق من الشارات والمسارات و�
 - `pushBase` يبني اسم الملف من hash للمحتوى بدون `createdAt`، فإعادة المحاولة بنفس الإصدار والحالة تعيد استخدام نفس الملف بدل إنشاء نسخ مكررة.
 - `createDropboxSync` يسلسل `sync/backup/restoreBase/deleteBackup/resolveConflict` عبر queue لمنع تداخل العمليات عند إعادة فتح النافذة أثناء عملية جارية.
 - على Android/iOS تُستخدم `FileSystem.uploadAsync` لرفع ملفات المزامنة بدل `fetch` النصي؛ `fetch` يبقى للويب.
+- بطاقة Dropbox تعرض شريط تقدم فعليًا للرفع (native upload task) وللتنزيل (XHR progress)، مع مراحل sync/base/manifest/apply، وزر حذف لكل نسخة مزامنة بجانب زر الاستعادة.

@@ -173,4 +173,11 @@ export default {
   "تم حل التعارض.": "Conflicto resuelto.",
   "تعذّر حل التعارض": "No se pudo resolver el conflicto",
   "حل التعارضات غير مهيأ بعد.": "La resolución del conflicto aún no está lista.",
+  'جارٍ تجهيز النسخة…': 'Preparando la copia…',
+  'جارٍ مزامنة التغييرات…': 'Sincronizando cambios…',
+  'جارٍ رفع النسخة…': 'Subiendo la copia…',
+  'جارٍ تثبيت النسخة…': 'Finalizando la copia…',
+  'جارٍ تنزيل النسخة…': 'Descargando la copia…',
+  'جارٍ استعادة البيانات…': 'Restaurando datos…',
+  'اكتمل': 'Listo',
 };

@@ -565,8 +565,14 @@ const engineC3 = createSyncEngine({
   now: () => at,
 });
 await engineC3.pull();
-await engineC1.backup();
+const backupProgress = [];
+const backupResult = await engineC1.backup({
+  onProgress: (progress) => backupProgress.push(progress),
+});
 assert.equal(engineC1.status().lastBackupAt, at);
+assert.ok(backupProgress.some((progress) => progress.phase === "base"));
+assert.ok(backupProgress.some((progress) => progress.phase === "manifest"));
+assert.equal(backupProgress.at(-1).phase, "done");
 
 const originalHeartbeat = logC1.heartbeat;
 logC1.heartbeat = async () => {
@@ -578,6 +584,13 @@ try {
 } finally {
   logC1.heartbeat = originalHeartbeat;
 }
+const restoreProgress = [];
+await engineC1.restoreBase(backupResult.path, {
+  onProgress: (progress) => restoreProgress.push(progress),
+});
+assert.ok(restoreProgress.some((progress) => progress.phase === "download"));
+assert.ok(restoreProgress.some((progress) => progress.phase === "apply"));
+assert.equal(restoreProgress.at(-1).phase, "done");
 engineC1.reset();
 assert.equal(engineC1.status().lastSyncAt, "");
 assert.equal(engineC1.status().lastBackupAt, "");
