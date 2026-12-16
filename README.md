@@ -13,6 +13,7 @@
     <a href="#التثبيت">التثبيت</a> ·
     <a href="#الميزات-الحالية">الميزات</a> ·
     <a href="#التشغيل-المحلي">التطوير</a> ·
+    <a href="https://sourceforge.net/projects/daftar-al-duyun/">SourceForge</a> ·
     <a href="https://github.com/<secret-hidden>/daftar-al-duyun/releases/latest">الإصدارات</a>
   </p>
 </div>
@@ -115,7 +116,7 @@
 
 ## التثبيت
 
-الإصدارات الجاهزة متاحة من صفحة [الإصدارات](https://github.com/abdookrm/daftar-al-duyun/releases/latest). اختر الحزمة المناسبة لنظامك:
+الإصدارات الجاهزة متاحة من صفحة [الإصدارات](https://github.com/abdookrm/daftar-al-duyun/releases/latest) أو من [SourceForge](https://sourceforge.net/projects/daftar-al-duyun/files/latest/download). اختر الحزمة المناسبة لنظامك:
 
 ### Android
 
