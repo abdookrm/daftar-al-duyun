@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking, View } from "react-native";
+import * as Crypto from "expo-crypto";
+import Constants from "expo-constants";
+import { AppState, Linking, Platform, View } from "react-native";
 import { ActionButton, ButtonRow } from "./ActionButton";
 import { Card, M, Row } from "./components";
 import { CloudProfile } from "./CloudProfile";
@@ -41,6 +43,11 @@ const withoutBackupFields = (cloud) => {
   return next;
 };
 
+const newClientSecret = () =>
+  Array.from(Crypto.getRandomBytes(24), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
 export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
   const cloud = settings?.cloud || {};
   const workerUrl = telegramWorkerUrl(cloud.telegramWorkerUrl);
@@ -59,6 +66,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
   const [telegram, setTelegram] = useState(String(cloud.telegram || ""));
   const [linkCode, setLinkCode] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
+  const [linkSecret, setLinkSecret] = useState("");
   const [linkCandidate, setLinkCandidate] = useState(null);
   const [linkWaiting, setLinkWaiting] = useState(false);
   const [busy, setBusy] = useState("");
@@ -72,6 +80,13 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
   };
 
   useEffect(() => () => stopPoll(), []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") pollRef.current?.tick?.();
+    });
+    return () => subscription?.remove?.();
+  }, []);
 
   const saveLinked = (linked) => {
     const chat = linked?.chat || {};
@@ -100,7 +115,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
     );
   };
 
-  const startPoll = (code) => {
+  const startPoll = (code, secret) => {
     stopPoll();
     const poll = { timer: null, busy: false, deadline: Date.now() + 120000 };
     pollRef.current = poll;
@@ -119,7 +134,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
       }
       poll.busy = true;
       try {
-        const linked = await pollTelegramLink(workerUrl, code);
+        const linked = await pollTelegramLink(workerUrl, code, secret);
         if (linked?.linked) {
           stopPoll();
           setLinkCandidate(linked);
@@ -147,6 +162,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
         poll.busy = false;
       }
     };
+    poll.tick = tick;
     poll.timer = setInterval(tick, 2000);
     tick();
   };
@@ -155,11 +171,16 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
     setBusy("link");
     setStatus("");
     try {
-      const started = await startTelegramLink(workerUrl);
+      const secret = newClientSecret();
+      const started = await startTelegramLink(workerUrl, secret, {
+        platform: Platform.OS,
+        appVersion: Constants.expoConfig?.version,
+      });
+      setLinkSecret(secret);
       setLinkCode(started.code);
       setLinkUrl(started.url);
       setLinkCandidate(null);
-      startPoll(started.code);
+      startPoll(started.code, secret);
       if (started.url) await Linking.openURL(started.url).catch(() => null);
       setStatus(
         t("افتح البوت من حسابك الخاص وأرسل الأمر ثم اضغط «تأكيد الربط»."),
@@ -175,11 +196,12 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
     if (!linkCode) return;
     setBusy("cancel");
     try {
-      await cancelTelegramLink(workerUrl, linkCode);
+      await cancelTelegramLink(workerUrl, linkCode, linkSecret);
     } catch (error) {}
     stopPoll();
     setLinkCode("");
     setLinkUrl("");
+    setLinkSecret("");
     setLinkCandidate(null);
     setBusy("");
     setStatus(t("تم إلغاء طلب الربط."));
@@ -192,6 +214,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
       saveLinked(linkCandidate);
       setLinkCode("");
       setLinkUrl("");
+      setLinkSecret("");
       setLinkCandidate(null);
     } finally {
       setBusy("");

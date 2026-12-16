@@ -39,7 +39,7 @@ import {
 import { startDailyStats } from "./src/daily-stats";
 import { importDb } from "./src/dbfile";
 import { checkForUpdate } from "./src/update";
-import { trackInstall } from "./src/install-stats";
+import { trackDeveloperEvent, trackInstall } from "./src/install-stats";
 import {
   downloadAndInstallUpdate,
   updateInstallNotice,
@@ -57,6 +57,7 @@ import {
   completeDropboxAuth,
   completeDropboxAuthFromCurrentUrl,
   readDropboxSession,
+  subscribeDropboxSession,
 } from "./src/dropbox";
 import {
   ensureLang,
@@ -280,6 +281,8 @@ function AppContent() {
   );
   const tileMode = Boolean(S?.settings?.tiles);
   const ref = useRef(null);
+  const dropboxLinkedRef = useRef(null);
+  const dropboxAccountRef = useRef(null);
   const undoRef = useRef(null);
   const saveErrorShown = useRef(false);
   const pendingDbUri = useRef(null);
@@ -356,6 +359,32 @@ function AppContent() {
         );
     });
   }, []);
+  useEffect(() => {
+    if (!S) return undefined;
+    let alive = true;
+    const update = (session) => {
+      if (!alive) return;
+      const linked = Boolean(session?.refreshToken);
+      if (session?.account) dropboxAccountRef.current = session.account;
+      const previous = dropboxLinkedRef.current;
+      dropboxLinkedRef.current = linked;
+      if (previous === null || previous === linked) return;
+      trackDeveloperEvent({
+        workerUrl: ref.current?.settings?.cloud?.telegramWorkerUrl,
+        event: linked ? "dropbox.link" : "dropbox.unlink",
+        chatId: ref.current?.settings?.cloud?.telegramChatId,
+        account: session?.account || dropboxAccountRef.current,
+      }).catch(() => {});
+    };
+    const unsubscribe = subscribeDropboxSession(update);
+    readDropboxSession()
+      .then(update)
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unsubscribe?.();
+    };
+  }, [Boolean(S)]);
   const telegramDeviceToken = S?.settings?.cloud?.telegramDeviceToken;
   useEffect(() => {
     if (!S || telegramDeviceToken === undefined) return undefined;

@@ -59,6 +59,17 @@ const INSTALL_TTL_SECONDS = 365 * 24 * 60 * 60;
 const INSTALL_ACTIVE_MS = 30 * 24 * 60 * 60 * 1000;
 const INSTALL_NEW_7D_MS = 7 * 24 * 60 * 60 * 1000;
 const INSTALL_NEW_30D_MS = 30 * 24 * 60 * 60 * 1000;
+const DEVELOPER_EVENT_PREFIX = "analytics:event:";
+const DEVELOPER_EVENT_TTL_SECONDS = 365 * 24 * 60 * 60;
+const DEVELOPER_EVENT_LIMIT = 5000;
+const DEVELOPER_EVENT_TYPES = new Set([
+  "app.install",
+  "app.update",
+  "telegram.link",
+  "telegram.unlink",
+  "dropbox.link",
+  "dropbox.unlink",
+]);
 const GITHUB_RELEASES_CACHE_SECONDS = 15 * 60;
 const GITHUB_STALE_CACHE_SECONDS = 7 * 24 * 60 * 60;
 const DEFAULT_GITHUB_REPO = "abdookrm/daftar-al-duyun";
@@ -405,8 +416,7 @@ const editMessage = async (env, chatId, messageId, text) => {
   }
 };
 
-const backupStorageChatId = (env, chatId) =>
-  String(env.ARCHIVE_CHAT_ID || chatId);
+const backupStorageChatId = (_env, chatId) => String(chatId);
 
 const formatFileSize = (value) => {
   const bytes = Math.max(0, Number(value) || 0);
@@ -624,8 +634,13 @@ const betaUserIds = (env) =>
     .split(/[,\s]+/)
     .map((value) => value.trim())
     .filter(Boolean);
-const betaAllowed = (env, userId) =>
-  betaUserIds(env).includes(String(userId || ""));
+const betaAllowed = (env, userId) => {
+  const ids = betaUserIds(env);
+  // An empty allowlist means "linked users only"; the beta routes still
+  // require a linked device/chat, so this does not expose beta data publicly.
+  if (!ids.length) return true;
+  return ids.includes(String(userId || ""));
+};
 const requireBetaAccess = (env, device) => {
   if (!betaAllowed(env, device?.userId || device?.chatId))
     throw new HttpError(
@@ -847,9 +862,18 @@ const unlinkChat = async (env, chatId) => {
     for (const key of cache.keys) await env.KV.delete(key.name);
   }
   let deleted = 0;
+  let profile = null;
   const page = await env.KV.list({ prefix: `chat:${id}:`, limit: 1000 });
   for (const key of page.keys) {
     const token = key.name.slice(`chat:${id}:`.length);
+    if (token && !profile) {
+      const raw = await env.KV.get(`device:${token}`);
+      if (raw) {
+        try {
+          profile = JSON.parse(raw);
+        } catch (error) {}
+      }
+    }
     await env.KV.delete(key.name);
     if (token) await env.KV.delete(`device:${token}`);
     deleted += 1;
@@ -861,10 +885,20 @@ const unlinkChat = async (env, chatId) => {
     try {
       const device = JSON.parse(raw);
       if (String(device.chatId) !== id) continue;
+      profile = profile || device;
       await env.KV.delete(key.name);
       deleted += 1;
     } catch (error) {}
   }
+  if (deleted)
+    await recordDeveloperEvent(env, {
+      type: "telegram.unlink",
+      chatId: id,
+      userId: profile?.userId || "",
+      firstName: profile?.firstName || "",
+      lastName: profile?.lastName || "",
+      username: profile?.username || "",
+    }).catch(() => {});
   return deleted;
 };
 
@@ -1098,6 +1132,147 @@ const devDate = (value) => {
   return new Date(time).toISOString().slice(0, 10);
 };
 
+const developerStatsChatId = (env) =>
+  String(env.DEV_STATS_CHAT_ID || env.ARCHIVE_CHAT_ID || "").trim();
+
+const developerText = (value, max = 96) =>
+  String(value == null ? "" : value)
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+const developerEventLabel = (type) =>
+  ({
+    "app.install": "📥 تثبيت جديد",
+    "app.update": "🔄 تحديث إصدار",
+    "telegram.link": "🔗 ربط تيليجرام",
+    "telegram.unlink": "🔓 فك ربط تيليجرام",
+    "dropbox.link": "☁️ ربط Dropbox",
+    "dropbox.unlink": "☁️ فصل Dropbox",
+  })[type] || "حدث";
+
+const developerActor = (event = {}) => {
+  const name =
+    [event.firstName, event.lastName].filter(Boolean).join(" ") ||
+    developerText(event.username, 48) ||
+    developerText(event.accountName, 80) ||
+    "";
+  const chat = String(event.chatId || "");
+  const install = developerText(event.installId, 24);
+  return [
+    chat ? `chat ${chat}` : "",
+    name ? developerText(name, 80) : "",
+    install ? `install ${install.slice(0, 10)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
+
+const cleanDeveloperEvent = (input) => {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const type = developerText(input.type || input.event, 32);
+  if (!DEVELOPER_EVENT_TYPES.has(type)) return null;
+  const at = Math.max(0, Number(input.at) || Date.now());
+  const chatId = /^\d{1,32}$/.test(String(input.chatId || ""))
+    ? String(input.chatId)
+    : "";
+  const installId = /^[A-Za-z0-9_-]{8,64}$/.test(String(input.installId || ""))
+    ? String(input.installId)
+    : "";
+  return {
+    type,
+    at,
+    installId,
+    chatId,
+    userId: /^\d{1,32}$/.test(String(input.userId || ""))
+      ? String(input.userId)
+      : "",
+    username: developerText(input.username, 64).replace(/^@+/, ""),
+    firstName: developerText(input.firstName, 64),
+    lastName: developerText(input.lastName, 64),
+    accountName: developerText(input.accountName, 120),
+    accountEmail: developerText(input.accountEmail, 160),
+    environment: developerText(input.environment, 32),
+    channel: input.channel === "beta" ? "beta" : "stable",
+    distribution: developerText(input.distribution, 32),
+    packageType: developerText(input.packageType, 32),
+    platform: developerText(input.platform, 32),
+    arch: developerText(input.arch, 32),
+    version: developerText(input.version, 40),
+    previousVersion: developerText(input.previousVersion, 40),
+    versionCode: Math.max(0, Number(input.versionCode) || 0),
+    buildId: developerText(input.buildId, 96),
+    locale: developerText(input.locale, 12),
+  };
+};
+
+const developerEventLine = (event, { compact = false } = {}) => {
+  const actor = developerActor(event);
+  const version =
+    event.type === "app.update" && event.previousVersion
+      ? `${event.previousVersion} → ${event.version || "?"}`
+      : event.version
+        ? `v${event.version}`
+        : "";
+  const platform = [event.platform, event.arch].filter(Boolean).join("/");
+  const details = [
+    version,
+    platform,
+    event.channel === "beta" ? "بيتا" : "",
+    event.accountName || event.accountEmail || "",
+  ].filter(Boolean);
+  const when = event.at ? new Date(event.at).toLocaleString("ar-EG") : "";
+  if (compact)
+    return `${developerEventLabel(event.type)} — ${htmlEscape(actor || "غير معروف")}${details.length ? ` · ${htmlEscape(details.join(" · "))}` : ""}`;
+  return [
+    `<b>${developerEventLabel(event.type)}</b>`,
+    `👤 ${htmlEscape(actor || "غير معروف")}`,
+    details.length ? `📦 ${htmlEscape(details.join(" · "))}` : "",
+    when ? `🕒 ${htmlEscape(when)}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+};
+
+const postDeveloperEvent = async (env, event) => {
+  const target = developerStatsChatId(env);
+  if (!target) return;
+  await tg(env, "sendMessage", {
+    chat_id: target,
+    text: developerEventLine(event),
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+  });
+};
+
+const recordDeveloperEvent = async (env, input) => {
+  const event = cleanDeveloperEvent(input);
+  if (!event) return null;
+  const key = `${DEVELOPER_EVENT_PREFIX}${String(event.at).padStart(13, "0")}:${randomToken().slice(0, 12)}`;
+  await env.KV.put(key, JSON.stringify(event), {
+    expirationTtl: DEVELOPER_EVENT_TTL_SECONDS,
+  });
+  await postDeveloperEvent(env, event).catch(() => {});
+  return event;
+};
+
+const collectDeveloperEvents = async (env) => {
+  const keys = await listKvKeys(env, DEVELOPER_EVENT_PREFIX);
+  const records = await mapLimit(keys, 25, async (key) => {
+    try {
+      const raw = await env.KV.get(key);
+      return raw ? cleanDeveloperEvent(JSON.parse(raw)) : null;
+    } catch (error) {
+      return null;
+    }
+  });
+  return records
+    .filter(Boolean)
+    .sort((left, right) => right.at - left.at)
+    .slice(0, DEVELOPER_EVENT_LIMIT);
+};
+
 const installChatKey = (chatId) => `install-chat:${chatId}`;
 
 const installKeyParts = (key) => {
@@ -1280,7 +1455,15 @@ const collectInstallStats = async (env) => {
         chatId,
         linked: Boolean(chatId && linkedChats.has(chatId)),
         version: String(item.record.version || ""),
+        versionCode: Math.max(0, Number(item.record.versionCode) || 0),
         channel: item.record.channel === "beta" ? "beta" : "stable",
+        environment: item.environment || "unknown",
+        platform: String(item.record.platform || ""),
+        arch: String(item.record.arch || ""),
+        packageType: String(item.record.packageType || ""),
+        distribution: String(item.record.distribution || ""),
+        buildId: String(item.record.buildId || ""),
+        locale: String(item.record.locale || ""),
         firstSeen: item.firstSeen,
         lastSeen: item.lastSeen,
       };
@@ -1304,6 +1487,83 @@ const collectInstallStats = async (env) => {
         right.lastSeen - left.lastSeen ||
         left.platform.localeCompare(right.platform),
     ),
+  };
+};
+
+const collectDeveloperStats = async (env) => {
+  const [installs, events] = await Promise.all([
+    collectInstallStats(env),
+    collectDeveloperEvents(env),
+  ]);
+  const now = Date.now();
+  const cutoff30 = now - INSTALL_NEW_30D_MS;
+  const updates = events.filter((event) => event.type === "app.update");
+  const telegramLinks = events.filter(
+    (event) => event.type === "telegram.link",
+  );
+  const telegramUnlinks = events.filter(
+    (event) => event.type === "telegram.unlink",
+  );
+  const dropboxLinks = events.filter((event) => event.type === "dropbox.link");
+  const dropboxUnlinks = events.filter(
+    (event) => event.type === "dropbox.unlink",
+  );
+
+  const latestDropbox = new Map();
+  for (const event of [...events].reverse()) {
+    if (event.type !== "dropbox.link" && event.type !== "dropbox.unlink")
+      continue;
+    const key = String(
+      event.accountEmail ||
+        event.accountName ||
+        event.installId ||
+        event.chatId ||
+        "",
+    ).toLowerCase();
+    if (key) latestDropbox.set(key, event.type);
+  }
+  const dropboxCurrent = [...latestDropbox.values()].filter(
+    (type) => type === "dropbox.link",
+  ).length;
+
+  const updatePairs = new Map();
+  for (const event of updates) {
+    const pair = `${event.previousVersion || "?"} → ${event.version || "?"}`;
+    updatePairs.set(pair, (updatePairs.get(pair) || 0) + 1);
+  }
+
+  return {
+    ...installs,
+    events,
+    recentInstalls: [...installs.installs]
+      .sort((left, right) => right.lastSeen - left.lastSeen)
+      .slice(0, 20),
+    recentEvents: events.slice(0, 20),
+    updates: {
+      total: updates.length,
+      last30: updates.filter((event) => event.at >= cutoff30).length,
+      recent: updates.slice(0, 10),
+      pairs: [...updatePairs.entries()]
+        .sort((left, right) => right[1] - left[1])
+        .slice(0, 8)
+        .map(([pair, count]) => ({ pair, count })),
+    },
+    telegram: {
+      current: installs.linkedUsers,
+      linked: telegramLinks.length,
+      unlinked: telegramUnlinks.length,
+      recent: [...telegramLinks, ...telegramUnlinks]
+        .sort((left, right) => right.at - left.at)
+        .slice(0, 10),
+    },
+    dropbox: {
+      current: dropboxCurrent,
+      linked: dropboxLinks.length,
+      unlinked: dropboxUnlinks.length,
+      recent: [...dropboxLinks, ...dropboxUnlinks]
+        .sort((left, right) => right.at - left.at)
+        .slice(0, 10),
+    },
   };
 };
 
@@ -2119,6 +2379,33 @@ const statsPercent = (value, total) => {
 
 const statsNumber = (value) => `<b>${Math.max(0, Number(value) || 0)}</b>`;
 
+const postDeveloperSummary = async (env, stats) => {
+  const target = developerStatsChatId(env);
+  if (!target) return;
+  const lines = [
+    "<b>📊 ملخص إحصائيات المطور</b>",
+    `<i>${htmlEscape(new Date().toLocaleString("ar-EG"))}</i>`,
+    "",
+    `📥 التثبيتات: ${statsNumber(stats.totalInstalls)} · النشطة: ${statsNumber(stats.totalActive)} · الجديدة 30 يومًا: ${statsNumber(stats.new30)}`,
+    `🔄 التحديثات: ${statsNumber(stats.updates.total)} · آخر 30 يومًا: ${statsNumber(stats.updates.last30)}`,
+    `🔗 تيليجرام: مرتبط حاليًا ${statsNumber(stats.telegram.current)} · ربط ${statsNumber(stats.telegram.linked)} · فك ${statsNumber(stats.telegram.unlinked)}`,
+    `☁️ Dropbox: مرتبط حاليًا ${statsNumber(stats.dropbox.current)} · ربط ${statsNumber(stats.dropbox.linked)} · فصل ${statsNumber(stats.dropbox.unlinked)}`,
+    "",
+    "<b>أحدث الأحداث</b>",
+    ...(stats.recentEvents.length
+      ? stats.recentEvents
+          .slice(0, 8)
+          .map((event) => `• ${developerEventLine(event, { compact: true })}`)
+      : ["• لا توجد أحداث بعد."]),
+  ];
+  await tg(env, "sendMessage", {
+    chat_id: target,
+    text: lines.join("\n"),
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+  });
+};
+
 const handleDevCommand = async (env, message) => {
   const chatId = String(message.chat.id);
   const senderId = String(message.from?.id || "");
@@ -2132,7 +2419,7 @@ const handleDevCommand = async (env, message) => {
   }
 
   const [stats, downloadsResult] = await Promise.all([
-    collectInstallStats(env),
+    collectDeveloperStats(env),
     fetchGithubReleaseDownloads(env)
       .then((data) => ({ data }))
       .catch((error) => ({ error })),
@@ -2155,6 +2442,36 @@ const handleDevCommand = async (env, message) => {
     `• حسابات مرتبطة نشطة: ${statsNumber(stats.activeLinkedUsers)}`,
     `• تثبيتات مرتبطة: ${statsNumber(stats.linkedInstalls)}`,
     `• تثبيتات غير مرتبطة: ${statsNumber(stats.unlinkedInstalls)}`,
+    "",
+    "<b>🔄 تحديثات التطبيق</b>",
+    `• إجمالي التحديثات: ${statsNumber(stats.updates.total)}`,
+    `• خلال 30 يومًا: ${statsNumber(stats.updates.last30)}`,
+    ...(stats.updates.pairs.length
+      ? stats.updates.pairs.map(
+          (item) =>
+            `• <code>${htmlEscape(item.pair)}</code>: ${statsNumber(item.count)}`,
+        )
+      : ["• لا توجد تحديثات مسجلة بعد."]),
+    "",
+    "<b>🔗 تيليجرام</b>",
+    `• مرتبط حاليًا: ${statsNumber(stats.telegram.current)}`,
+    `• عمليات ربط مسجلة: ${statsNumber(stats.telegram.linked)}`,
+    `• عمليات فك ربط: ${statsNumber(stats.telegram.unlinked)}`,
+    ...(stats.telegram.recent.length
+      ? stats.telegram.recent
+          .slice(0, 6)
+          .map((event) => `• ${developerEventLine(event, { compact: true })}`)
+      : ["• لا توجد أحداث ربط بعد."]),
+    "",
+    "<b>☁️ Dropbox</b>",
+    `• مرتبط حاليًا: ${statsNumber(stats.dropbox.current)}`,
+    `• عمليات ربط مسجلة: ${statsNumber(stats.dropbox.linked)}`,
+    `• عمليات فصل: ${statsNumber(stats.dropbox.unlinked)}`,
+    ...(stats.dropbox.recent.length
+      ? stats.dropbox.recent
+          .slice(0, 6)
+          .map((event) => `• ${developerEventLine(event, { compact: true })}`)
+      : ["• لا توجد أحداث Dropbox بعد."]),
     "",
     "<b>📡 القنوات</b>",
   ];
@@ -2210,6 +2527,34 @@ const handleDevCommand = async (env, message) => {
     }
     if (stats.platforms.length > 8)
       lines.push(`• ... و${stats.platforms.length - 8} أخرى`);
+  }
+
+  lines.push("", "<b>👤 أحدث التثبيتات</b>");
+  if (!stats.recentInstalls.length) {
+    lines.push("• لا توجد تثبيتات مسجلة بعد.");
+  } else {
+    for (const item of stats.recentInstalls.slice(0, 8)) {
+      const who = [
+        item.chatId ? `chat ${item.chatId}` : "",
+        item.installId ? `install ${String(item.installId).slice(0, 10)}` : "",
+        item.version ? `v${item.version}` : "",
+        [item.platform, item.arch].filter(Boolean).join("/"),
+        item.channel === "beta" ? "بيتا" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      lines.push(
+        `• ${htmlEscape(who || "غير معروف")} <i>${htmlEscape(devDate(item.lastSeen))}</i>`,
+      );
+    }
+  }
+
+  lines.push("", "<b>🧾 أحدث أحداث المطور</b>");
+  if (!stats.recentEvents.length) {
+    lines.push("• لا توجد أحداث بعد.");
+  } else {
+    for (const event of stats.recentEvents.slice(0, 10))
+      lines.push(`• ${developerEventLine(event, { compact: true })}`);
   }
 
   lines.push("", "<b>⬇️ تنزيلات GitHub</b>");
@@ -2306,6 +2651,7 @@ const handleDevCommand = async (env, message) => {
     "<i>المسجلة = تثبيتات ظهرت خلال 365 يومًا. «الجديدة» تعتمد على أول ظهور مسجّل؛ إذا بدأ التتبع حديثًا فقد يظهر الجميع كجديد. التثبيت = معرّف تخزين فريد، وليس بالضرورة شخصًا.</i>",
   );
   await replyDevLines(env, chatId, lines, { parse_mode: "HTML" });
+  await postDeveloperSummary(env, stats).catch(() => {});
 };
 
 const handlePrivacyCommand = async (env, message) => {
@@ -2325,7 +2671,7 @@ const handleUnlinkCommand = async (env, message) => {
   await reply(
     env,
     chatId,
-    "⚠️ فك الربط سيوقف النسخ والمزامنة لهذه المحادثة، لكنه لن يحذف الملفات الموجودة في تيليجرام.\n\nهل تريد المتابعة؟",
+    "⚠️ فك الربط سيوقف التنبيهات ولوحة الإحصائيات لهذه المحادثة، لكنه لن يحذف الملفات الموجودة في تيليجرام.\n\nهل تريد المتابعة؟",
     {
       reply_markup: {
         inline_keyboard: [
@@ -2404,7 +2750,7 @@ const handleLinkDecision = async (env, callback, action, code) => {
   });
   await answerCallbackQuery(env, callback.id, "تم تأكيد الربط");
   const text =
-    "✅ تم تأكيد ربط دفتر الديون بهذه المحادثة.\n\nارجع إلى التطبيق وراجع اسم الحساب ثم اضغط «ربط الحساب» لإكمال الربط.";
+    "✅ تم تأكيد ربط دفتر الديون بهذه المحادثة.\n\nارجع إلى التطبيق وراجع اسم الحساب ثم اضغط «تأكيد الربط» لإكمال الربط.\nإذا لم يظهر زر التأكيد، أغلق شاشة تيليجرام وافتح التطبيق من قائمة التطبيقات.";
   const edited = await editMessage(env, chatId, messageId, text);
   if (!edited) await reply(env, chatId, text);
 };
@@ -2780,6 +3126,7 @@ const handleWebhook = async (request, env) => {
           const account = pending.username
             ? `@${pending.username}`
             : pending.title || chatId;
+          await ensureCallbackUpdates(env);
           await reply(
             env,
             chatId,
@@ -2870,6 +3217,7 @@ const handleWebhook = async (request, env) => {
 
 const linkStart = async (request, env) => {
   await rateLimit(env, request, "link-start", 10, 60);
+  await ensureCallbackUpdates(env);
   const username = String(env.BOT_USERNAME || "").replace(/^@+/, "");
   if (!username) throw new HttpError("BOT_USERNAME غير مضبوط.", 500);
   const body = await request.json().catch(() => null);
@@ -2879,6 +3227,9 @@ const linkStart = async (request, env) => {
   const code = randomCode(8);
   const record = { createdAt: Date.now() };
   if (clientSecret) record.clientSecretHash = await sha256Hex(clientSecret);
+  if (body?.platform) record.platform = String(body.platform).slice(0, 32);
+  if (body?.appVersion)
+    record.appVersion = String(body.appVersion).slice(0, 40);
   await env.KV.put(`link:${code}`, JSON.stringify(record), {
     expirationTtl: 600,
   });
@@ -3084,11 +3435,17 @@ const recordInstall = async (request, env) => {
   const existing =
     (await env.KV.get(installKey)) || (await env.KV.get(legacyKey));
   let firstSeen = now;
+  let previousRecord = null;
   if (existing) {
     try {
-      firstSeen = Number(JSON.parse(existing).firstSeen) || now;
+      previousRecord = JSON.parse(existing);
+      firstSeen = Number(previousRecord.firstSeen) || now;
     } catch (error) {}
   }
+  const previousVersion = String(previousRecord?.version || "");
+  const incomingChatId = /^\d{1,32}$/.test(String(body?.chatId || ""))
+    ? String(body.chatId)
+    : "";
   const record = {
     environment,
     channel,
@@ -3097,9 +3454,7 @@ const recordInstall = async (request, env) => {
     platform: String(body?.platform || "").slice(0, 24),
     arch: String(body?.arch || "").slice(0, 24),
     version: String(body?.version || "").slice(0, 32),
-    chatId: /^\d{1,32}$/.test(String(body?.chatId || ""))
-      ? String(body.chatId)
-      : "",
+    chatId: incomingChatId || String(previousRecord?.chatId || ""),
     versionCode: Math.max(0, Number(body?.versionCode) || 0),
     buildId: String(body?.buildId || "").slice(0, 96),
     identitySource: String(body?.identitySource || "").slice(0, 24),
@@ -3119,6 +3474,32 @@ const recordInstall = async (request, env) => {
   await env.KV.put(`active:${installId}`, "1", {
     expirationTtl: 30 * 24 * 60 * 60,
   });
+  if (!previousRecord || !previousVersion || previousVersion !== record.version)
+    await recordDeveloperEvent(env, {
+      type: previousRecord && previousVersion ? "app.update" : "app.install",
+      installId,
+      chatId: record.chatId,
+      environment: record.environment,
+      channel: record.channel,
+      distribution: record.distribution,
+      packageType: record.packageType,
+      platform: record.platform,
+      arch: record.arch,
+      version: record.version,
+      previousVersion,
+      versionCode: record.versionCode,
+      buildId: record.buildId,
+      locale: record.locale,
+    }).catch(() => {});
+  return ok({ recorded: true }, env);
+};
+
+const recordDeveloperEventRequest = async (request, env) => {
+  await rateLimit(env, request, "developer-event", 60, 60);
+  const body = await request.json().catch(() => null);
+  const event = cleanDeveloperEvent(body);
+  if (!event) throw new HttpError("حدث المطور غير صالح.", 400, "invalid_event");
+  await recordDeveloperEvent(env, event);
   return ok({ recorded: true }, env);
 };
 
@@ -3229,11 +3610,21 @@ const linkStatus = async (request, env) => {
     }),
     { expirationTtl: 600 },
   );
+  await recordDeveloperEvent(env, {
+    type: "telegram.link",
+    chatId: device.chatId,
+    userId: device.userId,
+    firstName: device.firstName,
+    lastName: device.lastName,
+    username: device.username,
+    platform: link.platform || "",
+    version: link.appVersion || "",
+  }).catch(() => {});
   if (!link.notified) {
     await reply(
       env,
       device.chatId,
-      "✅ تم ربط دفتر الديون بهذه المحادثة بنجاح. يمكنك الآن رفع النسخ الاحتياطية واستعادتها من التطبيق، وفتح لوحة الإحصائيات بأمر /app.",
+      "✅ تم ربط دفتر الديون بهذه المحادثة بنجاح. يمكنك الآن استلام التنبيهات وفتح لوحة الإحصائيات بأمر /app.",
     );
   }
   return ok({ linked: true, deviceToken, chat: chatPayload(device) }, env);
@@ -3975,6 +4366,15 @@ const handleRequest = async (request, env) => {
       request.method === "POST"
     )
       return await uploadMiniAppSummary(request, env, { beta: true });
+    if (
+      url.pathname === "/api/beta/link/start" &&
+      (request.method === "POST" || request.method === "GET")
+    )
+      return await linkStart(request, env);
+    if (url.pathname === "/api/beta/link/status" && request.method === "GET")
+      return await linkStatus(request, env);
+    if (url.pathname === "/api/beta/link/cancel" && request.method === "POST")
+      return await linkCancel(request, env);
     if (url.pathname === "/api/beta/backups" && request.method === "GET")
       return await listBackups(request, env, url, { beta: true });
     if (url.pathname === "/api/beta/backup" && request.method === "POST")
@@ -4011,6 +4411,8 @@ const handleRequest = async (request, env) => {
       return await linkReject(request, env);
     if (url.pathname === "/api/link/cancel" && request.method === "POST")
       return await linkCancel(request, env);
+    if (url.pathname === "/api/developer/event" && request.method === "POST")
+      return await recordDeveloperEventRequest(request, env);
     if (url.pathname === "/api/install" && request.method === "POST") {
       await rateLimit(env, request, "install", 60, 60);
       return await recordInstall(request, env);

@@ -101,6 +101,8 @@ globalThis.fetch = async (url, options = {}) => {
     if (options.body) {
       const body = JSON.parse(options.body);
       assert.match(body.clientSecret, /^client-secret-/);
+      if (body.platform) assert.equal(body.platform, "android");
+      if (body.appVersion) assert.equal(body.appVersion, "1.4.6");
     }
     return json({
       ok: true,
@@ -197,6 +199,13 @@ const secretStarted = await startTelegramLink(
   "client-secret-1234567890",
 );
 assert.equal(secretStarted.code, "ABCD2345");
+
+const contextualStarted = await startTelegramLink(
+  WORKER,
+  "client-secret-1234567890",
+  { platform: "android", appVersion: "1.4.6" },
+);
+assert.equal(contextualStarted.code, "ABCD2345");
 
 const linked = await pollTelegramLink(
   WORKER,

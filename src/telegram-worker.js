@@ -98,11 +98,26 @@ const normalizeEntry = (entry) => {
   };
 };
 
-export async function startTelegramLink(workerUrl, clientSecret = "") {
+export async function startTelegramLink(
+  workerUrl,
+  clientSecret = "",
+  context = {},
+) {
+  const body = {
+    ...(clientSecret ? { clientSecret } : {}),
+    ...(context.platform
+      ? { platform: String(context.platform).slice(0, 32) }
+      : {}),
+    ...(context.appVersion
+      ? { appVersion: String(context.appVersion).slice(0, 40) }
+      : {}),
+  };
   const payload = await request(workerUrl, "/api/link/start", {
     method: "POST",
-    headers: clientSecret ? { "content-type": "application/json" } : {},
-    body: clientSecret ? JSON.stringify({ clientSecret }) : undefined,
+    headers: Object.keys(body).length
+      ? { "content-type": "application/json" }
+      : {},
+    body: Object.keys(body).length ? JSON.stringify(body) : undefined,
   });
   return {
     code: String(payload.code || ""),

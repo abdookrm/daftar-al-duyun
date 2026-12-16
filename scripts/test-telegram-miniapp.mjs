@@ -212,7 +212,7 @@ const backup88 = {
 };
 
 const aggregate = buildMiniAppSummary(backup77, {
-  appVersion: "1.4.5-beta.1",
+  appVersion: "1.4.6-beta.2",
   generatedAt: "2026-12-07T12:00:00.000Z",
 });
 assert.equal(aggregate.format, "daftar-al-duyun-miniapp-summary");
@@ -311,7 +311,8 @@ const env = {
   BETA_TELEGRAM_USER_IDS: "77",
   BOT_USERNAME: "abdooledgerbot",
   APP_ORIGIN: "*",
-  ARCHIVE_CHAT_ID: "-100123",
+  ARCHIVE_CHAT_ID: "",
+  DEV_STATS_CHAT_ID: "",
   DB: new MemoryDB(),
   KV: new MemoryKV([
     ["chat:77:token-77", "1"],
@@ -970,9 +971,9 @@ response = await worker.fetch(
 assert.equal(response.status, 200);
 const uploaded = await response.json();
 assert.equal(uploaded.backup.chatId, "88");
-assert.equal(uploaded.backup.telegramChatId, "-100123");
+assert.equal(uploaded.backup.telegramChatId, "88");
 const archived = documents.at(-1);
-assert.equal(archived.chatId, "-100123");
+assert.equal(archived.chatId, "88");
 assert.match(archived.caption, /DAD-OWNER:88/);
 assert.match(archived.caption, /DAD-KIND:database/);
 assert.match(archived.caption, /Test User|Other User/);

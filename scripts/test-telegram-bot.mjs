@@ -476,11 +476,127 @@ for (let index = 0; index < 61; index += 1) {
 }
 assert.equal(rateLimited, true);
 
+const installEventKeys = [...env.KV.map.keys()].filter((key) =>
+  key.startsWith("analytics:event:"),
+);
+assert.ok(installEventKeys.length > 0);
+assert.ok(
+  installEventKeys.some((key) => {
+    const event = JSON.parse(env.KV.map.get(key));
+    return (
+      event.type === "app.install" && event.installId === "install-test-1234"
+    );
+  }),
+);
+
+for (const [version, versionCode] of [
+  ["1.3.6", 1004011],
+  ["1.4.0", 1004020],
+]) {
+  response = await worker.fetch(
+    new Request("https://worker.test/api/install", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "cf-connecting-ip": "10.9.9.9",
+      },
+      body: JSON.stringify({
+        installId: "install-update-1234",
+        environment: "linux-rpm",
+        channel: "stable",
+        platform: "linux",
+        arch: "x64",
+        packageType: "rpm",
+        version,
+        versionCode,
+        chatId: "78",
+      }),
+    }),
+    env,
+  );
+  assert.equal(response.status, 200);
+}
+assert.ok(
+  [...env.KV.map.keys()].some((key) => {
+    if (!key.startsWith("analytics:event:")) return false;
+    const event = JSON.parse(env.KV.map.get(key));
+    return (
+      event.type === "app.update" &&
+      event.installId === "install-update-1234" &&
+      event.previousVersion === "1.3.6" &&
+      event.version === "1.4.0"
+    );
+  }),
+);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/developer/event", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      type: "dropbox.link",
+      installId: "install-dropbox-1234",
+      chatId: "77",
+      platform: "android",
+      version: "1.4.6",
+      accountName: "Dropbox Test",
+    }),
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.ok(
+  [...env.KV.map.keys()].some((key) => {
+    if (!key.startsWith("analytics:event:")) return false;
+    const event = JSON.parse(env.KV.map.get(key));
+    return (
+      event.type === "dropbox.link" && event.accountName === "Dropbox Test"
+    );
+  }),
+);
+
+const channelEnv = { ...env, DEV_STATS_CHAT_ID: "-100999" };
+sent.length = 0;
+response = await worker.fetch(
+  new Request("https://worker.test/api/developer/event", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      type: "dropbox.unlink",
+      installId: "install-dropbox-1234",
+      chatId: "77",
+      accountName: "Dropbox Test",
+    }),
+  }),
+  channelEnv,
+);
+assert.equal(response.status, 200);
+assert.ok(
+  sent.some(
+    (message) =>
+      message.chatId === "-100999" && /فصل Dropbox/.test(message.text),
+  ),
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/dev", 99), channelEnv);
+assert.equal(response.status, 200);
+assert.ok(
+  sent.some(
+    (message) =>
+      message.chatId === "-100999" && /ملخص إحصائيات المطور/.test(message.text),
+  ),
+);
+
 sent.length = 0;
 response = await worker.fetch(webhook("/dev", 99), env);
 assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
 assert.match(sent[0].text, /إحصائيات دفتر الديون/);
+assert.match(sent[0].text, /تحديثات التطبيق/);
+assert.match(sent[0].text, /تيليجرام/);
+assert.match(sent[0].text, /Dropbox/);
+assert.match(sent[0].text, /أحدث التثبيتات/);
 assert.equal(githubFetches, 1);
 
 sent.length = 0;
@@ -756,6 +872,18 @@ assert.equal(linked.chat.userId, "77");
 assert.equal(linked.chat.username, "");
 assert.match(linked.chat.avatar, /^data:image\/jpeg;base64,/);
 assert.equal(env.KV.map.get(`chat:77:${linked.deviceToken}`), "1");
+assert.ok(
+  [...env.KV.map.keys()].some((key) => {
+    if (!key.startsWith("analytics:event:")) return false;
+    const event = JSON.parse(env.KV.map.get(key));
+    return event.type === "telegram.link" && event.chatId === "77";
+  }),
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/beta"), env);
+assert.equal(response.status, 200);
+assert.ok(sent.some((message) => /لوحة الإحصائيات — بيتا/.test(message.text)));
 
 await env.KV.put("link:REJECT01", JSON.stringify({ createdAt: Date.now() }));
 await worker.fetch(webhook("/start REJECT01"), env);
@@ -833,6 +961,13 @@ assert.equal(response.status, 200);
 assert.equal(env.KV.map.has(`chat:77:${linked.deviceToken}`), false);
 assert.equal(env.KV.map.has(`device:${linked.deviceToken}`), false);
 assert.ok(sent.some((message) => /تم فك ربط هذه المحادثة/.test(message.text)));
+assert.ok(
+  [...env.KV.map.keys()].some((key) => {
+    if (!key.startsWith("analytics:event:")) return false;
+    const event = JSON.parse(env.KV.map.get(key));
+    return event.type === "telegram.unlink" && event.chatId === "77";
+  }),
+);
 
 const apiTokenA = "api-token-a";
 const apiTokenB = "api-token-b";

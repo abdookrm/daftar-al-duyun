@@ -103,7 +103,7 @@ openssl rand -hex 32
 }
 ```
 
-لا يُرسل أي اسم أو رقم هاتف أو بيانات دفتر الديون. تُحفظ التثبيتات في KV تحت `install:<installId>`، ويُحسب النشاط من `lastSeen` خلال 30 يومًا. يبقى مفتاح `active:<installId>` للتوافق فقط، وتُحدّث النقطة `/api/install` بحد أقصى 60 طلبًا في الدقيقة لكل IP.
+لا يُرسل أي اسم أو رقم هاتف أو بيانات دفتر الديون ضمن أحداث التثبيت. تُحفظ التثبيتات في KV تحت `install:<installId>`، ويُحسب النشاط من `lastSeen` خلال 30 يومًا. يبقى مفتاح `active:<installId>` للتوافق فقط، وتُحدّث النقطة `/api/install` بحد أقصى 60 طلبًا في الدقيقة لكل IP.
 
 لا تُحتسب طلبات `/api/install` القادمة من أصول loopback مثل `localhost` و`127.0.0.1`، ولا يرسلها تطبيق الويب عندما يعمل في متصفح أتمتة (`navigator.webdriver`). هذا يمنع اختبارات CI ولقطات الشاشة من تضخيم إحصاءات Web.
 
@@ -120,7 +120,10 @@ openssl rand -hex 32
 - التثبيتات حسب البيئة: Android وiOS وWeb وWindows وLinux (RPM/DEB/AppImage/Flatpak).
 - التثبيتات حسب الإصدار، مع آخر نشاط لكل إصدار.
 - التثبيتات حسب المنصة/المعمارية، مثل `android/arm64-v8a`.
+- تحديثات الإصدارات (النسخة السابقة → الجديدة)، وأحداث ربط/فك ربط تيليجرام وDropbox.
 - تنزيلات GitHub مقسّمة إلى حزم وفحوصات تحديث (`release-manifest.json`) لآخر 5 إصدارات، مع أعلى 3 ملفات لكل إصدار.
+
+أحداث Dropbox ترسل اسم الحساب وبريده كما يعيده Dropbox، لتوضيح من ربط الخدمة. لا تُرسل بيانات دفتر الديون أو أسماء العملاء ضمن أي حدث.
 
 أعداد GitHub هي **تنزيلات ملفات الإصدارات** وليست عدد التثبيتات الفعلية. تُخزّن نتائج GitHub مؤقتًا في KV لمدة 15 دقيقة لتقليل طلبات API، ويُحتفظ بآخر نتيجة ناجحة 7 أيام لعرضها عند تعذر التحديث. إذا رفض GitHub API الطلب (مثل `403`)، تُستخدم أعداد Shields.io الإجمالية لكل إصدار كبديل مع توضيح ذلك في `/dev`.
 
@@ -348,6 +351,7 @@ npm run sync:bot
 | POST     | `/api/link/reject`                     | Telegram `initData` | رفض طلب الربط من داخل Mini App                                   |
 | POST     | `/api/link/cancel`                     | سر العميل           | إلغاء طلب ربط معلّق، أو سحب ربط مؤكد قبل حفظه في التطبيق          |
 | POST     | `/api/install`                         | لا                  | تسجيل تثبيت/نشاط مجهول الهوية للإحصائيات                         |
+| POST     | `/api/developer/event`                 | لا                  | تسجيل حدث مطور: تثبيت، تحديث، ربط/فك ربط تيليجرام أو Dropbox     |
 | GET      | `/api/setup?key=...`                   | `SETUP_KEY`         | ربط webhook تلقائيًا من المتصفح                                   |
 | GET      | `/api/me`                              | Bearer              | بيانات المحادثة المرتبطة                                         |
 | GET      | `/api/status`                          | Bearer              | حالة الربط وآخر نسخة قاعدة بيانات وآخر إحصائيات                  |
@@ -359,6 +363,8 @@ npm run sync:bot
 | POST     | `/telegram/webhook`                    | Telegram secret     | استقبال تحديثات البوت وأوامر `/start` و`/app` و`/stats` و`/help` |
 
 `/api/link/status` و`/api/me` يعيدان بيانات الملف الشخصي: `chatId` و`userId` و`name` و`firstName` و`lastName` و`username` و`avatar` (صورة base64 عند توفرها).
+
+مسارات `/api/backup` و`/api/backups` باقية للتوافق فقط. الملفات تُرسل دائمًا إلى محادثة المستخدم الخاصة، وليس إلى قناة أرشيف. `/api/developer/event` مخصص لأحداث الإحصاءات فقط ولا يقبل نسخًا احتياطية.
 
 ## ربط التطبيق
 
@@ -399,29 +405,45 @@ npm run sync:bot
 
 ## Beta Mini App
 
-- Set `BETA_TELEGRAM_USER_IDS` to a comma-separated list of Telegram user IDs.
+- `BETA_TELEGRAM_USER_IDS` is an optional comma-separated allowlist. Leave it
+  empty to let any linked Telegram user open `/app-beta`; set it to restrict
+  beta access to specific Telegram user IDs.
 - Beta users can open `/app-beta` or send `/beta` to the bot.
 - Beta backups use the `beta:` KV prefix when `KV_BETA` is not bound. Bind a
   separate `KV_BETA` namespace to keep beta data physically isolated.
-- Beta upload/list/download/status/cloud endpoints live under `/api/beta/*` and return `403 beta_not_allowed` for users outside `BETA_TELEGRAM_USER_IDS`.
+- Beta upload/list/download/status/cloud endpoints live under `/api/beta/*`.
+  `/api/beta/link/*` is an alias for the normal link flow so beta builds do not
+  need separate link endpoints.
+- The beta Mini App is linked to the same Telegram chat; linking is not a
+  separate beta-only step.
 
-## Cloud v2 (optional D1 + archive channel)
+## Developer statistics channel
 
-**The archive channel is not required to build the app or to use normal
-Telegram backups.** Normal backups use KV plus each user's private chat with
-the bot. The channel is only needed when you enable the optional v2 archive.
+Set `DEV_STATS_CHAT_ID` to a private channel where the bot is an administrator.
+The worker posts one message per developer event:
+
+- new install, including the installed version and platform;
+- app update, including the previous and new version plus OS/architecture;
+- Telegram link and unlink;
+- Dropbox link and unlink.
+
+Events are also stored in KV under `analytics:event:` for 365 days. Send `/dev`
+from a developer account to get the full summary in the private chat and post a
+compact summary to the statistics channel. Backups never go to this channel.
+
+If `DEV_STATS_CHAT_ID` is empty, events are stored but no channel messages are
+sent. `ARCHIVE_CHAT_ID` is kept only as a legacy fallback for the statistics
+channel; it is no longer used for backup storage.
+
+## Cloud v2 (optional D1)
+
+D1 is optional and only indexes cloud snapshots for the Mini App. Telegram
+backups and cloud snapshots are sent to the user's own private chat.
 
 1. Create a D1 database and bind it as `DB` in `wrangler.toml`.
 2. Apply `schema.sql` with `wrangler d1 execute <database> --file=schema.sql --remote`.
-3. Set `ARCHIVE_CHAT_ID` to a private channel where the bot is an admin. Files
-   are stored there, while metadata is indexed in D1.
-4. If `DB` or `ARCHIVE_CHAT_ID` is missing, the worker falls back to the
-   existing KV + user-chat behavior.
-
-For a private channel, use the numeric ID starting with `-100...`. One way to
-find it is to copy a message link: `https://t.me/c/1234567890/45` means the
-channel ID is `-1001234567890`. Add the bot as an administrator with permission
-to post messages; users do not need to join the channel.
+3. If `DB` is missing, the worker falls back to the existing KV + user-chat
+   behavior.
 
 Endpoints: `POST /api/cloud/v2/snapshot`, `GET /api/cloud/v2/snapshots`,
 `GET /api/cloud/v2/snapshot/latest`, and the same paths under `/api/beta/...`.

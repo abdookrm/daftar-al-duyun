@@ -7,11 +7,15 @@ workers_dev = true
 BOT_USERNAME = "abdooledgerbot"
 APP_ORIGIN = "https://daftar-telegram-worker.abdookrm.workers.dev"
 GITHUB_REPO = "abdookrm/daftar-al-duyun"
+# Empty means linked beta users are allowed; set a comma-separated list to
+# restrict beta Mini App and beta-only endpoints.
 BETA_TELEGRAM_USER_IDS = ""
-# Optional Cloud v2 archive channel. Leave empty to store backups in each
-# user's private chat (KV mode). If set, the bot must be an admin in this
-# private channel. This is not required to build the app.
-ARCHIVE_CHAT_ID = "-1005629819724"
+# Private channel for developer statistics only (installs, updates, platform,
+# Telegram and Dropbox link events). Backups are always sent to the user's own
+# chat and never to this channel.
+DEV_STATS_CHAT_ID = "-1005629819724"
+# Legacy backup archive. Keep empty; backups now go to each user's chat.
+ARCHIVE_CHAT_ID = ""
 
 [[kv_namespaces]]
 binding = "KV"

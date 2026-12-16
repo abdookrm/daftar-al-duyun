@@ -74,6 +74,33 @@ export const installEnvironment = (device = {}) => {
   return platform || "unknown";
 };
 
+const ensureInstallId = async () => {
+  let installId = String((await readInstallValue(INSTALL_ID_KEY)) || "");
+  if (!/^[a-f0-9]{32,64}$/.test(installId)) {
+    installId = newInstallId();
+    await writeInstallValue(INSTALL_ID_KEY, installId);
+  }
+  return installId;
+};
+
+const deviceTelemetry = (device, installId, chatId) => ({
+  installId,
+  environment: installEnvironment(device),
+  channel: device.channel || device.identity?.channel || "stable",
+  distribution: device.distribution || device.identity?.distribution || "",
+  platform: device.platform || Platform.OS || "",
+  arch: device.arch || "",
+  packageType: device.packageType || device.identity?.packageType || "",
+  version: device.appVersion || "",
+  chatId: /^\d{1,32}$/.test(String(chatId || "")) ? String(chatId) : "",
+  versionCode: device.versionCode || device.identity?.versionCode || 0,
+  buildId: device.buildId || device.identity?.buildId || "",
+  identitySource:
+    device.identity?.identitySource ||
+    (device.buildId ? "manifest" : "runtime"),
+  locale: localeOf(device.lang || "ar"),
+});
+
 export async function trackInstall({
   workerUrl = "",
   lang = "ar",
@@ -82,31 +109,13 @@ export async function trackInstall({
 } = {}) {
   try {
     if (skipWebTelemetry()) return null;
-    const device = await getDeviceInfo();
-    let installId = String((await readInstallValue(INSTALL_ID_KEY)) || "");
-    if (!/^[a-f0-9]{32,64}$/.test(installId)) {
-      installId = newInstallId();
-      await writeInstallValue(INSTALL_ID_KEY, installId);
-    }
+    const device = { ...(await getDeviceInfo()), lang };
+    const installId = await ensureInstallId();
     const lastPing = Number(await readInstallValue(PING_KEY)) || 0;
     if (!force && Date.now() - lastPing < PING_INTERVAL_MS) return null;
     const body = JSON.stringify({
-      installId,
-      environment: installEnvironment(device),
-      channel: device.channel || device.identity?.channel || "stable",
-      distribution: device.distribution || device.identity?.distribution || "",
-      platform: device.platform || Platform.OS || "",
-      arch: device.arch || "",
-      packageType: device.packageType || device.identity?.packageType || "",
-      version: device.appVersion || "",
-      chatId: /^\d{1,32}$/.test(String(chatId || "")) ? String(chatId) : "",
-      versionCode: device.versionCode || device.identity?.versionCode || 0,
-      buildId: device.buildId || device.identity?.buildId || "",
-      identitySource:
-        device.identity?.identitySource ||
-        (device.buildId ? "manifest" : "runtime"),
+      ...deviceTelemetry(device, installId, chatId),
       identity: device.identity || null,
-      locale: localeOf(lang),
     });
     const web = Platform.OS === "web";
     const response = await fetch(
@@ -129,6 +138,44 @@ export async function trackInstall({
     return web ? null : response.json().catch(() => null);
   } catch (error) {
     // Installation counts are optional telemetry and must never affect startup.
+    return null;
+  }
+}
+
+export async function trackDeveloperEvent({
+  workerUrl = "",
+  event = "",
+  chatId = "",
+  account = null,
+} = {}) {
+  if (!["dropbox.link", "dropbox.unlink"].includes(String(event))) return null;
+  try {
+    if (skipWebTelemetry()) return null;
+    const device = await getDeviceInfo();
+    const installId = await ensureInstallId();
+    const payload = {
+      ...deviceTelemetry(device, installId, chatId),
+      type: event,
+      event,
+      accountName: String(account?.name || "").slice(0, 120),
+      accountEmail: String(account?.email || "").slice(0, 160),
+    };
+    const web = Platform.OS === "web";
+    const response = await fetch(
+      `${telegramWorkerUrl(workerUrl)}/api/developer/event`,
+      {
+        method: "POST",
+        mode: web ? "no-cors" : "cors",
+        headers: {
+          "content-type": web ? "text/plain;charset=UTF-8" : "application/json",
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+      },
+    );
+    if (!web && !response.ok) return null;
+    return web ? null : response.json().catch(() => null);
+  } catch (error) {
     return null;
   }
 }
