@@ -115,6 +115,13 @@ export const createDropboxSync = async ({
     currentPin = String(value || "");
   };
 
+  let operationQueue = Promise.resolve();
+  const exclusive = (task) => {
+    const next = operationQueue.then(task, task);
+    operationQueue = next.catch(() => {});
+    return next;
+  };
+
   return {
     ledgerId,
     deviceId,
@@ -128,44 +135,50 @@ export const createDropboxSync = async ({
       persist().catch(() => {});
       return ops;
     },
-    sync: async (nextPin = "") => {
-      setPin(nextPin || currentPin);
-      const result = await engine.sync();
-      await persist();
-      reflect();
-      return result;
-    },
-    backup: async (nextPin = "") => {
-      setPin(nextPin || currentPin);
-      const result = await engine.backup();
-      await persist();
-      reflect();
-      return result;
-    },
-    restoreBase: async (path, nextPin = "") => {
-      setPin(nextPin || currentPin);
-      const result = await engine.restoreBase(path);
-      await persist();
-      reflect();
-      return result;
-    },
-    resetForStateReplace: async () => {
-      engine.reset();
-      await persist();
-      reflect();
-    },
-    resolveConflict: async (conflict, choice) => {
-      const result = await engine.resolveConflict(conflict, choice);
-      await persist();
-      reflect();
-      return result;
-    },
-    deleteBackup: async (path, options = {}) => {
-      const result = await engine.deleteBackup(path, options);
-      await persist();
-      reflect();
-      return result;
-    },
+    sync: (nextPin = "") =>
+      exclusive(async () => {
+        setPin(nextPin || currentPin);
+        const result = await engine.sync();
+        await persist();
+        reflect();
+        return result;
+      }),
+    backup: (nextPin = "") =>
+      exclusive(async () => {
+        setPin(nextPin || currentPin);
+        const result = await engine.backup();
+        await persist();
+        reflect();
+        return result;
+      }),
+    restoreBase: (path, nextPin = "") =>
+      exclusive(async () => {
+        setPin(nextPin || currentPin);
+        const result = await engine.restoreBase(path);
+        await persist();
+        reflect();
+        return result;
+      }),
+    resetForStateReplace: () =>
+      exclusive(async () => {
+        engine.reset();
+        await persist();
+        reflect();
+      }),
+    resolveConflict: (conflict, choice) =>
+      exclusive(async () => {
+        const result = await engine.resolveConflict(conflict, choice);
+        await persist();
+        reflect();
+        return result;
+      }),
+    deleteBackup: (path, options = {}) =>
+      exclusive(async () => {
+        const result = await engine.deleteBackup(path, options);
+        await persist();
+        reflect();
+        return result;
+      }),
     listBackups: () => log.listBackups(),
     createLease: (path, options) => engine.createLease(path, options),
     releaseLease: (path) => engine.releaseLease(path),

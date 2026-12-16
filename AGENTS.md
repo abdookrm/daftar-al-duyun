@@ -400,3 +400,10 @@ npm run test:docs          # تحقق من الشارات والمسارات و�
 - `flatpak-build.yml` يدعم `workflow_dispatch` أيضًا. `source_rev` يحدد الالتزام، و`tag` يحدد الإصدار.
 - لا تُعِد trigger `workflow_run` القديم على Desktop؛ كان يستخدم SHA الفرع الافتراضي أحيانًا فيبني إصدارًا سابقًا.
 - `publish` job في Desktop يصدّر `version` و`verified`؛ لا تحذف هذين الـoutputs.
+
+## ذاكرة تشخيص Dropbox (2026-12-16)
+
+- `engine.sync` و`engine.backup` يستخدمان `heartbeat` كأفضل جهد؛ فشل `files/upload` في heartbeat لا يفشل العملية ولا يترك `lastBackupAt` مضللًا.
+- `pushBase` يبني اسم الملف من hash للمحتوى بدون `createdAt`، فإعادة المحاولة بنفس الإصدار والحالة تعيد استخدام نفس الملف بدل إنشاء نسخ مكررة.
+- `createDropboxSync` يسلسل `sync/backup/restoreBase/deleteBackup/resolveConflict` عبر queue لمنع تداخل العمليات عند إعادة فتح النافذة أثناء عملية جارية.
+- على Android/iOS تُستخدم `FileSystem.uploadAsync` لرفع ملفات المزامنة بدل `fetch` النصي؛ `fetch` يبقى للويب.

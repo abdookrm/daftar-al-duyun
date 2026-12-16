@@ -667,6 +667,8 @@ export const dropboxTransport = {
       ...(mode === "add" ? { strict_conflict: true } : null),
     };
     if (mode === "update" && rev) arg.rev = rev;
+    if (Platform.OS !== "web" && FileSystem.uploadAsync)
+      return await uploadNative(arg, text);
     const response = await content(
       "files/upload",
       arg,

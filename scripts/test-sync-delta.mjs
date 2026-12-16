@@ -417,6 +417,19 @@ transport.upload = async (path, text, options) => {
 const reusedBase = await logA.pushBase(initial, { revision: 1 });
 transport.upload = originalUpload;
 assert.equal(reusedBase.path, base.path);
+
+const clockTransport = classMemoryTransport();
+let clock = Date.parse(at);
+const logClock = createDropboxLog({
+  ledgerId: "l_clock",
+  deviceId: "d_clock",
+  transport: clockTransport,
+  now: () => clock,
+});
+const clockBase1 = await logClock.pushBase(initial, { revision: 1 });
+clock += 60_000;
+const clockBase2 = await logClock.pushBase(initial, { revision: 1 });
+assert.equal(clockBase2.path, clockBase1.path);
 const manifest = await logA.writeManifest({
   basePath: base.path,
   revision: 1,
@@ -554,6 +567,17 @@ const engineC3 = createSyncEngine({
 await engineC3.pull();
 await engineC1.backup();
 assert.equal(engineC1.status().lastBackupAt, at);
+
+const originalHeartbeat = logC1.heartbeat;
+logC1.heartbeat = async () => {
+  throw new Error("Dropbox HTTP 400 (files/upload)");
+};
+try {
+  await engineC1.sync();
+  await engineC1.backup();
+} finally {
+  logC1.heartbeat = originalHeartbeat;
+}
 engineC1.reset();
 assert.equal(engineC1.status().lastSyncAt, "");
 assert.equal(engineC1.status().lastBackupAt, "");

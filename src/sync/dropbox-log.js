@@ -240,6 +240,7 @@ export const createDropboxLog = ({
 
   const pushBase = async (state, { revision, pin: _pin } = {}) => {
     await ensure(basesRoot);
+    const stateSnapshot = sanitizeStateForStorage(state);
     const payload = {
       format: "daftar-al-duyun-base",
       version: 1,
@@ -247,9 +248,17 @@ export const createDropboxLog = ({
       deviceId,
       revision: Math.max(1, Number(revision) || 1),
       createdAt: new Date(now()).toISOString(),
-      state: sanitizeStateForStorage(state),
+      state: stateSnapshot,
     };
-    const path = basePath(payload.revision, hashJson(payload));
+    const contentHash = hashJson({
+      format: payload.format,
+      version: payload.version,
+      ledgerId,
+      deviceId,
+      revision: payload.revision,
+      state: stateSnapshot,
+    });
+    const path = basePath(payload.revision, contentHash);
     const metadata = await upload(path, payload);
     return { path, revision: payload.revision, metadata };
   };

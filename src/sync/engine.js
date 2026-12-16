@@ -92,6 +92,11 @@ export const createSyncEngine = ({
     setState(next);
   };
 
+  const heartbeat = () =>
+    log
+      .heartbeat({ lastBaseRevision: lastRevision, lastRevision })
+      .catch(() => {});
+
   const persistMeta = () => {
     onMeta({
       ledgerId,
@@ -232,7 +237,7 @@ export const createSyncEngine = ({
     const pushed = conflicts.some(blockingConflict) ? null : await push();
     lastSyncAt = now();
     persistMeta();
-    await log.heartbeat({ lastBaseRevision: lastRevision, lastRevision });
+    await heartbeat();
     return {
       pulled,
       pushed,
@@ -307,7 +312,7 @@ export const createSyncEngine = ({
     baseRevision = revision;
     lastBackupAt = now();
     persistMeta();
-    await log.heartbeat({ lastBaseRevision: revision, lastRevision });
+    await heartbeat();
     return { ...base, manifest };
   };
 
