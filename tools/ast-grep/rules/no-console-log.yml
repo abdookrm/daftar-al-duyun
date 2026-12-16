@@ -1,0 +1,9 @@
+id: no-console-log
+language: JavaScript
+severity: warning
+message: "Remove console.log from app code; use user-facing error handling or a deliberate logger."
+rule:
+  pattern: console.log($$$ARGS)
+files:
+  - "src/**/*.js"
+  - "App.js"

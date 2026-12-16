@@ -26,18 +26,31 @@
 - `npm run sync:bot` — مزامنة إصدار البوت وتوليد `miniapp-page.js` من `miniapp.html`.
 - `npm run release:check` — التحقق من اتساق الإصدار.
 
-## Graphify — خريطة الكود (اختياري)
+## Graphify — خريطة الكود (اختياري، لا يُستخدم تلقائيًا)
 
-- أداة محلية لفهم البنية وتتبع الاستدعاءات، وليست اعتمادًا للتطبيق.
-- التفاصيل: `docs/graphify.md`.
-- إن وُجد `graphify-out/graph.json`، استخدمه قبل `grep`:
-  - `npm run graph:query -- "cloud backup"`
-  - `npm run graph:def -- hashPin`
-  - `npm run graph:callers -- hashPin`
-- `npm run graph:build` للبناء الأولي، و`npm run graph:update` بعد التغييرات الكبيرة.
+- أداة تطوير محلية لفهم البنية وتتبع الاستدعاءات، وليست اعتمادًا للتطبيق ولا تؤثر في وقت التشغيل.
+- **لا تستخدم Graphify في المهام العادية، ولا تستبدل به `grep`/`rg` أو قراءة الملفات.**
+- استخدمه فقط إذا طلب المستخدم ذلك صراحةً، أو إذا كان `graphify-out/graph.json` موجودًا ومحدّثًا بعد آخر تغيير في المصدر.
+- للتحقق من الحداثة قبل الاعتماد عليه:
+  `find src App.js cloudflare scripts -newer graphify-out/graph.json -print -quit`
+  إذا ظهر أي ملف، فالرسم قديم: تجاهله أو حدّثه بـ`npm run graph:update`.
+- نتائج `graph:query` رسم فرعي وليست إجابة نهائية؛ اقرأ الملفات المشار إليها وتحقق منها.
 - استخدم الإنجليزية أو أسماء الدوال؛ الاستعلام بالعربية قد لا يطابق العقد.
 - لا تُضف `graphify-out/` إلى Git، ولا تشغّل `graphify hook install` في هذا المستودع.
 - Graphify لا يغني عن `npm run test:ci` أو التحقق من RTL والترجمات والإصدارات.
+- التفاصيل: `docs/graphify.md`.
+
+## جودة الكود والأداء
+
+- `npm run check:quality` — knip + dependency-cruiser + ast-grep.
+- `npm run check:unused` — ملفات واعتماديات غير مستخدمة ودورات استيراد.
+- `npm run check:unused:exports` — تقرير غير حاجب للتصديرات غير المستخدمة.
+- `npm run check:deps` — قواعد البنية: لا دورات، ولا استيراد بين التطبيق وWorker أو Electron.
+- `npm run check:ast` — قواعد ast-grep في `tools/ast-grep/rules/`.
+- `npm run size:check` — بناء الويب والتحقق من ميزانية الحزمة في `.size-limit.json`.
+- `npm run test:coverage` — تغطية الاختبارات عبر c8.
+- التفاصيل: `docs/tooling.md`.
+- لا تعطّل هذه الفحوصات ولا ترفع ميزانية الحزمة دون مبرر وقياس.
 
 ## الترجمة واللغات
 

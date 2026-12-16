@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "App.js",
+    "src/**/*.web.js",
+    "src/i18n/*/index.js",
+    "desktop/electron/{main,preload,sync-server}.js",
+    "cloudflare/telegram-worker/src/index.js",
+    "cloudflare/telegram-worker/src/miniapp*.js",
+    "plugins/*.js",
+    "scripts/*.mjs",
+    "screenshots/*.mjs"
+  ],
+  "project": ["**/*.{js,mjs,cjs}"],
+  "ignoreBinaries": ["graphify"],
+  "ignoreDependencies": ["expo-system-ui", "electron"]
+}

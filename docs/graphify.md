@@ -74,7 +74,13 @@ npm run graph:path -- "AppContent" "src/store.js::backup"
 
 ## التكامل مع الوكلاء
 
-أضفنا تعليمات قصيرة في `AGENTS.md`: إذا وُجد `graphify-out/graph.json`، استخدمه قبل `grep` لتحديد الملفات. هذا يقلل قراءة الملفات غير ذات الصلة، لكنه لا يغني عن:
+Graphify **اختياري ولا يُستخدم تلقائيًا**. التعليمات في `AGENTS.md` تمنع اعتباره خطوة افتراضية قبل `grep`، لأنه قد يكون قديمًا أو ناقصًا في الاستيرادات الديناميكية. استخدمه فقط عند طلب المستخدم أو بعد التحقق من حداثة `graph.json`:
+
+```bash
+find src App.js cloudflare scripts -newer graphify-out/graph.json -print -quit
+```
+
+إذا ظهر ملف، فالرسم قديم؛ حدّثه أو تجاهله. النتائج لا تغني عن:
 
 - `npm run test:ci`
 - مراجعة السلوك وقت التشغيل

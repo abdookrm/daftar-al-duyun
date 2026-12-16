@@ -22,6 +22,7 @@ const scripts = [
   "test:backup-auth",
   "test:backup-crypto",
   "test:ledger",
+  "test:properties",
   "test:stats",
   "test:live-stats",
   "test:pairing",

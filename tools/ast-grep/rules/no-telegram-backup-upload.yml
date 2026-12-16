@@ -1,0 +1,11 @@
+id: no-telegram-backup-upload
+language: JavaScript
+severity: error
+message: "Telegram is notifications-only. Use the encrypted Dropbox backup/sync paths instead."
+rule:
+  any:
+    - pattern: uploadWorkerFile($$$ARGS)
+    - pattern: uploadWorkerSnapshot($$$ARGS)
+files:
+  - "src/**/*.js"
+  - "App.js"

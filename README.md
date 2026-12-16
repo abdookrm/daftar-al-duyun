@@ -178,9 +178,19 @@ npx expo start
 npx expo export --platform web
 ```
 
+### فحوصات الجودة والأداء
+
+```bash
+npm run check:quality   # كود ميت + حدود البنية + قواعد ast-grep
+npm run size:check      # ميزانية حزمة الويب
+npm run test:coverage   # تغطية الاختبارات
+```
+
+التفاصيل في [`docs/tooling.md`](docs/tooling.md).
+
 ### Graphify (اختياري)
 
-أداة محلية لبناء خريطة كود قابلة للاستعلام. لا تُشحن مع التطبيق ولا تُضاف إلى اعتماداته. التفاصيل في [`docs/graphify.md`](docs/graphify.md).
+أداة محلية اختيارية لبناء خريطة كود قابلة للاستعلام. لا تُشحن مع التطبيق ولا تُضاف إلى اعتماداته، ولا يستخدمها الوكيل تلقائيًا. التفاصيل في [`docs/graphify.md`](docs/graphify.md).
 
 ```bash
 uv tool install graphifyy

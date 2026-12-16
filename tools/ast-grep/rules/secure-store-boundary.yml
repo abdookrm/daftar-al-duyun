@@ -1,0 +1,12 @@
+id: secure-store-boundary
+language: JavaScript
+severity: error
+message: "Import expo-secure-store only in src/lock.js, src/secret-store.js, or src/sync-pairing.js."
+rule:
+  any:
+    - pattern: import * as $NS from "expo-secure-store"
+    - pattern: import { $$$IMPORTS } from "expo-secure-store"
+ignores:
+  - "src/lock.js"
+  - "src/secret-store.js"
+  - "src/sync-pairing.js"

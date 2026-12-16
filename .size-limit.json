@@ -1,0 +1,9 @@
+[
+  {
+    "name": "web JavaScript",
+    "path": "desktop/electron/web/_expo/static/js/web/*.js",
+    "limit": "4.5 MB",
+    "gzip": false,
+    "brotli": false
+  }
+]

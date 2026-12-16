@@ -34,3 +34,6 @@ flatpak/repo/
 
 # Graphify local code graph output
 graphify-out/
+
+# Coverage output
+coverage/
