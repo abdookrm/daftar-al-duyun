@@ -189,6 +189,9 @@ const state = {
     themeStyle: "material",
     lang: "ar",
     fontScale: 1,
+    extensions: {
+      installed: ["currency-rates"],
+    },
   },
   contacts,
   debts,

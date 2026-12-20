@@ -18,7 +18,7 @@ export const CurrencyCard = ({
   const rateText = formatParallelRate(parallelRate);
   const statusText =
     parallelStatus === "missing"
-      ? t("ثبّت إضافة سعر USDT في السوق الموازي لعرض المقابل.")
+      ? t("ثبّت إضافة أسعار العملات واختر مصدر السوق الموازي لعرض المقابل.")
       : parallelStatus === "loading"
         ? t("جارٍ جلب متوسط السوق الموازي…")
         : parallelStatus === "unavailable"
@@ -80,6 +80,16 @@ export const CurrencyCard = ({
         </View>
       </View>
       <Row s={{ marginTop: 10, gap: 8, flexWrap: "wrap" }}>
+        {!!rateText && (
+          <M
+            t={t("سوق موازي — غير رسمي")}
+            s={{
+              fontSize: 10,
+              fontWeight: "700",
+              color: C.danger || "#b91c1c",
+            }}
+          />
+        )}
         <M
           t={
             rateText

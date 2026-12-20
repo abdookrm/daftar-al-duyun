@@ -126,6 +126,21 @@ const rateLimit = async (
   });
 };
 
+const rateLimitGlobal = async (env, scope, limit = 120, windowSeconds = 60) => {
+  const bucket = Math.floor(Date.now() / 1000 / windowSeconds);
+  const key = `rate:global:${scope}:${bucket}`;
+  const current = Number(await env.KV.get(key)) || 0;
+  if (current >= limit)
+    throw new HttpError(
+      "طلبات كثيرة الآن. انتظر قليلًا ثم أعد المحاولة.",
+      429,
+      "rate_limited",
+    );
+  await env.KV.put(key, String(current + 1), {
+    expirationTtl: windowSeconds + 5,
+  });
+};
+
 const DEFAULT_APP_ORIGIN =
   "https://daftar-telegram-worker.abdookrm.workers.dev";
 
@@ -1165,6 +1180,7 @@ const cleanErrorLogText = (value) =>
       "$1[redacted]",
     )
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[email]")
+    .replace(/\b[A-Za-z0-9_-]{48,}\b/g, "[redacted]")
     .slice(0, ERROR_LOG_MAX_BYTES);
 
 const developerEventLabel = (type) =>
@@ -2877,10 +2893,14 @@ const sanitizeMiniAppSummary = (input) => {
     throw new HttpError("ملخص اللوحة غير صالح.", 400, "invalid_summary");
   if (input.format !== MINIAPP_SUMMARY_FORMAT)
     throw new HttpError("ملخص اللوحة غير صالح.", 400, "invalid_summary");
-  const counts = input.counts && typeof input.counts === "object" ? input.counts : {};
-  const totals = input.totals && typeof input.totals === "object" ? input.totals : {};
-  const activity = input.activity && typeof input.activity === "object" ? input.activity : {};
-  const backup = input.backup && typeof input.backup === "object" ? input.backup : {};
+  const counts =
+    input.counts && typeof input.counts === "object" ? input.counts : {};
+  const totals =
+    input.totals && typeof input.totals === "object" ? input.totals : {};
+  const activity =
+    input.activity && typeof input.activity === "object" ? input.activity : {};
+  const backup =
+    input.backup && typeof input.backup === "object" ? input.backup : {};
   const notifications =
     input.notifications && typeof input.notifications === "object"
       ? input.notifications
@@ -2893,7 +2913,8 @@ const sanitizeMiniAppSummary = (input) => {
   return {
     format: MINIAPP_SUMMARY_FORMAT,
     version: MINIAPP_SUMMARY_VERSION,
-    generatedAt: miniAppSummaryText(input.generatedAt, 40) || new Date().toISOString(),
+    generatedAt:
+      miniAppSummaryText(input.generatedAt, 40) || new Date().toISOString(),
     appVersion: miniAppSummaryText(input.appVersion, 40),
     currency: miniAppSummaryText(input.currency, 8).toUpperCase(),
     counts: {
@@ -2947,9 +2968,7 @@ const handleMiniAppSummary = async (request, env, { beta = false } = {}) => {
     limit: 3,
   }).catch(() => []);
   const store = beta ? betaStore(env) : env.KV;
-  const raw = await store.get(
-    miniAppSummaryKey(env, viewer.auth.userId, beta),
-  );
+  const raw = await store.get(miniAppSummaryKey(env, viewer.auth.userId, beta));
   if (raw) {
     try {
       const summary = sanitizeMiniAppSummary(JSON.parse(raw));
@@ -2974,7 +2993,6 @@ const handleMiniAppSummary = async (request, env, { beta = false } = {}) => {
     },
     env,
   );
-
 };
 
 const uploadMiniAppSummary = async (request, env, { beta = false } = {}) => {
@@ -3080,7 +3098,10 @@ const deviceFromRequest = async (request, env) => {
 
 const handleWebhook = async (request, env) => {
   const secret = request.headers.get("x-telegram-bot-api-secret-token");
-  if (!env.TELEGRAM_WEBHOOK_SECRET || !safeEqual(secret, env.TELEGRAM_WEBHOOK_SECRET))
+  if (
+    !env.TELEGRAM_WEBHOOK_SECRET ||
+    !safeEqual(secret, env.TELEGRAM_WEBHOOK_SECRET)
+  )
     return new Response("forbidden", { status: 403 });
   const update = await request.json().catch(() => null);
   const callback = update?.callback_query;
@@ -3229,7 +3250,7 @@ const handleWebhook = async (request, env) => {
       "الأوامر المتاحة:\n/start CODE — ربط المحادثة\n/app — لوحة الإحصائيات التفصيلية\n/stats — ملخص سريع للإحصائيات\n/status — حالة الربط وآخر نسخة\n/settings — إعدادات الربط الحالية\n/privacy — سياسة الخصوصية\n/unlink — فك ربط المحادثة\n/help — هذه القائمة",
     );
   const kind = messageKind(message);
-  if (kind)
+  if (kind === "stats")
     await storeMessage(
       env,
       String(message.chat.id),
@@ -3530,6 +3551,7 @@ const recordDeveloperEventRequest = async (request, env) => {
 
 const recordErrorLogRequest = async (request, env) => {
   await rateLimit(env, request, "developer-error-log", 10, 60);
+  await rateLimitGlobal(env, "developer-error-log", 60, 60);
   const body = await request.json().catch(() => null);
   const log = cleanErrorLogText(body?.log);
   if (!log.trim())
@@ -3602,7 +3624,10 @@ const linkStatus = async (request, env) => {
   const link = JSON.parse(raw);
   if (link.clientSecretHash) {
     const provided = String(url.searchParams.get("secret") || "").trim();
-    if (!provided || !safeEqual(await sha256Hex(provided), link.clientSecretHash))
+    if (
+      !provided ||
+      !safeEqual(await sha256Hex(provided), link.clientSecretHash)
+    )
       throw new HttpError(
         "تحقق الربط غير صالح. أعد إنشاء كود الربط من التطبيق.",
         403,
@@ -3946,6 +3971,14 @@ const uploadBackup = async (request, env, { beta = false } = {}) => {
   const device = await deviceFromRequest(request, env);
   if (beta) requireBetaAccess(env, device);
   const form = await request.formData();
+  const kind =
+    String(form.get("kind") || "database") === "stats" ? "stats" : "database";
+  if (kind === "database")
+    throw new HttpError(
+      "النسخ الاحتياطي عبر تيليجرام غير مدعوم. استخدم Dropbox للنسخ والمزامنة.",
+      410,
+      "backup_disabled",
+    );
   const file = form.get("file") || form.get("document");
   if (!file || typeof file === "string")
     throw new HttpError("أرفق ملف النسخة الاحتياطية.", 400);
@@ -3955,8 +3988,6 @@ const uploadBackup = async (request, env, { beta = false } = {}) => {
       413,
       "backup_too_large",
     );
-  const kind =
-    String(form.get("kind") || "database") === "stats" ? "stats" : "database";
   const revision = Math.max(0, Number(form.get("revision")) || 0);
   const baseRevision = Math.max(0, Number(form.get("baseRevision")) || 0);
   const deviceId = String(form.get("deviceId") || "").slice(0, 64);
@@ -4435,26 +4466,12 @@ const handleRequest = async (request, env) => {
       return await linkStatus(request, env);
     if (url.pathname === "/api/beta/link/cancel" && request.method === "POST")
       return await linkCancel(request, env);
-    if (url.pathname === "/api/beta/backups" && request.method === "GET")
-      return await listBackups(request, env, url, { beta: true });
-    if (url.pathname === "/api/beta/backup" && request.method === "POST")
-      return await uploadBackup(request, env, { beta: true });
-    const betaBackupMatch = url.pathname.match(
-      /^\/api\/beta\/backup\/([^/]+)$/,
-    );
-    if (betaBackupMatch && request.method === "GET")
-      return await downloadBackup(
-        request,
+    if (/^\/api\/beta\/backups?(\/|$)/.test(url.pathname))
+      return fail(
+        "النسخ الاحتياطي عبر تيليجرام غير مدعوم. استخدم Dropbox.",
+        410,
         env,
-        decodeURIComponent(betaBackupMatch[1]),
-        { beta: true },
-      );
-    if (betaBackupMatch && request.method === "DELETE")
-      return await deleteBackup(
-        request,
-        env,
-        decodeURIComponent(betaBackupMatch[1]),
-        { beta: true },
+        "backup_disabled",
       );
     if (url.pathname === "/telegram/webhook" && request.method === "POST")
       return await handleWebhook(request, env);
@@ -4473,7 +4490,10 @@ const handleRequest = async (request, env) => {
       return await linkCancel(request, env);
     if (url.pathname === "/api/developer/event" && request.method === "POST")
       return await recordDeveloperEventRequest(request, env);
-    if (url.pathname === "/api/developer/error-log" && request.method === "POST")
+    if (
+      url.pathname === "/api/developer/error-log" &&
+      request.method === "POST"
+    )
       return await recordErrorLogRequest(request, env);
     if (url.pathname === "/api/install" && request.method === "POST") {
       await rateLimit(env, request, "install", 60, 60);
@@ -4487,49 +4507,30 @@ const handleRequest = async (request, env) => {
       return await status(request, env);
     if (url.pathname === "/api/beta/status" && request.method === "GET")
       return await status(request, env, { beta: true });
-    if (
-      (url.pathname === "/api/cloud/v2/snapshot" ||
-        url.pathname === "/api/beta/cloud/v2/snapshot") &&
-      request.method === "POST"
-    )
-      return await uploadCloudSnapshot(request, env, {
-        beta: url.pathname.startsWith("/api/beta/"),
-      });
-    if (
-      (url.pathname === "/api/cloud/v2/snapshots" ||
-        url.pathname === "/api/beta/cloud/v2/snapshots") &&
-      request.method === "GET"
-    )
-      return await cloudSnapshotList(request, env, {
-        beta: url.pathname.startsWith("/api/beta/"),
-      });
-    if (
-      (url.pathname === "/api/cloud/v2/snapshot/latest" ||
-        url.pathname === "/api/beta/cloud/v2/snapshot/latest") &&
-      request.method === "GET"
-    )
-      return await cloudSnapshotLatest(request, env, {
-        beta: url.pathname.startsWith("/api/beta/"),
-      });
-    const cloudSnapshotMatch = url.pathname.match(
-      /^\/api\/(beta\/)?cloud\/v2\/snapshot\/([^/]+)$/,
-    );
-    if (cloudSnapshotMatch && request.method === "GET")
-      return await downloadBackup(
-        request,
+    if (/^\/api\/(beta\/)?cloud\/v2(?:\/|$)/.test(url.pathname))
+      return fail(
+        "المزامنة والنسخ عبر تيليجرام غير مدعومين. استخدم Dropbox.",
+        410,
         env,
-        decodeURIComponent(cloudSnapshotMatch[2]),
-        { beta: Boolean(cloudSnapshotMatch[1]) },
+        "backup_disabled",
       );
-    if (url.pathname === "/api/backups" && request.method === "GET")
-      return await listBackups(request, env, url);
-    if (url.pathname === "/api/backup" && request.method === "POST")
-      return await uploadBackup(request, env);
-    const match = url.pathname.match(/^\/api\/backup\/([^/]+)$/);
-    if (match && request.method === "GET")
-      return await downloadBackup(request, env, decodeURIComponent(match[1]));
-    if (match && request.method === "DELETE")
-      return await deleteBackup(request, env, decodeURIComponent(match[1]));
+    if (/^\/api\/(beta\/)?backups(?:\/|$)/.test(url.pathname))
+      return fail(
+        "قائمة النسخ عبر تيليجرام غير مدعومة. استخدم Dropbox.",
+        410,
+        env,
+        "backup_disabled",
+      );
+    if (/^\/api\/(beta\/)?backup(?:\/|$)/.test(url.pathname)) {
+      if (url.pathname === "/api/backup" && request.method === "POST")
+        return await uploadBackup(request, env);
+      return fail(
+        "تنزيل أو حذف النسخ عبر تيليجرام غير مدعوم. استخدم Dropbox.",
+        410,
+        env,
+        "backup_disabled",
+      );
+    }
     if (url.pathname === "/api/unlink" && request.method === "POST")
       return await unlink(request, env);
     return fail("المسار غير موجود.", 404, env);

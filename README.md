@@ -19,10 +19,10 @@
 </div>
 
 <!-- latest-release:start -->
-<p align="center"><strong>أحدث إصدار:</strong> <a href="release-notes/1.4.7.md">1.4.7 — Trust &amp; Polish</a></p>
+<p align="center"><strong>أحدث إصدار:</strong> <a href="release-notes/1.4.8.md">1.4.8 — مزامنة لقطة كاملة</a></p>
 <!-- latest-release:end -->
 
-> **1.4.7 — Trust & Polish:** إشعارات استحقاق تحافظ على الخصوصية افتراضيًا، حالة صلاحية أوضح، صحة مزامنة ونسخ في Dropbox وMini App، وتنظيف الترجمات.
+> **1.4.8 — مزامنة لقطة كاملة:** مزامنة Dropbox بلقطة حالة واحدة، نسخ احتياطية مستقلة، ورقة أدوات للملخص والإحصائيات، ورقة إضافات مع محول العملات وبطاقات موحّدة للأسواق، وتيليجرام للإشعارات والإحصائيات فقط.
 
 ## لمحة سريعة
 
@@ -31,7 +31,7 @@
 | **محلي أولًا** | بياناتك في SQLite أو تخزين المتصفح/سطح المكتب. لا حساب سحابي إلزامي ولا رفع تلقائي لبيانات الديون. |
 | **خصوصية افتراضية** | إشعارات عامة بلا أسماء أو أوصاف على شاشة القفل، نسخ Dropbox مشفّرة بـPIN، وقفل PIN/بصمة. |
 | **يعمل في كل مكان** | تطبيق واحد على Android وLinux وWindows والويب، بواجهة RTL/LTR وتسع لغات. |
-| **مزامنة مرنة** | Dropbox مشفّر بين الأجهزة، أو مزامنة LAN مباشرة عبر Wi-Fi دون حساب سحابي، مع كشف التعارضات وحلها. |
+| **مزامنة مرنة** | Dropbox مشفّر بين الأجهزة (الأحدث يفوز تلقائيًا)، أو مزامنة LAN مباشرة عبر Wi-Fi دون حساب سحابي. |
 | **تقارير عملية** | ملخص «لي/عليّ/الصافي»، مركز إحصائيات، تقارير يومية/أسبوعية/شهرية/سنوية، وكشوف CSV أو PDF. |
 | **قابل للتخصيص** | ثيمات فاتحة وداكنة، أحجام خط، إعدادات قابلة للبحث، كتالوج إضافات أسعار، وسجل تدقيق اختياري. |
 
@@ -232,6 +232,7 @@ EXPO_PUBLIC_CHANNEL=beta EXPO_PUBLIC_BUILD_ID=1.4.0-beta+local npm start
 
 الخطة التفصيلية مرتبة حسب سهولة التنفيذ في [`TODO.md`](TODO.md). أبرز المحطات:
 
+- **1.4.8 (مزامنة لقطة كاملة):** مزامنة Dropbox بلقطة حالة واحدة، نسخ احتياطية مستقلة، ورقة أدوات للملخص والإحصائيات، ورقة إضافات مع محول العملات وبطاقات موحّدة للأسواق، وتيليجرام للإشعارات والإحصائيات فقط.
 - **1.4.7 (Trust & Polish):** إشعارات استحقاق تحافظ على الخصوصية افتراضيًا، حالة صلاحية أوضح، صحة مزامنة ونسخ في Dropbox وMini App، وتنظيف الترجمات.
 - **1.4.6-beta (البيتا الثانية، منشورة):** إصلاح ربط تيليجرام على Android، إزالة قناة الأرشيف من النسخ نهائيًا، وإضافة قناة إحصاءات المطور وأحداث Dropbox.
 - **1.4.4:** دعم تسع لغات مع تحميل كسول للترجمات، نظام خطوط موحّد، تسميات تقارير مشتركة، تقوية PIN والمزامنة، وإصلاحات النسخ الاحتياطي والأمان.
@@ -355,7 +356,7 @@ npm run test:ci
 لتشغيل الاختبارات الموسعة يدويًا (تشمل الشبكة وسطح المكتب وFlatpak وتيليجرام):
 
 ```bash
-npm run test:state && npm run test:v9 && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize && npm run test:telegram-worker && npm run test:telegram-bot && npm run test:telegram-miniapp && npm run test:cloud-config
+npm run test:state && npm run test:v9 && npm run test:charts && npm run test:legacy && npm run test:statement && npm run test:backup && npm run test:extensions && npm run test:stats && npm run test:pairing && npm run test:sync && npm run test:sync-server && npm run test:dropbox-sync && npm run test:desktop && npm run test:flatpak && npm run test:reports && npm run test:trash && npm run test:settings && npm run test:themes && npm run test:analytics && npm run test:analytics-cache && npm run test:daily-stats && npm run test:pin-crypto && npm run test:secret-sanitize && npm run test:telegram-worker && npm run test:telegram-bot && npm run test:telegram-miniapp && npm run test:cloud-config
 ```
 
 ## البناء السحابي والإصدارات

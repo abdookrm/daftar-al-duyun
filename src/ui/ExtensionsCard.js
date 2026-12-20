@@ -3,7 +3,17 @@ import { TouchableOpacity as T, View } from "react-native";
 import { Btn, Card, Dropdown, M, Row } from "./components";
 import { C, R, Text, nativeRTL } from "./theme";
 import { ExtensionQuoteRows } from "./ExtensionQuotes";
-import { effectiveConfig } from "../extensions-unified.js";
+import { CurrencyConverterCard } from "./CurrencyConverterCard";
+import { CryptoConverterCard } from "./CryptoConverterCard";
+import {
+  applyExtensionConfig,
+  effectiveConfig,
+} from "../extensions-unified.js";
+import {
+  currencySourceBadge,
+  isParallelCurrencySource,
+  p2pCurrencyOptions,
+} from "../currency-source.js";
 import { currencyLabel, currencyOptions } from "../currencies.js";
 import { isRtl, localeOf } from "../i18n.js";
 
@@ -42,38 +52,98 @@ const ExtensionConfigControls = ({
   onConfigChange,
   t,
   lang,
+  only,
 }) => {
   if (!item?.configOptions || !onConfigChange) return null;
   const config = effectiveConfig(item, settings);
+  const parallel =
+    item.type === "currency" && isParallelCurrencySource({ config });
+  const currencyText = (code) =>
+    code === "USDT" ? "USDT" : currencyLabel(code, lang, { compact: true });
+  const optionText = (entry) => {
+    const [value, label, labelAr] = entry || [];
+    if (lang === "ar" && labelAr) return labelAr;
+    return t(label || value || "");
+  };
+  const patchFor = (key, value) => {
+    if (!parallel) return { [key]: value };
+    if (key === "base") {
+      return value === config.quote
+        ? { base: value, quote: config.base }
+        : { base: value, quote: config.quote };
+    }
+    if (key === "quote") {
+      return value === config.base
+        ? { base: config.quote, quote: value }
+        : { base: config.base, quote: value };
+    }
+    return { [key]: value };
+  };
+  const entries = Object.entries(item.configOptions).filter(
+    ([key]) => !only || only.includes(key),
+  );
+  const canSwap = item.type === "currency" && !!config.base && !!config.quote;
   return (
     <Row s={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-      {Object.entries(item.configOptions).map(([key, option]) => {
+      {entries.map(([key, option]) => {
         const isCurrency =
           item.type === "currency" && ["base", "quote", "fiat"].includes(key);
         const choices = isCurrency
-          ? currencyOptions(lang)
-          : (option.options || []).map(([value, label]) => [value, t(label)]);
+          ? parallel && ["base", "quote"].includes(key)
+            ? p2pCurrencyOptions(lang)
+            : currencyOptions(lang)
+          : (option.options || []).map((entry) => [
+              entry[0],
+              optionText(entry),
+            ]);
         const selected = String(config[key] || option.options?.[0]?.[0] || "");
-        return (
+        const selectedEntry = (option.options || []).find(
+          ([value]) => value === selected,
+        );
+        const selectedLabel = selectedEntry
+          ? optionText(selectedEntry)
+          : selected;
+        const field = (
           <View key={key} style={{ flex: 1, minWidth: 130 }}>
             <M t={t(option.label)} s={{ fontSize: 10, marginBottom: 3 }} />
             <Dropdown
-              label={
-                isCurrency
-                  ? currencyLabel(selected, lang, { compact: true })
-                  : selected
-              }
+              label={isCurrency ? currencyText(selected) : selectedLabel}
               options={choices}
               value={config[key]}
-              onSelect={(value) => onConfigChange(item.id, { [key]: value })}
+              onSelect={(value) =>
+                onConfigChange(item.id, patchFor(key, value))
+              }
               accessibilityLabel={t(option.label)}
               searchable={choices.length > 12}
-              searchPlaceholder={t("ابحث عن عملة…")}
+              searchPlaceholder={isCurrency ? t("ابحث عن عملة…") : t("بحث…")}
               emptyLabel={t("لا توجد نتائج.")}
               s={{ width: "100%" }}
             />
           </View>
         );
+        if (key !== "base" || !canSwap) return field;
+        return [
+          field,
+          <Btn
+            key="swap"
+            t="⇄"
+            c={C.mut}
+            size="sm"
+            on={() =>
+              onConfigChange(item.id, {
+                base: config.quote,
+                quote: config.base,
+              })
+            }
+            accessibilityLabel={t("عكس اتجاه التحويل")}
+            s={{
+              minWidth: 36,
+              paddingHorizontal: 8,
+              marginTop: 16,
+              alignSelf: "flex-start",
+            }}
+          />,
+        ];
       })}
     </Row>
   );
@@ -81,7 +151,7 @@ const ExtensionConfigControls = ({
 
 export const ExtensionsCard = ({
   catalog,
-  installed,
+  installed = [],
   data,
   busyId,
   error,
@@ -89,6 +159,8 @@ export const ExtensionsCard = ({
   onRefreshAll,
   onConfigChange,
   settings,
+  secondaryCurrency,
+  showConverter = false,
   t,
   lang,
   installedOnly = false,
@@ -215,8 +287,12 @@ export const ExtensionsCard = ({
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           {filtered.map((item) => {
             const enabled = installed.includes(item.id);
+            const configuredItem = applyExtensionConfig(item, settings);
             const result = data?.[item.id];
-            const updatedAt = formatUpdated(result?.fetchedAt, lang);
+            const configuredKey = JSON.stringify(configuredItem.config || {});
+            const stale = !!result && result.configKey !== configuredKey;
+            const visibleResult = stale ? null : result;
+            const updatedAt = formatUpdated(visibleResult?.fetchedAt, lang);
             return (
               <Card
                 key={item.id}
@@ -247,27 +323,83 @@ export const ExtensionsCard = ({
                 />
                 <M
                   t={t("المزود: {provider}", {
-                    provider: result?.source || item.provider,
+                    provider: stale
+                      ? configuredItem.provider
+                      : result?.source || configuredItem.provider,
                   })}
                   s={{ fontSize: 10, marginTop: 2 }}
                 />
-                {enabled && (
+                {item.type === "currency" ? (
                   <M
-                    t={
-                      updatedAt
-                        ? t("آخر تحديث: {date}", { date: updatedAt })
-                        : t("لم يتم تحديث هذه الإضافة بعد.")
-                    }
+                    t={currencySourceBadge(configuredItem, t)}
+                    s={{
+                      fontSize: 10,
+                      marginTop: 2,
+                      fontWeight: "700",
+                      color: isParallelCurrencySource(configuredItem)
+                        ? C.danger || "#b91c1c"
+                        : C.mut,
+                    }}
+                  />
+                ) : null}
+                {enabled && !!updatedAt && (
+                  <M
+                    t={t("آخر تحديث: {date}", { date: updatedAt })}
                     s={{ fontSize: 10, marginTop: 2 }}
                   />
                 )}
-                {enabled && (
+                {enabled && item.type === "currency" && (
                   <ExtensionConfigControls
                     item={item}
                     settings={settings}
                     onConfigChange={onConfigChange}
                     t={t}
                     lang={lang}
+                    only={["source"]}
+                  />
+                )}
+                {enabled && item.type !== "currency" && (
+                  <ExtensionConfigControls
+                    item={item}
+                    settings={settings}
+                    onConfigChange={onConfigChange}
+                    t={t}
+                    lang={lang}
+                  />
+                )}
+                {enabled && (
+                  <ExtensionQuoteRows
+                    result={visibleResult}
+                    t={t}
+                    lang={lang}
+                    showTime={false}
+                  />
+                )}
+                {enabled && item.type === "currency" && (
+                  <ExtensionConfigControls
+                    item={item}
+                    settings={settings}
+                    onConfigChange={onConfigChange}
+                    t={t}
+                    lang={lang}
+                    only={["base", "quote"]}
+                  />
+                )}
+                {enabled && showConverter && item.type === "currency" && (
+                  <CurrencyConverterCard
+                    extensions={[configuredItem]}
+                    data={stale ? {} : data}
+                    secondaryCurrency={secondaryCurrency}
+                    lang={lang}
+                    t={t}
+                  />
+                )}
+                {enabled && showConverter && item.type === "crypto" && (
+                  <CryptoConverterCard
+                    extension={configuredItem}
+                    result={visibleResult}
+                    lang={lang}
+                    t={t}
                   />
                 )}
                 {manage && (
@@ -279,14 +411,6 @@ export const ExtensionsCard = ({
                       s={{ flex: 1, minWidth: 0 }}
                     />
                   </Row>
-                )}
-                {enabled && (
-                  <ExtensionQuoteRows
-                    result={result}
-                    t={t}
-                    lang={lang}
-                    showTime={false}
-                  />
                 )}
               </Card>
             );

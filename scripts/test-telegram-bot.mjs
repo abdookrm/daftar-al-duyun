@@ -191,16 +191,46 @@ response = await worker.fetch(
   }),
   env,
 );
-assert.equal(response.status, 200);
+assert.equal(response.status, 410);
+assert.equal((await response.json()).code, "backup_disabled");
 assert.equal(
   response.headers.get("access-control-allow-origin"),
   "https://daftar-telegram-worker.abdookrm.workers.dev",
 );
-assert.equal(
-  response.headers.get("access-control-expose-headers"),
-  "content-disposition",
+
+for (const path of [
+  "/api/backup",
+  "/api/backup/11/extra",
+  "/api/backups",
+  "/api/backups/11",
+  "/api/cloud/v2",
+  "/api/cloud/v2/snapshot",
+  "/api/beta/backup",
+  "/api/beta/backup/11",
+  "/api/beta/backups",
+  "/api/beta/cloud/v2/snapshot",
+]) {
+  response = await worker.fetch(
+    new Request(`https://worker.test${path}`, {
+      headers: { authorization: "Bearer device-token" },
+    }),
+    env,
+  );
+  assert.equal(response.status, 410, path);
+  assert.equal((await response.json()).code, "backup_disabled", path);
+}
+const databaseForm = new FormData();
+databaseForm.set("kind", "database");
+response = await worker.fetch(
+  new Request("https://worker.test/api/backup", {
+    method: "POST",
+    headers: { authorization: "Bearer device-token" },
+    body: databaseForm,
+  }),
+  env,
 );
-await response.arrayBuffer();
+assert.equal(response.status, 410);
+assert.equal((await response.json()).code, "backup_disabled");
 
 const webhook = (
   text,

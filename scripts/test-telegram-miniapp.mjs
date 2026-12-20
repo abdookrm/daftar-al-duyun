@@ -456,93 +456,31 @@ assert.equal(betaPayload.data, null);
 assert.equal(betaPayload.needsSummary, true);
 assert.ok(!env.KV.map.has("beta:miniapp-beta:77:3"));
 
-const betaForm = new FormData();
-betaForm.append(
-  "file",
-  new File([JSON.stringify(backup77)], "daftar-al-duyun-db-beta.json", {
-    type: "application/json",
-  }),
-);
-betaForm.append("kind", "database");
-betaForm.append("fileName", "daftar-al-duyun-db-beta.json");
-response = await worker.fetch(
-  new Request("https://worker.test/api/beta/backup", {
-    method: "POST",
-    headers: { Authorization: "Bearer token-77" },
-    body: betaForm,
-  }),
-  env,
-);
-assert.equal(response.status, 200);
-assert.ok(env.KV.map.has("beta:msg:77:9"));
-assert.ok(!env.KV.map.has("msg:77:9"));
-
-const v2Form = new FormData();
-v2Form.append(
-  "file",
-  new File([JSON.stringify(backup77)], "daftar-al-duyun-full.json", {
-    type: "application/json",
-  }),
-);
-v2Form.append("fileName", "daftar-al-duyun-full.json");
-v2Form.append("schemaVersion", "1");
-v2Form.append("appVersion", appVersion);
-v2Form.append("deviceId", "device-77");
-response = await worker.fetch(
-  new Request("https://worker.test/api/beta/cloud/v2/snapshot", {
-    method: "POST",
-    headers: { Authorization: "Bearer token-77" },
-    body: v2Form,
-  }),
-  env,
-);
-assert.equal(response.status, 200);
-const v2Upload = await response.json();
-assert.equal(v2Upload.storage, "d1");
-assert.equal(v2Upload.snapshot.sha256.length, 64);
-assert.equal(v2Upload.snapshot.channel, "beta");
-assert.equal(env.DB.rows.length, 1);
-
-response = await worker.fetch(
-  new Request("https://worker.test/api/beta/cloud/v2/snapshots", {
-    headers: { Authorization: "Bearer token-77" },
-  }),
-  env,
-);
-assert.equal(response.status, 200);
-const v2List = await response.json();
-assert.equal(v2List.storage, "d1");
-assert.equal(v2List.snapshots.length, 1);
-assert.equal(v2List.snapshots[0].messageId, "9");
-
-response = await worker.fetch(
-  new Request("https://worker.test/api/beta/cloud/v2/snapshot/latest", {
-    headers: { Authorization: "Bearer token-77" },
-  }),
-  env,
-);
-assert.equal(response.status, 200);
-const v2Latest = await response.json();
-assert.equal(v2Latest.snapshot.sha256, v2Upload.snapshot.sha256);
-
-const badHashForm = new FormData();
-badHashForm.append(
-  "file",
-  new File([JSON.stringify(backup77)], "daftar-al-duyun-full.json", {
-    type: "application/json",
-  }),
-);
-badHashForm.append("sha256", "0".repeat(64));
-response = await worker.fetch(
-  new Request("https://worker.test/api/beta/cloud/v2/snapshot", {
-    method: "POST",
-    headers: { Authorization: "Bearer token-77" },
-    body: badHashForm,
-  }),
-  env,
-);
-assert.equal(response.status, 400);
-assert.equal((await response.json()).code, "snapshot_checksum_mismatch");
+const disabledBackup = async (path, method = "POST") => {
+  const form = new FormData();
+  form.append(
+    "file",
+    new File([JSON.stringify(backup77)], "daftar-al-duyun-full.json", {
+      type: "application/json",
+    }),
+  );
+  form.append("kind", "database");
+  const response = await worker.fetch(
+    new Request(`https://worker.test${path}`, {
+      method,
+      headers: { Authorization: "Bearer token-77" },
+      body: method === "POST" ? form : undefined,
+    }),
+    env,
+  );
+  assert.equal(response.status, 410, `${path} must be disabled`);
+  assert.equal((await response.json()).code, "backup_disabled");
+};
+await disabledBackup("/api/beta/backup");
+await disabledBackup("/api/beta/cloud/v2/snapshot");
+await disabledBackup("/api/beta/cloud/v2/snapshots", "GET");
+await disabledBackup("/api/beta/cloud/v2/snapshot/latest", "GET");
+await disabledBackup("/api/beta/backup/9", "DELETE");
 
 env.KV.map.delete("beta:msg:77:9");
 env.KV.map.delete("beta:msg:77:3");
@@ -553,72 +491,28 @@ const betaFromD1 = await response.json();
 assert.equal(betaFromD1.data, null);
 assert.equal(betaFromD1.needsSummary, true);
 
-response = await worker.fetch(
-  new Request("https://worker.test/api/beta/backup/9", {
-    method: "DELETE",
-    headers: { Authorization: "Bearer token-77" },
-  }),
-  env,
-);
-assert.equal(response.status, 200);
-assert.equal((await response.json()).deleted, true);
-assert.equal(
-  env.DB.rows.length,
-  0,
-  "deleting a backup must remove its D1 index",
-);
-assert.ok(!env.KV.map.has("beta:msg:77:9"));
-
-const deleteForm = new FormData();
-deleteForm.append(
-  "file",
-  new File([JSON.stringify(backup77)], "daftar-al-duyun-full.json", {
-    type: "application/json",
-  }),
-);
-deleteForm.append("fileName", "daftar-al-duyun-full.json");
-response = await worker.fetch(
-  new Request("https://worker.test/api/beta/cloud/v2/snapshot", {
-    method: "POST",
-    headers: { Authorization: "Bearer token-77" },
-    body: deleteForm,
-  }),
-  env,
-);
-assert.equal(response.status, 200);
-assert.equal(env.DB.rows.length, 1);
-response = await worker.fetch(
-  new Request("https://worker.test/api/beta/backup/9", {
-    method: "DELETE",
-    headers: { Authorization: "Bearer token-77" },
-  }),
-  env,
-);
-assert.equal(response.status, 200);
-assert.equal(
-  env.DB.rows.length,
-  0,
-  "D1 index must be deleted with the KV entry",
-);
-
 const init88Beta = await signInitData(88);
 response = await worker.fetch(betaSummaryRequest(init88Beta), env);
 assert.equal(response.status, 403);
 assert.equal((await response.json()).code, "beta_not_allowed");
 
-for (const path of [
-  "/api/beta/status",
-  "/api/beta/backups",
-  "/api/beta/cloud/v2/snapshots",
-]) {
+response = await worker.fetch(
+  new Request("https://worker.test/api/beta/status", {
+    headers: { Authorization: "Bearer token-88" },
+  }),
+  env,
+);
+assert.equal(response.status, 403);
+assert.equal((await response.json()).code, "beta_not_allowed");
+for (const path of ["/api/beta/backups", "/api/beta/cloud/v2/snapshots"]) {
   response = await worker.fetch(
     new Request(`https://worker.test${path}`, {
       headers: { Authorization: "Bearer token-88" },
     }),
     env,
   );
-  assert.equal(response.status, 403, `${path} must reject non-beta users`);
-  assert.equal((await response.json()).code, "beta_not_allowed");
+  assert.equal(response.status, 410, `${path} must be disabled`);
+  assert.equal((await response.json()).code, "backup_disabled");
 }
 
 const callsAfterFirst = getFileCalls;
@@ -910,20 +804,24 @@ response = await worker.fetch(
   }),
   env,
 );
+assert.equal(response.status, 410);
+assert.equal((await response.json()).code, "backup_disabled");
+
+const oversizedStatsForm = new FormData();
+oversizedStatsForm.append("file", oversized);
+oversizedStatsForm.append("kind", "stats");
+oversizedStatsForm.append("fileName", oversized.name);
+response = await worker.fetch(
+  new Request("https://worker.test/api/backup", {
+    method: "POST",
+    headers: { Authorization: "Bearer token-77" },
+    body: oversizedStatsForm,
+  }),
+  env,
+);
 assert.equal(response.status, 413);
 assert.equal((await response.json()).code, "backup_too_large");
 
-await env.KV.put(
-  "msg:77:404",
-  JSON.stringify({
-    messageId: "404",
-    chatId: "77",
-    kind: "database",
-    fileId: "gone",
-    fileName: "daftar-al-duyun-db-2026-12-07.json",
-    date: "1765200003",
-  }),
-);
 response = await worker.fetch(
   new Request("https://worker.test/api/backup/404", {
     method: "DELETE",
@@ -931,9 +829,8 @@ response = await worker.fetch(
   }),
   env,
 );
-assert.equal(response.status, 200);
-assert.equal((await response.json()).deleted, true);
-assert.equal(env.KV.map.has("msg:77:404"), false);
+assert.equal(response.status, 410);
+assert.equal((await response.json()).code, "backup_disabled");
 
 const sidecarStats = {
   format: "daftar-al-duyun-stats",
@@ -968,18 +865,15 @@ response = await worker.fetch(
   }),
   env,
 );
-assert.equal(response.status, 200);
-const uploaded = await response.json();
-assert.equal(uploaded.backup.chatId, "88");
-assert.equal(uploaded.backup.telegramChatId, "88");
-const archived = documents.at(-1);
-assert.equal(archived.chatId, "88");
-assert.match(archived.caption, /DAD-OWNER:88/);
-assert.match(archived.caption, /DAD-KIND:database/);
-assert.match(archived.caption, /Test User|Other User/);
-const storedSidecar = JSON.parse(env.KV.map.get("stats:88"));
-assert.equal(storedSidecar.totals.net, 1250);
-assert.equal(storedSidecar.source.messageId, "9");
+assert.equal(response.status, 410);
+assert.equal((await response.json()).code, "backup_disabled");
+await env.KV.put(
+  "stats:88",
+  JSON.stringify({
+    ...sidecarStats,
+    source: { messageId: "9", fileName: "db-88.json", date: "1765200000" },
+  }),
+);
 response = await worker.fetch(summaryRequest(init88), env);
 assert.equal(response.status, 200);
 const summaryWithoutDataset = await response.json();
@@ -999,8 +893,9 @@ response = await worker.fetch(
   }),
   env,
 );
-assert.equal(response.status, 200);
-assert.equal(env.KV.map.has("stats:88"), false);
+assert.equal(response.status, 410);
+assert.equal((await response.json()).code, "backup_disabled");
+assert.ok(env.KV.map.has("stats:88"));
 
 const summaryPayload = {
   format: "daftar-al-duyun-miniapp-summary",
@@ -1026,7 +921,11 @@ const summaryPayload = {
     volume: 1700,
   },
   activity: { lastDebtAt: "2026-03-01", lastPaymentAt: "2026-03-05" },
-  backup: { provider: "dropbox", lastBackupAt: "2026-12-07T12:00:00.000Z", status: "linked" },
+  backup: {
+    provider: "dropbox",
+    lastBackupAt: "2026-12-07T12:00:00.000Z",
+    status: "linked",
+  },
   notifications: { enabled: true },
   contacts: [{ n: "must-not-be-stored" }],
   debts: [{ desc: "must-not-be-stored" }],

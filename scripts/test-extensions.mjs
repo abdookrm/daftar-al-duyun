@@ -13,11 +13,26 @@ import {
   installedIds,
 } from "../src/extensions-core.js";
 import {
+  applyExtensionConfig,
   buildEffectiveExtensions,
   effectiveConfig,
+  migrateExtensionSettings,
   setExtensionConfig,
+  unifiedCatalog,
 } from "../src/extensions-unified.js";
 import { parseP2PArmyPage } from "../src/extensions.js";
+import { isP2PCurrency, p2pCurrencyOptions } from "../src/currency-source.js";
+import {
+  currencyConverterOptions,
+  currencyRatesFor,
+  defaultCurrencyPair,
+} from "../src/currency-converter-core.js";
+import {
+  convertCrypto,
+  cryptoAssetsFor,
+  cryptoPair,
+  cryptoRatesFor,
+} from "../src/crypto-converter-core.js";
 import {
   backupTimestamp,
   parseTelegramChat,
@@ -47,12 +62,114 @@ assert.equal(currency.length, 2);
 assert.equal(currency[0].label, "USD → SDG");
 assert.equal(currency[0].value, 600.5);
 
+const referenceSource = {
+  id: "currency-sdg",
+  type: "currency",
+  config: { base: "SDG", symbols: ["USD", "EUR"] },
+};
+const referenceRates = currencyRatesFor(referenceSource, {
+  items: [
+    { unit: "USD", value: 0.0017 },
+    { unit: "EUR", value: 0.0016 },
+  ],
+});
+assert.deepEqual(referenceRates, {
+  base: "SDG",
+  rates: { SDG: 1, USD: 0.0017, EUR: 0.0016 },
+});
+assert.deepEqual(
+  currencyRatesFor(
+    { ...referenceSource, config: { base: "EUR" } },
+    { base: "SDG", items: [{ unit: "USD", value: 1.1 }] },
+  ),
+  { base: "EUR", rates: { EUR: 1 } },
+);
+assert.deepEqual(
+  defaultCurrencyPair({
+    base: referenceRates.base,
+    available: Object.keys(referenceRates.rates),
+    currency: "SDG",
+    secondaryCurrency: "USD",
+  }),
+  { from: "SDG", to: "USD" },
+);
+assert.deepEqual(
+  defaultCurrencyPair({
+    base: "SDG",
+    available: ["SDG"],
+    currency: "SDG",
+    secondaryCurrency: "USD",
+  }),
+  { from: "SDG", to: "USD" },
+);
+assert.deepEqual(
+  defaultCurrencyPair({
+    base: "SDG",
+    available: ["SDG", "EUR", "USD"],
+    currency: "SDG",
+    secondaryCurrency: "EUR",
+  }),
+  { from: "SDG", to: "USD" },
+);
+assert.deepEqual(
+  defaultCurrencyPair({
+    base: "USD",
+    available: ["USD", "SDG"],
+    currency: "USD",
+    secondaryCurrency: "SDG",
+  }),
+  { from: "USD", to: "SDG" },
+);
+
+const parallelSource = {
+  id: "currency-p2p",
+  type: "currency",
+  config: { source: "binance-p2p", asset: "USDT", fiat: "SDG" },
+};
+const parallelRates = currencyRatesFor(parallelSource, {
+  items: [
+    { name: "Binance P2P · أفضل سعر (3)", unit: "SDG", value: 12000 },
+    { name: "Binance P2P · متوسط السوق", unit: "SDG", value: 12100 },
+    { name: "Binance P2P · أعلى سعر (3)", unit: "SDG", value: 12200 },
+  ],
+});
+assert.deepEqual(parallelRates, {
+  base: "USDT",
+  rates: { USDT: 1, SDG: 12100 },
+});
+assert.deepEqual(
+  defaultCurrencyPair({
+    base: parallelRates.base,
+    available: Object.keys(parallelRates.rates),
+    currency: "SDG",
+    secondaryCurrency: "USD",
+  }),
+  { from: "SDG", to: "USDT" },
+);
+
+const converterOptions = currencyConverterOptions("ar", ["SDG", "USD"]);
+assert.ok(converterOptions.length > 100);
+assert.deepEqual(converterOptions.slice(0, 2), [
+  ["SDG", converterOptions[0][1]],
+  ["USD", converterOptions[1][1]],
+]);
+assert.ok(converterOptions.some(([value]) => value === "EUR"));
+const parallelOptions = currencyConverterOptions("ar", ["USDT", "SDG"]);
+assert.ok(parallelOptions.some(([value]) => value === "USDT"));
+assert.ok(parallelOptions.some(([value]) => value === "USD"));
+
 const crypto = parseCryptoPrices(
   {
     bitcoin: { usd: 50000, usd_24h_change: 1.5 },
     ethereum: { usd: 3000, usd_24h_change: -0.5 },
   },
-  { config: { ids: ["bitcoin", "ethereum"], labels: { bitcoin: "BTC" }, vs: "usd" } },
+  {
+    config: {
+      ids: ["bitcoin", "ethereum"],
+      labels: { bitcoin: "BTC" },
+      vs: "usd",
+    },
+  },
 );
 assert.equal(crypto[0].label, "BTC");
 assert.equal(crypto[0].change, 1.5);
@@ -172,10 +289,7 @@ const telegramBackup = parseTelegramBackup(
   "77",
 );
 assert.equal(telegramBackup.fileId, "new-file");
-assert.equal(
-  telegramBackup.fileName,
-  "daftar-al-duyun-db-2026-12-03.json",
-);
+assert.equal(telegramBackup.fileName, "daftar-al-duyun-db-2026-12-03.json");
 assert.throws(
   () => parseTelegramBackup({ ok: true, result: [] }, "77"),
   /لم يتم العثور على نسخة/,
@@ -311,7 +425,10 @@ try {
   assert.equal(discovered.fileId, "new-db");
   assert.equal(discovered.name, "daftar-al-duyun-db-2026-12-06.json");
 
-  const stats = await downloadTelegramStats({ token: "123:token", chatId: "77" });
+  const stats = await downloadTelegramStats({
+    token: "123:token",
+    chatId: "77",
+  });
   assert.equal(stats.fileId, "stats-file");
   assert.equal(stats.stats.format, "daftar-al-duyun-stats");
   assert.ok(requested.some((url) => url.includes("file_id=stats-file")));
@@ -337,10 +454,10 @@ try {
     deletedMessages.sort((a, b) => a - b),
     [5, 17, 18],
   );
-  assert.deepEqual(
-    cleaned.history.map((item) => item.messageId).sort(),
-    ["19", "21"],
-  );
+  assert.deepEqual(cleaned.history.map((item) => item.messageId).sort(), [
+    "19",
+    "21",
+  ]);
 } finally {
   globalThis.fetch = originalFetch;
 }
@@ -365,6 +482,13 @@ const stock = parseStockQuote(
 );
 assert.equal(stock.name, "Apple Inc.");
 assert.equal(stock.value, 200);
+assert.equal(
+  parseStockQuote(
+    { chart: { result: [{ meta: { symbol: "MISSING" } }] } },
+    "MISSING",
+  ),
+  null,
+);
 
 assert.equal(tradingViewSymbol("AAPL"), "NASDAQ:AAPL");
 assert.equal(tradingViewSymbol("2222.SR"), "TADAWUL:2222");
@@ -425,6 +549,335 @@ assert.deepEqual(
   installedIds(setInstalled(settings, "currency-rates", false)),
   [],
 );
+const defaultRates = effectiveConfig(
+  unifiedCatalog(DEFAULT_CATALOG).find((item) => item.id === "currency-rates"),
+  { settings: { currency: "SDG" } },
+);
+assert.equal(defaultRates.base, "SDG");
+assert.equal(defaultRates.quote, "USD");
+assert.equal(
+  effectiveConfig(
+    unifiedCatalog(DEFAULT_CATALOG).find(
+      (item) => item.id === "currency-rates",
+    ),
+    { settings: { currency: "EUR" } },
+  ).base,
+  "EUR",
+);
+
+assert.deepEqual(
+  unifiedCatalog(DEFAULT_CATALOG)
+    .filter((item) => item.type === "currency")
+    .map((item) => item.id),
+  ["currency-rates"],
+);
+const mergedCurrency = unifiedCatalog(DEFAULT_CATALOG).find(
+  (item) => item.id === "currency-rates",
+);
+assert.deepEqual(
+  mergedCurrency.configOptions.source.options.map(([value]) => value),
+  ["exchangerate-api", "binance-p2p", "p2p-army"],
+);
+const parallel = effectiveConfig(mergedCurrency, {
+  settings: { currency: "SDG" },
+  extensions: {
+    configs: { "currency-rates": { source: "p2p-army", fiat: "EGP" } },
+  },
+});
+assert.equal(parallel.source, "p2p-army");
+assert.equal(parallel.base, "EGP");
+assert.equal(parallel.quote, "USDT");
+assert.equal(parallel.fiat, "EGP");
+assert.equal(parallel.asset, "USDT");
+assert.deepEqual(parallel.symbols, ["USDT"]);
+const parallelDefault = effectiveConfig(mergedCurrency, {
+  settings: { currency: "SDG" },
+  extensions: { configs: { "currency-rates": { source: "p2p-army" } } },
+});
+assert.equal(parallelDefault.base, "SDG");
+assert.equal(parallelDefault.quote, "USD");
+assert.deepEqual(parallelDefault.fiats, ["SDG", "USD"]);
+const parallelPair = effectiveConfig(mergedCurrency, {
+  settings: { currency: "SDG" },
+  extensions: {
+    configs: {
+      "currency-rates": {
+        source: "binance-p2p",
+        base: "ARS",
+        quote: "EUR",
+      },
+    },
+  },
+});
+assert.equal(parallelPair.base, "ARS");
+assert.equal(parallelPair.quote, "EUR");
+assert.deepEqual(parallelPair.fiats, ["ARS", "EUR"]);
+const parallelInvalid = effectiveConfig(mergedCurrency, {
+  settings: { currency: "SDG" },
+  extensions: {
+    configs: {
+      "currency-rates": { source: "p2p-army", base: "KRW", quote: "ZZZ" },
+    },
+  },
+});
+assert.equal(parallelInvalid.base, "SDG");
+assert.equal(parallelInvalid.quote, "USD");
+assert.equal(isP2PCurrency("ARS"), true);
+assert.equal(isP2PCurrency("EUR"), true);
+assert.equal(isP2PCurrency("USDT"), true);
+assert.equal(isP2PCurrency("KRW"), false);
+const providerOptions = p2pCurrencyOptions("en").map(([code]) => code);
+assert.ok(providerOptions.includes("ARS"));
+assert.ok(providerOptions.includes("EUR"));
+assert.ok(providerOptions.includes("USDT"));
+assert.ok(!providerOptions.includes("KRW"));
+const crossRates = currencyRatesFor(
+  {
+    config: {
+      source: "binance-p2p",
+      base: "ARS",
+      quote: "EUR",
+      asset: "USDT",
+    },
+  },
+  {
+    base: "USDT",
+    fiats: ["ARS", "EUR"],
+    rates: { USDT: 1, ARS: 1758.87, EUR: 0.95 },
+  },
+);
+assert.equal(crossRates.base, "USDT");
+assert.equal(crossRates.rates.ARS, 1758.87);
+assert.equal(crossRates.rates.EUR, 0.95);
+assert.ok(
+  Math.abs(crossRates.rates.EUR / crossRates.rates.ARS - 0.0005401) < 0.0000001,
+);
+const parallelInverted = effectiveConfig(mergedCurrency, {
+  settings: { currency: "SDG" },
+  extensions: {
+    configs: {
+      "currency-rates": {
+        source: "p2p-army",
+        base: "USDT",
+        quote: "EGP",
+        fiat: "EGP",
+      },
+    },
+  },
+});
+assert.equal(parallelInverted.base, "USDT");
+assert.equal(parallelInverted.quote, "EGP");
+assert.equal(parallelInverted.fiat, "EGP");
+assert.deepEqual(parallelInverted.symbols, ["USDT"]);
+const backToReference = effectiveConfig(mergedCurrency, {
+  settings: { currency: "EUR" },
+  extensions: {
+    configs: {
+      "currency-rates": {
+        source: "exchangerate-api",
+        base: "USDT",
+        quote: "EGP",
+        fiat: "EGP",
+      },
+    },
+  },
+});
+assert.equal(backToReference.base, "EUR");
+assert.equal(backToReference.quote, "EGP");
+
+const unified = unifiedCatalog(DEFAULT_CATALOG);
+assert.deepEqual(
+  unified.map((item) => item.id),
+  [
+    "currency-rates",
+    "crypto-markets",
+    "stock-markets",
+    "market-indices",
+    "commodity-markets",
+  ],
+);
+assert.ok(!unified.some((item) => item.id === "crypto-major"));
+const cryptoMarkets = unified.find((item) => item.id === "crypto-markets");
+assert.deepEqual(
+  cryptoMarkets.configOptions.source.options.map(([value]) => value),
+  ["coinpaprika", "coingecko"],
+);
+const cryptoDefaults = effectiveConfig(cryptoMarkets, {
+  settings: { currency: "SDG" },
+});
+assert.equal(cryptoDefaults.source, "coinpaprika");
+assert.equal(cryptoDefaults.group, "crypto-major");
+assert.ok(cryptoDefaults.symbols.includes("BTC"));
+assert.equal(cryptoDefaults.labels.BTC, "BTC");
+assert.ok(cryptoDefaults.ids.includes("bitcoin"));
+const cryptoGecko = effectiveConfig(cryptoMarkets, {
+  extensions: {
+    configs: {
+      "crypto-markets": { source: "coingecko", group: "crypto-defi" },
+    },
+  },
+});
+assert.equal(cryptoGecko.source, "coingecko");
+assert.equal(cryptoGecko.group, "crypto-defi");
+assert.ok(cryptoGecko.symbols.includes("UNI"));
+assert.ok(cryptoGecko.ids.includes("uniswap"));
+assert.equal(cryptoGecko.labels.uniswap, "UNI");
+assert.equal(
+  applyExtensionConfig(cryptoMarkets, {
+    extensions: {
+      configs: { "crypto-markets": { source: "coingecko" } },
+    },
+  }).provider,
+  "CoinGecko",
+);
+const stockMarkets = unified.find((item) => item.id === "stock-markets");
+const stockDefaults = effectiveConfig(stockMarkets, {});
+assert.equal(stockDefaults.source, "auto");
+assert.equal(stockDefaults.group, "stocks-us-tech");
+assert.ok(stockDefaults.symbols.includes("AAPL"));
+const stockSaudi = effectiveConfig(stockMarkets, {
+  extensions: {
+    configs: { "stock-markets": { group: "stocks-saudi", source: "yahoo" } },
+  },
+});
+assert.equal(stockSaudi.group, "stocks-saudi");
+assert.ok(stockSaudi.symbols.includes("2222.SR"));
+assert.equal(
+  applyExtensionConfig(stockMarkets, {
+    extensions: { configs: { "stock-markets": { source: "yahoo" } } },
+  }).provider,
+  "Yahoo Finance",
+);
+const marketIndices = unified.find((item) => item.id === "market-indices");
+const arabIndices = effectiveConfig(marketIndices, {
+  extensions: {
+    configs: { "market-indices": { group: "indices-arab" } },
+  },
+});
+assert.equal(arabIndices.group, "indices-arab");
+assert.ok(arabIndices.symbols.includes("^TASI.SR"));
+const financialIndices = effectiveConfig(marketIndices, {
+  extensions: {
+    configs: { "market-indices": { group: "indices-financial" } },
+  },
+});
+assert.equal(financialIndices.group, "indices-financial");
+assert.ok(financialIndices.symbols.includes("^VIX"));
+assert.ok(financialIndices.symbols.includes("DX-Y.NYB"));
+const commodityMarkets = unified.find(
+  (item) => item.id === "commodity-markets",
+);
+const energy = effectiveConfig(commodityMarkets, {
+  extensions: {
+    configs: { "commodity-markets": { group: "commodities-energy" } },
+  },
+});
+assert.equal(energy.group, "commodities-energy");
+assert.ok(energy.symbols.includes("CL=F"));
+const invalidMarket = effectiveConfig(stockMarkets, {
+  extensions: {
+    configs: { "stock-markets": { group: "missing", source: "missing" } },
+  },
+});
+assert.equal(invalidMarket.group, "stocks-us-tech");
+assert.equal(invalidMarket.source, "auto");
+
+const migratedMarkets = migrateExtensionSettings({
+  extensions: {
+    installed: [
+      "crypto-major",
+      "stocks-us-tech",
+      "indices-global",
+      "commodities-metals",
+    ],
+    configs: {
+      "crypto-major": { source: "coingecko" },
+      "stocks-us-tech": {},
+      "indices-global": {},
+      "commodities-metals": {},
+    },
+  },
+});
+assert.deepEqual(migratedMarkets.extensions.installed, [
+  "crypto-markets",
+  "stock-markets",
+  "market-indices",
+  "commodity-markets",
+]);
+assert.equal(
+  migratedMarkets.extensions.configs["crypto-markets"].group,
+  "crypto-major",
+);
+assert.equal(
+  migratedMarkets.extensions.configs["crypto-markets"].source,
+  "coingecko",
+);
+assert.equal(
+  migratedMarkets.extensions.configs["stock-markets"].group,
+  "stocks-us-tech",
+);
+assert.equal(
+  migratedMarkets.extensions.configs["market-indices"].group,
+  "indices-global",
+);
+assert.equal(
+  migratedMarkets.extensions.configs["commodity-markets"].group,
+  "commodities-metals",
+);
+assert.equal(migratedMarkets.extensions.configs["crypto-major"], undefined);
+
+const cryptoRates = cryptoRatesFor({
+  items: [
+    { label: "BTC", value: 60000 },
+    { label: "ETH", value: 3000 },
+    { label: "USDT", value: 1 },
+  ],
+});
+assert.equal(cryptoRates.base, "USD");
+assert.equal(cryptoRates.rates.BTC, 60000);
+assert.equal(cryptoRates.rates.ETH, 3000);
+assert.deepEqual(cryptoAssetsFor(cryptoRates.rates), ["BTC", "ETH", "USDT"]);
+assert.deepEqual(
+  cryptoPair({ available: ["BTC", "ETH"], from: "ETH", to: "BTC" }),
+  { from: "ETH", to: "BTC" },
+);
+assert.deepEqual(
+  cryptoPair({ available: ["BTC", "ETH"], from: "DOGE", to: "ETH" }),
+  { from: "BTC", to: "ETH" },
+);
+assert.equal(convertCrypto(1, "BTC", "ETH", cryptoRates.rates), 0.05);
+assert.equal(convertCrypto(1, "ETH", "BTC", cryptoRates.rates), 20);
+assert.equal(convertCrypto(1, "BTC", "DOGE", cryptoRates.rates), null);
+
+const migrated = migrateExtensionSettings({
+  extensions: {
+    installed: ["currency-compare", "currency-p2p"],
+    configs: {
+      "currency-compare": { base: "EUR", quote: "USD" },
+      "currency-p2p": { source: "p2p-army", fiat: "EGP" },
+    },
+  },
+});
+assert.deepEqual(migrated.extensions.installed, ["currency-rates"]);
+assert.equal(migrated.extensions.configs["currency-rates"].base, "EUR");
+assert.equal(migrated.extensions.configs["currency-rates"].quote, "USD");
+assert.equal(migrated.extensions.configs["currency-rates"].fiat, "EGP");
+assert.equal(migrated.extensions.configs["currency-rates"].source, "p2p-army");
+assert.equal(migrated.extensions.configs["currency-compare"], undefined);
+assert.equal(migrated.extensions.configs["currency-p2p"], undefined);
+
+const migratedArmy = migrateExtensionSettings({
+  extensions: {
+    installed: ["currency-usdt-sdg-p2p-army"],
+    configs: { "currency-usdt-sdg-p2p-army": { fiat: "EGP" } },
+  },
+});
+assert.equal(
+  migratedArmy.extensions.configs["currency-rates"].source,
+  "p2p-army",
+);
+assert.equal(migratedArmy.extensions.configs["currency-rates"].fiat, "EGP");
+
 const configured = setExtensionConfig(settings, "currency-rates", {
   base: "EUR",
 });
@@ -436,10 +889,8 @@ assert.equal(configuredRates.config.base, "EUR");
 assert.ok(configuredRates.config.symbols.includes("USD"));
 assert.ok(!configuredRates.config.symbols.includes("EUR"));
 assert.equal(
-  effectiveConfig(
-    { id: "currency-rates", config: { base: "USD" } },
-    configured,
-  ).base,
+  effectiveConfig({ id: "currency-rates", config: { base: "USD" } }, configured)
+    .base,
   "EUR",
 );
 
@@ -540,7 +991,12 @@ assert.throws(
 );
 const bot = parseTelegramMe({
   ok: true,
-  result: { id: 123, is_bot: true, first_name: "Ledger", username: "ledger_bot" },
+  result: {
+    id: 123,
+    is_bot: true,
+    first_name: "Ledger",
+    username: "ledger_bot",
+  },
 });
 assert.equal(bot.username, "ledger_bot");
 assert.equal(bot.name, "Ledger");
@@ -560,5 +1016,7 @@ assert.equal(redacted.settings.cloud.whatsapp, "+249...");
 assert.equal(redacted.settings.lang, "ar");
 assert.equal(original.settings.cloud.telegramToken, "secret");
 
-console.log("ok - extension parsers, catalog validation, install state, Telegram database/statistics download, cleanup, and backup redaction");
+console.log(
+  "ok - extension parsers, catalog validation, install state, Telegram database/statistics download, cleanup, and backup redaction",
+);
 console.log("22/22 passed");

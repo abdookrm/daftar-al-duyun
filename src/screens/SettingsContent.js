@@ -81,11 +81,7 @@ export const SettingsContent = ({ ctx }) => {
     dropboxSyncNow,
     createDropboxBackup,
     deleteDropboxBackup,
-    listDropboxSyncBases,
-    restoreDropboxSyncBase,
-    leaseDropboxBackup,
-    releaseDropboxBackup,
-    resolveDropboxConflict,
+    listDropboxBackups,
     syncStatus,
     t,
     tileMode,
@@ -340,11 +336,7 @@ export const SettingsContent = ({ ctx }) => {
       onSyncDropboxNow={dropboxSyncNow}
       onCreateDropboxBackup={createDropboxBackup}
       onDeleteDropboxBackup={deleteDropboxBackup}
-      onListDropboxSyncBases={listDropboxSyncBases}
-      onRestoreDropboxSyncBase={restoreDropboxSyncBase}
-      onLeaseDropboxBackup={leaseDropboxBackup}
-      onReleaseDropboxBackup={releaseDropboxBackup}
-      onResolveDropboxConflict={resolveDropboxConflict}
+      onListDropboxBackups={listDropboxBackups}
       dropboxSyncStatus={syncStatus}
       onImportDatabase={importDatabase}
     />

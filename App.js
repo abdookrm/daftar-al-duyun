@@ -44,10 +44,7 @@ import {
   downloadAndInstallUpdate,
   updateInstallNotice,
 } from "./src/update-install";
-import {
-  telegramWorkerUrl,
-  uploadMiniAppSummary,
-} from "./src/telegram-worker";
+import { telegramWorkerUrl, uploadMiniAppSummary } from "./src/telegram-worker";
 import {
   clearWebTelegramLoginParams,
   completeTelegramLogin,
@@ -109,8 +106,8 @@ import { AppModals } from "./src/ui/AppModals";
 import { StatsCenter } from "./src/ui/StatsCenter";
 import { addTrashEntry, appendAudit } from "./src/trash-core";
 import { createLedgerActions } from "./src/ledger-actions.js";
-import { createDropboxSync } from "./src/sync/dropbox-sync.js";
-import { ensureRecordUuids } from "./src/sync/delta-core.js";
+import { createDropboxFullSync } from "./src/sync/full-sync.js";
+import { ensureRecordUuids } from "./src/sync/record-utils.js";
 import { ensureSyncIdentity, getDeviceId } from "./src/sync/identity.js";
 import { createSettingsActions } from "./src/settings-actions.js";
 import { buildContactBehavior } from "./src/analytics-core.js";
@@ -127,6 +124,7 @@ import {
 import { createBackupActions } from "./src/backup-actions.js";
 import { BACKGROUND_LOCK_GRACE_MS } from "./src/cloud-config";
 import { ToolsSheet } from "./src/ui/ToolsSheet";
+import { ExtensionsSheet } from "./src/ui/ExtensionsSheet";
 import {
   buildEffectiveExtensions,
   extensionConfigSignature,
@@ -167,6 +165,7 @@ function AppContent() {
     [sort, setSort] = useState("name"),
     [asc, setAsc] = useState(true),
     [aboutOpen, setAboutOpen] = useState(false),
+    [extensionsOpen, setExtensionsOpen] = useState(false),
     [backups, setBackups] = useState(null),
     [extCatalog, setExtCatalog] = useState(null),
     [extData, setExtData] = useState({}),
@@ -211,8 +210,14 @@ function AppContent() {
   };
   const openTools = (view = "summary") => {
     setSettingsOpen(false);
+    setExtensionsOpen(false);
     setSummaryOpen(true);
-    setSummaryView(view);
+    setSummaryView(view === "extensions" ? "summary" : view);
+  };
+  const openExtensions = () => {
+    setSettingsOpen(false);
+    setSummaryOpen(false);
+    setExtensionsOpen(true);
   };
   const settingsPan = useMemo(
     () =>
@@ -241,7 +246,10 @@ function AppContent() {
   useEffect(() => {
     ensureLang(lang);
   }, [lang]);
-  useEffect(() => onLangLoaded(() => setLangRevision((value) => value + 1)), []);
+  useEffect(
+    () => onLangLoaded(() => setLangRevision((value) => value + 1)),
+    [],
+  );
   const webImport = Platform.OS === "web";
   applyTheme(S?.settings || {}, systemScheme === "dark" ? "dark" : "light");
   const fontScale = Math.max(
@@ -256,8 +264,7 @@ function AppContent() {
   }, [S?.settings?.auditName]);
   useEffect(() => {
     const savedSort = S?.settings?.sort;
-    if (["name", "date", "amt", "due"].includes(savedSort))
-      setSort(savedSort);
+    if (["name", "date", "amt", "due"].includes(savedSort)) setSort(savedSort);
     setAsc(S?.settings?.sortAsc !== false);
   }, [S?.settings?.sort, S?.settings?.sortAsc]);
   const currency = currencyOf(S);
@@ -329,7 +336,7 @@ function AppContent() {
       getDeviceId()
         .then(async (deviceId) => {
           ensureSyncIdentity(hydrated, deviceId);
-          const sync = await createDropboxSync({
+          const sync = await createDropboxFullSync({
             state: hydrated,
             getState: () => ref.current,
             setState: (next) => {
@@ -340,7 +347,7 @@ function AppContent() {
             onStatus: setSyncStatus,
           });
           syncRef.current = sync;
-          persistSafe(hydrated);
+          persistSafe(ref.current || hydrated);
         })
         .catch(() => {});
       if (
@@ -348,8 +355,9 @@ function AppContent() {
         state.settings?.cloud?.telegramDeviceToken ||
         hydrated.settings !== hydratedBase.settings
       )
-        persist(hydrated).catch(() => {});
-      if (!error || recovered) autoBackup(hydrated).catch(() => {});
+        persist(ref.current || hydrated).catch(() => {});
+      if (!error || recovered)
+        autoBackup(ref.current || hydrated).catch(() => {});
       if (recovered)
         showAlert(
           tt("تم استرجاع نسخة احتياطية"),
@@ -615,6 +623,10 @@ function AppContent() {
         else setSummaryOpen(false);
         return true;
       }
+      if (extensionsOpen) {
+        setExtensionsOpen(false);
+        return true;
+      }
       if (settingsOpen) {
         if (settingsSection) setSettingsSection(null);
         else setSettingsOpen(false);
@@ -627,7 +639,14 @@ function AppContent() {
       return false;
     });
     return () => h.remove();
-  }, [sub, settingsOpen, settingsSection, summaryOpen, summaryView]);
+  }, [
+    extensionsOpen,
+    sub,
+    settingsOpen,
+    settingsSection,
+    summaryOpen,
+    summaryView,
+  ]);
   useEffect(() => {
     if (!settingsOpen) {
       setSettingsSection(null);
@@ -991,25 +1010,10 @@ function AppContent() {
     if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
     return sync.deleteBackup(path, options);
   };
-  const listDropboxSyncBases = async () => {
+  const listDropboxFullBackups = async () => {
     const sync = syncRef.current;
-    if (!sync) return [];
-    return sync.listBackups();
+    return sync?.listBackups ? sync.listBackups() : [];
   };
-  const restoreDropboxSyncBase = async (path, pin, onProgress) => {
-    const sync = syncRef.current;
-    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
-    return sync.restoreBase(path, pin, onProgress);
-  };
-  const resolveDropboxConflict = (conflict, choice) =>
-    syncRef.current?.resolveConflict(conflict, choice);
-  const leaseDropboxBackup = (path) => {
-    const sync = syncRef.current;
-    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
-    return sync.createLease(path);
-  };
-  const releaseDropboxBackup = (path) =>
-    syncRef.current?.releaseLease(path).catch(() => null);
   useEffect(() => {
     if (locked) backupPinRef.current = "";
   }, [locked]);
@@ -1336,14 +1340,14 @@ function AppContent() {
   const selectedExtensionIds = migrateInstalledIds(installedIds(S?.settings));
   const extensionKey = selectedExtensionIds.join(",");
   const extensionConfigKey = extensionConfigSignature(S?.settings);
-  const additionsActive = summaryOpen && summaryView === "extensions";
+  const additionsActive = extensionsOpen;
   const catalogForUi = useMemo(
     () => unifiedCatalog(extCatalog || DEFAULT_CATALOG),
     [extCatalog],
   );
   const selectedExtensions = useMemo(
     () => buildEffectiveExtensions(extCatalog || DEFAULT_CATALOG, S?.settings),
-    [extensionKey, extensionConfigKey, extCatalog],
+    [extensionKey, extensionConfigKey, extCatalog, currency],
   );
   const parallelNeeded = parallelTotalsEnabled(liveStats);
   useEffect(() => {
@@ -1353,8 +1357,9 @@ function AppContent() {
       return undefined;
     }
     const p2p =
-      selectedExtensions.find((extension) => extension.id === "currency-p2p") ||
-      catalogForUi.find((extension) => extension.id === "currency-p2p");
+      selectedExtensions.find(
+        (extension) => extension.id === "currency-rates",
+      ) || catalogForUi.find((extension) => extension.id === "currency-rates");
     if (!p2p) {
       setParallelRate(null);
       setParallelStatus("missing");
@@ -1368,7 +1373,14 @@ function AppContent() {
       const forSource = (source) => ({
         ...p2p,
         provider: source === "p2p-army" ? "P2P Army" : "Binance P2P",
-        config: { ...p2p.config, fiat, source },
+        config: {
+          ...p2p.config,
+          base: fiat,
+          quote: "USDT",
+          fiat,
+          asset: "USDT",
+          source,
+        },
       });
       return Promise.allSettled([
         fetchExtensionData(forSource("binance-p2p")),
@@ -1435,9 +1447,13 @@ function AppContent() {
     const requestId = (extRequestRef.current[id] || 0) + 1;
     extRequestRef.current[id] = requestId;
     const result = await fetchExtensionData(extension);
+    const stamped = {
+      ...result,
+      configKey: JSON.stringify(extension.config || {}),
+    };
     if (extRequestRef.current[id] === requestId && isAlive())
-      setExtData((current) => ({ ...current, [id]: result }));
-    return result;
+      setExtData((current) => ({ ...current, [id]: stamped }));
+    return stamped;
   };
   useEffect(() => {
     if (!S || !additionsActive || !selectedExtensions.length) return undefined;
@@ -1466,7 +1482,14 @@ function AppContent() {
       alive = false;
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [extensionKey, extensionConfigKey, extCatalog, lang, additionsActive]);
+  }, [
+    extensionKey,
+    extensionConfigKey,
+    extCatalog,
+    lang,
+    additionsActive,
+    currency,
+  ]);
   const accountCounts = useMemo(() => {
     const relevant = allDebts.filter(
       (debt) => dt === "all" || debt.debtor === (dt === "to" ? 1 : 0),
@@ -1911,20 +1934,19 @@ function AppContent() {
     commit((x) => {
       x.settings = { ...(x.settings || {}), tiles: Boolean(value) };
     });
-  const sortFields =
-    isRtl(lang)
-      ? [
-          ["name", t("الاسم"), "أ"],
-          ["date", t("التاريخ"), "ت"],
-          ["amt", t("المبلغ"), "م"],
-          ["due", t("الاستحقاق"), "س"],
-        ]
-      : [
-          ["name", t("الاسم"), "A"],
-          ["date", t("التاريخ"), "D"],
-          ["amt", t("المبلغ"), "#"],
-          ["due", t("الاستحقاق"), "T"],
-        ];
+  const sortFields = isRtl(lang)
+    ? [
+        ["name", t("الاسم"), "أ"],
+        ["date", t("التاريخ"), "ت"],
+        ["amt", t("المبلغ"), "م"],
+        ["due", t("الاستحقاق"), "س"],
+      ]
+    : [
+        ["name", t("الاسم"), "A"],
+        ["date", t("التاريخ"), "D"],
+        ["amt", t("المبلغ"), "#"],
+        ["due", t("الاستحقاق"), "T"],
+      ];
   const sortOptions = sortFields.flatMap(([key, label, icon]) => [
     [`${key}:1`, `${icon} ${label} ↑`],
     [`${key}:0`, `${icon} ${label} ↓`],
@@ -2009,6 +2031,7 @@ function AppContent() {
         },
         onToggleTheme: toggleTheme,
         onTools: () => openTools("summary"),
+        onExtensions: openExtensions,
         parallelMoney,
         q,
         removeSelectedContacts,
@@ -2138,14 +2161,27 @@ function AppContent() {
   });
   const toggleExtension = (id, installed) => {
     extRequestRef.current[id] = (extRequestRef.current[id] || 0) + 1;
+    setExtData((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
     commit((x) => {
-      x.settings = setInstalled(x.settings, id, installed);
+      x.settings = setInstalled(
+        migrateExtensionSettings(x.settings),
+        id,
+        installed,
+      );
     });
   };
   const updateExtensionConfig = (id, patch) => {
     extRequestRef.current[id] = (extRequestRef.current[id] || 0) + 1;
     commit((x) => {
-      x.settings = setExtensionConfig(x.settings, id, patch);
+      x.settings = setExtensionConfig(
+        migrateExtensionSettings(x.settings),
+        id,
+        patch,
+      );
     });
   };
   async function refreshSelectedExtensions() {
@@ -2266,7 +2302,7 @@ function AppContent() {
         notificationDetails: S?.settings?.notificationDetails === true,
         onNotificationPermissionChange: refreshDueNotifications,
         onOpenDebts: openDebtsFromSettings,
-        onOpenExtensions: () => setSettingsSection("extensions"),
+        onOpenExtensions: openExtensions,
         onOpenSummary: openSummaryFromSettings,
         parallelRate,
         parallelStatus,
@@ -2303,11 +2339,7 @@ function AppContent() {
         dropboxSyncNow,
         createDropboxBackup,
         deleteDropboxBackup,
-        listDropboxSyncBases,
-        restoreDropboxSyncBase,
-        leaseDropboxBackup,
-        releaseDropboxBackup,
-        resolveDropboxConflict,
+        listDropboxBackups: listDropboxFullBackups,
         syncStatus,
         t,
         tileMode,
@@ -2432,10 +2464,14 @@ function AppContent() {
                 setSub({ k: "contact", id });
               },
             }}
-            additionsProps={{
-              summary: debtOverview,
+          />
+          <ExtensionsSheet
+            open={extensionsOpen}
+            onClose={() => setExtensionsOpen(false)}
+            additions={{
               catalog: catalogForUi,
               installed: selectedExtensionIds,
+              secondaryCurrency: liveStats.secondaryCurrency,
               data: extData,
               busyId: extBusy,
               error: extError,
@@ -2446,6 +2482,7 @@ function AppContent() {
               t,
               lang,
             }}
+            t={t}
           />
           <SettingsOverlay
             open={settingsOpen}

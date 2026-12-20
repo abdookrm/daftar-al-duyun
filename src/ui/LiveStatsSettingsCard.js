@@ -14,7 +14,7 @@ export const LiveStatsSettingsCard = ({
   const rateText = formatParallelRate(parallelRate);
   const statusText =
     parallelStatus === "missing"
-      ? t("ثبّت إضافة سعر USDT في السوق الموازي لعرض المقابل.")
+      ? t("ثبّت إضافة أسعار العملات واختر مصدر السوق الموازي لعرض المقابل.")
       : parallelStatus === "loading"
         ? t("جارٍ جلب متوسط السوق الموازي…")
         : parallelStatus === "unavailable"

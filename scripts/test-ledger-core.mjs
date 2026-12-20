@@ -29,7 +29,13 @@ const catalog = [
 const unified = unifiedCatalog(catalog);
 assert.deepEqual(
   unified.map((item) => item.id),
-  ["currency-rates", "currency-compare", "currency-p2p", "crypto-major"],
+  [
+    "currency-rates",
+    "crypto-markets",
+    "stock-markets",
+    "market-indices",
+    "commodity-markets",
+  ],
 );
 
 assert.deepEqual(migrateInstalledIds(["currency-usd", "currency-sdg"]), [
@@ -37,16 +43,13 @@ assert.deepEqual(migrateInstalledIds(["currency-usd", "currency-sdg"]), [
 ]);
 assert.deepEqual(
   migrateInstalledIds(["currency-usdt-sdg-p2p-army", "crypto-major"]),
-  ["currency-p2p", "crypto-major"],
+  ["currency-rates", "crypto-markets"],
 );
 
 const settings = migrateExtensionSettings({
   extensions: { installed: ["currency-usd", "currency-usdt-egp-p2p"] },
 });
-assert.deepEqual(settings.extensions.installed, [
-  "currency-rates",
-  "currency-p2p",
-]);
+assert.deepEqual(settings.extensions.installed, ["currency-rates"]);
 
 const rates = effectiveConfig(
   unified.find((item) => item.id === "currency-rates"),
@@ -57,25 +60,41 @@ assert.ok(!rates.symbols.includes("SDG"));
 assert.ok(rates.symbols.includes("USD"));
 
 const compare = effectiveConfig(
-  unified.find((item) => item.id === "currency-compare"),
-  { extensions: { configs: { "currency-compare": { base: "SDG", quote: "SDG" } } } },
+  unified.find((item) => item.id === "currency-rates"),
+  {
+    extensions: {
+      configs: {
+        "currency-rates": {
+          source: "exchangerate-api",
+          base: "SDG",
+          quote: "SDG",
+        },
+      },
+    },
+  },
 );
 assert.equal(compare.base, "SDG");
 assert.notEqual(compare.quote, "SDG");
-assert.deepEqual(compare.symbols, [compare.quote]);
+assert.ok(compare.symbols.includes("USD"));
 
 const p2p = effectiveConfig(
-  unified.find((item) => item.id === "currency-p2p"),
-  { extensions: { configs: { "currency-p2p": { source: "p2p-army", fiat: "egp" } } } },
+  unified.find((item) => item.id === "currency-rates"),
+  {
+    extensions: {
+      configs: { "currency-rates": { source: "p2p-army", fiat: "egp" } },
+    },
+  },
 );
 assert.equal(p2p.source, "p2p-army");
 assert.equal(p2p.fiat, "EGP");
+assert.equal(p2p.base, "EGP");
+assert.equal(p2p.quote, "USDT");
 assert.equal(p2p.asset, "USDT");
 
 const effective = buildEffectiveExtensions(catalog, settings);
 assert.deepEqual(
   effective.map((item) => item.id),
-  ["currency-rates", "currency-p2p"],
+  ["currency-rates"],
 );
 
 const ledgerId = newId("l");

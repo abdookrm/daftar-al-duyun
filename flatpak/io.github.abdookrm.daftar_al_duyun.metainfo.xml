@@ -46,7 +46,7 @@
   </screenshots>
 
   <releases>
-    <release version="1.4.7" date="2026-12-16">
+    <release version="1.4.8" date="2026-12-16">
       <description><p>Trust and polish: privacy-aware due notifications, permission-aware settings, Dropbox sync health metadata, and translation cleanup.</p></description>
     </release>
     <release version="1.4.6" date="2026-12-16">

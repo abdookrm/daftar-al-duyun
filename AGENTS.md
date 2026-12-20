@@ -67,15 +67,15 @@
 ## حالة Worker الحالية
 
 - Worker منشور على `https://daftar-telegram-worker.abdookrm.workers.dev`.
-- الإصدار الحالي: `1.4.7` (Trust & Polish، قناة `beta` اختيارية، ومخطط البيانات `9`).
+- الإصدار الحالي: `1.4.8` (Full Snapshot Sync، قناة `beta` اختيارية، ومخطط البيانات `9`).
 - البوت يعمل في المحادثات الخاصة فقط؛ رسائل المجموعات/القنوات تُتجاهل.
 - `/dev` مخفي من `/help`، ومقيّد بـ`DEV_TELEGRAM_USER_ID`، ويعمل فقط في المحادثة الخاصة للمطور.
 - `/dev` يعرض: التثبيتات المسجلة/النشطة/الجديدة، والحسابات المرتبطة، والتحديثات، وأحداث ربط/فك ربط تيليجرام وDropbox، والتوزيع حسب البيئة والإصدار والمنصة/المعمارية، وتنزيلات GitHub مقسّمة إلى حزم وفحوصات تحديث لآخر 5 إصدارات.
 - نتائج GitHub مخزنة مؤقتًا 15 دقيقة في KV.
 - يمكن مزامنة `DEV_TELEGRAM_USER_ID` من GitHub Secret إلى Worker عبر workflow `telegram-worker-sync.yml`.
 - النسخة السحابية الحالية: Dropbox للنسخ المشفّر/المزامنة، وTelegram للإشعارات وملخص Mini App التجميعي فقط.
-- مزامنة الأجهزة تتم عبر Dropbox (سجلات Delta مشفرة + Base + Manifest + Lease) في `src/sync/`.
-- مسارات النسخ القديمة في Worker باقية للتوافق فقط، ولا يستدعيها التطبيق.
+- مزامنة الأجهزة تتم عبر Dropbox بلقطة حالة كاملة (`state.enc`) في `src/sync/full-sync.js`، مع `ledgerId` و`deviceId` و`revision` و`updatedAt` و`hash`، والأحدث يفوز عند التعارض.
+- مسارات النسخ والمزامنة القديمة في Worker معطّلة وتعيد `410 backup_disabled`؛ لا يستدعيها التطبيق.
 - أوامر البوت للتطبيق: إحصاءات فقط (`/app`, `/stats`, `/status`, `/settings`) وإشعارات المطور (`/notify`)؛ لا يوجد أمر نسخ احتياطي.
 - `/notify` للمطور فقط: بلا وسائط يعرض اختيار «جميع المستخدمين» أو «إصدار محدد»؛ ويدعم `/notify all <text>` و`/notify version <version> <text>`. استهداف الإصدار يعتمد على `chatId` المرسل مع تقرير التثبيت.
 - كل إشعار جماعي يُحفظ في KV كـ`announcement:*` لمدة 90 يومًا ويُقرأ عبر `GET /api/notifications?version=&since=`؛ تطبيق المستخدم يزامن الإشعارات عند الفتح/العودة للمقدمة كل 15 دقيقة ويظهرها كإشعار محلي حتى دون ربط تيليجرام.
@@ -316,6 +316,19 @@ Mini App (المرحلة الأولى)
 - `npm run release:check`
 - `npm run test:all` عند لمس التخزين أو التحديث أو Worker.
 
+## ذاكرة 1.4.8 — مزامنة لقطة كاملة وإعادة هيكلة الواجهة (2026-12-07)
+
+**الحالة:** مكتمل. شُغّل `npm run test:ci` فنجح 51/51، ونجح `release:check` و`test:docs` و`test:i18n` و`test:i18n-usage` و`test:full-sync` واختبارات Telegram بعد تعطيل مسارات النسخ.
+
+1. **Dropbox Full Snapshot:** `src/sync/full-sync.js` يرفع `state.enc` واحدًا يحمل `format/version/ledgerId/deviceId/revision/updatedAt/state/hash`. لا توجد Delta أو Manifest أو Lease. `writeCurrent` يستخدم `mode: update` مع `rev` عند وجود نسخة، و`add` عند أول رفع. عند التعارض يُعاد قراءة الحالة؛ الأحدث زمنيًا يفوز، وعند التساوي يفوز البعيد.
+2. **نسخ مستقلة:** `backup()` ينشئ ملفًا مشفّرًا منفصلًا في `backups/` باسم `daftar-backup-<timestamp>-<device>-<nonce>.json.enc`، ولا يحذف أي نسخة تلقائيًا. الواجهة تنبّه فقط عند تجاوز ثلاث نسخ، وتتيح الحذف اليدوي بعد تأكيد وPIN. `deleteBackup` يرفض أي مسار خارج `backups/`.
+3. **فصل الأدوات:** `ToolsSheet` يعرض `HomeScreen` (الملخص) و`StatsCenter` (الإحصائيات) عبر `Segmented`. `ExtensionsSheet` يعرض `AdditionsCenter` (بلا ملخص أو زر تحديث مكرر) و`CurrencyConverterCard`.
+4. **محول العملات:** `src/currency-source.js` يحدد المصدر الموازي وشارة «سوق موازي — غير رسمي» أو «أسعار مرجعية»، ويحصر خيارات P2P في العملات التي يدعمها المزود. `CurrencyConverterCard` يقرأ أسعار الإضافة، ويحوّل بين العملتين — بما في ذلك الأزواج المتقاطعة عبر `USDT` — والتحويل قراءة فقط.
+5. **تيليجرام:** العامل للإشعارات والملخصات التجميعية فقط. مسارات `/api/backup*` و`/api/cloud/v2/*` و`/api/beta/backup*` تعيد `410 backup_disabled`، والرفع الوحيد المسموح هو `kind=stats`. لا تُخزَّن ملفات قاعدة البيانات من رسائل تيليجرام.
+6. **الترجمات:** كل نصوص 1.4.8 مضافة إلى `src/i18n/en/cloud.js` وبقية اللغات؛ `test:i18n` يتحقق من 913 مفتاحًا عبر 9 لغات.
+7. **الإصدار:** `1.4.8` و`versionCode 1004081` في `package.json` و`app.json` و`desktop/electron` و`android/app/build.gradle` وWorker وFlatpak وRPM، وملاحظات الإصدار في `release-notes/1.4.8.md`.
+
+
 ## ذاكرة 1.4.7 — مراجعة الإشعارات وصحة النسخ (2026-12-07)
 
 **الحالة:** إصلاحات 1.4.7 مكتملة. شُغّل `npm run test:ci` فنجح 50/50، ونجح `lint` و`check:quality` و`format:check` و`release:check`.
@@ -325,18 +338,18 @@ Mini App (المرحلة الأولى)
 1. **توقيع الإشعار كان يسرب الاسم والوصف.** في `src/notifications.js` كان `signature` يحتوي `description` و`name` و`last` حتى مع `details=false`. القاعدة الآن: الوضع العام يستخدم فقط `due + daysBefore + title + body`. لا تُعِد الحقول الحساسة إلى التوقيع العام.
 2. **زر طلب الصلاحية لم يكن يفعّل الإشعارات.** في `src/ui/NotificationsCard.js` أصبح منح الصلاحية يستدعي `onToggle(true)`، وأُضيف `catch` لفشل الطلب. لا تفصل منح الصلاحية عن تفعيل الإعداد.
 3. **تعارض ملخص الإعدادات مع الصلاحية الفعلية.** `src/screens/settings-summary.js` كان يعرض «مفعّلة» بمجرد أن الإعداد ليس `false`. أُضيفت حالة `notificationPermission` في `App.js`، وتُحدَّث عند الإقلاع وعند `AppState=active`، ويعرض الملخص «بانتظار الصلاحية/غير متاحة/جارٍ الفحص». البطاقة تُبلّغ `onPermissionChange` بكل نتيجة (granted/denied/unavailable)، لا بالمنح فقط.
-4. **بقاء طوابع المزامنة بعد استبدال الحالة.** `engine.reset()` في `src/sync/engine.js` يصفّر الآن `lastSyncAt` و`lastBackupAt`، مع اختبار في `scripts/test-sync-delta.mjs`.
+4. **بقاء طوابع المزامنة بعد استبدال الحالة.** حُلّت في 1.4.8 عبر `resetForStateReplace` في `src/sync/full-sync.js`؛ المحرك القديم واختباره حُذفا.
 5. **نص حالة التحميل.** بطاقة الإشعارات تعرض «جارٍ الفحص…» أثناء `loading` بدل «بانتظار الصلاحية».
 6. **إعادة الجدولة بعد تغيّر الصلاحية.** أُضيفت `notificationPermission` إلى `dueSignature` في `App.js`، فأي انتقال إلى `granted` (من البطاقة أو من إعدادات النظام) يعيد جدولة الإشعارات عبر تأثير `syncDue`، والرفض يحدّث الملخص دون محاولة طلب الصلاحية مجددًا.
 
 ### نواقص وتعارضات ما زالت مفتوحة
 
-1. **مسارات تيليجرام القديمة باقية.**
-   - دوال العميل: `uploadWorkerFile`, `uploadWorkerSnapshot`, `listTelegramSnapshots`, `latestTelegramSnapshot`, `listTelegramBackups`, `findTelegramBackup`, `downloadTelegramBackup`, `downloadTelegramStats` في `src/telegram-worker.js`.
-   - مسارات Worker: `/api/backup`, `/api/backups`, `/api/backup/:id`, `/api/cloud/v2/snapshot*` في `cloudflare/telegram-worker/src/index.js` قرب 4378–4470.
-   - `tools/ast-grep/rules/no-telegram-backup-upload.yml` يمنع الاستدعاء الجديد فقط، ولا يمنع Worker من خدمة المسارات.
-   - **الخطة:** إيقاف الكتابة أولًا (`410 Gone`)، إبقاء القراءة لفترة توافق، ثم حذف الدوال والمسارات والاختبارات. لا تحذفها فجأة قبل نافذة إصدار.
-2. **اختبارات التكامل غير مكتملة.** `scripts/test-notifications.mjs` يختبر المحتوى/التواريخ/التوقيع فقط، و`scripts/test-sync-delta.mjs` يختبر المحرك فقط. لا يوجد اختبار يمر من `App` إلى `NotificationsCard` ثم `syncDueNotifications`، ولا اختبار UI لبطاقة Dropbox/Mini App.
+1. **بقايا مسارات تيليجرام القديمة (تنظيف مؤجل).**
+   - Worker: كل مسارات `/api/backup*` و`/api/cloud/v2/*` و`/api/beta/backup*` و`/api/beta/cloud/v2/*` تعيد `410 backup_disabled`، والرفع الوحيد المسموح هو `kind=stats`.
+   - دوال العميل القديمة ما زالت موجودة لكنها غير مستخدمة في التطبيق: `uploadWorkerFile`, `uploadWorkerSnapshot`, `listTelegramSnapshots`, `latestTelegramSnapshot`, `listTelegramBackups`, `findTelegramBackup`, `downloadTelegramBackup`, `downloadTelegramStats` في `src/telegram-worker.js`، ونظيراتها في `src/cloud-core.js`.
+   - دوال Worker القديمة (`uploadBackup`, `listCloudSnapshots`, `deleteCloudSnapshot`, إلخ) وجداول D1 للقطات ما زالت في الكود لكنها غير قابلة للوصول عبر المسارات المعطلة.
+   - **الخطة:** حذف الدوال والاختبارات القديمة في إصدار لاحق بعد التأكد من عدم وجود عملاء قدامى. لا تعِد أي مسار نسخ إلى Worker.
+2. **اختبارات التكامل غير مكتملة.** `scripts/test-notifications.mjs` يختبر المحتوى/التواريخ/التوقيع فقط، و`scripts/test-full-sync.mjs` يختبر نواة اللقطة الكاملة فقط. لا يوجد اختبار يمر من `App` إلى `NotificationsCard` ثم `syncDueNotifications`، ولا اختبار UI لبطاقة Dropbox/Mini App.
 3. **لوحة صحة النسخ تغطي Dropbox فقط.** `src/ui/DropboxCard.js` تعرض `lastSyncAt` و`lastBackupAt` الخاصين بـDropbox. النسخ المحلية اليومية في `src/store.js` (`autoBackup`) لا تُعرض، و`lastBackupAt` المرسل إلى Mini App هو طابع Dropbox فقط. أضف طابع نسخة محلية منفصلًا عند تحسين اللوحة.
 4. **البند 7 — إشعارات أذكى:** لم يُنفذ تجميع الإشعارات، ساعات الهدوء، snooze، الأولويات، أو قوالب حسب نوع الدين. الموجود فقط محتوى عام/تفصيلي.
 5. **البند 8 — ملخص يومي/أسبوعي:** لا إعدادات ولا مجدول ولا قالب إشعار. ملخص Mini App عند الطلب لا يكفي.
@@ -409,3 +422,24 @@ npm run test:docs          # تحقق من الشارات والمسارات و�
 - على Android/iOS تُستخدم `FileSystem.uploadAsync` لرفع ملفات المزامنة بدل `fetch` النصي؛ `fetch` يبقى للويب.
 - بطاقة Dropbox تعرض شريط تقدم فعليًا للرفع (native upload task) وللتنزيل (XHR progress)، مع مراحل sync/base/manifest/apply، وزر حذف لكل نسخة مزامنة بجانب زر الاستعادة.
 - سجلات الأخطاء: `src/error-log.js` يحتفظ بآخر 200 خطأ محليًا (ملف على الجهاز أو localStorage)، ويعترض `console.error` وأخطاء RN/المتصفح، و`showAlert` يسجل العناوين التي تبدأ بـ«تعذّر/فشل/خطأ». زر «إرسال سجل الأخطاء» في شاشة حول التطبيق يرسل ملفًا نصيًا عبر `POST /api/developer/error-log` إلى `DEV_ERRORS_CHAT_ID` أو `DEV_STATS_CHAT_ID`، وليس إلى محادثة البوت.
+
+## ذاكرة محول العملات (2026-12-20)
+
+- منطق المحول القابل للاختبار في `src/currency-converter-core.js`: `currencyRatesFor` يبني `{base, rates}`، و`defaultCurrencyPair` يبدأ من عملة الدفتر إلى الدولار الأمريكي (إلا إذا كانت عملة الدفتر USD فيستخدم العملة الثانوية)، و`currencyConverterOptions` يعرض كل العملات المدعومة مع أولوية للعملات المتاحة من المصدر. في P2P تُستخدم خريطة `rates` المبنية على `USDT` لحساب أي زوج عبر سعرين متقاطعين.
+- لا تُرشّح قائمة العملات إلى `available` فقط؛ كان ذلك يخفي معظم العملات قبل وصول أسعار المصدر أو عند استخدام مصدر P2P.
+- المحول مدمج داخل بطاقة إضافة العملات المفعّلة عبر `showConverter` في `ExtensionsCard`، وليس بطاقة مستقلة في `ExtensionsSheet`. لا يعرض المحول منتقي مصدر أو عملتين؛ يستخدم `base`/`quote` من إعدادات الإضافة نفسها، وزر `⇄` في `ExtensionConfigControls` يبدّل الزوج.
+- إضافة العملات موحّدة الآن: `currency-rates` تجمع المصادر الرسمية (`exchangerate-api`) والسوق الموازي (`binance-p2p` و`p2p-army`) خلف قائمة مصدر واحدة. تُرحَّل الإضافات القديمة (`currency-usd/sdg/eur/compare/p2p`) إلى `currency-rates` مع دمج إعداداتها في `migrateExtensionSettings`.
+- ترتيب بطاقة العملات: المصدر، ثم الأسعار، ثم أزرار العملتين و`⇄`، ثم المحول. في P2P يظهر زرّا العملة مع قائمة عملات المزود المدعومة (`P2P_CURRENCY_CODES` في `src/currency-source.js`)، ويمكن اختيار أي زوج مثل `ARS/EUR` أو `SDG/USD` دون تثبيت `USDT` في أحد الطرفين. يُخزَّن الزوج في `base`/`quote`، ويُشتق `fiat` من أول طرف غير `USDT`، ويُبنى التحويل عبر أسعار `USDT` المتقاطعة.
+- `currency-rates` يحصل على `base` و`quote` افتراضيين من عملة الدفتر و`defaultSecondaryCurrency`، ويعرض قائمة `REFERENCE_SYMBOLS` المختصرة كما كان قديمًا، لذا لا تُثبَّت أزواج قديمة في `config` الافتراضي.
+- اختبر التغييرات في `scripts/test-extensions.mjs`؛ غطِّ المصدر المرجعي، ومصدر P2P، وترحيل الإعدادات القديمة، وحالة القائمة قبل تحميل الأسعار.
+
+## ذاكرة بطاقات الأسواق الموحدة (2026-12-07)
+
+- `src/extensions/groups.js` يجمع أنواع البطاقات القديمة في مجموعات قابلة للتبديل: `CRYPTO_GROUPS` و`STOCK_GROUPS` و`INDEX_GROUPS` (مع `indices-financial` الإضافية) و`COMMODITY_GROUPS`. لا تُعِد إنشاء بطاقة منفصلة لكل مجموعة؛ البطاقة الموحدة تحمل `config.group` وتُبدّل النوع من قائمة واحدة.
+- `src/extensions-unified.js` يضيف البطاقات الموحدة `crypto-markets` و`stock-markets` و`market-indices` و`commodity-markets`. `MARKET_CONFIG` يحدد المجموعات والمصادر المسموحة، و`effectiveConfig` يبني `symbols` و`ids` و`labels` من المجموعة المختارة، و`applyExtensionConfig` يحدّث اسم المزود حسب المصدر.
+- `migrateInstalledIds` و`migrateExtensionSettings` ترحّلان البطاقات القديمة إلى البطاقة الموحدة وتحفظان `group` (مع مصدر CoinGecko إن وجد). لا تحذف الإعدادات القديمة دون ترحيلها.
+- `src/crypto-converter-core.js` منطق محول مشفر قابل للاختبار: `cryptoRatesFor` يبني أسعار USD، و`cryptoPair` يحافظ على زوج صالح، و`convertCrypto` يحسب عبر سعرين. `src/ui/CryptoConverterCard.js` يعرضه داخل بطاقة `crypto-markets` فقط عند `showConverter`.
+- تغيير المصدر أو النوع يجب ألا يعرض بيانات قديمة. `fetchExtensionInto` في `App.js` يضيف `configKey` لكل نتيجة، و`ExtensionsCard` يخفي النتائج والشارات الزمنية إذا اختلف `configKey` عن الإعداد الحالي.
+- نافذة «جميع الإضافات» تعرض كل البطاقات عبر `AdditionsCenter` مع `manage` الافتراضي و`showConverter`، وزر التثبيت/الإزالة داخل كل بطاقة. لا تمرر `installedOnly` أو `manage={false}` هناك؛ الخاصية `installedOnly` بقايا غير مستخدمة وتُحذف لاحقًا.
+- Yahoo Finance لا يسمح بـCORS على الويب؛ `fetchYahooJson` يجرّب الرابط المباشر ثم `proxy.cors.dev` ثم `allorigins`. أبقِ هذا الاحتياط عند تعديل جالب الأسهم.
+- اختبارات المجموعات والتحويل والترحيل في `scripts/test-extensions.mjs`، وتحقّق من الواجهة عبر Playwright على معاينة الويب.

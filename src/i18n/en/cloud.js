@@ -1,17 +1,17 @@
 export default {
-  "إلغاء الربط يوقف الإشعارات والتنبيهات لهذه المحادثة. لا تُحذف بياناتك المحلية.": "Unlinking stops notifications and alerts for this chat. Your local data is not deleted.",
-  "اربط حسابك لتصلك الإشعارات والتنبيهات، ويعرض Mini App ملخصًا تجميعيًا فقط.": "Link your account for notifications and alerts. Mini App shows an aggregate summary only.",
+  "إلغاء الربط يوقف الإشعارات والتنبيهات لهذه المحادثة. لا تُحذف بياناتك المحلية.":
+    "Unlinking stops notifications and alerts for this chat. Your local data is not deleted.",
+  "اربط حسابك لتصلك الإشعارات والتنبيهات، ويعرض Mini App ملخصًا تجميعيًا فقط.":
+    "Link your account for notifications and alerts. Mini App shows an aggregate summary only.",
   // Cloud backup
   "استعادة من {source}": "Restore from {source}",
   Dropbox: "Dropbox",
-  "اربط حساب Dropbox لرفع نسخة قاعدة البيانات واستعادتها من أي جهاز. المزامنة تحتاج إنترنت ورمز PIN، ولا تعمل قبل ربط الحساب. لا تُحفظ كلمة مرور Dropbox داخل التطبيق.":
-    "Link your Dropbox account to upload and restore a database backup from any device. Sync needs internet and a PIN, and does not work before linking the account. Your Dropbox password is never stored in the app.",
   "خدمة Dropbox غير مهيأة في هذا الإصدار. حدّث التطبيق ثم حاول مرة أخرى.":
     "Dropbox is not configured in this build. Update the app and try again.",
   "تعذّر رفع النسخة إلى Dropbox. تحقق من اتصال الإنترنت ثم أعد المحاولة.":
     "Could not upload the backup to Dropbox. Check your internet connection and try again.",
-                  "متصل: {name}": "Connected: {name}",
-    "تحديث القائمة": "Refresh list",
+  "متصل: {name}": "Connected: {name}",
+  "تحديث القائمة": "Refresh list",
   "لا توجد نسخ في Dropbox بعد.": "No Dropbox backups yet.",
   "فصل Dropbox": "Disconnect Dropbox",
   "إكمال الربط يدويًا": "Complete linking manually",
@@ -29,15 +29,15 @@ export default {
   "تعذّر الاستعادة من Dropbox": "Could not restore from Dropbox",
   "تم فصل Dropbox.": "Dropbox disconnected.",
   "تعذّر فصل Dropbox": "Could not disconnect Dropbox",
-  "الإشعارات": "Notifications",
+  الإشعارات: "Notifications",
   "تعذّر الربط": "Could not link",
   "حساب تيليجرام للإشعارات والتنبيهات.":
     "Telegram account for notifications and alerts.",
   "فتح البوت": "Open bot",
   "مركز التحكم": "Control center",
-    "جارٍ…": "Working…",
+  "جارٍ…": "Working…",
   "تم ربط محادثة تيليجرام: {title}": "Telegram chat linked: {title}",
-    إحصائيات: "Statistics",
+  إحصائيات: "Statistics",
   "لم يتم العثور على ملف إحصائيات في محادثة تيليجرام المرتبطة. ارفع الإحصائيات أولًا.":
     "No statistics file was found in the linked Telegram chat. Upload statistics first.",
   "لم يتم العثور على نسخة قاعدة بيانات في محادثة تيليجرام المرتبطة. ارفع النسخة أولًا.":
@@ -51,27 +51,27 @@ export default {
     "The file does not contain valid debt ledger statistics.",
   "تعذّر تجهيز الملف من تيليجرام.": "Could not prepare the file from Telegram.",
   "تعذّر تحميل الملف من تيليجرام.": "Could not download the file from Telegram.",
-        "العنوان: {host}:{port} · الرمز: {code}":
+  "العنوان: {host}:{port} · الرمز: {code}":
     "Address: {host}:{port} · Code: {code}",
   "رمز الاقتران (انسخه إلى الجهاز الآخر):":
     "Pairing code (copy it to the other device):",
   "رمز الاقتران يحتوي مفتاح التشفير؛ لا تشاركه إلا مع جهازك.":
     "The pairing code contains the encryption key; share it only with your device.",
-        "إعدادات اقتران الأجهزة غير صالحة.":
+  "إعدادات اقتران الأجهزة غير صالحة.":
     "The device pairing settings are invalid.",
-          "لا يُنقل ربط تيليجرام داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.":
+  "لا يُنقل ربط تيليجرام داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.":
     "Telegram linking is not transferred in the pairing package; link the chat on each device separately.",
   "تعذّر بدء المزامنة": "Could not start sync",
   "تعذّر إيقاف المزامنة": "Could not stop sync",
-            "اختبار الاتصال": "Test connection",
-      جهاز: "Device",
+  "اختبار الاتصال": "Test connection",
+  جهاز: "Device",
   "تعذّر الاتصال بالجهاز.": "Could not reach the device.",
   "تعذّر اختبار الاتصال": "Connection test failed",
   "تعذّر جلب لقطة المزامنة.": "Could not fetch the sync snapshot.",
-      "تعذّرت المزامنة": "Sync failed",
-    "يجب أن يكون الجهازان على نفس شبكة Wi-Fi. إذا كان الراوتر يعزل الأجهزة، استخدم نقطة اتصال من أحد الهاتفين.":
+  "تعذّرت المزامنة": "Sync failed",
+  "يجب أن يكون الجهازان على نفس شبكة Wi-Fi. إذا كان الراوتر يعزل الأجهزة، استخدم نقطة اتصال من أحد الهاتفين.":
     "Both devices must be on the same Wi-Fi network. If the router isolates devices, use a phone hotspot.",
-    "المزامنة غير متاحة الآن.": "Sync is not available right now.",
+  "المزامنة غير متاحة الآن.": "Sync is not available right now.",
   "لقطة المزامنة غير صالحة.": "The sync snapshot is invalid.",
   "مفتاح المزامنة غير صالح.": "The sync key is invalid.",
   "nonce المزامنة غير صالح.": "The sync nonce is invalid.",
@@ -88,16 +88,16 @@ export default {
   "بيانات الاقتران غير صالحة.": "The pairing data is invalid.",
   "رمز مزامنة غير صالح": "Invalid sync code",
   "لقطة المزامنة غير صالحة": "Invalid sync snapshot",
-                      "الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.":
+  "الملف المرفوع في تيليجرام ليس نسخة احتياطية JSON صالحة.":
     "The file in Telegram is not a valid JSON backup.",
   "الملف المرفوع في تيليجرام لا يحتوي بيانات دفتر الديون.":
     "The file in Telegram does not contain debt ledger data.",
   "النسخة الاحتياطية غير صالحة.": "The backup is invalid.",
-    "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد استعادة النسخة الاحتياطية.":
+  "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد استعادة النسخة الاحتياطية.":
     "Enter this device's PIN to confirm restoring the backup.",
   "سيتم استبدال البيانات الحالية بنسخة {name}: {c} زبون و{d} دين و{p} معاملة. هل تريد المتابعة؟":
     "The current data will be replaced with {name}: {c} customers, {d} debts, and {p} transactions. Continue?",
-    "اختر ملف JSON من الكمبيوتر، أو اسحبه وأفلته داخل نافذة التطبيق. استعادة SQLite متاحة على Android فقط.":
+  "اختر ملف JSON من الكمبيوتر، أو اسحبه وأفلته داخل نافذة التطبيق. استعادة SQLite متاحة على Android فقط.":
     "Choose a JSON file from your computer, or drag and drop it into the app window. SQLite restore is available on Android only.",
   "اختيار ملف JSON": "Choose JSON file",
   "تصدير JSON": "Export JSON",
@@ -115,7 +115,7 @@ export default {
   "استيراد SQLite غير متاح على سطح المكتب أو الويب. استخدم ملف JSON، أو استورد قاعدة البيانات على Android.":
     "SQLite import is not available on desktop or web. Use a JSON file, or import the database on Android.",
 
-    "بانتظار تأكيد الربط من تيليجرام…":
+  "بانتظار تأكيد الربط من تيليجرام…":
     "Waiting for Telegram to confirm the link…",
   "بانتظار موافقة الحساب {name} داخل تيليجرام…":
     "Waiting for {name} to approve inside Telegram…",
@@ -124,7 +124,7 @@ export default {
   "تمت الموافقة. أكد الربط داخل التطبيق.":
     "Approved. Confirm the link inside the app.",
   "ربط الحساب": "Link account",
-    "انتهت مهلة الربط التلقائي. أرسل /start {code} للبوت ثم اضغط «تأكيد الربط».":
+  "انتهت مهلة الربط التلقائي. أرسل /start {code} للبوت ثم اضغط «تأكيد الربط».":
     "Automatic linking timed out. Send /start {code} to the bot, then tap Confirm link.",
   "مسح رمز QR": "Scan QR code",
   "وجّه الكاميرا نحو رمز QR. لا تشارك رمز QR مع جهاز أو شخص غير موثوق.":
@@ -144,7 +144,7 @@ export default {
     "The backup {name} will be permanently deleted from Dropbox. Continue?",
   "تم حذف النسخة من Dropbox.": "The backup was deleted from Dropbox.",
   "تعذّر حذف النسخة": "Could not delete the backup",
-    "مسار النسخة الاحتياطية غير صالح.": "The backup path is not valid.",
+  "مسار النسخة الاحتياطية غير صالح.": "The backup path is not valid.",
 
   "تأكيد حذف النسخة": "Confirm backup deletion",
   "أدخل رمز PIN الخاص بهذا الجهاز لتأكيد حذف النسخة نهائيًا.":
@@ -164,12 +164,10 @@ export default {
     "Enter a PIN to decrypt the backup.",
   "أدخل رمز PIN الخاص بالنسخة الاحتياطية لاستعادتها.":
     "Enter the backup PIN to restore it.",
-  "نسخة قاعدة البيانات تُشفّر بـPIN قبل رفعها إلى Dropbox. احتفظ بالرمز للاستعادة على جهاز آخر.":
-    "The database backup is encrypted with a PIN before uploading to Dropbox. Keep the PIN to restore it on another device.",
   "اربط حسابك لرفع نسخة سحابية مشفرة.":
     "Link your account to upload an encrypted cloud backup.",
 
-    "سجّل الدخول عبر Telegram Login Widget لربط هويتك بدفتر الديون. لا نرى كلمة مرورك.":
+  "سجّل الدخول عبر Telegram Login Widget لربط هويتك بدفتر الديون. لا نرى كلمة مرورك.":
     "Sign in with the Telegram Login Widget to link your identity to the debt ledger. We never see your password.",
   مرتبط: "Linked",
   "غير مرتبط": "Not linked",
@@ -179,7 +177,7 @@ export default {
     "The account is linked. Link the bot chat to enable cloud backups.",
   "تسجيل الخروج": "Sign out",
   "الدخول بحساب تيليجرام": "Sign in with Telegram",
-    "أكمل تسجيل الدخول في نافذة تيليجرام ثم عد إلى التطبيق.":
+  "أكمل تسجيل الدخول في نافذة تيليجرام ثم عد إلى التطبيق.":
     "Complete sign-in in the Telegram window, then return to the app.",
   "تسجيل الخروج من حساب تيليجرام": "Sign out of Telegram",
   "هل تريد تسجيل الخروج؟": "Do you want to sign out?",
@@ -209,20 +207,9 @@ export default {
   "مزامنة الآن": "Sync now",
   "إنشاء نسخة كاملة": "Create a full backup",
   "مزامنة Dropbox": "Dropbox sync",
-  "أدخل رمز PIN لفك تشفير المزامنة ورفع التغييرات.":
-    "Enter the PIN to decrypt the sync and upload changes.",
-  "تمت مزامنة التغييرات المحلية.": "Local changes were synced.",
-  "لا توجد تغييرات محلية جديدة.": "There are no new local changes.",
   "تعذّر مزامنة Dropbox": "Could not sync Dropbox",
   "المزامنة غير مهيأة بعد.": "Sync is not ready yet.",
-  "آخر إصدار: {rev} · تغييرات معلقة: {pending}":
-    "Latest revision: {rev} · pending changes: {pending}",
-  "هذه النسخة هي نقطة الاستعادة الحالية. أنشئ نسخة بديلة أولًا.":
-    "This is the current restore point. Create a replacement backup first.",
-  "جهاز آخر يستعيد من هذه النسخة الآن. حاول لاحقًا.":
-    "Another device is restoring from this backup now. Try again later.",
-  "لا يمكن حذف آخر نسخة احتياطية.": "The last backup cannot be deleted.",
-          "مزامنة مشفرة بين الأجهزة عبر حساب Dropbox. تحتاج إنترنت ورمز PIN، ولا تعمل دون ربط الحساب.":
+  "مزامنة مشفرة بين الأجهزة عبر حساب Dropbox. تحتاج إنترنت ورمز PIN، ولا تعمل دون ربط الحساب.":
     "Encrypted sync between devices through Dropbox. It needs internet and a PIN, and does not work without linking the account.",
   "مزامنة مباشرة بين جهازين على نفس شبكة Wi-Fi. لا تعمل عبر الإنترنت أو بين شبكتين مختلفتين.":
     "Direct sync between two devices on the same Wi-Fi network. It does not work over the internet or across different networks.",
@@ -232,30 +219,55 @@ export default {
     "Manual transfer with JSON or SQLite. Restore replaces current data after taking a safety backup.",
   "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا. تعمل على نفس شبكة Wi-Fi فقط، ولا تمر عبر الإنترنت.":
     "Pair the two devices once, then each device can send its copy or receive the other device's copy over Wi-Fi. An encrypted snapshot is transferred, and the pairing is saved for later unpairing. It works only on the same Wi-Fi network and does not go through the internet.",
-  "تعارضات معلقة: {n}": "Pending conflicts: {n}",
-  "حقل: {fields}": "Field: {fields}",
-  "غير محدد": "Not specified",
-  "إبقاء المحلي": "Keep local",
-  "اعتماد البعيد": "Use remote",
-  "تم حل التعارض.": "Conflict resolved.",
-  "تعذّر حل التعارض": "Could not resolve the conflict",
-  "حل التعارضات غير مهيأ بعد.": "Conflict resolution is not ready yet.",
-  'جارٍ تجهيز النسخة…': 'Preparing the backup…',
-  'جارٍ مزامنة التغييرات…': 'Syncing changes…',
-  'جارٍ رفع النسخة…': 'Uploading the backup…',
-  'جارٍ تثبيت النسخة…': 'Finalizing the backup…',
-  'جارٍ تنزيل النسخة…': 'Downloading the backup…',
-  'جارٍ استعادة البيانات…': 'Restoring data…',
-  'اكتمل': 'Done',
-  'سجلات الأخطاء': 'Error logs',
-  'يجمع التطبيق آخر الأخطاء محليًا لمساعدة المطور. الإرسال يذهب إلى قناة المطور في تيليجرام، وليس إلى محادثة البوت.': 'The app keeps recent errors locally to help the developer. Sending goes to the developer channel on Telegram, not the bot chat.',
-  'السجلات: {n} · {size}': 'Entries: {n} · {size}',
-  'جارٍ إرسال السجل…': 'Sending log…',
-  'إرسال سجل الأخطاء': 'Send error log',
-  'مسح السجل': 'Clear log',
-  'تم إرسال سجل الأخطاء إلى قناة المطور.': 'Error log sent to the developer channel.',
-  'تعذّر إرسال سجل الأخطاء': 'Could not send error log',
-  'تم مسح سجل الأخطاء.': 'Error log cleared.',
-  'لا توجد أخطاء مسجلة بعد.': 'No errors recorded yet.',
-  'تعذّر مسح السجل': 'Could not clear log',
+  "جارٍ تجهيز النسخة…": "Preparing the backup…",
+  "جارٍ تنزيل النسخة…": "Downloading the backup…",
+  "جارٍ استعادة البيانات…": "Restoring data…",
+  اكتمل: "Done",
+  "سجلات الأخطاء": "Error logs",
+  "يجمع التطبيق آخر الأخطاء محليًا لمساعدة المطور. الإرسال يذهب إلى قناة المطور في تيليجرام، وليس إلى محادثة البوت.":
+    "The app keeps recent errors locally to help the developer. Sending goes to the developer channel on Telegram, not the bot chat.",
+  "السجلات: {n} · {size}": "Entries: {n} · {size}",
+  "جارٍ إرسال السجل…": "Sending log…",
+  "إرسال سجل الأخطاء": "Send error log",
+  "مسح السجل": "Clear log",
+  "تم إرسال سجل الأخطاء إلى قناة المطور.":
+    "Error log sent to the developer channel.",
+  "تعذّر إرسال سجل الأخطاء": "Could not send error log",
+  "تم مسح سجل الأخطاء.": "Error log cleared.",
+  "لا توجد أخطاء مسجلة بعد.": "No errors recorded yet.",
+  "أدخل رمز PIN لفك تشفير الحالة ومزامنتها.":
+    "Enter the PIN to decrypt and sync the state.",
+  "أسعار مرجعية": "Reference rates",
+  "إضافات مستقلة عن الإحصائيات والملخص.":
+    "Independent extensions for statistics and summary.",
+  "اربط حساب Dropbox لمزامنة الحالة بين أجهزتك ورفع نسخ احتياطية مشفرة. المزامنة تحتفظ بنسخة حالة واحدة، والأحدث يفوز عند التعارض. لا تُحفظ كلمة مرور Dropbox داخل التطبيق.":
+    "Link Dropbox to sync state between your devices and upload encrypted backups. Sync keeps one state snapshot and the newest wins on conflict. Your Dropbox password is never stored in the app.",
+  "الحالة متزامنة بالفعل.": "State is already in sync.",
+  "الحالة والنسخ تُشفّر بـPIN قبل رفعها إلى Dropbox. احتفظ بالرمز للاستعادة على جهاز آخر.":
+    "State and backups are encrypted with a PIN before uploading to Dropbox. Keep the PIN to restore on another device.",
+  "المصدر الحالي لا يدعم هذا الزوج.":
+    "The current source does not support this pair.",
+  النتيجة: "Result",
+  "تم اعتماد نسخة Dropbox الأحدث.": "The newer Dropbox copy was adopted.",
+  "تم رفع أحدث نسخة من هذا الجهاز.":
+    "The newest copy from this device was uploaded.",
+  "تم نسخ سجل الأخطاء.": "Error log copied.",
+  "تنبيه: هذا السعر من سوق موازٍ غير رسمي، وليس سعرًا مصرفيًا رسميًا.":
+    "Warning: this price is from an unofficial parallel market, not an official bank rate.",
+  "جارٍ تنزيل الحالة…": "Downloading state…",
+  "جارٍ جلب أسعار المصدر…": "Fetching source prices…",
+  "جارٍ رفع الحالة…": "Uploading state…",
+  "جارٍ مزامنة الحالة…": "Syncing state…",
+  "سوق موازي — غير رسمي": "Parallel market — unofficial",
+  "لديك {n} نسخ احتياطية. يُفضّل حذف النسخ القديمة، لكن التطبيق لا يحذف أي نسخة تلقائيًا.":
+    "You have {n} backups. Deleting old copies is recommended, but the app never deletes any backup automatically.",
+  "عكس اتجاه التحويل": "Swap conversion direction",
+  "محول العملات": "Currency converter",
+  "نسخ السجل": "Copy log",
+  "نسخ النتيجة": "Copy result",
+  "تعذّر نسخ السجل.": "Could not copy the log.",
+  "تعذّر نسخ سجل الأخطاء": "Could not copy the error log.",
+  "تعذّر مسح سجل الأخطاء": "Could not clear the error log.",
+  "حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).":
+    "Sync data exceeds the allowed limit (8 MB).",
 };

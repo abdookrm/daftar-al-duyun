@@ -1,0 +1,599 @@
+import * as Crypto from "expo-crypto";
+import { decryptBackupState, encryptBackupState } from "../backup-crypto.js";
+import { dropboxTransport } from "../dropbox.js";
+import { ensureRecordUuids } from "./record-utils.js";
+import {
+  ensureSyncIdentity,
+  getDeviceId,
+  updateSyncSettings,
+} from "./identity.js";
+import {
+  FULL_SYNC_BACKUPS_DIR,
+  FULL_SYNC_MAX_BYTES,
+  FULL_SYNC_STATE_NAME,
+  backupFileName,
+  buildFullSyncPayload,
+  fullSyncTimestamp,
+  mergeLocalSettings,
+  stateHash,
+  stateTimestamp,
+  validateFullSyncPayload,
+} from "./full-sync-core.js";
+
+const ROOT = "/Apps/Daftar";
+const BASE_FORMAT = "daftar-al-duyun-base";
+
+const join = (...parts) =>
+  `/${parts
+    .flatMap((part) => String(part || "").split("/"))
+    .filter(Boolean)
+    .join("/")}`;
+
+const isFile = (entry) => entry?.[".tag"] === "file";
+const isFolder = (entry) => entry?.[".tag"] === "folder";
+
+const listAll = async (transport, path) => {
+  try {
+    let page = await transport.list(path, { recursive: false });
+    const entries = [...(Array.isArray(page?.entries) ? page.entries : [])];
+    while (page?.has_more && page?.cursor) {
+      page = await transport.listContinue(page.cursor);
+      entries.push(...(Array.isArray(page?.entries) ? page.entries : []));
+    }
+    return entries;
+  } catch (error) {
+    if (/not_found|not found|404/i.test(String(error?.message || error)))
+      return [];
+    throw error;
+  }
+};
+
+const modifiedAt = (entry) =>
+  Date.parse(String(entry?.server_modified || entry?.client_modified || "")) ||
+  0;
+
+const isConflict = (error) =>
+  /conflict|already_exists|path\/conflict|409/i.test(
+    String(error?.message || error?.error_summary || error || ""),
+  );
+
+const discoverLegacyLedger = async (transport, currentLedgerId) => {
+  const ledgersRoot = join(ROOT, "ledgers");
+  const currentRoot = join(ledgersRoot, currentLedgerId);
+  const [currentBases, currentDeltas] = await Promise.all([
+    listAll(transport, join(currentRoot, "bases")),
+    listAll(transport, join(currentRoot, "deltas")),
+  ]);
+  if (currentBases.some(isFile) || currentDeltas.some(isFile)) return null;
+  const folders = (await listAll(transport, ledgersRoot)).filter(isFolder);
+  let best = null;
+  for (const folder of folders) {
+    const path = String(folder.path_display || folder.path_lower || "");
+    const ledgerId = path.split("/").filter(Boolean).pop() || "";
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(ledgerId)) continue;
+    const [bases, deltas, entries] = await Promise.all([
+      listAll(transport, join(path, "bases")),
+      listAll(transport, join(path, "deltas")),
+      listAll(transport, path),
+    ]);
+    const stateFile = entries.find(
+      (entry) =>
+        isFile(entry) && String(entry.name || "") === FULL_SYNC_STATE_NAME,
+    );
+    const files = [
+      ...bases.filter(isFile),
+      ...deltas.filter(isFile),
+      ...(stateFile ? [stateFile] : []),
+    ];
+    if (!files.length) continue;
+    const newest = files.reduce(
+      (value, entry) => Math.max(value, modifiedAt(entry)),
+      0,
+    );
+    if (!best || newest > best.newest) best = { ledgerId, newest };
+  }
+  return best?.ledgerId || null;
+};
+
+export const createDropboxFullSync = async ({
+  state,
+  setState,
+  getState,
+  onStatus = () => {},
+  pin = "",
+} = {}) => {
+  const deviceId = await getDeviceId();
+  const identity = ensureSyncIdentity(state, deviceId);
+  if (!identity) throw new Error("الحالة المحلية غير جاهزة للمزامنة.");
+  if (state) {
+    ensureRecordUuids(state);
+    setState?.(state);
+  }
+  let ledgerId = identity.ledgerId;
+  let currentPin = String(pin || "");
+
+  const ledgerRoot = () => join(ROOT, "ledgers", ledgerId);
+  const statePath = () => join(ledgerRoot(), FULL_SYNC_STATE_NAME);
+  const backupsRoot = () => join(ledgerRoot(), FULL_SYNC_BACKUPS_DIR);
+  const basesRoot = () => join(ledgerRoot(), "bases");
+
+  const setPin = (value) => {
+    currentPin = String(value || "");
+  };
+
+  const seal = async (value) => {
+    if (!/^\d{4,8}$/.test(currentPin))
+      throw new Error("أدخل رمز PIN مرة واحدة لتشفير المزامنة.");
+    const envelope = await encryptBackupState(value, currentPin, {
+      salt: Crypto.getRandomBytes(16),
+      nonce: Crypto.getRandomBytes(24),
+    });
+    const text = JSON.stringify(envelope);
+    if (text.length > FULL_SYNC_MAX_BYTES)
+      throw new Error("حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).");
+    return text;
+  };
+
+  const open = async (text) => {
+    if (!/^\d{4,8}$/.test(currentPin))
+      throw new Error("أدخل رمز PIN مرة واحدة لفك تشفير المزامنة.");
+    return decryptBackupState(text, currentPin);
+  };
+
+  const ensureFolder = async (path) => {
+    const parts = String(path || "")
+      .split("/")
+      .filter(Boolean);
+    let current = "";
+    for (const part of parts) {
+      current += `/${part}`;
+      await dropboxTransport.createFolder?.(current).catch(() => null);
+    }
+  };
+
+  const readCurrent = async ({ onProgress } = {}) => {
+    const path = statePath();
+    const meta = await dropboxTransport.getMetadata(path).catch((error) => {
+      if (/not_found|not found|404/i.test(String(error?.message || error)))
+        return null;
+      throw error;
+    });
+    if (!meta) return null;
+    if (Number(meta.size || 0) > FULL_SYNC_MAX_BYTES)
+      throw new Error("حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).");
+    const text = await dropboxTransport.download(path, { onProgress });
+    if (text.length > FULL_SYNC_MAX_BYTES)
+      throw new Error("حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).");
+    const payload = validateFullSyncPayload(await open(text), { ledgerId });
+    return { payload, meta };
+  };
+
+  const writeCurrent = async (payload, { remote = null, onProgress } = {}) => {
+    await ensureFolder(ledgerRoot());
+    const text = await seal(payload);
+    return dropboxTransport.upload(statePath(), text, {
+      mode: remote ? "update" : "add",
+      rev: remote?.meta?.rev,
+      onProgress,
+    });
+  };
+
+  const markSynced = (payload, extra = {}) => {
+    const current = getState?.();
+    if (!current) return;
+    updateSyncSettings(current, {
+      ledgerId,
+      deviceId,
+      lastSyncAt: new Date().toISOString(),
+      lastRemoteRevision: Number(payload?.revision) || 0,
+      lastRemoteUpdatedAt: String(payload?.updatedAt || ""),
+      lastStateHash: String(payload?.hash || ""),
+      ...extra,
+    });
+    setState?.(current);
+  };
+
+  const adoptState = (remoteState, payload = {}, { synced = true } = {}) => {
+    const local = getState?.();
+    if (!local) return null;
+    if (
+      !remoteState ||
+      typeof remoteState !== "object" ||
+      !Array.isArray(remoteState.contacts) ||
+      !Array.isArray(remoteState.debts) ||
+      !Array.isArray(remoteState.pays)
+    )
+      throw new Error("حالة المزامنة غير صالحة.");
+    const next = mergeLocalSettings(local, remoteState);
+    const missingUuids = [next.contacts, next.debts, next.pays].some(
+      (rows) =>
+        Array.isArray(rows) &&
+        rows.some((row) => row && !String(row.u || "").trim()),
+    );
+    ensureRecordUuids(next);
+    if (missingUuids) next.ts = Math.max(Number(next.ts) || 0, Date.now());
+    updateSyncSettings(next, {
+      ledgerId,
+      deviceId,
+      ...(synced ? { lastSyncAt: new Date().toISOString() } : null),
+      lastRemoteRevision: Number(payload.revision) || 0,
+      lastRemoteUpdatedAt: String(payload.updatedAt || ""),
+      lastStateHash: String(payload.hash || ""),
+    });
+    setState?.(next);
+    return next;
+  };
+
+  const findLegacyBase = async () => {
+    const roots = [basesRoot(), join(ROOT, "bases"), "/bases"];
+    const lists = await Promise.all(
+      roots.map((root) => listAll(dropboxTransport, root)),
+    );
+    const seen = new Set();
+    const entries = lists.flat().filter((entry) => {
+      if (!isFile(entry)) return false;
+      const key = String(entry.path_lower || entry.path_display || "");
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const candidates = entries
+      .filter((entry) => /\.json\.enc$/i.test(String(entry.name || "")))
+      .sort((left, right) => modifiedAt(right) - modifiedAt(left));
+    let pinError = null;
+    let invalid = false;
+    for (const entry of candidates) {
+      const path = String(entry.path_lower || entry.path_display || "");
+      if (!path) continue;
+      try {
+        const value = await open(await dropboxTransport.download(path));
+        if (value?.format !== BASE_FORMAT) continue;
+        if (
+          !value.state ||
+          typeof value.state !== "object" ||
+          !Array.isArray(value.state.contacts) ||
+          !Array.isArray(value.state.debts) ||
+          !Array.isArray(value.state.pays)
+        ) {
+          invalid = true;
+          continue;
+        }
+        return {
+          state: value.state,
+          payload: value,
+          path,
+          updatedAt:
+            Date.parse(String(value.createdAt || "")) ||
+            stateTimestamp(value.state) ||
+            modifiedAt(entry),
+        };
+      } catch (error) {
+        const message = String(error?.message || error);
+        if (/not_found|not found|404/i.test(message)) continue;
+        if (
+          /fetch failed|network|ECONN|ETIMEDOUT|timed out|Dropbox HTTP|HTTP (?:429|5\d\d)|stream/i.test(
+            message,
+          )
+        )
+          throw error;
+        if (/PIN غير صحيح|رمز PIN/i.test(message)) pinError = error;
+        else invalid = true;
+      }
+    }
+    if (pinError) throw pinError;
+    if (candidates.length && invalid)
+      throw new Error(
+        "تعذّر قراءة نسخة المزامنة القديمة من Dropbox. احذف الملفات التالفة أو تحقق من رمز PIN.",
+      );
+    return null;
+  };
+
+  const adoptLegacy = (legacy) => {
+    const next = adoptState(
+      legacy.state,
+      {
+        revision: 0,
+        updatedAt: new Date(legacy.updatedAt || Date.now()).toISOString(),
+        hash: "",
+      },
+      { synced: false },
+    );
+    if (next) {
+      // Keep the local clock at least as new as the legacy base so the next
+      // sync writes state.enc instead of adopting the same base again.
+      next.ts = Math.max(
+        Number(next.ts) || 0,
+        Number(legacy.updatedAt) || 0,
+        stateTimestamp(legacy.state),
+      );
+      setState?.(next);
+    }
+    return { adopted: true, pushed: false, migrated: true, state: next };
+  };
+
+  const uploadLocal = async ({
+    remote = null,
+    onProgress,
+    attempt = 0,
+  } = {}) => {
+    const current = getState?.();
+    if (!current) throw new Error("الحالة المحلية غير جاهزة للمزامنة.");
+    ensureRecordUuids(current);
+    const revision = (Number(remote?.payload?.revision) || 0) + 1;
+    const payload = buildFullSyncPayload({
+      state: current,
+      ledgerId,
+      deviceId,
+      revision,
+      updatedAt: new Date().toISOString(),
+    });
+    try {
+      const meta = await writeCurrent(payload, { remote, onProgress });
+      markSynced(payload, {
+        lastBackupAt: current.settings?.sync?.lastBackupAt,
+      });
+      return { adopted: false, pushed: true, revision, meta };
+    } catch (error) {
+      if (!isConflict(error) || attempt >= 1) throw error;
+      const latest = await readCurrent().catch((readError) => {
+        if (
+          /not_found|not found|404/i.test(
+            String(readError?.message || readError),
+          )
+        )
+          return null;
+        throw readError;
+      });
+      if (!latest) return uploadLocal({ remote: null, onProgress, attempt: 1 });
+      const localAt = stateTimestamp(getState?.());
+      const remoteAt =
+        stateTimestamp(latest.payload.state) ||
+        fullSyncTimestamp(latest.payload);
+      if (remoteAt > localAt) {
+        const next = adoptState(latest.payload.state, latest.payload);
+        return {
+          adopted: true,
+          pushed: false,
+          state: next,
+          revision: latest.payload.revision,
+        };
+      }
+      return uploadLocal({ remote: latest, onProgress, attempt: 1 });
+    }
+  };
+
+  const syncOnce = async (onProgress) => {
+    const current = getState?.();
+    if (!current) throw new Error("الحالة المحلية غير جاهزة للمزامنة.");
+    ensureRecordUuids(current);
+
+    let remote = await readCurrent({
+      onProgress: (value) => onProgress?.({ phase: "download", ...value }),
+    }).catch((error) => {
+      if (/not_found|not found|404/i.test(String(error?.message || error)))
+        return null;
+      throw error;
+    });
+
+    if (!remote) {
+      const discovered = await discoverLegacyLedger(
+        dropboxTransport,
+        ledgerId,
+      ).catch((error) => {
+        if (/not_found|not found|404/i.test(String(error?.message || error)))
+          return null;
+        throw error;
+      });
+      if (discovered && discovered !== ledgerId) {
+        ledgerId = discovered;
+        updateSyncSettings(current, { ledgerId });
+        setState?.(current);
+        remote = await readCurrent();
+      }
+    }
+
+    if (!remote) {
+      const legacy = await findLegacyBase();
+      if (legacy) {
+        const localAt = stateTimestamp(current);
+        const remoteAt =
+          stateTimestamp(legacy.state) || Number(legacy.updatedAt) || 0;
+        if (remoteAt > localAt) {
+          adoptLegacy(legacy);
+          const pushed = await uploadLocal({
+            onProgress: (value) => onProgress?.({ phase: "upload", ...value }),
+          });
+          return { ...pushed, adopted: true, migrated: true };
+        }
+      }
+      return uploadLocal({
+        onProgress: (value) => onProgress?.({ phase: "upload", ...value }),
+      });
+    }
+
+    const localAt = stateTimestamp(current);
+    const remoteAt =
+      stateTimestamp(remote.payload.state) || fullSyncTimestamp(remote.payload);
+    if (remoteAt > localAt) {
+      const next = adoptState(remote.payload.state, remote.payload);
+      return {
+        adopted: true,
+        pushed: false,
+        state: next,
+        revision: remote.payload.revision,
+      };
+    }
+
+    if (localAt > remoteAt) {
+      return uploadLocal({
+        remote,
+        onProgress: (value) => onProgress?.({ phase: "upload", ...value }),
+      });
+    }
+
+    const localHash = stateHash(current);
+    const remoteHash = stateHash(
+      mergeLocalSettings(current, remote.payload.state),
+    );
+    if (localHash !== remoteHash) {
+      const next = adoptState(remote.payload.state, remote.payload);
+      return {
+        adopted: true,
+        pushed: false,
+        state: next,
+        revision: remote.payload.revision,
+      };
+    }
+    markSynced(remote.payload);
+    return { adopted: false, pushed: false, revision: remote.payload.revision };
+  };
+
+  const backup = async (nextPin = "", onProgress) => {
+    setPin(nextPin || currentPin);
+    const current = getState?.();
+    if (!current) throw new Error("الحالة المحلية غير جاهزة للنسخ.");
+    ensureRecordUuids(current);
+    await ensureFolder(backupsRoot());
+    const at = Date.now();
+    const name = backupFileName({
+      deviceId,
+      at,
+      nonce: Crypto.randomUUID?.() || String(at),
+    });
+    const payload = buildFullSyncPayload({
+      state: current,
+      ledgerId,
+      deviceId,
+      revision: (Number(current.settings?.sync?.lastRemoteRevision) || 0) + 1,
+      updatedAt: new Date(at).toISOString(),
+    });
+    const text = await seal(payload);
+    const meta = await dropboxTransport.upload(
+      join(backupsRoot(), name),
+      text,
+      {
+        mode: "add",
+        onProgress: (value) => onProgress?.({ phase: "upload", ...value }),
+      },
+    );
+    updateSyncSettings(current, { lastBackupAt: new Date(at).toISOString() });
+    setState?.(current);
+    onStatus(status());
+    return {
+      status: "uploaded",
+      name,
+      path: meta?.path_lower || join(backupsRoot(), name),
+      meta,
+    };
+  };
+
+  const listBackups = async () => {
+    const entries = (await listAll(dropboxTransport, backupsRoot())).filter(
+      isFile,
+    );
+    return entries
+      .filter((entry) => /\.json\.enc$/i.test(String(entry.name || "")))
+      .map((entry) => ({
+        ...entry,
+        name: String(entry.name || ""),
+        path: String(entry.path_lower || entry.path_display || ""),
+        path_lower: String(entry.path_lower || ""),
+        modifiedAt: modifiedAt(entry),
+        server_modified: entry.server_modified || "",
+        size: Number(entry.size) || 0,
+      }))
+      .sort((left, right) => right.modifiedAt - left.modifiedAt);
+  };
+
+  const deleteBackup = async (path) => {
+    const target = String(path || "");
+    const root = backupsRoot();
+    if (
+      !target ||
+      target === statePath() ||
+      target.split("/").includes("..") ||
+      !target.toLowerCase().startsWith(`${root.toLowerCase()}/`)
+    )
+      throw new Error("مسار النسخة الاحتياطية غير صالح.");
+    await dropboxTransport.delete(target);
+    return { deleted: true };
+  };
+
+  const status = () => {
+    const current = getState?.();
+    const sync = current?.settings?.sync || {};
+    return {
+      ledgerId,
+      deviceId,
+      lastSyncAt: sync.lastSyncAt || "",
+      lastBackupAt: sync.lastBackupAt || "",
+      lastRevision: Number(sync.lastRemoteRevision) || 0,
+      pending: 0,
+      conflictDetails: [],
+      fullSync: true,
+    };
+  };
+
+  let operationQueue = Promise.resolve();
+  const exclusive = (task) => {
+    const next = operationQueue.then(task, task);
+    operationQueue = next.catch(() => {});
+    return next;
+  };
+
+  onStatus(status());
+
+  return {
+    get ledgerId() {
+      return ledgerId;
+    },
+    deviceId,
+    setPin,
+    sync: (nextPin = "", onProgress) =>
+      exclusive(async () => {
+        setPin(nextPin || currentPin);
+        try {
+          return await syncOnce(onProgress);
+        } finally {
+          onStatus(status());
+        }
+      }),
+    backup: (nextPin = "", onProgress) =>
+      exclusive(async () => {
+        setPin(nextPin || currentPin);
+        try {
+          return await backup(nextPin, onProgress);
+        } finally {
+          onStatus(status());
+        }
+      }),
+    listBackups,
+    deleteBackup,
+    status,
+    record: () => [],
+    resetForStateReplace: () => {
+      const current = getState?.();
+      if (!current) return;
+      current.ts = Date.now();
+      current.dirty = true;
+      if (current.settings?.sync) {
+        current.settings = {
+          ...current.settings,
+          sync: {
+            ...current.settings.sync,
+            lastSyncAt: "",
+            lastBackupAt: "",
+            lastRemoteRevision: 0,
+            lastRemoteUpdatedAt: "",
+            lastStateHash: "",
+          },
+        };
+      }
+      setState?.(current);
+      onStatus(status());
+    },
+    createLease: async () => true,
+    releaseLease: async () => true,
+    resolveConflict: async () => ({ resolved: false }),
+  };
+};

@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -76,7 +76,8 @@
     "test:e2e": "node scripts/test-e2e.mjs",
     "test:telegram-login": "node scripts/test-telegram-login.mjs",
     "test:v9": "node scripts/test-v9.mjs",
-    "test:dropbox-sync": "node scripts/test-sync-delta.mjs",
+    "test:full-sync": "node scripts/test-full-sync.mjs",
+    "test:dropbox-sync": "node scripts/test-full-sync.mjs",
     "test:error-log": "node scripts/test-error-log.mjs",
     "test:fonts": "node scripts/test-fonts.mjs",
     "test:i18n-usage": "node scripts/test-i18n-usage.mjs",

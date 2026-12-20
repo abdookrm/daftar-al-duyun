@@ -5,18 +5,14 @@ import { C, G, R, Text } from "./theme";
 const valueText = (item) => {
   const value = Number(item.value);
   if (!Number.isFinite(value)) return "-";
-  const decimals = Math.abs(value) < 1 ? 4 : Math.abs(value) < 100 ? 2 : 0;
+  const abs = Math.abs(value);
+  const decimals = abs < 0.01 ? 8 : abs < 1 ? 4 : abs < 100 ? 2 : 0;
   return `${value.toLocaleString("en-US", {
     maximumFractionDigits: decimals,
   })} ${item.unit || ""}`.trim();
 };
 
-export const ExtensionQuoteRows = ({
-  result,
-  t,
-  lang,
-  showTime = true,
-}) => {
+export const ExtensionQuoteRows = ({ result, t, lang, showTime = true }) => {
   if (!result) {
     return (
       <M
@@ -134,11 +130,7 @@ export const ExtensionQuotes = ({
               s={{ fontSize: 10 }}
             />
           </Row>
-          <ExtensionQuoteRows
-            result={data?.[extension.id]}
-            t={t}
-            lang={lang}
-          />
+          <ExtensionQuoteRows result={data?.[extension.id]} t={t} lang={lang} />
         </View>
       ))}
       {!!error && <M t={error} s={{ color: R, marginTop: 8 }} />}

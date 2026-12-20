@@ -5,7 +5,12 @@
   "theme": "light",
   "themeStyle": "material",
   "lang": "ar",
-  "fontScale": 1
+  "fontScale": 1,
+  "extensions": {
+   "installed": [
+    "currency-rates"
+   ]
+  }
  },
  "contacts": [
   {

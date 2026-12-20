@@ -198,27 +198,22 @@ curl "https://daftar-telegram-worker.<account>.workers.dev/api/link/status?code=
 
 ستحصل على `deviceToken`. احفظه في التطبيق كسر.
 
-## 8. رفع نسخة
+## 8. النسخ الاحتياطي معطّل
 
-```bash
-curl -X POST https://daftar-telegram-worker.<account>.workers.dev/api/backup \
-  -H "Authorization: Bearer ${DEVICE_TOKEN}" \
-  -F "kind=database" \
-  -F "caption=نسخة تجريبية" \
-  -F "file=@backup.json"
+تيليجرام مخصص للإشعارات والملخصات فقط. أي محاولة رفع أو سرد أو تنزيل أو حذف نسخة تعيد حالة HTTP 410 مع:
+
+```json
+{"ok":false,"code":"backup_disabled","error":"..."}
 ```
 
-## 9. القائمة والتنزيل والحذف
+المسارات المعطلة: `/api/backup` (لغير `kind=stats`)، `/api/backups`، `/api/backup/:messageId`، `/api/cloud/v2/snapshot*`، وكل ما يقابلها تحت `/api/beta/...`.
+
+الرفع الوحيد المسموح هو `POST /api/backup` مع `kind=stats` (ملخص الإحصائيات)، ولا يُخزَّن أي ملف قاعدة بيانات من رسائل تيليجرام.
+
+## 9. الحالة
 
 ```bash
-curl "https://daftar-telegram-worker.<account>.workers.dev/api/backups?kind=database" \
-  -H "Authorization: Bearer ${DEVICE_TOKEN}"
-
-curl "https://daftar-telegram-worker.<account>.workers.dev/api/backup/<MESSAGE_ID>" \
-  -H "Authorization: Bearer ${DEVICE_TOKEN}" \
-  -o restored.json
-
-curl -X DELETE "https://daftar-telegram-worker.<account>.workers.dev/api/backup/<MESSAGE_ID>" \
+curl "https://daftar-telegram-worker.<account>.workers.dev/api/status" \
   -H "Authorization: Bearer ${DEVICE_TOKEN}"
 ```
 
@@ -355,17 +350,17 @@ npm run sync:bot
 | POST     | `/api/developer/error-log`             | لا                  | رفع سجل أخطاء نصي إلى قناة المطور، بحد 512 كيلوبايت             |
 | GET      | `/api/setup?key=...`                   | `SETUP_KEY`         | ربط webhook تلقائيًا من المتصفح                                   |
 | GET      | `/api/me`                              | Bearer              | بيانات المحادثة المرتبطة                                         |
-| GET      | `/api/status`                          | Bearer              | حالة الربط وآخر نسخة قاعدة بيانات وآخر إحصائيات                  |
-| POST     | `/api/backup`                          | Bearer              | رفع ملف `file` مع `kind` و`caption`                              |
-| GET      | `/api/backups?kind=database`           | Bearer              | قائمة النسخ                                                      |
-| GET      | `/api/backup/:messageId`               | Bearer              | تنزيل نسخة                                                       |
-| DELETE   | `/api/backup/:messageId`               | Bearer              | حذف نسخة                                                         |
+| GET      | `/api/status`                          | Bearer              | حالة الربط وآخر نسخة قاعدة بيانات قديمة وآخر إحصائيات             |
+| POST     | `/api/backup`                          | Bearer              | `410` إلا مع `kind=stats` (ملخص إحصائيات فقط)                    |
+| GET      | `/api/backups?kind=database`           | Bearer              | `410 backup_disabled`                                            |
+| GET      | `/api/backup/:messageId`               | Bearer              | `410 backup_disabled`                                            |
+| DELETE   | `/api/backup/:messageId`               | Bearer              | `410 backup_disabled`                                            |
 | POST     | `/api/unlink`                          | Bearer              | إلغاء جلسة الجهاز                                                |
 | POST     | `/telegram/webhook`                    | Telegram secret     | استقبال تحديثات البوت وأوامر `/start` و`/app` و`/stats` و`/help` |
 
 `/api/link/status` و`/api/me` يعيدان بيانات الملف الشخصي: `chatId` و`userId` و`name` و`firstName` و`lastName` و`username` و`avatar` (صورة base64 عند توفرها).
 
-مسارات `/api/backup` و`/api/backups` باقية للتوافق فقط. الملفات تُرسل دائمًا إلى محادثة المستخدم الخاصة، وليس إلى قناة أرشيف. `/api/developer/event` مخصص لأحداث الإحصاءات فقط ولا يقبل نسخًا احتياطية.
+مسارات النسخ القديمة معطلة بالكامل وتعيد `410 backup_disabled`، بما فيها مسارات `/api/cloud/v2/*` و`/api/beta/...`. `/api/developer/event` مخصص لأحداث الإحصاءات فقط ولا يقبل نسخًا احتياطية.
 
 ## ربط التطبيق
 
@@ -375,7 +370,7 @@ npm run sync:bot
 - `pollTelegramLink` يستدعي `GET /api/link/status?code=...&secret=...`، ولا يحفظ `deviceToken` قبل تأكيد المستخدم داخل التطبيق.
 - `validateTelegramWorker` يستدعي `GET /api/me`.
 - `uploadMiniAppSummary` يستدعي `POST /api/miniapp/summary` بالملخص التجميعي فقط.
-- مسارات النسخ القديمة (`/api/backup`, `/api/backups`) باقية للتوافق، لكن التطبيق لا يستخدمها للنسخ أو المزامنة.
+- مسارات النسخ القديمة (`/api/backups`, `/api/backup/:messageId`, `/api/cloud/v2/*`) معطلة وتعيد `410`. يقبل `/api/backup` رفع `kind=stats` فقط للتوافق، والتطبيق لا يستخدمه للنسخ أو المزامنة.
 - `unlinkTelegramWorker` يستدعي `POST /api/unlink`.
 
 يُخزَّن `deviceToken` في التخزين الآمن (SecureStore على Android، وElectron `safeStorage` على سطح المكتب) ولا يُحفظ داخل ملف البيانات أو النسخ المشتركة. تبقى بيانات العرض `telegramChatId` و`telegramChatTitle` و`telegramChatUserId` و`telegramChatAvatar` للعرض فقط، وتُزال الصورة من النسخ المشتركة. لا حاجة إلى `telegramToken` بعد الآن.
@@ -448,13 +443,13 @@ at 512 KB, redacts bot tokens and bearer values, and uploads the result as a
 
 ## Cloud v2 (optional D1)
 
-D1 is optional and only indexes cloud snapshots for the Mini App. Telegram
-backups and cloud snapshots are sent to the user's own private chat.
+D1 is optional and stores linked Telegram accounts. Cloud snapshot tables are
+legacy and are no longer written or read.
 
 1. Create a D1 database and bind it as `DB` in `wrangler.toml`.
 2. Apply `schema.sql` with `wrangler d1 execute <database> --file=schema.sql --remote`.
 3. If `DB` is missing, the worker falls back to the existing KV + user-chat
    behavior.
 
-Endpoints: `POST /api/cloud/v2/snapshot`, `GET /api/cloud/v2/snapshots`,
-`GET /api/cloud/v2/snapshot/latest`, and the same paths under `/api/beta/...`.
+Cloud snapshot endpoints (`/api/cloud/v2/snapshot*` and `/api/beta/...`) are
+disabled and return `410 backup_disabled`.

@@ -1,0 +1,156 @@
+import { currencyOptions } from "./currencies.js";
+
+// Fiat currencies listed by Binance P2P / P2P Army. USDT is the anchor asset.
+export const P2P_CURRENCY_CODES = [
+  "AED",
+  "AFN",
+  "ALL",
+  "AMD",
+  "ANG",
+  "AOA",
+  "ARS",
+  "AUD",
+  "AZN",
+  "BAM",
+  "BBD",
+  "BDT",
+  "BGN",
+  "BHD",
+  "BIF",
+  "BMD",
+  "BND",
+  "BOB",
+  "BRL",
+  "BSD",
+  "BWP",
+  "BYN",
+  "CAD",
+  "CDF",
+  "CHF",
+  "CLP",
+  "CNY",
+  "COP",
+  "CRC",
+  "CVE",
+  "CZK",
+  "DJF",
+  "DKK",
+  "DOP",
+  "DZD",
+  "EGP",
+  "ERN",
+  "ETB",
+  "EUR",
+  "GBP",
+  "GEL",
+  "GHS",
+  "GMD",
+  "GNF",
+  "GTQ",
+  "HKD",
+  "HNL",
+  "HTG",
+  "HUF",
+  "IDR",
+  "ILS",
+  "INR",
+  "IQD",
+  "ISK",
+  "JMD",
+  "JOD",
+  "JPY",
+  "KES",
+  "KGS",
+  "KHR",
+  "KWD",
+  "KZT",
+  "LAK",
+  "LBP",
+  "LKR",
+  "LRD",
+  "LYD",
+  "MAD",
+  "MDL",
+  "MGA",
+  "MMK",
+  "MNT",
+  "MOP",
+  "MRU",
+  "MUR",
+  "MWK",
+  "MXN",
+  "MYR",
+  "MZN",
+  "NAD",
+  "NGN",
+  "NIO",
+  "NOK",
+  "NPR",
+  "NZD",
+  "OMR",
+  "PAB",
+  "PEN",
+  "PGK",
+  "PHP",
+  "PKR",
+  "PLN",
+  "PYG",
+  "QAR",
+  "RON",
+  "RSD",
+  "RUB",
+  "RWF",
+  "SAR",
+  "SDG",
+  "SEK",
+  "SGD",
+  "SOS",
+  "SYP",
+  "THB",
+  "TJS",
+  "TMT",
+  "TND",
+  "TRY",
+  "TTD",
+  "TWD",
+  "TZS",
+  "UAH",
+  "UGX",
+  "USD",
+  "UYU",
+  "UZS",
+  "VES",
+  "VND",
+  "XAF",
+  "XOF",
+  "YER",
+  "ZAR",
+  "ZMW",
+];
+const P2P_CURRENCY_SET = new Set(P2P_CURRENCY_CODES);
+
+export const isP2PCurrency = (value) => {
+  const code = String(value || "")
+    .trim()
+    .toUpperCase();
+  return code === "USDT" || P2P_CURRENCY_SET.has(code);
+};
+
+export const p2pCurrencyOptions = (lang) => [
+  ...currencyOptions(lang).filter(([code]) => P2P_CURRENCY_SET.has(code)),
+  ["USDT", "USDT"],
+];
+
+export const isParallelCurrencySource = (extension) =>
+  extension?.config?.source === "binance-p2p" ||
+  extension?.config?.source === "p2p-army";
+
+export const currencySourceBadge = (extension, t) =>
+  isParallelCurrencySource(extension)
+    ? t("سوق موازي — غير رسمي")
+    : t("أسعار مرجعية");
+
+export const currencySourceBase = (extension) =>
+  isParallelCurrencySource(extension)
+    ? "USDT"
+    : String(extension?.config?.base || "USD").toUpperCase();

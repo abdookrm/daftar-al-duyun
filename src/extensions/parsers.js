@@ -110,10 +110,12 @@ export function parseCoinPaprikaPrices(payload, extension) {
 export function parseStockQuote(payload, symbol) {
   const meta = payload?.chart?.result?.[0]?.meta;
   if (!meta) return null;
+  const value = number(meta.regularMarketPrice);
+  if (value === null) return null;
   return {
     label: String(meta.symbol || symbol).toUpperCase(),
     name: String(meta.shortName || meta.symbol || symbol),
-    value: number(meta.regularMarketPrice),
+    value,
     unit: String(meta.currency || "").toUpperCase(),
     change: number(meta.regularMarketChangePercent),
   };
@@ -179,6 +181,10 @@ const TV_SYMBOL_MAP = {
   "^HSI": "TVC:HSI",
   "^TASI.SR": "TADAWUL:TASI",
   "^EGX30.CA": "EGX:EGX30",
+  "^VIX": "TVC:VIX",
+  "DX-Y.NYB": "TVC:DXY",
+  "^TNX": "TVC:US10Y",
+  "^TYX": "TVC:US30Y",
   "ZC=F": "CBOT:ZC1!",
   "ZW=F": "CBOT:ZW1!",
   "ZS=F": "CBOT:ZS1!",
@@ -222,6 +228,10 @@ const TV_LABELS = {
   "^HSI": "Hang Seng",
   "^TASI.SR": "TASI",
   "^EGX30.CA": "EGX 30",
+  "^VIX": "VIX",
+  "DX-Y.NYB": "Dollar Index",
+  "^TNX": "US 10Y",
+  "^TYX": "US 30Y",
   "GC=F": "Gold",
   "SI=F": "Silver",
   "HG=F": "Copper",

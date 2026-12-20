@@ -1,6 +1,6 @@
 import { dateLabel, formatAmount } from "./format";
 import { normalizeState } from "./state.js";
-import { ensureRecordUuids } from "./sync/delta-core.js";
+import { ensureRecordUuids } from "./sync/record-utils.js";
 import { applyPairingSettingsPackage } from "./pairing-core";
 
 export function createBackupActions({

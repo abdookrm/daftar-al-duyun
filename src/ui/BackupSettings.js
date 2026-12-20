@@ -7,7 +7,6 @@ import { dateLabel } from "../format";
 import { exportDb } from "../dbfile";
 import { showAlert } from "./dialogs";
 import { translateError } from "../i18n.js";
-import { unlinkTelegramWorker } from "../telegram-worker";
 import {
   disconnectDropbox,
   readDropboxSession,
@@ -138,11 +137,7 @@ export const BackupSettings = ({
   onSyncDropboxNow,
   onCreateDropboxBackup,
   onDeleteDropboxBackup,
-  onListDropboxSyncBases,
-  onRestoreDropboxSyncBase,
-  onLeaseDropboxBackup,
-  onReleaseDropboxBackup,
-  onResolveDropboxConflict,
+  onListDropboxBackups,
   dropboxSyncStatus,
   onImportDatabase,
 }) => {
@@ -280,11 +275,7 @@ export const BackupSettings = ({
           onSyncNow={onSyncDropboxNow}
           onCreateBackup={onCreateDropboxBackup}
           onDeleteBackup={onDeleteDropboxBackup}
-          onListSyncBases={onListDropboxSyncBases}
-          onRestoreSyncBase={onRestoreDropboxSyncBase}
-          onLeaseBackup={onLeaseDropboxBackup}
-          onReleaseBackup={onReleaseDropboxBackup}
-          onResolveConflict={onResolveDropboxConflict}
+          onListBackups={onListDropboxBackups}
           syncStatus={dropboxSyncStatus}
           requestLockPin={requestLockPin}
           requestLockSecret={requestLockSecret}

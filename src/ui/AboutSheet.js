@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { Btn, Card, H, M, Row, Sheet } from "./components";
 import { C, G, R, Text } from "./theme";
 import {
@@ -132,7 +133,30 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
       setErrorLog((prev) => ({
         ...prev,
         sending: false,
-        error: t(error?.message || error || "تعذّر مسح السجل"),
+        error: t(error?.message || error || "تعذّر إرسال سجل الأخطاء"),
+      }));
+    }
+  };
+
+  const copyLogs = async () => {
+    try {
+      const info = await errorLogInfo();
+      if (!info.text) throw new Error("لا توجد أخطاء مسجلة بعد.");
+      const copied = await Clipboard.setStringAsync(info.text);
+      if (copied === false) throw new Error("تعذّر نسخ السجل.");
+      if (!aliveRef.current) return;
+      setErrorLog((prev) => ({
+        ...prev,
+        status: t("تم نسخ سجل الأخطاء."),
+        error: "",
+      }));
+    } catch (error) {
+      logError(error, "Copy error log");
+      if (!aliveRef.current) return;
+      setErrorLog((prev) => ({
+        ...prev,
+        status: "",
+        error: t(error?.message || error || "تعذّر نسخ سجل الأخطاء"),
       }));
     }
   };
@@ -156,7 +180,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
       setErrorLog((prev) => ({
         ...prev,
         clearing: false,
-        error: t(error?.message || error || "تعذّر إرسال سجل الأخطاء"),
+        error: t(error?.message || error || "تعذّر مسح سجل الأخطاء"),
       }));
     }
   };
@@ -539,6 +563,18 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
             !errorLog.count
           }
           s={{ marginTop: 8 }}
+        />
+        <Btn
+          t={t("نسخ السجل")}
+          c={C.mut}
+          on={copyLogs}
+          disabled={
+            errorLog.loading ||
+            errorLog.sending ||
+            errorLog.clearing ||
+            !errorLog.count
+          }
+          s={{ marginTop: 6 }}
         />
         <Btn
           t={t("مسح السجل")}

@@ -1,5 +1,4 @@
 import { HomeScreen } from "../screens/HomeScreen";
-import { AdditionsCenter } from "./AdditionsCenter";
 import { Segmented } from "./Segmented";
 import { StatsCenter } from "./StatsCenter";
 import { Sheet } from "./components";
@@ -13,7 +12,6 @@ export const ToolsSheet = ({
   t,
   homeCtx,
   statsProps,
-  additionsProps,
 }) => {
   if (!open) return null;
   return (
@@ -28,7 +26,6 @@ export const ToolsSheet = ({
           items={[
             { key: "summary", label: t("الملخص") },
             { key: "stats", label: t("الإحصائيات") },
-            { key: "extensions", label: t("الإضافات") },
           ]}
           value={view}
           onChange={onChange}
@@ -38,9 +35,6 @@ export const ToolsSheet = ({
     >
       {view === "summary" && <HomeScreen ctx={homeCtx} embedded />}
       {view === "stats" && <StatsCenter {...statsProps} embedded />}
-      {view === "extensions" && (
-        <AdditionsCenter {...additionsProps} embedded />
-      )}
     </Sheet>
   );
 };

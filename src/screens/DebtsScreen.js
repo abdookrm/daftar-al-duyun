@@ -39,6 +39,7 @@ export const DebtsScreen = ({ ctx }) => {
     onSettings,
     onToggleTheme,
     onTools,
+    onExtensions,
     parallelMoney,
     q,
     removeSelectedContacts,
@@ -898,6 +899,31 @@ export const DebtsScreen = ({ ctx }) => {
         dir={dir}
         bottom={192}
       />
+      <T
+        onPress={onExtensions}
+        accessibilityRole="button"
+        accessibilityLabel={t("الإضافات")}
+        style={{
+          position: "absolute",
+          bottom: 192,
+          ...(dir === "rtl" ? { left: 18 } : { right: 18 }),
+          width: 56,
+          height: 56,
+          borderRadius: 28,
+          backgroundColor: C.card,
+          borderWidth: 1,
+          borderColor: C.glassBorder || C.bd,
+          alignItems: "center",
+          justifyContent: "center",
+          shadowColor: "#000",
+          shadowOpacity: 0.2,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 8,
+        }}
+      >
+        <Icon name="grid" size={23} color={C.pri} />
+      </T>
       <T
         onPress={onTools}
         accessibilityRole="button"
