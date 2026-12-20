@@ -108,7 +108,6 @@ import { addTrashEntry, appendAudit } from "./src/trash-core";
 import { createLedgerActions } from "./src/ledger-actions.js";
 import { createDropboxFullSync } from "./src/sync/full-sync.js";
 import { ensureRecordUuids } from "./src/sync/record-utils.js";
-import { ensureSyncIdentity, getDeviceId } from "./src/sync/identity.js";
 import { createSettingsActions } from "./src/settings-actions.js";
 import { buildContactBehavior } from "./src/analytics-core.js";
 import {
@@ -299,6 +298,7 @@ function AppContent() {
   const pendingDbUri = useRef(null);
   const backupPinRef = useRef("");
   const syncRef = useRef(null);
+  const syncInitRef = useRef(null);
   const [syncStatus, setSyncStatus] = useState(null);
   const [dropboxLinked, setDropboxLinked] = useState(false);
   const [notificationPermission, setNotificationPermission] =
@@ -319,6 +319,34 @@ function AppContent() {
         ),
       );
     });
+  const ensureDropboxSync = () => {
+    if (syncRef.current) return Promise.resolve(syncRef.current);
+    if (syncInitRef.current) return syncInitRef.current;
+    const state = ref.current;
+    if (!state)
+      return Promise.reject(new Error(t("لم تكتمل تهيئة المزامنة بعد.")));
+    const init = createDropboxFullSync({
+      state,
+      getState: () => ref.current,
+      setState: (next) => {
+        ref.current = next;
+        setS(next);
+        persistSafe(next);
+      },
+      onStatus: setSyncStatus,
+    })
+      .then((sync) => {
+        syncRef.current = sync;
+        persistSafe(ref.current || state);
+        return sync;
+      })
+      .catch((error) => {
+        syncInitRef.current = null;
+        throw error;
+      });
+    syncInitRef.current = init;
+    return init;
+  };
   useEffect(() => {
     load().then(async ({ state, error, recovered }) => {
       const hydratedBase = await hydrateTelegramDeviceToken(state);
@@ -333,23 +361,7 @@ function AppContent() {
       ref.current = hydrated;
       setS(hydrated);
       persistSafe(hydrated);
-      getDeviceId()
-        .then(async (deviceId) => {
-          ensureSyncIdentity(hydrated, deviceId);
-          const sync = await createDropboxFullSync({
-            state: hydrated,
-            getState: () => ref.current,
-            setState: (next) => {
-              ref.current = next;
-              setS(next);
-              persistSafe(next);
-            },
-            onStatus: setSyncStatus,
-          });
-          syncRef.current = sync;
-          persistSafe(ref.current || hydrated);
-        })
-        .catch(() => {});
+      ensureDropboxSync().catch(() => {});
       if (
         state.settings?.cloud?.telegramToken ||
         state.settings?.cloud?.telegramDeviceToken ||
@@ -994,25 +1006,22 @@ function AppContent() {
     setAuditNameDraft(S?.settings?.auditName || "");
   }, [S?.settings?.auditName]);
   const dropboxSyncNow = async (pinOverride = "", onProgress) => {
-    const sync = syncRef.current;
-    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
+    const sync = await ensureDropboxSync();
     const pin = String(pinOverride || backupPinRef.current || "");
     return sync.sync(pin, onProgress);
   };
   const createDropboxBackup = async (pinOverride = "", onProgress) => {
-    const sync = syncRef.current;
-    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
+    const sync = await ensureDropboxSync();
     const pin = String(pinOverride || backupPinRef.current || "");
     return sync.backup(pin, onProgress);
   };
   const deleteDropboxBackup = async (path, options = {}) => {
-    const sync = syncRef.current;
-    if (!sync) throw new Error(t("لم تكتمل تهيئة المزامنة بعد."));
+    const sync = await ensureDropboxSync();
     return sync.deleteBackup(path, options);
   };
   const listDropboxFullBackups = async () => {
-    const sync = syncRef.current;
-    return sync?.listBackups ? sync.listBackups() : [];
+    const sync = await ensureDropboxSync();
+    return sync.listBackups ? sync.listBackups() : [];
   };
   useEffect(() => {
     if (locked) backupPinRef.current = "";

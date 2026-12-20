@@ -46,6 +46,9 @@
   </screenshots>
 
   <releases>
+    <release version="1.4.9" date="2026-12-20">
+      <description><p>Fix desktop Dropbox sync initialization by allowing the device identity key in the secure store, and retry initialization on demand.</p></description>
+    </release>
     <release version="1.4.8" date="2026-12-16">
       <description><p>Trust and polish: privacy-aware due notifications, permission-aware settings, Dropbox sync health metadata, and translation cleanup.</p></description>
     </release>

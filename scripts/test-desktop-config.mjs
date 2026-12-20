@@ -60,6 +60,8 @@ assert.match(main, /app:\/\/bundle/);
 assert.match(main, /safeStorage/);
 assert.match(main, /packagedChannel/);
 assert.match(main, /canonicalSecureKey/);
+assert.match(main, /const DEVICE_ID_KEY = "daftar-al-duyun\.device-id"/);
+assert.match(main, /\[DEVICE_ID_KEY\]:\s*"device-id\.bin"/);
 assert.match(main, /telegram-login-state/);
 assert.match(main, /install-id/);
 assert.match(main, /desktop:save-pdf/);
