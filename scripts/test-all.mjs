@@ -24,6 +24,7 @@ const scripts = [
   "test:ledger",
   "test:properties",
   "test:stats",
+  "test:currency-model",
   "test:live-stats",
   "test:pairing",
   "test:sync",

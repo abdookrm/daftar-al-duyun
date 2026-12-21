@@ -21,6 +21,7 @@
     "test:backup-crypto": "node scripts/test-backup-crypto.mjs",
     "test:ledger": "node scripts/test-ledger-core.mjs",
     "test:stats": "node scripts/test-stats.mjs",
+    "test:currency-model": "node scripts/test-currency-model.mjs",
     "test:live-stats": "node scripts/test-live-stats.mjs",
     "test:pairing": "node scripts/test-pairing.mjs",
     "test:sync": "node scripts/test-sync.mjs",
