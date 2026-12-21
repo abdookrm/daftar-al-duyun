@@ -69,22 +69,28 @@ export const DropboxCard = ({
   const desktop = Boolean(globalThis.daftarDesktop?.isDesktop);
 
   const updateProgress = (value) => {
-    const ratio = Math.max(0, Math.min(1, Number(value?.value) || 0));
+    const hasRatio = Number.isFinite(Number(value?.value));
+    const ratio = hasRatio
+      ? Math.max(0, Math.min(1, Number(value.value)))
+      : undefined;
     const labels = {
+      prepare: t("جارٍ تجهيز البيانات…"),
+      encrypt: t("جارٍ التشفير…"),
       sync: t("جارٍ مزامنة الحالة…"),
       download: t("جارٍ تنزيل الحالة…"),
+      decrypt: t("جارٍ فك التشفير…"),
       upload: t("جارٍ رفع الحالة…"),
       apply: t("جارٍ استعادة البيانات…"),
       done: t("اكتمل"),
     };
-    setProgress({
-      value: ratio,
-      label: labels[value?.phase] || t("جارٍ…"),
+    setProgress((previous) => ({
+      value: ratio ?? previous?.value ?? 0,
+      label: labels[value?.phase] || previous?.label || t("جارٍ…"),
       detail:
         Number(value?.total) > 0
           ? `${formatBytes(value.loaded) || "0 B"} / ${formatBytes(value.total)}`
-          : "",
-    });
+          : previous?.detail || "",
+    }));
   };
   const updateByteProgress = (phase, value, start, span) => {
     const ratio =
@@ -257,6 +263,7 @@ export const DropboxCard = ({
       );
       if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
       const raw = await downloadDropboxBackup(entryPath(entry), {
+        size: entry.size,
         onProgress: (value) =>
           updateByteProgress("download", value, 0.02, 0.68),
       });

@@ -62,23 +62,40 @@ export const apiPath = (path) => path;
 const request = async (
   workerUrl,
   path,
-  { deviceToken = "", method = "GET", body, headers = {} } = {},
+  { deviceToken = "", method = "GET", body, headers = {}, timeoutMs = 0 } = {},
 ) => {
-  const response = await fetch(
-    `${requireTelegramWorkerUrl(workerUrl)}${path}`,
-    {
+  const controller =
+    timeoutMs > 0 && typeof AbortController !== "undefined"
+      ? new AbortController()
+      : null;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : null;
+  let response;
+  try {
+    response = await fetch(`${requireTelegramWorkerUrl(workerUrl)}${path}`, {
       method,
       headers: {
         ...(deviceToken ? { Authorization: `Bearer ${deviceToken}` } : null),
         ...headers,
       },
       body,
-    },
-  );
+      ...(controller ? { signal: controller.signal } : null),
+    });
+  } catch (error) {
+    if (error?.name === "AbortError")
+      throw new Error(
+        "انتهت مهلة الاتصال بالخادم. تحقق من الشبكة وأعد المحاولة.",
+      );
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.ok) {
     const error = new Error(errorText(response.status, payload));
     error.status = response.status;
+    error.code = String(payload?.code || "");
     throw error;
   }
   return payload;
@@ -610,19 +627,33 @@ export async function resolveTelegramChatPhoto() {
 }
 
 export async function sendErrorLog(workerUrl, log, context = {}) {
-  const payload = await request(workerUrl, "/api/developer/error-log", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      log: String(log || "").slice(0, 500000),
-      appVersion: String(context.appVersion || "").slice(0, 40),
-      platform: String(context.platform || "").slice(0, 32),
-      locale: String(context.locale || "").slice(0, 12),
-      at: Date.now(),
-    }),
+  const body = JSON.stringify({
+    log: String(log || "").slice(0, 500000),
+    appVersion: String(context.appVersion || "").slice(0, 40),
+    platform: String(context.platform || "").slice(0, 32),
+    locale: String(context.locale || "").slice(0, 12),
+    at: Date.now(),
   });
-  return {
-    sent: Boolean(payload.sent),
-    messageId: Number(payload.messageId) || 0,
-  };
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const payload = await request(workerUrl, "/api/developer/error-log", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        timeoutMs: 30000,
+        body,
+      });
+      return {
+        sent: Boolean(payload.sent),
+        messageId: Number(payload.messageId) || 0,
+      };
+    } catch (error) {
+      lastError = error;
+      const retry =
+        attempt === 0 && (!error?.status || Number(error.status) >= 500);
+      if (!retry) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+  }
+  throw lastError;
 }

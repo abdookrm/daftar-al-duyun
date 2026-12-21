@@ -3,7 +3,7 @@
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.4.9
+Version:        1.4.10
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later

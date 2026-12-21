@@ -45,7 +45,8 @@ export function buildStatsSnapshot(
     if (at > lastPaymentAt) lastPaymentAt = at;
   }
 
-  const today = localDateKey();
+  const asOf = new Date(generatedAt);
+  const today = localDateKey(Number.isNaN(asOf.getTime()) ? new Date() : asOf);
   const soon = addDays(today, 7);
   let owedToMe = 0;
   let owedByMe = 0;

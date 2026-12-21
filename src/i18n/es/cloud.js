@@ -258,6 +258,9 @@ export default {
   "تم نسخ سجل الأخطاء.": "Registro de errores copiado.",
   "تنبيه: هذا السعر من سوق موازٍ غير رسمي، وليس سعرًا مصرفيًا رسميًا.":
     "Aviso: este precio procede de un mercado paralelo no oficial, no de una tasa bancaria oficial.",
+  "جارٍ تجهيز البيانات…": "Preparando datos…",
+  "جارٍ التشفير…": "Cifrando…",
+  "جارٍ فك التشفير…": "Descifrando…",
   "جارٍ تنزيل الحالة…": "Descargando estado…",
   "جارٍ جلب أسعار المصدر…": "Obteniendo precios de la fuente…",
   "جارٍ رفع الحالة…": "Subiendo estado…",

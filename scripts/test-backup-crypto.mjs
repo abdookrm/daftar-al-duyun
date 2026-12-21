@@ -48,6 +48,16 @@ await assert.rejects(() => decryptBackupState(envelope, "5678"), /PIN/);
 assert.deepEqual(await decryptBackupState(newPinBackup, "5678"), state);
 await assert.rejects(() => decryptBackupState(newPinBackup, "1234"), /PIN/);
 
+const compressed = await encryptBackupState(state, "1234", {
+  salt: randomBytes(16),
+  nonce: randomBytes(24),
+  compress: true,
+});
+assert.equal(compressed.compression, "gzip");
+assert.ok(compressed.data.length < envelope.data.length);
+assert.deepEqual(await decryptBackupState(compressed, "1234"), state);
+assert.equal(isEncryptedBackup(compressed), true);
+
 console.log(
-  "ok - encrypted backups hide state, round-trip, reject bad PINs, and keep per-backup PINs",
+  "ok - encrypted backups hide state, round-trip, reject bad PINs, keep per-backup PINs, and support gzip",
 );
