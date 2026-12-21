@@ -30,6 +30,8 @@ const local = {
       ledgerId: "l_test",
       deviceId: "d_test",
       lastBackupAt: "2026-12-07T10:00:00.000Z",
+      lastRemoteRev: "rev-1",
+      lastRemoteServerModified: "2026-12-07T10:00:00.000Z",
       pending: { ops: [1] },
       conflictDetails: [{ id: 1 }],
     },
@@ -161,6 +163,8 @@ const clean = cleanStateForFullSync(local);
 assert.equal(clean.settings.cloud.telegramToken, undefined);
 assert.equal(clean.settings.sync.pending, undefined);
 assert.equal(clean.settings.sync.lastBackupAt, undefined);
+assert.equal(clean.settings.sync.lastRemoteRev, undefined);
+assert.equal(clean.settings.sync.lastRemoteServerModified, undefined);
 
 const syncedLocal = {
   ...local,

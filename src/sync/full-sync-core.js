@@ -29,6 +29,8 @@ const cleanSyncSettings = (state) => {
   delete next.lastRemoteRevision;
   delete next.lastRemoteUpdatedAt;
   delete next.lastStateHash;
+  delete next.lastRemoteRev;
+  delete next.lastRemoteServerModified;
   delete next.lastModifiedAt;
   return {
     ...state,

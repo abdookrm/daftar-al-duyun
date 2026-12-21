@@ -2,6 +2,7 @@ import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
 import { bytesToUtf8, utf8ToBytes } from "@noble/ciphers/utils.js";
 import { pbkdf2Async } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { gunzipSync, gzipSync } from "fflate";
 import { base64UrlDecode, base64UrlEncode } from "./sync-core.js";
 
 export const BACKUP_FORMAT = "daftar-al-duyun-backup";
@@ -14,13 +15,14 @@ const PIN_RE = /^\d{4,8}$/;
 const validEnvelope = (value) =>
   Boolean(
     value &&
-      typeof value === "object" &&
-      value.format === BACKUP_FORMAT &&
-      Number(value.version) === BACKUP_VERSION &&
-      value.kdf === "pbkdf2-sha256" &&
-      typeof value.salt === "string" &&
-      typeof value.nonce === "string" &&
-      typeof value.data === "string",
+    typeof value === "object" &&
+    value.format === BACKUP_FORMAT &&
+    Number(value.version) === BACKUP_VERSION &&
+    value.kdf === "pbkdf2-sha256" &&
+    typeof value.salt === "string" &&
+    typeof value.nonce === "string" &&
+    typeof value.data === "string" &&
+    (value.compression == null || value.compression === "gzip"),
   );
 
 export const isEncryptedBackup = (value) => {
@@ -58,6 +60,7 @@ export async function encryptBackupState(
     nonce,
     iterations = BACKUP_KDF_ITERATIONS,
     createdAt = new Date().toISOString(),
+    compress = false,
   } = {},
 ) {
   if (!(salt instanceof Uint8Array) || salt.length < 16)
@@ -72,7 +75,8 @@ export async function encryptBackupState(
       state,
     }),
   );
-  const encrypted = xchacha20poly1305(key, nonce).encrypt(plain);
+  const payload = compress ? gzipSync(plain) : plain;
+  const encrypted = xchacha20poly1305(key, nonce).encrypt(payload);
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -81,6 +85,7 @@ export async function encryptBackupState(
       BACKUP_MAX_KDF_ITERATIONS,
       Math.max(10000, Number(iterations) || BACKUP_KDF_ITERATIONS),
     ),
+    ...(compress ? { compression: "gzip" } : null),
     salt: base64UrlEncode(salt),
     nonce: base64UrlEncode(nonce),
     data: base64UrlEncode(encrypted),
@@ -104,13 +109,21 @@ export async function decryptBackupState(payload, pin) {
   if (salt.length < 16 || nonce.length !== 24)
     throw new Error("بيانات تشفير النسخة الاحتياطية غير صالحة.");
   const key = await deriveBackupKey(pin, salt, envelope.iterations);
-  let plain;
+  let decrypted;
   try {
-    plain = xchacha20poly1305(key, nonce).decrypt(
+    decrypted = xchacha20poly1305(key, nonce).decrypt(
       base64UrlDecode(envelope.data),
     );
   } catch (error) {
     throw new Error("رمز PIN غير صحيح أو النسخة الاحتياطية تالفة.");
+  }
+  let plain = decrypted;
+  if (envelope.compression === "gzip") {
+    try {
+      plain = gunzipSync(decrypted);
+    } catch (error) {
+      throw new Error("تعذّر فك ضغط النسخة الاحتياطية.");
+    }
   }
   let inner;
   try {

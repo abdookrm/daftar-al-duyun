@@ -340,6 +340,7 @@ const content = async (
   body,
   attempt = 0,
   contentType = "application/json",
+  extraHeaders = null,
 ) => {
   try {
     const token = await accessToken();
@@ -349,12 +350,13 @@ const content = async (
         Authorization: `Bearer ${token}`,
         "Dropbox-API-Arg": JSON.stringify(arg),
         ...(body == null ? null : { "Content-Type": contentType }),
+        ...extraHeaders,
       },
       body,
     });
     if (response.status === 401 && attempt === 0) {
       await refreshAccessToken();
-      return await content(path, arg, body, 1, contentType);
+      return await content(path, arg, body, 1, contentType, extraHeaders);
     }
     if (!response.ok) {
       const text = await response.text();
@@ -374,7 +376,14 @@ const content = async (
   } catch (error) {
     if (attempt < 2 && retryable(error)) {
       await sleep(1000 * (attempt + 1));
-      return await content(path, arg, body, attempt + 1, contentType);
+      return await content(
+        path,
+        arg,
+        body,
+        attempt + 1,
+        contentType,
+        extraHeaders,
+      );
     }
     throw error;
   }
@@ -487,48 +496,159 @@ const dropboxError = (status, text, path = "") => {
   return new Error(path ? `${detail} (${path})` : detail);
 };
 
-const contentText = async (path, arg, attempt = 0, onProgress) => {
+const DOWNLOAD_STALL_MS = 90000;
+const DOWNLOAD_CHUNK_BYTES = 256 * 1024;
+
+const downloadChunked = async (path, arg, size, onProgress) => {
+  const total = Number(size) || 0;
+  if (total <= DOWNLOAD_CHUNK_BYTES) return null;
+  const chunks = [];
+  let loaded = 0;
+  while (loaded < total) {
+    const end = Math.min(loaded + DOWNLOAD_CHUNK_BYTES, total) - 1;
+    const response = await content(path, arg, null, 0, "application/json", {
+      Range: `bytes=${loaded}-${end}`,
+    });
+    if (response.status === 200) {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      onProgress?.({ loaded: bytes.length, total: bytes.length });
+      return new TextDecoder().decode(bytes);
+    }
+    if (response.status !== 206)
+      throw new Error("تعذّر استئناف تنزيل الحالة من Dropbox.");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!bytes.length) throw new Error("تعذّر تنزيل الحالة من Dropbox.");
+    chunks.push(bytes);
+    loaded += bytes.length;
+    onProgress?.({ loaded, total });
+  }
+  const bytes = new Uint8Array(loaded);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return new TextDecoder().decode(bytes);
+};
+
+const contentText = async (path, arg, attempt = 0, onProgress, size = 0) => {
   if (Platform.OS === "web" || typeof XMLHttpRequest === "undefined") {
     const response = await content(path, arg);
-    onProgress?.({ loaded: 1, total: 1 });
+    const total =
+      Number(response.headers.get("content-length")) || Number(size) || 0;
+    if (
+      response.body?.getReader &&
+      total > 0 &&
+      typeof TextDecoder !== "undefined"
+    ) {
+      const reader = response.body.getReader();
+      const chunks = [];
+      let loaded = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value?.length) {
+          chunks.push(value);
+          loaded += value.length;
+          onProgress?.({ loaded, total });
+        }
+      }
+      const bytes = new Uint8Array(loaded);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+      }
+      onProgress?.({ loaded, total });
+      return new TextDecoder().decode(bytes);
+    }
+    onProgress?.({ loaded: total || 1, total: total || 1 });
     return response.text();
+  }
+  if (typeof TextDecoder !== "undefined") {
+    const chunked = await downloadChunked(path, arg, size, onProgress).catch(
+      (error) => {
+        if (/Range|range|416|206/i.test(String(error?.message || "")))
+          return null;
+        throw error;
+      },
+    );
+    if (chunked != null) return chunked;
   }
   const token = await accessToken();
   try {
     return await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
+      let total = Number(size) || 0;
+      let lastActivity = Date.now();
+      let stalled = false;
+      let settled = false;
+      const cleanup = () => clearInterval(stallTimer);
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(error);
+      };
+      const stallTimer = setInterval(() => {
+        if (Date.now() - lastActivity < DOWNLOAD_STALL_MS) return;
+        stalled = true;
+        xhr.abort();
+        fail(
+          new Error(
+            "توقف تنزيل الحالة. تحقق من اتصال الإنترنت ثم أعد المحاولة.",
+          ),
+        );
+      }, 5000);
       xhr.open("POST", `${CONTENT_URL}/${path}`);
       xhr.setRequestHeader("Authorization", `Bearer ${token}`);
       xhr.setRequestHeader("Dropbox-API-Arg", JSON.stringify(arg));
       xhr.responseType = "text";
+      xhr.onreadystatechange = () => {
+        if (xhr.readyState < 2 || total > 0) return;
+        const header = Number(xhr.getResponseHeader("Content-Length"));
+        if (header > 0) total = header;
+      };
       xhr.onprogress = (event) => {
-        if (event.lengthComputable && event.total > 0)
-          onProgress?.({ loaded: event.loaded, total: event.total });
+        lastActivity = Date.now();
+        if (event.lengthComputable && event.total > 0) total = event.total;
+        if (event.loaded > 0)
+          onProgress?.({ loaded: event.loaded, total: total || 0 });
       };
       xhr.onload = async () => {
+        cleanup();
+        if (settled) return;
         if (xhr.status === 401 && attempt === 0) {
           try {
             await refreshAccessToken();
-            resolve(await contentText(path, arg, 1, onProgress));
+            const text = await contentText(path, arg, 1, onProgress, size);
+            settled = true;
+            resolve(text);
           } catch (error) {
-            reject(error);
+            fail(error);
           }
           return;
         }
         if (xhr.status < 200 || xhr.status >= 300) {
-          reject(dropboxError(xhr.status, xhr.responseText, path));
+          fail(dropboxError(xhr.status, xhr.responseText, path));
           return;
         }
-        onProgress?.({ loaded: 1, total: 1 });
+        const finalTotal = total || Number(size) || 0;
+        onProgress?.({ loaded: finalTotal || 1, total: finalTotal || 1 });
+        settled = true;
         resolve(xhr.responseText);
       };
-      xhr.onerror = () => reject(new Error("fetch failed"));
+      xhr.onerror = () => fail(new Error("fetch failed"));
+      xhr.onabort = () => {
+        if (stalled) return;
+        fail(new Error("تم إلغاء تنزيل الحالة."));
+      };
       xhr.send();
     });
   } catch (error) {
     if (attempt < 2 && retryable(error)) {
       await sleep(1000 * (attempt + 1));
-      return contentText(path, arg, attempt + 1, onProgress);
+      return contentText(path, arg, attempt + 1, onProgress, size);
     }
     throw error;
   }
@@ -610,6 +730,7 @@ export async function uploadDropboxBackup(state, { pin = "" } = {}) {
   const encrypted = await encryptBackupState(redactBackupState(state), pin, {
     salt: Crypto.getRandomBytes(16),
     nonce: Crypto.getRandomBytes(24),
+    compress: true,
   });
   const json = JSON.stringify(encrypted);
   try {
@@ -667,9 +788,12 @@ export async function listDropboxBackups() {
   }
 }
 
-export async function downloadDropboxBackup(path, { onProgress } = {}) {
+export async function downloadDropboxBackup(
+  path,
+  { onProgress, size = 0 } = {},
+) {
   assertDropboxEnabled();
-  return contentText("files/download", { path }, 0, onProgress);
+  return contentText("files/download", { path }, 0, onProgress, size);
 }
 
 export async function deleteDropboxBackup(path) {
@@ -709,8 +833,8 @@ export const dropboxTransport = {
       limit: 2000,
     }),
   listContinue: (cursor) => api("files/list_folder/continue", { cursor }),
-  download: async (path, { onProgress } = {}) =>
-    contentText("files/download", { path }, 0, onProgress),
+  download: async (path, { onProgress, size = 0 } = {}) =>
+    contentText("files/download", { path }, 0, onProgress, size),
   upload: async (path, text, { mode = "add", rev, onProgress } = {}) => {
     const large = await uploadLargeFile(path, text, { mode, rev });
     if (large) {

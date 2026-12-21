@@ -254,6 +254,9 @@ export default {
   "تم نسخ سجل الأخطاء.": "Error log copied.",
   "تنبيه: هذا السعر من سوق موازٍ غير رسمي، وليس سعرًا مصرفيًا رسميًا.":
     "Warning: this price is from an unofficial parallel market, not an official bank rate.",
+  "جارٍ تجهيز البيانات…": "Preparing data…",
+  "جارٍ التشفير…": "Encrypting…",
+  "جارٍ فك التشفير…": "Decrypting…",
   "جارٍ تنزيل الحالة…": "Downloading state…",
   "جارٍ جلب أسعار المصدر…": "Fetching source prices…",
   "جارٍ رفع الحالة…": "Uploading state…",

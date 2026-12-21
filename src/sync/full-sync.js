@@ -127,6 +127,7 @@ export const createDropboxFullSync = async ({
     const envelope = await encryptBackupState(value, currentPin, {
       salt: Crypto.getRandomBytes(16),
       nonce: Crypto.getRandomBytes(24),
+      compress: true,
     });
     const text = JSON.stringify(envelope);
     if (text.length > FULL_SYNC_MAX_BYTES)
@@ -151,21 +152,32 @@ export const createDropboxFullSync = async ({
     }
   };
 
-  const readCurrent = async ({ onProgress } = {}) => {
-    const path = statePath();
-    const meta = await dropboxTransport.getMetadata(path).catch((error) => {
-      if (/not_found|not found|404/i.test(String(error?.message || error)))
-        return null;
-      throw error;
-    });
+  const readMeta = async () => {
+    const meta = await dropboxTransport
+      .getMetadata(statePath())
+      .catch((error) => {
+        if (/not_found|not found|404/i.test(String(error?.message || error)))
+          return null;
+        throw error;
+      });
     if (!meta) return null;
     if (Number(meta.size || 0) > FULL_SYNC_MAX_BYTES)
       throw new Error("حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).");
-    const text = await dropboxTransport.download(path, { onProgress });
+    return meta;
+  };
+
+  const readCurrent = async ({ meta = null, onProgress } = {}) => {
+    const currentMeta = meta || (await readMeta());
+    if (!currentMeta) return null;
+    const text = await dropboxTransport.download(statePath(), {
+      size: currentMeta.size,
+      onProgress,
+    });
     if (text.length > FULL_SYNC_MAX_BYTES)
       throw new Error("حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).");
+    onProgress?.({ phase: "decrypt", value: 0.9 });
     const payload = validateFullSyncPayload(await open(text), { ledgerId });
-    return { payload, meta };
+    return { payload, meta: currentMeta };
   };
 
   const writeCurrent = async (payload, { remote = null, onProgress } = {}) => {
@@ -178,7 +190,12 @@ export const createDropboxFullSync = async ({
     });
   };
 
-  const markSynced = (payload, extra = {}) => {
+  const remoteMetaPatch = (meta) => ({
+    lastRemoteRev: String(meta?.rev || ""),
+    lastRemoteServerModified: String(meta?.server_modified || ""),
+  });
+
+  const markSynced = (payload, { meta = null, ...extra } = {}) => {
     const current = getState?.();
     if (!current) return;
     updateSyncSettings(current, {
@@ -188,12 +205,17 @@ export const createDropboxFullSync = async ({
       lastRemoteRevision: Number(payload?.revision) || 0,
       lastRemoteUpdatedAt: String(payload?.updatedAt || ""),
       lastStateHash: String(payload?.hash || ""),
+      ...remoteMetaPatch(meta),
       ...extra,
     });
     setState?.(current);
   };
 
-  const adoptState = (remoteState, payload = {}, { synced = true } = {}) => {
+  const adoptState = (
+    remoteState,
+    payload = {},
+    { synced = true, meta = null } = {},
+  ) => {
     const local = getState?.();
     if (!local) return null;
     if (
@@ -219,6 +241,7 @@ export const createDropboxFullSync = async ({
       lastRemoteRevision: Number(payload.revision) || 0,
       lastRemoteUpdatedAt: String(payload.updatedAt || ""),
       lastStateHash: String(payload.hash || ""),
+      ...remoteMetaPatch(meta),
     });
     setState?.(next);
     return next;
@@ -319,7 +342,11 @@ export const createDropboxFullSync = async ({
     const current = getState?.();
     if (!current) throw new Error("الحالة المحلية غير جاهزة للمزامنة.");
     ensureRecordUuids(current);
-    const revision = (Number(remote?.payload?.revision) || 0) + 1;
+    onProgress?.({ phase: "encrypt", value: 0.15 });
+    const revision =
+      (Number(
+        remote?.payload?.revision ?? current.settings?.sync?.lastRemoteRevision,
+      ) || 0) + 1;
     const payload = buildFullSyncPayload({
       state: current,
       ledgerId,
@@ -330,6 +357,7 @@ export const createDropboxFullSync = async ({
     try {
       const meta = await writeCurrent(payload, { remote, onProgress });
       markSynced(payload, {
+        meta,
         lastBackupAt: current.settings?.sync?.lastBackupAt,
       });
       return { adopted: false, pushed: true, revision, meta };
@@ -350,7 +378,9 @@ export const createDropboxFullSync = async ({
         stateTimestamp(latest.payload.state) ||
         fullSyncTimestamp(latest.payload);
       if (remoteAt > localAt) {
-        const next = adoptState(latest.payload.state, latest.payload);
+        const next = adoptState(latest.payload.state, latest.payload, {
+          meta: latest.meta,
+        });
         return {
           adopted: true,
           pushed: false,
@@ -367,13 +397,62 @@ export const createDropboxFullSync = async ({
     if (!current) throw new Error("الحالة المحلية غير جاهزة للمزامنة.");
     ensureRecordUuids(current);
 
-    let remote = await readCurrent({
-      onProgress: (value) => onProgress?.({ phase: "download", ...value }),
-    }).catch((error) => {
+    const progress = (phase) => (value) =>
+      onProgress?.(value?.phase ? value : { phase, ...value });
+
+    let meta = await readMeta().catch((error) => {
       if (/not_found|not found|404/i.test(String(error?.message || error)))
         return null;
       throw error;
     });
+    let remote = null;
+
+    if (meta) {
+      const sync = current.settings?.sync || {};
+      const remoteRev = String(meta.rev || "");
+      const remoteModified = String(meta.server_modified || "");
+      const sameRev = Boolean(
+        sync.lastRemoteRev &&
+        remoteRev &&
+        String(sync.lastRemoteRev) === remoteRev,
+      );
+      const sameModified = Boolean(
+        sync.lastRemoteServerModified &&
+        remoteModified &&
+        String(sync.lastRemoteServerModified) === remoteModified,
+      );
+      if (sameRev || (!remoteRev && sameModified)) {
+        const localHash = stateHash(current);
+        if (localHash === String(sync.lastStateHash || "")) {
+          markSynced(
+            {
+              revision: sync.lastRemoteRevision,
+              updatedAt: sync.lastRemoteUpdatedAt,
+              hash: sync.lastStateHash,
+            },
+            { meta },
+          );
+          return {
+            adopted: false,
+            pushed: false,
+            unchanged: true,
+            revision: Number(sync.lastRemoteRevision) || 0,
+          };
+        }
+        return uploadLocal({
+          remote: { meta },
+          onProgress: progress("upload"),
+        });
+      }
+      remote = await readCurrent({
+        meta,
+        onProgress: progress("download"),
+      }).catch((error) => {
+        if (/not_found|not found|404/i.test(String(error?.message || error)))
+          return null;
+        throw error;
+      });
+    }
 
     if (!remote) {
       const discovered = await discoverLegacyLedger(
@@ -388,7 +467,12 @@ export const createDropboxFullSync = async ({
         ledgerId = discovered;
         updateSyncSettings(current, { ledgerId });
         setState?.(current);
-        remote = await readCurrent();
+        meta = await readMeta();
+        if (meta)
+          remote = await readCurrent({
+            meta,
+            onProgress: progress("download"),
+          });
       }
     }
 
@@ -401,13 +485,13 @@ export const createDropboxFullSync = async ({
         if (remoteAt > localAt) {
           adoptLegacy(legacy);
           const pushed = await uploadLocal({
-            onProgress: (value) => onProgress?.({ phase: "upload", ...value }),
+            onProgress: progress("upload"),
           });
           return { ...pushed, adopted: true, migrated: true };
         }
       }
       return uploadLocal({
-        onProgress: (value) => onProgress?.({ phase: "upload", ...value }),
+        onProgress: progress("upload"),
       });
     }
 
@@ -415,7 +499,9 @@ export const createDropboxFullSync = async ({
     const remoteAt =
       stateTimestamp(remote.payload.state) || fullSyncTimestamp(remote.payload);
     if (remoteAt > localAt) {
-      const next = adoptState(remote.payload.state, remote.payload);
+      const next = adoptState(remote.payload.state, remote.payload, {
+        meta: remote.meta,
+      });
       return {
         adopted: true,
         pushed: false,
@@ -427,7 +513,7 @@ export const createDropboxFullSync = async ({
     if (localAt > remoteAt) {
       return uploadLocal({
         remote,
-        onProgress: (value) => onProgress?.({ phase: "upload", ...value }),
+        onProgress: progress("upload"),
       });
     }
 
@@ -436,7 +522,9 @@ export const createDropboxFullSync = async ({
       mergeLocalSettings(current, remote.payload.state),
     );
     if (localHash !== remoteHash) {
-      const next = adoptState(remote.payload.state, remote.payload);
+      const next = adoptState(remote.payload.state, remote.payload, {
+        meta: remote.meta,
+      });
       return {
         adopted: true,
         pushed: false,
@@ -444,7 +532,7 @@ export const createDropboxFullSync = async ({
         revision: remote.payload.revision,
       };
     }
-    markSynced(remote.payload);
+    markSynced(remote.payload, { meta: remote.meta });
     return { adopted: false, pushed: false, revision: remote.payload.revision };
   };
 
@@ -460,6 +548,7 @@ export const createDropboxFullSync = async ({
       at,
       nonce: Crypto.randomUUID?.() || String(at),
     });
+    onProgress?.({ phase: "prepare", value: 0.05 });
     const payload = buildFullSyncPayload({
       state: current,
       ledgerId,
@@ -467,6 +556,7 @@ export const createDropboxFullSync = async ({
       revision: (Number(current.settings?.sync?.lastRemoteRevision) || 0) + 1,
       updatedAt: new Date(at).toISOString(),
     });
+    onProgress?.({ phase: "encrypt", value: 0.15 });
     const text = await seal(payload);
     const meta = await dropboxTransport.upload(
       join(backupsRoot(), name),
@@ -586,6 +676,8 @@ export const createDropboxFullSync = async ({
             lastRemoteRevision: 0,
             lastRemoteUpdatedAt: "",
             lastStateHash: "",
+            lastRemoteRev: "",
+            lastRemoteServerModified: "",
           },
         };
       }
