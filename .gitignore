@@ -37,3 +37,6 @@ graphify-out/
 
 # Coverage output
 coverage/
+
+# Agent working memory
+.openhands/

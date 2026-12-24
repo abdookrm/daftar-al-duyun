@@ -25,9 +25,12 @@ const flatpakVersion = fs
     "utf8",
   )
   .match(/<release version="([^"]+)"/)?.[1];
-const rpmVersion = fs
-  .readFileSync(path.join(root, "packaging/rpm/daftar-al-duyun.spec"), "utf8")
-  .match(/^Version:\s*(\S+)/m)?.[1];
+const rpmSpec = fs.readFileSync(
+  path.join(root, "packaging/rpm/daftar-al-duyun.spec"),
+  "utf8",
+);
+const rpmVersion = rpmSpec.match(/^Version:\s*(\S+)/m)?.[1];
+const rpmCommit = rpmSpec.match(/^%global commit\s*(\S+)/m)?.[1];
 const miniappVersion = fs
   .readFileSync(
     path.join(root, "cloudflare/telegram-worker/src/miniapp-page.js"),
@@ -64,6 +67,7 @@ const checks = [
   ["cloudflare/telegram-worker/src/miniapp-page.js", miniappVersion],
   ["flatpak metainfo", flatpakVersion],
   ["rpm spec", rpmVersion],
+  ["rpm spec commit", rpmCommit],
   ["android versionName", androidVersionName],
   ["app.json extra.releaseTag", app.extra?.releaseTag],
 ];

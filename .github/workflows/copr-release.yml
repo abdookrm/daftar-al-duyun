@@ -17,6 +17,10 @@ on:
         required: false
         default: false
         type: boolean
+      source_ref:
+        description: "Git ref holding app.json and the RPM spec (defaults to the release tag; use main to rebuild with a fixed spec)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -41,13 +45,15 @@ jobs:
       - name: Checkout release source
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.event.inputs.tag || github.sha }}
+          ref: ${{ github.event.inputs.source_ref || github.event.workflow_run.head_sha || github.event.inputs.tag || github.sha }}
 
       - name: Resolve and validate release
         id: release
         shell: bash
         env:
           INPUT_TAG: ${{ github.event.inputs.tag || '' }}
+          SOURCE_REF: ${{ github.event.inputs.source_ref || '' }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha || '' }}
         run: |
           set -euo pipefail
 
@@ -88,7 +94,10 @@ jobs:
 
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "spec_url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}/packaging/rpm/daftar-al-duyun.spec" >> "$GITHUB_OUTPUT"
+          # Use the ref that was just validated so the submitted spec cannot
+          # drift from the release tag (tags may carry an older spec).
+          SPEC_REF="${SOURCE_REF:-${SOURCE_SHA:-$TAG}}"
+          echo "spec_url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${SPEC_REF}/packaging/rpm/daftar-al-duyun.spec" >> "$GITHUB_OUTPUT"
           echo "should_build=true" >> "$GITHUB_OUTPUT"
 
       - name: Check existing COPR build

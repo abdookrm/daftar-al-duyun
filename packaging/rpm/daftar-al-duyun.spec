@@ -1,4 +1,4 @@
-%global commit 1.4.9
+%global commit 1.4.10
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 

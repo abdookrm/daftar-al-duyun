@@ -64,6 +64,9 @@ Actions → COPR Release Build → Run workflow
 
 - `tag`: اتركه فارغًا لاستخدام الإصدار الموجود في `app.json`.
 - `force`: فعّله لإعادة البناء حتى لو وُجد بناء ناجح سابق.
+- `source_ref`: الفرع أو الوسم الذي يُقرأ منه `app.json` وملف spec
+  (الافتراضي وسم الإصدار). استخدم `main` لإعادة بناء إصدار صدر سابقًا
+  بملف spec مصحّح من دون إعادة كتابة الوسم.
 
 ## ما يفعله Workflow
 
@@ -73,8 +76,8 @@ Actions → COPR Release Build → Run workflow
    - وسم GitHub Release
 2. يتأكد أن الإصدار stable وليس prerelease.
 3. يفحص COPR API ولا يعيد بناء إصدار ناجح إلا عند `force`.
-4. ينشر من ملف spec الموجود في الوسم مباشرة:
-   `https://raw.githubusercontent.com/OWNER/REPO/TAG/packaging/rpm/daftar-al-duyun.spec`
+4. ينشر من ملف spec الموجود في الوسم مباشرة (أو من `source_ref` عند تمريره):
+   `https://raw.githubusercontent.com/OWNER/REPO/REF/packaging/rpm/daftar-al-duyun.spec`
 5. ينتظر نتيجة COPR ويفشل Workflow إذا فشل البناء.
 
 ## ملاحظات
@@ -83,3 +86,5 @@ Actions → COPR Release Build → Run workflow
 - المشروع الحالي يبني `x86_64` فقط. لدعم `aarch64` أضف chroot المناسب في إعدادات COPR.
 - لا تُبنى إصدارات beta في مشروع stable. استخدم مشروع COPR منفصلًا للبيتا إن لزم.
 - لا تُطبع قيم أسرار COPR في السجلات، ويُكتب ملف الإعداد بصلاحية `600`.
+- عند رفع الإصدار، `%global commit` في ملف spec يجب أن يساوي `Version`.
+  `npm run release:check` يتحقق من ذلك، وكان إغفاله سبب فشل بناء 1.4.10.
