@@ -22,7 +22,8 @@ import {
   G,
   R,
   Text,
-  nativeRTL,
+  rowDirectionOf,
+  textAlignOf,
 } from "./theme";
 
 export const Btn = ({
@@ -127,7 +128,7 @@ export const Panel = ({ children, s }) => (
 );
 export const Row = ({ children, s }) => {
   const dir = useContext(DirContext);
-  const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  const rowDirection = rowDirectionOf(dir);
   return (
     <View
       style={[
@@ -158,7 +159,7 @@ export const In = ({ style, ...p }) => {
           borderRadius: C.radiusSm,
           padding: 10,
           marginVertical: 6,
-          textAlign: dir === "rtl" ? "right" : "left",
+          textAlign: textAlignOf(dir),
           writingDirection: dir,
           backgroundColor: C.input,
           color: C.tx,
@@ -209,7 +210,7 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
       <M t={label} s={{ textAlign: "center", fontSize: compact ? 9 : 11 }} />
       <View
         style={{
-          flexDirection: (dir === "rtl") === nativeRTL ? "row" : "row-reverse",
+          flexDirection: rowDirectionOf(dir),
           alignItems: "baseline",
           justifyContent: "center",
           marginTop: 2,
@@ -301,7 +302,7 @@ export const Sheet = ({
     Math.min(availableHeight - insets.top - 24, wide ? 760 : Infinity),
   );
   const bottomInset = Math.max(insets.bottom, 12);
-  const headerDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  const headerDirection = rowDirectionOf(dir);
   return (
     <Modal
       transparent

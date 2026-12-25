@@ -1,6 +1,6 @@
 import React from "react";
 import { Btn, M, Row } from "../ui/components";
-import { C, G, R, Text } from "../ui/theme";
+import { C, G, R, Text, alignStartOf } from "../ui/theme";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { countText, isRtl, translateError } from "../i18n.js";
@@ -72,7 +72,7 @@ export const ContactScreen = ({ ctx }) => {
             iconSize={15}
             c={C.mut}
             on={() => setSub(null)}
-            s={{ alignSelf: "flex-start" }}
+            s={{ alignSelf: alignStartOf(isRtl(lang) ? "rtl" : "ltr") }}
           />
           <Row s={{ alignItems: "flex-start", marginTop: 12 }}>
             <View

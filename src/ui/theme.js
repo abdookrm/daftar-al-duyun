@@ -6,12 +6,23 @@ import {
   Text as RNText,
 } from "react-native";
 import { resolveTheme } from "./themes.js";
+import {
+  alignEndFor,
+  alignStartFor,
+  rowDirectionFor,
+  textAlignFor,
+} from "./direction.js";
 
 I18nManager.allowRTL(true);
 
 export const nativeRTL = Platform.OS !== "web" && I18nManager.isRTL;
 export const DirContext = React.createContext("rtl");
 export const FontScaleContext = React.createContext(1);
+
+export const rowDirectionOf = (dir) => rowDirectionFor(dir, nativeRTL);
+export const textAlignOf = (dir) => textAlignFor(dir, nativeRTL, Platform.OS);
+export const alignStartOf = (dir) => alignStartFor(dir, nativeRTL);
+export const alignEndOf = (dir) => alignEndFor(dir, nativeRTL);
 
 const parseAlphaColor = (color) => {
   if (typeof color !== "string") return null;
@@ -59,15 +70,16 @@ export const withAlpha = (color, alpha = 1) => {
   return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${Number(nextAlpha.toFixed(3))})`;
 };
 
-export const C = { ...resolveTheme({ theme: "light", themeStyle: "material" }) };
+export const C = {
+  ...resolveTheme({ theme: "light", themeStyle: "material" }),
+};
 export let G = C.success;
 export let R = C.danger;
 
 const DATA_COLOR_ORDER = [0, 5, 1, 3, 2, 4];
 
 export const dataColor = (index = 0) => {
-  const palette =
-    Array.isArray(C.chart) && C.chart.length ? C.chart : [C.pri];
+  const palette = Array.isArray(C.chart) && C.chart.length ? C.chart : [C.pri];
   const position =
     DATA_COLOR_ORDER[index % DATA_COLOR_ORDER.length] % palette.length;
   return palette[position] || C.pri;
@@ -91,8 +103,7 @@ const scaled = (style, scale) => {
       Math.round(Number(flat.fontSize) * scale * 10) / 10,
     );
   if (Number.isFinite(Number(flat.lineHeight)))
-    next.lineHeight =
-      Math.round(Number(flat.lineHeight) * scale * 10) / 10;
+    next.lineHeight = Math.round(Number(flat.lineHeight) * scale * 10) / 10;
   return Object.keys(next).length ? next : null;
 };
 
@@ -106,7 +117,7 @@ export const Text = ({ style, ...props }) => {
         {
           color: C.tx,
           fontSize: Math.round(14 * fontScale * 10) / 10,
-          textAlign: dir === "rtl" ? "right" : "left",
+          textAlign: textAlignOf(dir),
           writingDirection: dir,
         },
         style,

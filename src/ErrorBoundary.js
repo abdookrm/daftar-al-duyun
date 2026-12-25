@@ -1,6 +1,7 @@
 import React from "react";
-import { ScrollView, Text, View } from "react-native";
-import { C } from "./ui/theme";
+import { Platform, ScrollView, Text, View } from "react-native";
+import { C, nativeRTL } from "./ui/theme";
+import { textAlignFor } from "./ui/direction.js";
 import { logError } from "./error-log.js";
 
 export default class ErrorBoundary extends React.Component {
@@ -27,10 +28,24 @@ export default class ErrorBoundary extends React.Component {
           backgroundColor: C.bg,
         }}
       >
-        <Text style={{ fontSize: 22, fontWeight: "700", color: C.tx }}>
+        <Text
+          style={{
+            fontSize: 22,
+            fontWeight: "700",
+            color: C.tx,
+            textAlign: textAlignFor("rtl", nativeRTL, Platform.OS),
+          }}
+        >
           حدث خطأ غير متوقع
         </Text>
-        <Text style={{ marginTop: 12, color: C.mut, lineHeight: 22 }}>
+        <Text
+          style={{
+            marginTop: 12,
+            color: C.mut,
+            lineHeight: 22,
+            textAlign: textAlignFor("rtl", nativeRTL, Platform.OS),
+          }}
+        >
           لم تُفقد بياناتك. أغلق التطبيق وأعد فتحه للمتابعة. إذا تكرر الخطأ
           فاحتفظ بنسخة احتياطية قبل أي تعديل.
         </Text>

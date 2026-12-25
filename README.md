@@ -19,7 +19,7 @@
 </div>
 
 <!-- latest-release:start -->
-<p align="center"><strong>أحدث إصدار:</strong> <a href="release-notes/1.4.11.md">1.4.11 — إصلاحات المزامنة والواجهة (بيتا)</a></p>
+<p align="center"><strong>أحدث إصدار:</strong> <a href="release-notes/1.4.12.md">1.4.12</a></p>
 <!-- latest-release:end -->
 
 > **1.4.10 — إصلاح مزامنة Android وتجهيز العملات:** إصلاح توقف تنزيل الحالة الكبيرة، وضغط الحالة قبل التشفير، وإعادة محاولة سجل الأخطاء، وتمهيد العملات المتعددة.

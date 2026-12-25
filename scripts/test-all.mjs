@@ -12,6 +12,7 @@ const scripts = [
   "test:legacy",
   "test:statement",
   "test:themes",
+  "test:direction",
   "test:settings",
   "test:notifications",
   "test:reports",

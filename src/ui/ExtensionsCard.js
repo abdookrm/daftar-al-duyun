@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { Btn, Card, Dropdown, M, Row } from "./components";
-import { C, R, Text, nativeRTL } from "./theme";
+import { C, R, Text, rowDirectionOf } from "./theme";
 import { ExtensionQuoteRows } from "./ExtensionQuotes";
 import { CurrencyConverterCard } from "./CurrencyConverterCard";
 import { CryptoConverterCard } from "./CryptoConverterCard";
@@ -169,7 +169,7 @@ export const ExtensionsCard = ({
 }) => {
   const [category, setCategory] = useState("all");
   const dir = isRtl(lang) ? "rtl" : "ltr";
-  const chipsDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  const chipsDirection = rowDirectionOf(dir);
   const categories = useMemo(() => {
     if (installedOnly) return [];
     const present = new Set(

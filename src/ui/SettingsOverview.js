@@ -2,7 +2,7 @@ import { useContext, useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { Btn, Card, H, In, M } from "./components";
 import { Icon } from "./Icon";
-import { C, DirContext, Text, nativeRTL } from "./theme";
+import { C, DirContext, Text, alignStartOf, rowDirectionOf } from "./theme";
 import { CloudProfile } from "./CloudProfile";
 import {
   SETTINGS_GROUPS,
@@ -25,7 +25,7 @@ export const SettingsOverview = ({
   hideTitle = false,
 }) => {
   const dir = useContext(DirContext);
-  const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  const rowDirection = rowDirectionOf(dir);
   const results = useMemo(() => searchSettings(query, lang), [query, lang]);
   const groups = useMemo(
     () =>
@@ -66,7 +66,7 @@ export const SettingsOverview = ({
           t={t("مسح البحث")}
           c={C.mut}
           on={() => onQueryChange("")}
-          s={{ marginTop: 6, alignSelf: "flex-start", minWidth: 0 }}
+          s={{ marginTop: 6, alignSelf: alignStartOf(dir), minWidth: 0 }}
         />
       )}
 

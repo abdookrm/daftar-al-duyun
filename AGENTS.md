@@ -52,6 +52,14 @@
 - التفاصيل: `docs/tooling.md`.
 - لا تعطّل هذه الفحوصات ولا ترفع ميزانية الحزمة دون مبرر وقياس.
 
+## اتجاه الواجهة (RTL/LTR)
+
+- لغة النظام على أندرويد تحدد اتجاه التخطيط الأصلي، ولغة التطبيق قد تختلف عنه؛ لذلك لا تكتب `textAlign` أو `flexDirection` أو `alignSelf: "flex-start"` مباشرة.
+- استخدم من `src/ui/theme.js`: `textAlignOf(dir)` و`rowDirectionOf(dir)` و`alignStartOf(dir)` و`alignEndOf(dir)`.
+- `textAlign: "left"` على أندرويد نسبي لاتجاه التخطيط لا فيزيائي (`TextAttributeProps.getTextAlignment`)، فالإنجليزية على جهاز عربي تنقلب يمينًا. الدوال أعلاه تعالج الفرق.
+- النصوص المركّبة (أرقام أو لاتينية بين كلمات عربية) تُلفّ بـ`bidiIsolate`/`joinBidi` من `src/ui/direction.js` لمنع اختلاط الترتيب.
+- `src/ui/components.js` و`Row` و`In` و`Text` تمر عبر هذه الدوال؛ أي مكوّن نص جديد يجب أن يستخدم `Text` من `theme` لا `Text` من `react-native`.
+
 ## الترجمة واللغات
 
 - اللغات المدعومة: `ar, en, zh, es, hi, pt, ru, fr, bn`، وتُعرّف في `src/i18n.js` عبر `SUPPORTED_LANGS` و`LANG_LABELS`.

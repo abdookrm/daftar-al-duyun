@@ -7,7 +7,7 @@ import {
 } from "react-native";
 import { GlassBlur, GlassSheen, glassStyle } from "./GlassSurface";
 import { Icon } from "./Icon";
-import { C, DirContext, Text, nativeRTL, withAlpha } from "./theme";
+import { C, DirContext, Text, rowDirectionOf, withAlpha } from "./theme";
 import { readableTextColor } from "./contrast";
 
 const HEIGHT = { sm: 36, md: 44, lg: 52 };
@@ -163,7 +163,7 @@ export const ButtonRow = ({ children, style, narrow = "column", gap = 10 }) => {
   const { width } = useWindowDimensions();
   const dir = useContext(DirContext);
   const wide = width >= 520;
-  const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  const rowDirection = rowDirectionOf(dir);
   const items = React.Children.toArray(children).filter(Boolean);
   const single = items.length === 1;
   const narrowWrap = !wide && narrow === "wrap";

@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { Platform, TouchableOpacity as T, View } from "react-native";
-import { C, DirContext, Text, nativeRTL, withAlpha } from "./theme";
+import { C, DirContext, Text, rowDirectionOf, withAlpha } from "./theme";
 
 export const Segmented = ({
   items,
@@ -16,7 +16,7 @@ export const Segmented = ({
   accent = false,
 }) => {
   const dir = useContext(DirContext);
-  const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  const rowDirection = rowDirectionOf(dir);
   const large = size === "lg";
   const paddingY = large ? 10 : compact ? 7 : 9;
   const paddingX = large ? 14 : dense ? 4 : compact ? 9 : 11;

@@ -3,6 +3,7 @@ import { installedIds } from "../extensions-core.js";
 import { C } from "../ui/theme";
 import { themeFamilyLabel } from "../ui/themes.js";
 import { LANG_LABELS, normalizeLang } from "../i18n.js";
+import { bidiIsolate, joinBidi } from "../ui/direction.js";
 
 export const settingsSummaryFor = ({
   id,
@@ -32,10 +33,13 @@ export const settingsSummaryFor = ({
         : C.isDark
           ? t("داكن")
           : t("فاتح");
-    return `${currency} · ${LANG_LABELS[normalizeLang(lang)]} · ${themeFamilyLabel(
-      S?.settings?.themeStyle,
-      lang,
-    )} · ${modeLabel} · ${Math.round(fontScale * 100)}%`;
+    return joinBidi([
+      currency,
+      LANG_LABELS[normalizeLang(lang)],
+      themeFamilyLabel(S?.settings?.themeStyle, lang),
+      modeLabel,
+      `${Math.round(fontScale * 100)}%`,
+    ]);
   }
   if (id === "statistics")
     return S?.settings?.liveStats?.enabled ? t("مفعّلة") : t("متوقفة");
@@ -56,8 +60,8 @@ export const settingsSummaryFor = ({
   }
   if (id === "data")
     return t("{audit} حدث · {trash} عنصر", {
-      audit: (S?.audit || []).length,
-      trash: (S?.trash || []).length,
+      audit: bidiIsolate((S?.audit || []).length),
+      trash: bidiIsolate((S?.trash || []).length),
     });
   if (id === "extensions")
     return t("{n} مثبتة", { n: installedIds(S?.settings).length });

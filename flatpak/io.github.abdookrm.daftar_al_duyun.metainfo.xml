@@ -46,6 +46,9 @@
   </screenshots>
 
   <releases>
+    <release version="1.4.12" date="2026-12-25">
+      <description><p>Text direction fix: every screen now follows the app language even when the device language differs, plus isolated mixed-direction values.</p></description>
+    </release>
     <release version="1.4.11" date="2026-12-24">
       <description><p>Beta: sync race fix (no lost edits), network timeouts, and a rebuilt settings list with audit-log and trash sub-windows.</p></description>
     </release>

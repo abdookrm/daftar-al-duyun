@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.4.11",
+  "version": "1.4.12",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -100,7 +100,8 @@
     "graph:doctor": "graphify --version",
     "graph:map": "graphify cluster-only . --no-label",
     "docs:assets": "node scripts/update-readme-assets.mjs",
-    "test:docs": "node scripts/test-readme-assets.mjs"
+    "test:docs": "node scripts/test-readme-assets.mjs",
+    "test:direction": "node scripts/test-direction.mjs"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",

@@ -3,7 +3,7 @@ import { Platform, TouchableOpacity as T, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { ActionButton } from "./ActionButton";
 import { Icon } from "./Icon";
-import { C, DirContext, G, Text, nativeRTL } from "./theme";
+import { C, DirContext, G, Text, rowDirectionOf, textAlignOf } from "./theme";
 
 const legacyCopy = (text) => {
   if (typeof document === "undefined") return false;
@@ -98,8 +98,7 @@ export const CopyCode = ({
             paddingStart: 12,
             paddingEnd: 4,
             paddingVertical: 4,
-            flexDirection:
-              (dir === "rtl") === nativeRTL ? "row" : "row-reverse",
+            flexDirection: rowDirectionOf(dir),
             alignItems: "center",
             gap: 8,
           }}
@@ -118,7 +117,7 @@ export const CopyCode = ({
                 android: "monospace",
                 default: "monospace",
               }),
-              textAlign: "left",
+              textAlign: textAlignOf("ltr"),
               writingDirection: "ltr",
             }}
           >
@@ -183,7 +182,7 @@ export const CopyCode = ({
                 android: "monospace",
                 default: "monospace",
               }),
-              textAlign: "left",
+              textAlign: textAlignOf("ltr"),
               writingDirection: "ltr",
             }}
           >
