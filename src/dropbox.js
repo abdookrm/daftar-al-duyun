@@ -8,6 +8,7 @@ import { encryptBackupState } from "./backup-crypto.js";
 import { readSecret, writeSecret, deleteSecret } from "./secret-store.js";
 import { isExperimentalMacFeatureDisabled } from "./experimental";
 import { scopedKey } from "./build-info.js";
+import { fetchWithTimeout, LONG_TIMEOUT_MS } from "./net.js";
 
 const assertDropboxEnabled = () => {
   if (isExperimentalMacFeatureDisabled("dropbox"))
@@ -139,7 +140,7 @@ const saveSession = async (session) => {
 };
 
 const requestToken = async (params) => {
-  const response = await fetch(TOKEN_URL, {
+  const response = await fetchWithTimeout(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(params).toString(),
@@ -299,7 +300,7 @@ const accessToken = async () => {
 const api = async (path, body, attempt = 0) => {
   try {
     const token = await accessToken();
-    const response = await fetch(`${API_URL}/${path}`, {
+    const response = await fetchWithTimeout(`${API_URL}/${path}`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -344,7 +345,7 @@ const content = async (
 ) => {
   try {
     const token = await accessToken();
-    const response = await fetch(`${CONTENT_URL}/${path}`, {
+    const response = await fetchWithTimeout(`${CONTENT_URL}/${path}`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -353,7 +354,7 @@ const content = async (
         ...extraHeaders,
       },
       body,
-    });
+    }, LONG_TIMEOUT_MS);
     if (response.status === 401 && attempt === 0) {
       await refreshAccessToken();
       return await content(path, arg, body, 1, contentType, extraHeaders);
@@ -442,14 +443,17 @@ const uploadLargeFile = async (path, text, { mode = "add", rev } = {}) => {
 export async function getCurrentAccount(token) {
   assertDropboxEnabled();
   const bearer = token || (await accessToken());
-  const response = await fetch(`${API_URL}/users/get_current_account`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${bearer}`,
-      "Content-Type": "application/json",
+  const response = await fetchWithTimeout(
+    `${API_URL}/users/get_current_account`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${bearer}`,
+        "Content-Type": "application/json",
+      },
+      body: "null",
     },
-    body: "null",
-  });
+  );
   const payload = await response.json().catch(() => null);
   if (!response.ok)
     throw new Error(
@@ -813,7 +817,7 @@ export async function deleteDropboxBackup(path) {
 export async function disconnectDropbox() {
   try {
     const token = await accessToken();
-    await fetch(`${API_URL}/auth/token/revoke`, {
+    await fetchWithTimeout(`${API_URL}/auth/token/revoke`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
     });

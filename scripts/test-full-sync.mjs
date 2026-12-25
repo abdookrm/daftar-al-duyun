@@ -4,6 +4,7 @@ import {
   backupFileName,
   buildFullSyncPayload,
   cleanStateForFullSync,
+  decideSyncAction,
   mergeLocalSettings,
   newestFullSync,
   stateHash,
@@ -189,6 +190,38 @@ const name = backupFileName({
 assert.match(
   name,
   /^daftar-backup-2026-12-07T12-00-00-000Z-d_test-abc\.json\.enc$/,
+);
+
+const remoteState = {
+  ...local,
+  contacts: [{ id: 1, n: "A-remote", u: "c_1" }],
+  ts: 1000,
+};
+const remoteAt1000 = buildFullSyncPayload({
+  state: remoteState,
+  ledgerId: "l_test",
+  deviceId: "d_remote",
+  revision: 6,
+  updatedAt: "2026-12-07T10:00:00.000Z",
+});
+// Edits made while a slow download was running must win over the snapshot the
+// sync started with; comparing against that stale snapshot adopts and loses them.
+assert.equal(
+  decideSyncAction({ local: { ...local, ts: 5000 }, remote: remoteAt1000 }),
+  "push",
+);
+assert.equal(decideSyncAction({ local, remote: remoteAt1000 }), "adopt");
+assert.equal(
+  decideSyncAction({ local: remoteState, remote: remoteAt1000 }),
+  "synced",
+);
+assert.equal(decideSyncAction({ local, remote: null }), "push");
+assert.equal(
+  decideSyncAction({
+    local: { ...local, ts: 3000 },
+    remote: { ...remoteAt1000, state: { ...remoteState, ts: 4000 } },
+  }),
+  "adopt",
 );
 
 console.log("full sync checks passed");

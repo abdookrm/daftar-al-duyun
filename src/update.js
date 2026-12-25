@@ -3,6 +3,7 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 import { isNewerVersion, selectReleaseAssets } from "./update-core.js";
+import { fetchWithTimeout } from "./net.js";
 import {
   BUILD_CHANNEL,
   BUILD_ID,
@@ -40,7 +41,7 @@ const releaseFromApi = (release) => ({
 
 async function fetchLatestRelease() {
   try {
-    const response = await fetch(API_URI, {
+    const response = await fetchWithTimeout(API_URI, {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (!response.ok) return null;
@@ -53,7 +54,7 @@ async function fetchLatestRelease() {
 async function fetchReleaseForChannel(channel) {
   if (channel !== "beta") return fetchLatestRelease();
   try {
-    const response = await fetch(API_RELEASES_URI, {
+    const response = await fetchWithTimeout(API_RELEASES_URI, {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (!response.ok) return fetchLatestRelease();
@@ -77,7 +78,7 @@ async function fetchReleaseManifest(release) {
     if (desktop?.fetchUpdateManifest) {
       return await desktop.fetchUpdateManifest(asset.browser_download_url);
     }
-    const response = await fetch(asset.browser_download_url, {
+    const response = await fetchWithTimeout(asset.browser_download_url, {
       headers: { Accept: "application/json" },
     });
     if (!response.ok) return null;
@@ -331,7 +332,7 @@ export async function checkForUpdate() {
 
 export async function listReleases() {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `https://api.github.com/repos/${REPO}/releases?per_page=20`,
       {
         headers: { Accept: "application/vnd.github+json" },

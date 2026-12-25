@@ -6,6 +6,7 @@ import { scopedKey } from "./build-info";
 import { telegramWorkerUrl } from "./telegram-worker";
 import { isExperimentalMacFeatureDisabled } from "./experimental";
 import { normalizeLang } from "./i18n.js";
+import { fetchWithTimeout } from "./net.js";
 
 const CURSOR_KEY = scopedKey("daftar-al-duyun.announcements.cursor");
 const CHECK_KEY = scopedKey("daftar-al-duyun.announcements.checked");
@@ -74,10 +75,14 @@ export const fetchAnnouncements = async ({
   const url = `${base}/api/notifications?version=${encodeURIComponent(
     String(version || ""),
   )}&since=${Math.max(0, Number(since) || 0)}`;
-  const response = await fetch(url, {
-    headers: { accept: "application/json" },
-    cache: "no-store",
-  });
+  const response = await fetchWithTimeout(
+    url,
+    {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    },
+    10000,
+  );
   if (!response.ok) throw new Error("تعذّر جلب الإشعارات");
   const payload = await response.json().catch(() => null);
   return Array.isArray(payload?.announcements) ? payload.announcements : [];
@@ -128,7 +133,9 @@ const deliverAnnouncement = async (announcement, lang = "ar") => {
   return true;
 };
 
-export const syncAnnouncements = async ({
+let inFlight = null;
+
+const runSyncAnnouncements = async ({
   workerUrl = "",
   version = "",
   lang = "ar",
@@ -180,4 +187,12 @@ export const syncAnnouncements = async ({
   if (seenChanged) await writeSeen(seen);
   if (cursor > since) await writeNumber(CURSOR_KEY, cursor);
   return announcements;
+};
+
+export const syncAnnouncements = (options = {}) => {
+  if (inFlight) return inFlight;
+  inFlight = runSyncAnnouncements(options).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
 };

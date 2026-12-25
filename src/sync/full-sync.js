@@ -13,6 +13,7 @@ import {
   FULL_SYNC_STATE_NAME,
   backupFileName,
   buildFullSyncPayload,
+  decideSyncAction,
   fullSyncTimestamp,
   mergeLocalSettings,
   stateHash,
@@ -479,7 +480,7 @@ export const createDropboxFullSync = async ({
     if (!remote) {
       const legacy = await findLegacyBase();
       if (legacy) {
-        const localAt = stateTimestamp(current);
+        const localAt = stateTimestamp(getState?.() || current);
         const remoteAt =
           stateTimestamp(legacy.state) || Number(legacy.updatedAt) || 0;
         if (remoteAt > localAt) {
@@ -495,33 +496,15 @@ export const createDropboxFullSync = async ({
       });
     }
 
-    const localAt = stateTimestamp(current);
-    const remoteAt =
-      stateTimestamp(remote.payload.state) || fullSyncTimestamp(remote.payload);
-    if (remoteAt > localAt) {
-      const next = adoptState(remote.payload.state, remote.payload, {
-        meta: remote.meta,
-      });
-      return {
-        adopted: true,
-        pushed: false,
-        state: next,
-        revision: remote.payload.revision,
-      };
-    }
-
-    if (localAt > remoteAt) {
+    const local = getState?.() || current;
+    const action = decideSyncAction({ local, remote: remote.payload });
+    if (action === "push") {
       return uploadLocal({
         remote,
         onProgress: progress("upload"),
       });
     }
-
-    const localHash = stateHash(current);
-    const remoteHash = stateHash(
-      mergeLocalSettings(current, remote.payload.state),
-    );
-    if (localHash !== remoteHash) {
+    if (action === "adopt") {
       const next = adoptState(remote.payload.state, remote.payload, {
         meta: remote.meta,
       });

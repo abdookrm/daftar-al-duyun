@@ -168,9 +168,11 @@ export const normalizeAudit = (input) =>
     .slice(-AUDIT_LIMIT);
 
 export const appendAudit = (state, entry) => {
-  state.audit = normalizeAudit([
-    ...(state.audit || []),
-    makeAuditEntry(entry),
-  ]);
-  return state.audit[state.audit.length - 1];
+  const next = makeAuditEntry(entry);
+  const kept = Array.isArray(state.audit)
+    ? state.audit.slice(-(AUDIT_LIMIT - 1))
+    : [];
+  kept.push(next);
+  state.audit = kept;
+  return next;
 };

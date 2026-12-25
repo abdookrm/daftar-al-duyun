@@ -3,6 +3,7 @@ import { TELEGRAM_MAX_BACKUP_BYTES } from "./cloud-config.js";
 import { localDateKey } from "./format.js";
 import { parseStatsSnapshot } from "./stats-core.js";
 import { assertStateIntegrity } from "./state.js";
+import { fetchWithTimeout, LONG_TIMEOUT_MS } from "./net.js";
 
 export const normalizeTelegramUsername = (value) =>
   String(value || "")
@@ -236,7 +237,7 @@ export function parseTelegramBackup(payload, chatId, { kind = "database" } = {})
 
 export async function findTelegramBackup({ token, chatId, kind = "database" } = {}) {
   if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
       JSON.stringify(["message", "channel_post"]),
     )}`,
@@ -253,7 +254,7 @@ export async function listTelegramBackups({
   kind = "database",
 } = {}) {
   if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
       JSON.stringify(["message", "channel_post"]),
     )}`,
@@ -277,7 +278,7 @@ export async function resolveTelegramChatPhoto({
   if (!String(token || "").trim() || !chatId) return "";
   let fileId = String(photoFileId || "");
   if (!fileId) {
-    const chatResponse = await fetch(
+    const chatResponse = await fetchWithTimeout(
       `${telegramUrl(token, "getChat")}?chat_id=${encodeURIComponent(chatId)}`,
     );
     const chatPayload = await chatResponse.json();
@@ -288,7 +289,7 @@ export async function resolveTelegramChatPhoto({
       "";
   }
   if (!fileId) return "";
-  const fileResponse = await fetch(
+  const fileResponse = await fetchWithTimeout(
     `${telegramUrl(token, "getFile")}?file_id=${encodeURIComponent(fileId)}`,
   );
   const filePayload = await fileResponse.json();
@@ -303,7 +304,7 @@ export async function deleteTelegramMessage({
 } = {}) {
   if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
   if (!chatId || !messageId) throw new Error("بيانات الرسالة غير مكتملة");
-  const response = await fetch(telegramUrl(token, "deleteMessage"), {
+  const response = await fetchWithTimeout(telegramUrl(token, "deleteMessage"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -324,7 +325,7 @@ export async function cleanupTelegramFiles({
 } = {}) {
   if (!String(token || "").trim()) throw new Error("أدخل توكن البوت أولًا");
   if (!chatId) throw new Error("أدخل معرف المحادثة أولًا");
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${telegramUrl(token, "getUpdates")}?limit=100&allowed_updates=${encodeURIComponent(
       JSON.stringify(["message", "channel_post"]),
     )}`,
@@ -393,7 +394,7 @@ export async function cleanupTelegramFiles({
 }
 
 const readTelegramFile = async (token, target) => {
-  const infoResponse = await fetch(
+  const infoResponse = await fetchWithTimeout(
     `${telegramUrl(token, "getFile")}?file_id=${encodeURIComponent(target.fileId)}`,
   );
   const info = await infoResponse.json();
@@ -407,7 +408,7 @@ const readTelegramFile = async (token, target) => {
     .split("/")
     .map(encodeURIComponent)
     .join("/")}`;
-  const response = await fetch(url);
+  const response = await fetchWithTimeout(url, {}, LONG_TIMEOUT_MS);
   if (!response.ok) throw new Error("تعذّر تحميل الملف من تيليجرام.");
   const declared = Number(response.headers?.get?.("content-length") || 0);
   if (declared > TELEGRAM_MAX_BACKUP_BYTES)

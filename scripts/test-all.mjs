@@ -31,6 +31,7 @@ const scripts = [
   "test:sync-server",
   "test:sync-guard",
   "test:dropbox-sync",
+  "test:net",
   "test:desktop",
   "test:release",
   "test:manifest",

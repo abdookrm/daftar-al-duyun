@@ -5,6 +5,7 @@ import { readSecret, writeSecret } from "./secret-store.js";
 import { telegramWorkerUrl } from "./telegram-worker.js";
 import { STORAGE_NAMESPACE, scopedKey } from "./build-info.js";
 import { localeOf } from "./i18n.js";
+import { fetchWithTimeout } from "./net.js";
 
 const INSTALL_ID_KEY = "daftar-al-duyun.install-id";
 const PING_KEY = "daftar-al-duyun.install-ping";
@@ -118,7 +119,7 @@ export async function trackInstall({
       identity: device.identity || null,
     });
     const web = Platform.OS === "web";
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${telegramWorkerUrl(workerUrl)}/api/install`,
       {
         method: "POST",
@@ -161,7 +162,7 @@ export async function trackDeveloperEvent({
       accountEmail: String(account?.email || "").slice(0, 160),
     };
     const web = Platform.OS === "web";
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${telegramWorkerUrl(workerUrl)}/api/developer/event`,
       {
         method: "POST",

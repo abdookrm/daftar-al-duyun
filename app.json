@@ -2,14 +2,14 @@
   "expo": {
     "name": "Debt Ledger",
     "slug": "daftar-al-duyun",
-    "version": "1.4.10",
+    "version": "1.4.11",
     "scheme": "daftaralduyun",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.abdookrm.debtsledger",
-      "versionCode": 1004101,
+      "versionCode": 1004111,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#15803d"
@@ -60,7 +60,7 @@
       "backgroundColor": "#ffffff"
     },
     "extra": {
-      "releaseTag": "1.4.10",
+      "releaseTag": "1.4.11",
       "dropboxAppKey": "z7die43do9n0xu7",
       "eas": {
         "projectId": "d4568175-f371-44a6-bc00-caab11f4088d"

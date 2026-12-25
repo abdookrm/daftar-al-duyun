@@ -2,6 +2,7 @@ import { Linking, Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
 import { requireTelegramWorkerUrl } from "./telegram-worker.js";
+import { fetchWithTimeout } from "./net.js";
 import {
   deleteSecret,
   persistTelegramAccountToken,
@@ -21,7 +22,7 @@ const randomState = () =>
   ).join("");
 
 const request = async (workerUrl, path, options = {}) => {
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${requireTelegramWorkerUrl(workerUrl)}${path}`,
     options,
   );

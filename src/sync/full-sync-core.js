@@ -124,6 +124,22 @@ export const newestFullSync = (local, remote) => {
   return { source: "remote", payload: remote };
 };
 
+/**
+ * The caller must pass the current local state: a download can take a long
+ * time, and an edit made meanwhile makes the local copy newer than the
+ * snapshot the sync started with.
+ */
+export const decideSyncAction = ({ local, remote, hash = stateHash }) => {
+  if (!remote?.state) return "push";
+  const localAt = stateTimestamp(local);
+  const remoteAt = stateTimestamp(remote.state) || fullSyncTimestamp(remote);
+  if (remoteAt > localAt) return "adopt";
+  if (localAt > remoteAt) return "push";
+  const localHash = hash(local);
+  const remoteHash = hash(mergeLocalSettings(local, remote.state));
+  return localHash === remoteHash ? "synced" : "adopt";
+};
+
 const preserveSyncIdentity = (local, remote) => {
   const localSync = local?.settings?.sync || {};
   const remoteSync = remote?.settings?.sync || {};

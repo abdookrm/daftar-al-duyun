@@ -323,4 +323,6 @@ export default {
   "لم تتم بعد": "Not yet",
   "تيليجرام للإشعارات والتنبيهات وملخص Mini App فقط، وليس للنسخ الاحتياطي.":
     "Telegram is for notifications, alerts, and the Mini App summary only, not backups.",
+  "عرض السجل ({n})": "View log ({n})",
+  "عرض السلة ({n})": "View trash ({n})",
 };

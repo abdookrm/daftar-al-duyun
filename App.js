@@ -73,7 +73,7 @@ import {
   setInstalled,
 } from "./src/extensions-core.js";
 import ErrorBoundary from "./src/ErrorBoundary";
-import { installErrorLogging } from "./src/error-log.js";
+import { installErrorLogging, logError } from "./src/error-log.js";
 import { daysUntil } from "./src/charts";
 import {
   notificationPermissionStatus,
@@ -158,7 +158,7 @@ function AppContent() {
     [dt, setDt] = useState("to"),
     [sub, setSub] = useState(null),
     [m, setM] = useState(null),
-    [q, setQ] = useState(""),
+    [qText, setQText] = useState(""),
     [filter, setFilter] = useState("all"),
     [view, setView] = useState("active"),
     [sort, setSort] = useState("name"),
@@ -240,6 +240,12 @@ function AppContent() {
       }),
     [settingsOpen, windowWidth],
   );
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    if (qText === q) return undefined;
+    const timer = setTimeout(() => setQ(qText), 150);
+    return () => clearTimeout(timer);
+  }, [qText, q]);
   const lang = normalizeLang(S?.settings?.lang);
   const [, setLangRevision] = useState(0);
   useEffect(() => {
@@ -356,10 +362,12 @@ function AppContent() {
       };
       ensureRecordUuids(hydrated);
       const loadedLang = normalizeLang(hydrated.settings?.lang);
-      await ensureLang(loadedLang);
       const tt = (text) => translate(loadedLang, text);
       ref.current = hydrated;
       setS(hydrated);
+      // Never block the first paint on a lazily loaded dictionary; the
+      // onLangLoaded listener re-renders once the chunk arrives.
+      ensureLang(loadedLang).catch(() => {});
       persistSafe(hydrated);
       ensureDropboxSync().catch(() => {});
       if (
@@ -369,7 +377,9 @@ function AppContent() {
       )
         persist(ref.current || hydrated).catch(() => {});
       if (!error || recovered)
-        autoBackup(ref.current || hydrated).catch(() => {});
+        autoBackup(ref.current || hydrated).catch((error) =>
+          logError(error, "autoBackup"),
+        );
       if (recovered)
         showAlert(
           tt("تم استرجاع نسخة احتياطية"),
@@ -847,13 +857,13 @@ function AppContent() {
     if (autoBackupTimer.current) clearTimeout(autoBackupTimer.current);
     autoBackupTimer.current = setTimeout(() => {
       autoBackupTimer.current = null;
-      autoBackup(state).catch(() => {});
+      autoBackup(state).catch((error) => logError(error, "autoBackup"));
     }, 1800);
   };
   const autoBackupNow = (state) => {
     if (autoBackupTimer.current) clearTimeout(autoBackupTimer.current);
     autoBackupTimer.current = null;
-    autoBackup(state).catch(() => {});
+    autoBackup(state).catch((error) => logError(error, "autoBackup"));
   };
   const commit = (fn, meta = {}) => {
     if (undoRef.current) {
@@ -1123,9 +1133,9 @@ function AppContent() {
       }).catch(() => {});
     };
     run(true);
-    const timer = setInterval(() => run(true), 5 * 60 * 1000);
+    const timer = setInterval(() => run(false), 5 * 60 * 1000);
     const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") run(true);
+      if (next === "active") run(false);
     });
     return () => {
       active = false;
@@ -2042,7 +2052,7 @@ function AppContent() {
         onTools: () => openTools("summary"),
         onExtensions: openExtensions,
         parallelMoney,
-        q,
+        q: qText,
         removeSelectedContacts,
         rowDirection,
         rows,
@@ -2052,7 +2062,7 @@ function AppContent() {
         selectedContacts,
         setContactAction,
         setFilter,
-        setQ,
+        setQ: setQText,
         setSelectMode,
         setSelectedContacts,
         setShowDisplay,

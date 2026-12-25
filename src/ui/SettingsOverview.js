@@ -1,8 +1,8 @@
 import { useContext, useMemo } from "react";
 import { ScrollView, View } from "react-native";
-import { Btn, Card, H, In, M, Row } from "./components";
+import { Btn, Card, H, In, M } from "./components";
 import { Icon } from "./Icon";
-import { C, DirContext, Text } from "./theme";
+import { C, DirContext, Text, nativeRTL } from "./theme";
 import { CloudProfile } from "./CloudProfile";
 import {
   SETTINGS_GROUPS,
@@ -25,6 +25,7 @@ export const SettingsOverview = ({
   hideTitle = false,
 }) => {
   const dir = useContext(DirContext);
+  const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
   const results = useMemo(() => searchSettings(query, lang), [query, lang]);
   const groups = useMemo(
     () =>
@@ -33,7 +34,9 @@ export const SettingsOverview = ({
   );
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 14 }}>
+    <ScrollView
+      contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 14 }}
+    >
       {!hideTitle && <H t={t("الإعدادات")} />}
       <M
         t={t(
@@ -106,7 +109,13 @@ export const SettingsOverview = ({
                   : labelOf(section.subtitle, lang);
                 return (
                   <Card key={section.id} on={() => onOpen(section.id)}>
-                    <Row s={{ gap: 10 }}>
+                    <View
+                      style={{
+                        flexDirection: rowDirection,
+                        alignItems: "flex-start",
+                        gap: 10,
+                      }}
+                    >
                       <View
                         style={{
                           width: 36,
@@ -140,27 +149,26 @@ export const SettingsOverview = ({
                             numberOfLines={2}
                           />
                         )}
-                      </View>
-                      <View style={{ alignItems: "flex-end", maxWidth: "42%" }}>
                         {!!summary && (
                           <M
                             t={summary}
                             s={{
-                              fontSize: 10,
-                              color: C.mut,
-                              textAlign: dir === "rtl" ? "left" : "right",
+                              fontSize: 11,
+                              marginTop: 4,
+                              fontWeight: "700",
+                              color: C.pri,
                             }}
                             numberOfLines={2}
                           />
                         )}
-                        <Icon
-                          name={dir === "rtl" ? "chevronLeft" : "chevronRight"}
-                          size={20}
-                          color={C.pri}
-                          style={{ marginTop: 2 }}
-                        />
                       </View>
-                    </Row>
+                      <Icon
+                        name={dir === "rtl" ? "chevronLeft" : "chevronRight"}
+                        size={20}
+                        color={C.pri}
+                        style={{ marginTop: 8 }}
+                      />
+                    </View>
                   </Card>
                 );
               })}

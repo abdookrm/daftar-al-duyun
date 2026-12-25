@@ -243,4 +243,5 @@ export default {
   "كل المبالغ": "All amounts",
   "يمكنك تغيير اللغة في أي وقت. الترجمات الجديدة آلية وقابلة للمراجعة.": "You can change the language at any time. New translations are automatic and open to review.",
   "يُدار عرض السوق الموازي من إعدادات الإحصائيات الحية.": "Parallel-market display is managed from live statistics settings.",
+  "انتهت مهلة الاتصال بالخادم. تحقق من الشبكة وأعد المحاولة.": "The server connection timed out. Check your network and try again.",
 };

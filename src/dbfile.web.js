@@ -3,16 +3,17 @@ import { parseBackupJson } from "./backup-import.js";
 import { sanitizeStateForStorage } from "./secret-sanitize.js";
 import { assertStateIntegrity, normalizeState } from "./state.js";
 import { isSqliteText } from "./dbfile-core.js";
+import { fetchWithTimeout } from "./net.js";
 
 const readText = async (source) => {
   if (source && typeof source.text === "function") return source.text();
   if (source && typeof source.uri === "string") {
-    const response = await fetch(source.uri);
+    const response = await fetchWithTimeout(source.uri);
     if (!response.ok) throw new Error("تعذّر قراءة الملف.");
     return response.text();
   }
   if (typeof source === "string") {
-    const response = await fetch(source);
+    const response = await fetchWithTimeout(source);
     if (!response.ok) throw new Error("تعذّر قراءة الملف.");
     return response.text();
   }

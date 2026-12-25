@@ -91,6 +91,8 @@ export const SettingsContent = ({ ctx }) => {
     webImport,
   } = ctx;
   const [integrityReport, setIntegrityReport] = useState(null);
+  const [auditOpen, setAuditOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
 
   const SettingsSubheading = ({ children }) => (
     <Text
@@ -402,44 +404,15 @@ export const SettingsContent = ({ ctx }) => {
           on={saveAuditName}
           s={{ marginTop: 4 }}
         />
-        {(S.audit || []).length ? (
-          [...S.audit].reverse().map((entry) => (
-            <View
-              key={entry.id}
-              style={{
-                paddingVertical: 7,
-                borderTopWidth: 1,
-                borderColor: C.bd,
-                marginTop: 4,
-              }}
-            >
-              <Row>
-                <Text style={{ color: C.tx, fontWeight: "700", flex: 1 }}>
-                  {entry.details || entry.action}
-                </Text>
-                <M t={auditStamp(entry.at)} s={{ fontSize: 10 }} />
-              </Row>
-              <M
-                t={t("{actor} · {action}", {
-                  actor: entry.actor || t("المستخدم"),
-                  action: auditActionLabel(entry.action || "update"),
-                })}
-                s={{ fontSize: 10 }}
-              />
-            </View>
-          ))
-        ) : (
-          <M t={t("لا توجد أحداث مسجلة بعد.")} s={{ marginTop: 8 }} />
-        )}
+        <Btn
+          t={t("عرض السجل ({n})", { n: (S.audit || []).length })}
+          c={C.pri}
+          on={() => setAuditOpen(true)}
+          s={{ marginTop: 8 }}
+        />
       </Card>
       <SettingsSubheading>{t("سلة المحذوفات")}</SettingsSubheading>
       <Card>
-        <Row>
-          <Text style={{ fontWeight: "700", color: C.tx }}>
-            {t("العناصر المحذوفة")}
-          </Text>
-          <M t={t("{n} عنصر", { n: (S.trash || []).length })} />
-        </Row>
         <M
           t={t("لا يُحذف العنصر نهائيًا مباشرة؛ يبقى هنا ويمكن استعادته.")}
           s={{ marginVertical: 6 }}
@@ -448,56 +421,11 @@ export const SettingsContent = ({ ctx }) => {
           t={t("تُحفظ آخر {n} عنصرًا محذوفًا.", { n: TRASH_LIMIT })}
           s={{ marginBottom: 6, fontSize: 11 }}
         />
-        {(S.trash || []).length ? (
-          <>
-            {S.trash.map((entry) => (
-              <Row
-                key={entry.id}
-                s={{
-                  paddingVertical: 7,
-                  borderTopWidth: 1,
-                  borderColor: C.bd,
-                  marginTop: 4,
-                }}
-              >
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text
-                    numberOfLines={1}
-                    style={{ color: C.tx, fontWeight: "700" }}
-                  >
-                    {entry.label || t("عنصر محذوف")}
-                  </Text>
-                  <M
-                    t={t("{kind} · {at}", {
-                      kind:
-                        entry.kind === "contact"
-                          ? t("زبون")
-                          : entry.kind === "payment"
-                            ? t("دفعة")
-                            : t("دين"),
-                      at: auditStamp(entry.at),
-                    })}
-                    s={{ fontSize: 10 }}
-                  />
-                </View>
-                <Btn
-                  t={t("استعادة")}
-                  c={G}
-                  on={() => restoreFromTrash(entry)}
-                  s={{ minWidth: 80, paddingHorizontal: 8 }}
-                />
-              </Row>
-            ))}
-            <Btn
-              t={t("إفراغ السلة")}
-              c={R}
-              on={emptyTrash}
-              s={{ marginTop: 10 }}
-            />
-          </>
-        ) : (
-          <M t={t("السلة فارغة.")} s={{ marginTop: 8 }} />
-        )}
+        <Btn
+          t={t("عرض السلة ({n})", { n: (S.trash || []).length })}
+          c={C.pri}
+          on={() => setTrashOpen(true)}
+        />
       </Card>
       <SettingsSubheading>{t("التقارير وكشوف الحساب")}</SettingsSubheading>
       <Card>
@@ -570,6 +498,101 @@ export const SettingsContent = ({ ctx }) => {
   return (
     <>
       {settingsBody}
+      {auditOpen && (
+        <Sheet
+          title={t("سجل التدقيق")}
+          onClose={() => setAuditOpen(false)}
+          maxWidth={640}
+        >
+          {(S.audit || []).length ? (
+            [...S.audit].reverse().map((entry) => (
+              <View
+                key={entry.id}
+                style={{
+                  paddingVertical: 8,
+                  borderBottomWidth: 1,
+                  borderColor: C.bd,
+                }}
+              >
+                <Row s={{ alignItems: "flex-start", gap: 8 }}>
+                  <Text style={{ color: C.tx, fontWeight: "700", flex: 1 }}>
+                    {entry.details || entry.action}
+                  </Text>
+                  <M t={auditStamp(entry.at)} s={{ fontSize: 10 }} />
+                </Row>
+                <M
+                  t={t("{actor} · {action}", {
+                    actor: entry.actor || t("المستخدم"),
+                    action: auditActionLabel(entry.action || "update"),
+                  })}
+                  s={{ fontSize: 10, marginTop: 2 }}
+                />
+              </View>
+            ))
+          ) : (
+            <M t={t("لا توجد أحداث مسجلة بعد.")} />
+          )}
+        </Sheet>
+      )}
+      {trashOpen && (
+        <Sheet
+          title={t("سلة المحذوفات")}
+          onClose={() => setTrashOpen(false)}
+          maxWidth={640}
+        >
+          {(S.trash || []).length ? (
+            <>
+              {S.trash.map((entry) => (
+                <Row
+                  key={entry.id}
+                  s={{
+                    paddingVertical: 8,
+                    borderBottomWidth: 1,
+                    borderColor: C.bd,
+                    gap: 8,
+                    alignItems: "flex-start",
+                  }}
+                >
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: C.tx, fontWeight: "700" }}
+                    >
+                      {entry.label || t("عنصر محذوف")}
+                    </Text>
+                    <M
+                      t={t("{kind} · {at}", {
+                        kind:
+                          entry.kind === "contact"
+                            ? t("زبون")
+                            : entry.kind === "payment"
+                              ? t("دفعة")
+                              : t("دين"),
+                        at: auditStamp(entry.at),
+                      })}
+                      s={{ fontSize: 10 }}
+                    />
+                  </View>
+                  <Btn
+                    t={t("استعادة")}
+                    c={G}
+                    on={() => restoreFromTrash(entry)}
+                    s={{ minWidth: 80, paddingHorizontal: 8 }}
+                  />
+                </Row>
+              ))}
+              <Btn
+                t={t("إفراغ السلة")}
+                c={R}
+                on={emptyTrash}
+                s={{ marginTop: 10 }}
+              />
+            </>
+          ) : (
+            <M t={t("السلة فارغة.")} />
+          )}
+        </Sheet>
+      )}
       {!!integrityReport && (
         <Sheet
           title={t("فحص سلامة البيانات")}

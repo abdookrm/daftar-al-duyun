@@ -10,6 +10,7 @@ import { QrCode } from "./QrCode";
 import { QrScanner } from "./QrScanner";
 import { C, G, Text } from "./theme";
 import { translateError } from "../i18n.js";
+import { fetchWithTimeout } from "../net.js";
 import {
   buildPairingString,
   buildSyncSnapshot,
@@ -251,7 +252,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     setStatus("");
     try {
       const info = guestInfo();
-      const response = await fetch(
+      const response = await fetchWithTimeout(
         `http://${info.host}:${info.port}/sync/info?code=${encodeURIComponent(info.code)}`,
         { cache: "no-store" },
       );
@@ -278,7 +279,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     try {
       if (!onRestore) throw new Error("المزامنة غير متاحة الآن.");
       const info = guestInfo();
-      const response = await fetch(
+      const response = await fetchWithTimeout(
         `http://${info.host}:${info.port}/sync/snapshot?code=${encodeURIComponent(
           info.code,
         )}`,
@@ -309,7 +310,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
     setStatus("");
     try {
       const info = guestInfo();
-      const response = await fetch(
+      const response = await fetchWithTimeout(
         `http://${info.host}:${info.port}/sync/push?code=${encodeURIComponent(
           info.code,
         )}`,
@@ -343,7 +344,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       if (!keyRef.current) throw new Error("مفتاح المزامنة غير متاح.");
       const base = localServerUrl(server);
       const query = `code=${encodeURIComponent(server.code)}`;
-      const response = await fetch(`${base}/sync/incoming?${query}`, {
+      const response = await fetchWithTimeout(`${base}/sync/incoming?${query}`, {
         cache: "no-store",
       });
       if (response.status === 404) {
@@ -359,7 +360,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
         name: `${t("استقبال محلي")} · ${snapshot.snapshotId.slice(0, 8)}`,
       });
       if (restored) {
-        await fetch(`${base}/sync/incoming/clear?${query}`, {
+        await fetchWithTimeout(`${base}/sync/incoming/clear?${query}`, {
           method: "POST",
           cache: "no-store",
         }).catch(() => {});

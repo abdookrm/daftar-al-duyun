@@ -7,6 +7,7 @@ import {
   mergeTelegramFileHistory,
   parseBackupProofFromCaption,
 } from "./cloud-core.js";
+import { fetchWithTimeout, LONG_TIMEOUT_MS } from "./net.js";
 
 export const DEFAULT_TELEGRAM_WORKER_URL =
   "https://daftar-telegram-worker.abdookrm.workers.dev";
@@ -431,11 +432,12 @@ const downloadWorkerFile = async ({
       );
     target = found;
   }
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${requireTelegramWorkerUrl(workerUrl)}${apiPath(
       `/api/backup/${encodeURIComponent(target.messageId)}`,
     )}`,
     { headers: { Authorization: `Bearer ${deviceToken}` } },
+    LONG_TIMEOUT_MS,
   );
   if (!response.ok) {
     const payload = await response.json().catch(() => null);

@@ -195,4 +195,5 @@ export default {
   "الفترة السابقة": "Período anterior",
   "الفترة التالية": "Próximo período",
   "مقياس جذري لأعمدة الحجم يقلل تأثير القيم الشاذة؛ اضغط على الرسم لعرض القيم الحقيقية.": "Uma escala raiz para barras de volume reduz o impacto de valores discrepantes; toque no gráfico para ver os valores reais.",
+  "انتهت مهلة الاتصال بالخادم. تحقق من الشبكة وأعد المحاولة.": "A conexão com o servidor expirou. Verifique sua rede e tente novamente.",
 };
