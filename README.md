@@ -19,7 +19,7 @@
 </div>
 
 <!-- latest-release:start -->
-<p align="center"><strong>أحدث إصدار:</strong> <a href="release-notes/1.4.12.md">1.4.12</a></p>
+<p align="center"><strong>أحدث إصدار:</strong> <a href="release-notes/1.4.12.md">1.4.12 — إصلاح اتجاه النص في كل الشاشات (بيتا)</a></p>
 <!-- latest-release:end -->
 
 > **1.4.10 — إصلاح مزامنة Android وتجهيز العملات:** إصلاح توقف تنزيل الحالة الكبيرة، وضغط الحالة قبل التشفير، وإعادة محاولة سجل الأخطاء، وتمهيد العملات المتعددة.
@@ -40,7 +40,7 @@
 ## لقطات الشاشة
 
 <!-- screenshots:start -->
-<p align="center"><sub>آخر تحديث: <strong>الإصدار 1.4.11</strong> · 2026-12-25 · بيانات تجريبية</sub></p>
+<p align="center"><sub>آخر تحديث: <strong>الإصدار 1.4.12</strong> · 2026-12-25 · بيانات تجريبية</sub></p>
 <p align="center"><sub>تُحدَّث اللقطات تلقائيًا بعد كل إصدار ناجح عبر <code>Sync Screenshots</code>.</sub></p>
 <p align="center"><sub>اللقطات من واجهة سطح المكتب/الويب؛ واجهة Android مطابقة مع اختلاف عناصر النظام.</sub></p>
 
