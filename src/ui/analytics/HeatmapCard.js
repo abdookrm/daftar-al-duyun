@@ -1,8 +1,16 @@
-import { rowDirectionOfLang, useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 import { M, Row } from "../components";
-import { C, DirContext, G, Text, textAlignOfLang, withAlpha } from "../theme";
+import {
+  C,
+  DirContext,
+  G,
+  Text,
+  rowDirectionOfLang,
+  textAlignOfLang,
+  withAlpha,
+} from "../theme";
 import { Section, Money } from "../stats/primitives.js";
 import { dateLabel } from "../../format.js";
 import { isRtl, localeOf } from "../../i18n.js";

@@ -1,4 +1,4 @@
-import { rowDirectionOfLang, useContext } from "react";
+import { useContext } from "react";
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { M } from "../components";
@@ -6,6 +6,7 @@ import {
   C,
   DirContext,
   G,
+  rowDirectionOfLang,
   Text,
   dataColor,
   textAlignOfLang,
