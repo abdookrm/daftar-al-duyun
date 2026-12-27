@@ -45,7 +45,12 @@
     </screenshot>
   </screenshots>
 
-  <releases>
+    <releases>
+    <release version="1.4.13" date="2026-12-24">
+      <description>
+        <p>Radical diagnostics overhaul: the error log now records the failing phase, HTTP status, Dropbox error summary and request id, revision and byte counts, a timed breadcrumb trail, and a sanitized device environment, and exports a grouped report. Dropbox uploads that fail with HTTP 400 on Android are retried through the fetch path, and the sync PIN is remembered for the session instead of prompting on every attempt.</p>
+      </description>
+    </release>
     <release version="1.4.12" date="2026-12-25">
       <description><p>Text direction fix: every screen now follows the app language even when the device language differs, plus isolated mixed-direction values.</p></description>
     </release>

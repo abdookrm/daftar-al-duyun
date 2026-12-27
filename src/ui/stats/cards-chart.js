@@ -23,7 +23,7 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 import { M, Row } from "../components";
-import { C, DirContext, Text } from "../theme";
+import { C, DirContext, Text, alignStartOfLang } from "../theme";
 import { dateLabel } from "../../format.js";
 import {
   chartIndexAt,
@@ -357,7 +357,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
                   [rtl ? "right" : "left"]: 0,
                   width: axisWidth,
                   paddingHorizontal: 2,
-                  alignItems: rtl ? "flex-end" : "flex-start",
+                  alignItems: alignStartOfLang(rtl),
                   backgroundColor: C.card,
                 }}
               >

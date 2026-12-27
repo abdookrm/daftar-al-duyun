@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Animated, Easing, TouchableOpacity as T, View } from "react-native";
 import { Icon } from "./Icon";
-import { C, Text } from "./theme";
+import { C, Text, rowDirectionOf, textAlignOf } from "./theme";
 
 export const LiveShareBar = ({
   ratio,
@@ -63,7 +63,7 @@ export const LiveShareBar = ({
           borderRadius: height / 2,
           backgroundColor: C.soft,
           overflow: "hidden",
-          flexDirection: dir === "rtl" ? "row-reverse" : "row",
+          flexDirection: rowDirectionOf(dir),
         }}
       >
         <View
@@ -83,7 +83,7 @@ export const LiveShareBar = ({
             fontSize: 9,
             fontWeight: "600",
             marginTop: 2,
-            textAlign: dir === "rtl" ? "right" : "left",
+            textAlign: textAlignOf(dir),
           }}
         >
           {label}

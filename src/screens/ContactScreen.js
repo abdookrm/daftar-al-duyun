@@ -1,13 +1,43 @@
 import React from "react";
-import { Btn, M, Row } from "../ui/components";
-import { C, G, R, Text, alignStartOf } from "../ui/theme";
-import { FlatList, View } from "react-native";
+import { Btn, M, Metric, Row } from "../ui/components";
+import { bidiIsolate } from "../ui/direction.js";
+import { C, G, R, Text, alignStartOf, rowDirectionOf } from "../ui/theme";
+import { FlatList, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { countText, isRtl, translateError } from "../i18n.js";
 import { parallelAllEnabled } from "../live-stats-core.js";
 import { shareContactStatement, shareContactStatementPdf } from "../statement";
 import { showAlert } from "../ui/dialogs";
 import { ParallelAmount } from "../ui/LiveStats";
+
+const SummaryLine = ({ dir, label, value, color }) => (
+  <View
+    style={{
+      flexDirection: rowDirectionOf(dir),
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 10,
+    }}
+  >
+    <M t={label} s={{ flexShrink: 0 }} />
+    <Text
+      numberOfLines={2}
+      adjustsFontSizeToFit
+      minimumFontScale={0.6}
+      maxFontSizeMultiplier={1.2}
+      style={{
+        flexShrink: 1,
+        minWidth: 0,
+        color,
+        fontWeight: "800",
+        fontSize: 14,
+        fontVariant: ["tabular-nums"],
+      }}
+    >
+      {value}
+    </Text>
+  </View>
+);
 
 export const ContactScreen = ({ ctx }) => {
   const {
@@ -32,6 +62,11 @@ export const ContactScreen = ({ ctx }) => {
     t,
   } = ctx;
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  // Three metric columns cannot hold a long amount under ~380px, so narrow
+  // screens stack the label and value instead of shrinking digits away.
+  const stacked = screenWidth < 380;
+  const dir = isRtl(lang) ? "rtl" : "ltr";
   const [statementBusy, setStatementBusy] = React.useState(false);
   const isSettled =
     cds.length > 0 && Math.abs(Number(contactTotal) || 0) < 0.005;
@@ -98,7 +133,9 @@ export const ContactScreen = ({ ctx }) => {
               </Text>
               <M
                 t={
-                  ct.ph ? `${t("رقم الهاتف")}: ${ct.ph}` : t("لا يوجد رقم هاتف")
+                  ct.ph
+                    ? `${t("رقم الهاتف")}: ${bidiIsolate(ct.ph)}`
+                    : t("لا يوجد رقم هاتف")
                 }
               />
               <M t={countText(lang, cds.length, "حساب واحد", "{n} حسابات")} />
@@ -115,48 +152,81 @@ export const ContactScreen = ({ ctx }) => {
               <Btn t={t("اتصال")} on={() => callPhone(ct.ph)} s={{ flex: 1 }} />
             </Row>
           )}
-          <Row
-            s={{
-              backgroundColor: C.soft,
-              borderRadius: 10,
-              paddingVertical: 10,
-              marginBottom: 10,
-            }}
-          >
-            <View style={{ flex: 1, alignItems: "center" }}>
-              <M t={t("لي")} />
-              <Text style={{ color: G, fontWeight: "700", fontSize: 15 }}>
-                {money(contactSummary.to)}
-              </Text>
-            </View>
-            <View style={{ width: 1, backgroundColor: C.bd }} />
-            <View style={{ flex: 1, alignItems: "center" }}>
-              <M t={t("عليّ")} />
-              <Text style={{ color: R, fontWeight: "700", fontSize: 15 }}>
-                {money(contactSummary.by)}
-              </Text>
-            </View>
-            <View style={{ width: 1, backgroundColor: C.bd }} />
-            <View style={{ flex: 1, alignItems: "center" }}>
-              <M t={t("الفرق")} />
-              <Text
-                style={{
-                  color: C.tx,
-                  fontWeight: "700",
-                  fontSize: 15,
-                }}
-              >
-                {money(contactTotal)}
-              </Text>
+          {stacked ? (
+            <View
+              style={{
+                backgroundColor: C.soft,
+                borderRadius: 10,
+                paddingVertical: 10,
+                paddingHorizontal: 12,
+                marginBottom: 10,
+                gap: 6,
+              }}
+            >
+              <SummaryLine
+                dir={dir}
+                label={t("لي")}
+                value={money(contactSummary.to)}
+                color={G}
+              />
+              <SummaryLine
+                dir={dir}
+                label={t("عليّ")}
+                value={money(contactSummary.by)}
+                color={R}
+              />
+              <SummaryLine
+                dir={dir}
+                label={t("الفرق")}
+                value={money(contactTotal)}
+                color={C.tx}
+              />
               {parallelAllEnabled(liveStats) && (
-                <ParallelAmount
-                  text={parallelMoney(contactTotal)}
-                  size={11}
-                  style={{ textAlign: "center" }}
+                <SummaryLine
+                  dir={dir}
+                  label={t("سعر السوق الموازي")}
+                  value={parallelMoney(contactTotal)}
+                  color={C.mut}
                 />
               )}
             </View>
-          </Row>
+          ) : (
+            <Row
+              s={{
+                backgroundColor: C.soft,
+                borderRadius: 10,
+                paddingVertical: 10,
+                marginBottom: 10,
+              }}
+            >
+              <Metric
+                label={t("لي")}
+                value={money(contactSummary.to)}
+                color={G}
+              />
+              <View style={{ width: 1, backgroundColor: C.bd }} />
+              <Metric
+                label={t("عليّ")}
+                value={money(contactSummary.by)}
+                color={R}
+              />
+              <View style={{ width: 1, backgroundColor: C.bd }} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Metric
+                  label={t("الفرق")}
+                  value={money(contactTotal)}
+                  color={C.tx}
+                />
+                {parallelAllEnabled(liveStats) && (
+                  <ParallelAmount
+                    text={parallelMoney(contactTotal)}
+                    size={11}
+                    style={{ textAlign: "center" }}
+                  />
+                )}
+              </View>
+            </Row>
+          )}
           {isSettled && (
             <View
               style={{
@@ -195,38 +265,41 @@ export const ContactScreen = ({ ctx }) => {
                 borderRadius: 10,
                 paddingVertical: 9,
                 marginBottom: 10,
+                flexDirection: stacked ? "column" : undefined,
+                alignItems: stacked ? "stretch" : undefined,
+                gap: stacked ? 6 : undefined,
               }}
             >
-              <View style={{ flex: 1, alignItems: "center" }}>
-                <M t={t("أعلى سقف رصيد")} s={{ fontSize: 10 }} />
-                <Text
-                  style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
-                  numberOfLines={1}
-                >
-                  {money(contactBehavior.peakBalance)}
-                </Text>
-              </View>
-              <View style={{ width: 1, backgroundColor: C.bd }} />
-              <View style={{ flex: 1, alignItems: "center" }}>
-                <M t={t("متوسط الفترة بين الدفعات")} s={{ fontSize: 10 }} />
-                <Text
-                  style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
-                  numberOfLines={1}
-                >
-                  {contactBehavior.averagePaymentInterval == null
+              <Metric
+                label={t("أعلى سقف رصيد")}
+                value={money(contactBehavior.peakBalance)}
+                color={C.tx}
+                compact
+              />
+              {stacked ? null : (
+                <View style={{ width: 1, backgroundColor: C.bd }} />
+              )}
+              <Metric
+                label={t("متوسط الفترة بين الدفعات")}
+                value={
+                  contactBehavior.averagePaymentInterval == null
                     ? "—"
                     : t("{n} يوم", {
                         n: contactBehavior.averagePaymentInterval,
-                      })}
-                </Text>
-              </View>
-              <View style={{ width: 1, backgroundColor: C.bd }} />
-              <View style={{ flex: 1, alignItems: "center" }}>
-                <M t={t("إجمالي العمليات")} s={{ fontSize: 10 }} />
-                <Text style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}>
-                  {contactBehavior.operations}
-                </Text>
-              </View>
+                      })
+                }
+                color={C.tx}
+                compact
+              />
+              {stacked ? null : (
+                <View style={{ width: 1, backgroundColor: C.bd }} />
+              )}
+              <Metric
+                label={t("إجمالي العمليات")}
+                value={String(contactBehavior.operations)}
+                color={C.tx}
+                compact
+              />
             </Row>
           )}
         </View>

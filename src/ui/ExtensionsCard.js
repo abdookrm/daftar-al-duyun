@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import { Btn, Card, Dropdown, M, Row } from "./components";
-import { C, R, Text, rowDirectionOf } from "./theme";
+import { C, R, Text, rowDirectionOf, textAlignOfLang } from "./theme";
 import { ExtensionQuoteRows } from "./ExtensionQuotes";
 import { CurrencyConverterCard } from "./CurrencyConverterCard";
 import { CryptoConverterCard } from "./CryptoConverterCard";
@@ -310,7 +310,7 @@ export const ExtensionsCard = ({
                       flex: 1,
                       fontWeight: "800",
                       color: C.tx,
-                      textAlign: isRtl(lang) ? "right" : "left",
+                      textAlign: textAlignOfLang(isRtl(lang)),
                     }}
                   >
                     {lang === "ar" ? item.nameAr : item.name}

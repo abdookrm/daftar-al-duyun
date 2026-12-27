@@ -4,7 +4,15 @@ import { dateLabel } from "../format";
 import { parallelAllEnabled } from "../live-stats-core.js";
 import { Card, M, Row } from "./components";
 import { col } from "./helpers";
-import { C, DirContext, Text } from "./theme";
+import { joinBidi } from "./direction.js";
+import {
+  C,
+  DirContext,
+  Text,
+  alignEndOf,
+  textAlignEndOf,
+  textAlignOf,
+} from "./theme";
 import { LiveShareBar, ParallelAmount } from "./LiveStats";
 
 export const ContactDebtCard = ({
@@ -22,12 +30,23 @@ export const ContactDebtCard = ({
   return (
     <Card on={onPress} s={{ marginBottom: 8 }}>
       <Row>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: "700", color: C.tx }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            numberOfLines={2}
+            style={{
+              fontWeight: "700",
+              color: C.tx,
+              textAlign: textAlignOf(dir),
+            }}
+          >
             {d.desc || t("حساب بدون وصف")}
           </Text>
           <M
-            t={`${d.debtor ? t("لي عند الزبون") : t("عليّ للزبون")} · ${dateLabel(d.di)} · ${dateLabel(d.due)}`}
+            t={joinBidi([
+              d.debtor ? t("لي عند الزبون") : t("عليّ للزبون"),
+              dateLabel(d.di),
+              dateLabel(d.due),
+            ])}
           />
           {d.writeOff ? (
             <M t={t("معدوم · {reason}", { reason: d.writeOff.reason || "" })} />
@@ -39,7 +58,7 @@ export const ContactDebtCard = ({
         </View>
         <View
           style={{
-            alignItems: dir === "rtl" ? "flex-start" : "flex-end",
+            alignItems: alignEndOf(dir),
             maxWidth: "55%",
           }}
         >
@@ -50,7 +69,7 @@ export const ContactDebtCard = ({
             <ParallelAmount
               text={parallelMoney(sg(d))}
               size={11}
-              style={{ textAlign: dir === "rtl" ? "left" : "right" }}
+              style={{ textAlign: textAlignEndOf(dir) }}
             />
           )}
           <M t={t("اضغط لعرض العمليات")} />

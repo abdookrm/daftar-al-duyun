@@ -58,6 +58,52 @@ const isConflict = (error) =>
     String(error?.message || error?.error_summary || error || ""),
   );
 
+const isNotFound = (error) =>
+  /not_found|not found|404/i.test(
+    String(error?.message || error?.error_summary || error || ""),
+  );
+
+// Attach the failing step and the numbers the report needs, so a log entry
+// alone can identify the cause without reproducing with a debugger.
+const transportDetails = (error) => {
+  const details = {};
+  if (Number(error?.httpStatus)) details.http = Number(error.httpStatus);
+  if (error?.errorSummary) details.summary = String(error.errorSummary);
+  if (error?.requestId) details.requestId = String(error.requestId);
+  if (error?.httpPath) details.call = String(error.httpPath);
+  return details;
+};
+
+const tagSyncError = (error, phase, details) => {
+  if (!error || typeof error !== "object") return error;
+  if (!error.syncPhase) error.syncPhase = phase;
+  let extra = {};
+  try {
+    extra = typeof details === "function" ? details() : details || {};
+  } catch (failure) {
+    extra = {};
+  }
+  error.syncDetails = {
+    ...transportDetails(error),
+    ...(error.syncDetails || {}),
+    ...extra,
+  };
+  return error;
+};
+
+const runPhase = async (phase, details, task) => {
+  try {
+    return await task();
+  } catch (error) {
+    throw tagSyncError(error, phase, details);
+  }
+};
+
+const syncError = (message, phase, details) => {
+  const error = new Error(message);
+  return tagSyncError(error, phase, details);
+};
+
 const discoverLegacyLedger = async (transport, currentLedgerId) => {
   const ledgersRoot = join(ROOT, "ledgers");
   const currentRoot = join(ledgersRoot, currentLedgerId);
@@ -101,6 +147,7 @@ export const createDropboxFullSync = async ({
   setState,
   getState,
   onStatus = () => {},
+  onTrace = null,
   pin = "",
 } = {}) => {
   const deviceId = await getDeviceId();
@@ -124,7 +171,10 @@ export const createDropboxFullSync = async ({
 
   const seal = async (value) => {
     if (!/^\d{4,8}$/.test(currentPin))
-      throw new Error("أدخل رمز PIN مرة واحدة لتشفير المزامنة.");
+      throw syncError("أدخل رمز PIN مرة واحدة لتشفير المزامنة.", "encrypt", {
+        reason: "missing_pin",
+        ledgerId,
+      });
     const envelope = await encryptBackupState(value, currentPin, {
       salt: Crypto.getRandomBytes(16),
       nonce: Crypto.getRandomBytes(24),
@@ -132,14 +182,27 @@ export const createDropboxFullSync = async ({
     });
     const text = JSON.stringify(envelope);
     if (text.length > FULL_SYNC_MAX_BYTES)
-      throw new Error("حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).");
+      throw syncError(
+        "حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).",
+        "encrypt",
+        { reason: "too_large", bytes: text.length },
+      );
     return text;
   };
 
   const open = async (text) => {
     if (!/^\d{4,8}$/.test(currentPin))
-      throw new Error("أدخل رمز PIN مرة واحدة لفك تشفير المزامنة.");
-    return decryptBackupState(text, currentPin);
+      throw syncError("أدخل رمز PIN مرة واحدة لفك تشفير المزامنة.", "decrypt", {
+        reason: "missing_pin",
+        bytes: text.length,
+      });
+    return decryptBackupState(text, currentPin).catch((error) => {
+      throw tagSyncError(error, "decrypt", {
+        reason: "decrypt_failed",
+        bytes: text.length,
+        ledgerId,
+      });
+    });
   };
 
   const ensureFolder = async (path) => {
@@ -167,28 +230,71 @@ export const createDropboxFullSync = async ({
     return meta;
   };
 
-  const readCurrent = async ({ meta = null, onProgress } = {}) => {
+  const readCurrent = async ({ meta = null, onProgress } = {}) =>
+    runPhase(
+      "download",
+      () => ({ rev: meta?.rev || "", bytes: meta?.size || 0 }),
+      () => readCurrentFile({ meta, onProgress }),
+    );
+
+  const readCurrentFile = async ({ meta = null, onProgress } = {}) => {
     const currentMeta = meta || (await readMeta());
     if (!currentMeta) return null;
-    const text = await dropboxTransport.download(statePath(), {
-      size: currentMeta.size,
-      onProgress,
-    });
+    onProgress?.({ phase: "download", value: 0.1 });
+    const text = await timed(
+      "download",
+      { bytes: Number(currentMeta.size) || 0, rev: currentMeta.rev || "" },
+      () =>
+        dropboxTransport.download(statePath(), {
+          size: currentMeta.size,
+          onProgress,
+        }),
+    );
+    traced("download.received", { bytes: text.length });
     if (text.length > FULL_SYNC_MAX_BYTES)
       throw new Error("حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).");
     onProgress?.({ phase: "decrypt", value: 0.9 });
-    const payload = validateFullSyncPayload(await open(text), { ledgerId });
+    const decrypted = await timed(
+      "decrypt",
+      { bytes: text.length, hasPin: /^\d{4,8}$/.test(currentPin) },
+      () => open(text),
+    );
+    const payload = await runPhase(
+      "validate",
+      { bytes: text.length, rev: currentMeta.rev || "" },
+      () =>
+        timed("validate", { ledgerId }, () =>
+          validateFullSyncPayload(decrypted, { ledgerId }),
+        ),
+    );
+    traced("remote.ready", {
+      revision: Number(payload.revision) || 0,
+      updatedAt: payload.updatedAt || "",
+      hash: String(payload.hash || "").slice(0, 12),
+    });
     return { payload, meta: currentMeta };
   };
 
   const writeCurrent = async (payload, { remote = null, onProgress } = {}) => {
-    await ensureFolder(ledgerRoot());
+    await runPhase("upload", { step: "mkdir" }, () =>
+      ensureFolder(ledgerRoot()),
+    );
     const text = await seal(payload);
-    return dropboxTransport.upload(statePath(), text, {
-      mode: remote ? "update" : "add",
-      rev: remote?.meta?.rev,
-      onProgress,
-    });
+    return runPhase(
+      "upload",
+      {
+        step: "write",
+        mode: remote ? "update" : "add",
+        bytes: text.length,
+        rev: remote?.meta?.rev || "",
+      },
+      () =>
+        dropboxTransport.upload(statePath(), text, {
+          mode: remote ? "update" : "add",
+          rev: remote?.meta?.rev,
+          onProgress,
+        }),
+    );
   };
 
   const remoteMetaPatch = (meta) => ({
@@ -355,8 +461,25 @@ export const createDropboxFullSync = async ({
       revision,
       updatedAt: new Date().toISOString(),
     });
+    traced("upload.prepare", {
+      revision,
+      mode: remote ? "update" : "add",
+      contacts: Array.isArray(current.contacts) ? current.contacts.length : 0,
+      debts: Array.isArray(current.debts) ? current.debts.length : 0,
+      pays: Array.isArray(current.pays) ? current.pays.length : 0,
+    });
     try {
-      const meta = await writeCurrent(payload, { remote, onProgress });
+      const meta = await writeCurrent(payload, { remote, onProgress }).catch(
+        (error) => {
+          throw tagSyncError(error, "upload", {
+            revision,
+            ledgerId,
+            deviceId,
+            attempt,
+            localTs: stateTimestamp(current),
+          });
+        },
+      );
       markSynced(payload, {
         meta,
         lastBackupAt: current.settings?.sync?.lastBackupAt,
@@ -393,19 +516,55 @@ export const createDropboxFullSync = async ({
     }
   };
 
+  const syncContext = () => {
+    const sync = getState?.()?.settings?.sync || {};
+    return {
+      ledgerId,
+      deviceId,
+      hasPin: /^\d{4,8}$/.test(currentPin),
+      lastRemoteRev: String(sync.lastRemoteRev || ""),
+      localTs: stateTimestamp(getState?.()),
+    };
+  };
+
+  const traced = (step, data = null) => {
+    try {
+      onTrace?.(step, data);
+    } catch (error) {}
+  };
+
+  const timed = async (step, data, task) => {
+    const startedAt = Date.now();
+    traced(`${step}.start`, typeof data === "function" ? data() : data);
+    try {
+      const result = await task();
+      traced(`${step}.done`, { ms: Date.now() - startedAt });
+      return result;
+    } catch (error) {
+      traced(`${step}.fail`, { ms: Date.now() - startedAt });
+      throw error;
+    }
+  };
+
   const syncOnce = async (onProgress) => {
     const current = getState?.();
     if (!current) throw new Error("الحالة المحلية غير جاهزة للمزامنة.");
     ensureRecordUuids(current);
+    traced("sync.begin", {
+      ...syncContext(),
+      revision: Number(current.settings?.sync?.lastRemoteRevision) || 0,
+      localHash: stateHash(current).slice(0, 12),
+    });
 
     const progress = (phase) => (value) =>
       onProgress?.(value?.phase ? value : { phase, ...value });
 
-    let meta = await readMeta().catch((error) => {
-      if (/not_found|not found|404/i.test(String(error?.message || error)))
-        return null;
-      throw error;
-    });
+    let meta = await runPhase("meta", () => ({ ledgerId }), readMeta).catch(
+      (error) => {
+        if (isNotFound(error)) return null;
+        throw error;
+      },
+    );
     let remote = null;
 
     if (meta) {
@@ -626,7 +785,9 @@ export const createDropboxFullSync = async ({
       exclusive(async () => {
         setPin(nextPin || currentPin);
         try {
-          return await syncOnce(onProgress);
+          return await runPhase("sync", syncContext, () =>
+            syncOnce(onProgress),
+          );
         } finally {
           onStatus(status());
         }
@@ -635,7 +796,11 @@ export const createDropboxFullSync = async ({
       exclusive(async () => {
         setPin(nextPin || currentPin);
         try {
-          return await backup(nextPin, onProgress);
+          return await runPhase(
+            "backup",
+            () => ({ ...syncContext(), step: "backup" }),
+            () => backup(nextPin, onProgress),
+          );
         } finally {
           onStatus(status());
         }

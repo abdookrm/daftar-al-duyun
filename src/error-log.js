@@ -1,12 +1,20 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
 import {
-  ERROR_LOG_SEPARATOR,
-  buildErrorLogReport,
-  countErrorLogEntries,
-  formatErrorEntry,
-  trimErrorLog,
-} from "./error-log-core.js";
+  DIAGNOSTICS_VERSION,
+  buildDiagnosticReport,
+  createEntry,
+  migrateStoredLog,
+  entryLine,
+  parseEntries,
+  rotateLog,
+} from "./diagnostics-core.js";
+import {
+  clearTrace,
+  diagnosticsEnvironment,
+  traceSnapshot,
+  traceStep,
+} from "./diagnostics.js";
 import { sendErrorLog } from "./telegram-worker.js";
 
 const STORAGE_KEY = "daftar-al-duyun.error-log";
@@ -16,6 +24,7 @@ let memory = "";
 let loadPromise = null;
 let writeQueue = Promise.resolve();
 let installed = false;
+let environmentQueued = false;
 
 const fileUri = () => {
   const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || "";
@@ -56,25 +65,47 @@ const writeStored = async (value) => {
 const ensureLoaded = () => {
   if (!loadPromise)
     loadPromise = readStored().then((value) => {
-      memory = trimErrorLog(value);
+      memory = rotateLog(migrateStoredLog(value));
       return memory;
     });
   return loadPromise;
 };
 
-export const logError = (error, context = "") => {
-  const entry = formatErrorEntry(error, context);
+const appendLine = (line) => {
   writeQueue = writeQueue
     .then(async () => {
       await ensureLoaded();
-      memory = trimErrorLog(
-        memory ? `${memory}${ERROR_LOG_SEPARATOR}${entry}` : entry,
-      );
+      memory = rotateLog(memory ? `${memory}\n${line}` : line);
       await writeStored(memory);
     })
     .catch(() => {});
   return writeQueue;
 };
+
+// One environment record per session keeps the file self-describing even when
+// the phone is offline and the log is copied later.
+const queueEnvironment = () => {
+  if (environmentQueued) return;
+  environmentQueued = true;
+  appendLine(
+    entryLine({
+      v: DIAGNOSTICS_VERSION,
+      kind: "env",
+      t: new Date().toISOString(),
+      env: diagnosticsEnvironment(),
+    }),
+  );
+};
+
+export const logError = (error, context = "") => {
+  queueEnvironment();
+  const snapshot = traceSnapshot();
+  clearTrace();
+  const entry = createEntry({ error, op: context, trace: snapshot });
+  return appendLine(entryLine(entry));
+};
+
+export const noteStep = (step, data) => traceStep(step, data);
 
 export const readErrorLog = async () => {
   await writeQueue.catch(() => {});
@@ -82,11 +113,25 @@ export const readErrorLog = async () => {
   return memory;
 };
 
-export const errorLogInfo = async () => {
+export const errorLogInfo = async ({
+  appVersion = "",
+  platform = Platform.OS,
+  locale = "",
+  device = "",
+} = {}) => {
   const text = await readErrorLog();
-  return {
+  const report = buildDiagnosticReport({
     text,
-    count: countErrorLogEntries(text),
+    environment: diagnosticsEnvironment(),
+    appVersion,
+    platform,
+    locale,
+    device,
+  });
+  return {
+    text: report,
+    raw: text,
+    count: parseEntries(text).filter((entry) => entry.kind !== "env").length,
     bytes: text.length,
   };
 };
@@ -94,6 +139,9 @@ export const errorLogInfo = async () => {
 export const clearErrorLog = async () => {
   await writeQueue.catch(() => {});
   memory = "";
+  loadPromise = Promise.resolve("");
+  environmentQueued = false;
+  clearTrace();
   await writeStored("");
   return true;
 };
@@ -105,16 +153,9 @@ export const sendStoredErrorLog = async ({
   locale = "ar",
   device = "",
 } = {}) => {
-  const text = await readErrorLog();
-  if (!countErrorLogEntries(text)) throw new Error("لا توجد أخطاء مسجلة بعد.");
-  const report = buildErrorLogReport({
-    text,
-    appVersion,
-    platform,
-    locale,
-    device,
-  });
-  return sendErrorLog(workerUrl, report, { appVersion, platform, locale });
+  const info = await errorLogInfo({ appVersion, platform, locale, device });
+  if (!info.count) throw new Error("لا توجد أخطاء مسجلة بعد.");
+  return sendErrorLog(workerUrl, info.text, { appVersion, platform, locale });
 };
 
 const argText = (value) => {
@@ -130,11 +171,21 @@ const argText = (value) => {
 export const installErrorLogging = () => {
   if (installed) return;
   installed = true;
+  queueEnvironment();
+  traceStep("app.start");
   const originalConsoleError = console.error;
+  let logging = false;
   console.error = (...args) => {
-    try {
-      logError(args.map(argText).join(" "), "console.error");
-    } catch (error) {}
+    if (!logging) {
+      logging = true;
+      try {
+        const error = args.find((arg) => arg instanceof Error);
+        logError(error || args.map(argText).join(" "), "console.error");
+      } catch (failure) {
+      } finally {
+        logging = false;
+      }
+    }
     originalConsoleError(...args);
   };
   if (Platform.OS === "web") {
@@ -144,6 +195,8 @@ export const installErrorLogging = () => {
     globalThis.addEventListener?.("unhandledrejection", (event) => {
       logError(event.reason, "unhandledrejection");
     });
+    globalThis.addEventListener?.("offline", () => traceStep("net.offline"));
+    globalThis.addEventListener?.("online", () => traceStep("net.online"));
     return;
   }
   if (globalThis.ErrorUtils?.setGlobalHandler) {

@@ -30,6 +30,11 @@ export const bidiIsolate = (value) => {
   return text ? `\u2068${text}\u2069` : text;
 };
 
+// Keeps "+<digits>" intact inside an RTL sentence, where the leading plus
+// would otherwise jump to the end of the line.
+export const isolatePhoneNumbers = (text) =>
+  String(text ?? "").replace(/\+\d[\d ]*/g, (match) => bidiIsolate(match));
+
 export const joinBidi = (parts, separator = " · ") =>
   parts
     .filter((part) => String(part ?? "").length)

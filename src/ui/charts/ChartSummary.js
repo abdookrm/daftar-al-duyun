@@ -1,6 +1,6 @@
-import { View } from "react-native";
+import { View, rowDirectionOfLang } from "react-native";
 import { M, Row } from "../components";
-import { C, G, R, Text } from "../theme";
+import { C, G, R, Text, alignStartOfLang, rowDirectionOf } from "../theme";
 
 const Metric = ({ label, value, color, money, rtl }) => (
   <View
@@ -8,10 +8,12 @@ const Metric = ({ label, value, color, money, rtl }) => (
       flexGrow: 1,
       flexBasis: "22%",
       minWidth: 64,
-      alignItems: rtl ? "flex-end" : "flex-start",
+      alignItems: alignStartOfLang(rtl),
     }}
   >
-    <Text style={{ color: C.mut, fontSize: 9, fontWeight: "700" }}>{label}</Text>
+    <Text style={{ color: C.mut, fontSize: 9, fontWeight: "700" }}>
+      {label}
+    </Text>
     <Text
       numberOfLines={1}
       adjustsFontSizeToFit
@@ -49,7 +51,7 @@ export const ChartSummary = ({ active, t, money, rtl }) => (
       </Row>
       <View
         style={{
-          flexDirection: rtl ? "row-reverse" : "row",
+          flexDirection: rowDirectionOfLang(rtl),
           flexWrap: "wrap",
           gap: 6,
         }}
@@ -73,7 +75,7 @@ export const ChartSummary = ({ active, t, money, rtl }) => (
 
     <View
       style={{
-        flexDirection: rtl ? "row-reverse" : "row",
+        flexDirection: rowDirectionOfLang(rtl),
         justifyContent: "center",
         gap: 10,
         marginBottom: 2,

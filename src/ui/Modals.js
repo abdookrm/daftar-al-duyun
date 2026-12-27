@@ -13,6 +13,7 @@ import {
   today,
 } from "./helpers";
 import { isIsoDate } from "../format";
+import { isolatePhoneNumbers } from "./direction.js";
 
 export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
   const [k, setK] = useState(init.a > 0 ? 1 : -1),
@@ -145,7 +146,11 @@ export function ContactModal({ init, onSave, onDel, onClose, t, lang }) {
         onChangeText={setPh}
         onFocus={() => focusField(true)}
       />
-      <M t={t("أدخل الرقم مع رمز الدولة، مثال: +249912345678")} />
+      <M
+        t={isolatePhoneNumbers(
+          t("أدخل الرقم مع رمز الدولة، مثال: +249912345678"),
+        )}
+      />
       <ActionButton
         label={t("اختيار من جهات الاتصال")}
         variant="secondary"
@@ -176,9 +181,7 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
   ];
   const hits =
     !cid && q
-      ? contacts
-          .filter((c) => String(c.n || "").includes(q))
-          .slice(0, 5)
+      ? contacts.filter((c) => String(c.n || "").includes(q)).slice(0, 5)
       : [];
   const chooseContact = () =>
     pickPhoneContact(t, lang, ({ name, phone }) => {
@@ -272,7 +275,11 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
           setPhTouched(true);
         }}
       />
-      <M t={t("أدخل الرقم مع رمز الدولة، مثال: +249912345678")} />
+      <M
+        t={isolatePhoneNumbers(
+          t("أدخل الرقم مع رمز الدولة، مثال: +249912345678"),
+        )}
+      />
       <ActionButton
         label={t("اختيار من جهات الاتصال")}
         variant="secondary"
@@ -311,4 +318,3 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
     </Sheet>
   );
 }
-

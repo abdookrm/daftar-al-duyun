@@ -58,6 +58,7 @@ export const ActionButton = ({
     Platform.OS === "web" && textLength > 24
       ? Math.max(10, FONT[dimensions] - 2)
       : FONT[dimensions];
+  const labelLines = Platform.OS === "web" ? 2 : 1;
   const surface = C.frosted
     ? withAlpha(
         background,
@@ -82,7 +83,10 @@ export const ActionButton = ({
         {
           height: HEIGHT[dimensions],
           minHeight: HEIGHT[dimensions],
-          paddingHorizontal: PADDING[dimensions],
+          paddingHorizontal:
+            Platform.OS === "web"
+              ? PADDING[dimensions] - 4
+              : PADDING[dimensions],
           borderRadius: RADIUS,
           alignItems: "center",
           justifyContent: "center",
@@ -116,7 +120,7 @@ export const ActionButton = ({
           />
           {content != null && content !== "" ? (
             <Text
-              numberOfLines={1}
+              numberOfLines={labelLines}
               adjustsFontSizeToFit
               minimumFontScale={0.72}
               ellipsizeMode="tail"
@@ -127,6 +131,7 @@ export const ActionButton = ({
                   fontWeight: "700",
                   textAlign: "center",
                   flexShrink: 1,
+                  minWidth: 0,
                 },
                 textStyle,
               ]}
@@ -137,7 +142,7 @@ export const ActionButton = ({
         </View>
       ) : (
         <Text
-          numberOfLines={1}
+          numberOfLines={labelLines}
           adjustsFontSizeToFit
           minimumFontScale={0.72}
           ellipsizeMode="tail"

@@ -48,7 +48,7 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>Beta stabilization: Mini App now loads encrypted PIN backups through a separate masked dataset, developer announcements appear in the Mini App, Dropbox sync conflict and lease handling is hardened, and the bot supports version-targeted developer announcements.</p>
+        <p>Radical diagnostics overhaul: the error log now records the failing phase, HTTP status, Dropbox error summary and request id, revision and byte counts, a timed breadcrumb trail, and a sanitized device environment, and exports a grouped report. Dropbox uploads that fail with HTTP 400 on Android are retried through the fetch path, and the sync PIN is remembered for the session instead of prompting on every attempt.</p>
       </description>
     </release>
   </releases>

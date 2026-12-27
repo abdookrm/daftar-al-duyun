@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { Btn, Card, H, M, Row, Sheet } from "./components";
-import { C, G, R, Text } from "./theme";
+import { C, G, R, Text, textAlignEndOfLang } from "./theme";
 import {
   checkForUpdateDetails,
   currentReleaseTag,
@@ -372,7 +372,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
                   fontSize: 12,
                   fontWeight: "600",
                   flexShrink: 1,
-                  textAlign: isRtl(lang) ? "left" : "right",
+                  textAlign: textAlignEndOfLang(isRtl(lang)),
                 }}
               >
                 {aboutDevice.model ||
@@ -549,11 +549,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
           <M t={t("لا توجد أخطاء مسجلة بعد.")} s={{ marginTop: 6 }} />
         )}
         <Btn
-          t={
-            errorLog.sending
-              ? t("جارٍ إرسال السجل…")
-              : t("إرسال سجل الأخطاء")
-          }
+          t={errorLog.sending ? t("جارٍ إرسال السجل…") : t("إرسال سجل الأخطاء")}
           c={G}
           on={sendLogs}
           disabled={

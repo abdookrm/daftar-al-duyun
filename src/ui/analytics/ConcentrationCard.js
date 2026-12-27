@@ -1,15 +1,23 @@
-import { useContext } from "react";
+import { rowDirectionOfLang, useContext } from "react";
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { M } from "../components";
-import { C, DirContext, G, Text, dataColor, withAlpha } from "../theme";
+import {
+  C,
+  DirContext,
+  G,
+  Text,
+  dataColor,
+  textAlignOfLang,
+  withAlpha,
+} from "../theme";
 import { Section, Money, pctText, round } from "../stats/primitives.js";
 import { FadeIn, useMeasuredWidth } from "./shared.js";
 
 const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
   <View
     style={{
-      flexDirection: rtl ? "row-reverse" : "row",
+      flexDirection: rowDirectionOfLang(rtl),
       alignItems: "flex-start",
       gap: 6,
       marginTop: 8,
@@ -27,7 +35,7 @@ const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
     <View style={{ flex: 1, minWidth: 0 }}>
       <View
         style={{
-          flexDirection: rtl ? "row-reverse" : "row",
+          flexDirection: rowDirectionOfLang(rtl),
           alignItems: "center",
           gap: 6,
         }}
@@ -46,7 +54,7 @@ const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
       </View>
       <View
         style={{
-          flexDirection: rtl ? "row-reverse" : "row",
+          flexDirection: rowDirectionOfLang(rtl),
           alignItems: "center",
           gap: 5,
           marginTop: 2,
@@ -58,7 +66,7 @@ const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
           s={{
             flexShrink: 1,
             fontSize: 9,
-            textAlign: rtl ? "right" : "left",
+            textAlign: textAlignOfLang(rtl),
           }}
         />
         <Money value={value} money={money} style={{ fontSize: 10 }} />
@@ -113,13 +121,19 @@ const Concentration = ({ concentration, money, t }) => {
           <View onLayout={onLayout}>
             <View
               style={{
-                flexDirection: rtl ? "row-reverse" : "row",
+                flexDirection: rowDirectionOfLang(rtl),
                 alignItems: "center",
                 gap: 12,
                 flexWrap: "wrap",
               }}
             >
-              <View style={{ width: donutSize, height: donutSize, alignSelf: "center" }}>
+              <View
+                style={{
+                  width: donutSize,
+                  height: donutSize,
+                  alignSelf: "center",
+                }}
+              >
                 <Svg width={donutSize} height={donutSize}>
                   <Circle
                     cx={center}

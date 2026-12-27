@@ -190,7 +190,6 @@ export const M = ({ t, s, ...rest }) => (
   </Text>
 );
 export const Metric = ({ label, value, color, highlight, compact, t }) => {
-  const dir = useContext(DirContext);
   const clean = String(value || "")
     .replace(/\u200E/g, "")
     .trim();
@@ -210,7 +209,12 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
       <M t={label} s={{ textAlign: "center", fontSize: compact ? 9 : 11 }} />
       <View
         style={{
-          flexDirection: rowDirectionOf(dir),
+          width: "100%",
+          minWidth: 0,
+          // Numbers read left-to-right in every language, so keep the amount
+          // before its currency no matter the app direction.
+          flexDirection: rowDirectionOf("ltr"),
+          flexWrap: "wrap",
           alignItems: "baseline",
           justifyContent: "center",
           marginTop: 2,
@@ -219,8 +223,11 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.7}
+          minimumFontScale={0.6}
+          maxFontSizeMultiplier={1.2}
           style={{
+            flexShrink: 1,
+            minWidth: 0,
             color,
             fontWeight: "800",
             fontSize: compact ? 11 : 13,
@@ -233,6 +240,7 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
         {!!currency.length && (
           <Text
             style={{
+              flexShrink: 0,
               color,
               fontWeight: "700",
               fontSize: compact ? 8 : 9,
@@ -372,7 +380,7 @@ export const Sheet = ({
                       color: C.tx,
                       fontSize: 18,
                       fontWeight: "800",
-                      textAlign: dir === "rtl" ? "right" : "left",
+                      textAlign: textAlignOf(dir),
                     }}
                   >
                     {title}
@@ -506,6 +514,7 @@ export const Dropdown = ({
   searchPlaceholder = "بحث…",
   emptyLabel = "",
 }) => {
+  const dir = useContext(DirContext);
   const { width: screenWidth } = useWindowDimensions();
   const anchorRef = useRef(null);
   const [anchor, setAnchor] = useState(null);
@@ -562,7 +571,7 @@ export const Dropdown = ({
       >
         <View
           style={{
-            flexDirection: "row",
+            flexDirection: rowDirectionOf(dir),
             alignItems: "center",
             justifyContent: "center",
             gap: 5,
@@ -578,6 +587,7 @@ export const Dropdown = ({
                 fontSize: 12,
                 fontWeight: "700",
                 flexShrink: 1,
+                textAlign: textAlignOf(dir),
               }}
             >
               {label}
@@ -670,14 +680,19 @@ export const Dropdown = ({
                   >
                     <View
                       style={{
-                        flexDirection: "row",
+                        flexDirection: rowDirectionOf(dir),
                         alignItems: "center",
                         gap: 8,
                       }}
                     >
                       <Text
                         numberOfLines={2}
-                        style={{ color: C.tx, fontSize: 13, flex: 1 }}
+                        style={{
+                          color: C.tx,
+                          fontSize: 13,
+                          flex: 1,
+                          textAlign: textAlignOf(dir),
+                        }}
                       >
                         {text}
                       </Text>

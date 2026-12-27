@@ -1,8 +1,17 @@
 import React from "react";
 import { ActionButton } from "../ui/ActionButton";
+import { bidiIsolate } from "../ui/direction.js";
 import { Btn, Card, Dropdown, In, M, Row } from "../ui/components";
 import { Icon } from "../ui/Icon";
-import { C, G, R, Text } from "../ui/theme";
+import {
+  C,
+  G,
+  R,
+  Text,
+  alignEndOf,
+  textAlignEndOf,
+  textAlignOf,
+} from "../ui/theme";
 import {
   ActivityIndicator,
   FlatList,
@@ -693,13 +702,17 @@ export const DebtsScreen = ({ ctx }) => {
                     <View
                       style={{
                         flexDirection: rowDirection,
+                        flexWrap: "wrap",
                         alignItems: "center",
-                        gap: densitySpec.gap,
+                        columnGap: densitySpec.gap,
+                        rowGap: 2,
                       }}
                     >
                       <View
                         style={{
-                          flex: 1,
+                          flexGrow: 1,
+                          flexShrink: 1,
+                          flexBasis: 96,
                           minWidth: 0,
                           flexDirection: rowDirection,
                           alignItems: "center",
@@ -707,14 +720,16 @@ export const DebtsScreen = ({ ctx }) => {
                         }}
                       >
                         <Text
-                          numberOfLines={1}
+                          numberOfLines={debtColumns > 1 ? 2 : undefined}
                           ellipsizeMode="tail"
+                          maxFontSizeMultiplier={1.3}
                           style={{
                             flexShrink: 1,
+                            minWidth: 0,
                             fontSize: densitySpec.title,
                             fontWeight: "800",
                             color: C.tx,
-                            textAlign: dir === "rtl" ? "right" : "left",
+                            textAlign: textAlignOf(dir),
                           }}
                         >
                           {x.name}
@@ -742,21 +757,22 @@ export const DebtsScreen = ({ ctx }) => {
                       </View>
                       <View
                         style={{
+                          flexGrow: 1,
                           flexShrink: 0,
-                          maxWidth: "55%",
-                          alignItems: dir === "rtl" ? "flex-start" : "flex-end",
+                          alignItems: alignEndOf(dir),
                         }}
                       >
                         <Text
                           numberOfLines={1}
                           adjustsFontSizeToFit
-                          minimumFontScale={0.7}
+                          minimumFontScale={0.6}
+                          maxFontSizeMultiplier={1.2}
                           style={{
                             color: col(x.val),
                             fontSize: densitySpec.net,
                             fontWeight: "900",
                             fontVariant: ["tabular-nums"],
-                            textAlign: dir === "rtl" ? "left" : "right",
+                            textAlign: textAlignEndOf(dir),
                           }}
                         >
                           {money(x.val)}
@@ -768,20 +784,18 @@ export const DebtsScreen = ({ ctx }) => {
                               10,
                               Math.round(densitySpec.net * 0.55),
                             )}
-                            style={{
-                              textAlign: dir === "rtl" ? "left" : "right",
-                            }}
+                            style={{ textAlign: textAlignEndOf(dir) }}
                           />
                         )}
                       </View>
                     </View>
                     {!!x.ph && (
                       <M
-                        t={x.ph}
+                        t={bidiIsolate(x.ph)}
                         s={{
                           marginTop: 1,
                           fontSize: densitySpec.meta,
-                          textAlign: dir === "rtl" ? "right" : "left",
+                          textAlign: textAlignOf(dir),
                         }}
                       />
                     )}
@@ -795,7 +809,7 @@ export const DebtsScreen = ({ ctx }) => {
                       s={{
                         marginTop: 1,
                         fontSize: densitySpec.meta,
-                        textAlign: dir === "rtl" ? "right" : "left",
+                        textAlign: textAlignOf(dir),
                       }}
                     />
                     <View
@@ -809,7 +823,11 @@ export const DebtsScreen = ({ ctx }) => {
                     >
                       <Text
                         numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                        maxFontSizeMultiplier={1.2}
                         style={{
+                          flexShrink: 1,
                           color: G,
                           fontSize: densitySpec.small,
                           fontWeight: "700",
@@ -820,7 +838,11 @@ export const DebtsScreen = ({ ctx }) => {
                       </Text>
                       <Text
                         numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                        maxFontSizeMultiplier={1.2}
                         style={{
+                          flexShrink: 1,
                           color: R,
                           fontSize: densitySpec.small,
                           fontWeight: "700",

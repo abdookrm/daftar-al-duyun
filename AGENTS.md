@@ -461,3 +461,40 @@ npm run test:docs          # تحقق من الشارات والمسارات و�
 - نافذة «جميع الإضافات» تعرض كل البطاقات عبر `AdditionsCenter` مع `manage` الافتراضي و`showConverter`، وزر التثبيت/الإزالة داخل كل بطاقة. لا تمرر `installedOnly` أو `manage={false}` هناك؛ الخاصية `installedOnly` بقايا غير مستخدمة وتُحذف لاحقًا.
 - Yahoo Finance لا يسمح بـCORS على الويب؛ `fetchYahooJson` يجرّب الرابط المباشر ثم `proxy.cors.dev` ثم `allorigins`. أبقِ هذا الاحتياط عند تعديل جالب الأسهم.
 - اختبارات المجموعات والتحويل والترحيل في `scripts/test-extensions.mjs`، وتحقّق من الواجهة عبر Playwright على معاينة الويب.
+
+## ذاكرة حقول الزبائن — الاتجاه ومنع قصّ النص (2026-12-25)
+
+- الاتجاه: استخدم `textAlignOf`/`rowDirectionOf`/`alignStartOf`/`alignEndOf` من `src/ui/theme.js`، ولا تكتب ternaries على `left/right/row/flex-start`. `npm run test:direction` يمنعها.
+- **الويب لا يدعم `adjustsFontSizeToFit`**، و`numberOfLines={1}` يتحول إلى `nowrap + overflow: hidden`، فيُقصّ المبلغ الطويل. الحل المعتمد: تقسيم القيمة إلى `amount` و`currency` في صف `flexWrap: "wrap"` مع `width: "100%"` و`minWidth: 0`، و`flexShrink: 1` على الرقم و`flexShrink: 0` على العملة، فتنزل العملة سطرًا ثانيًا بدل أن تفيض.
+- الأرقام تُقرأ LTR في كل اللغات: صف المبلغ والعملة يستخدم `rowDirectionOf("ltr")`، وإلا ظهر «SDG 123» في العربية.
+- شاشة الزبون: ثلاثة أعمدة فقط عند `screenWidth >= 380`، وتحتها `SummaryLine` مكدّسة (الوسم في طرف القراءة والقيمة في الطرف المقابل)، لأن مبلغًا من 13 رقمًا لا يدخل في ثلث شاشة 320px.
+- أسماء الزبائن: `numberOfLines={2}` في وضع البلاطات، والاسم في رأس شاشة الزبون يلتف بحرية دون قصّ.
+- أزرار `ActionButton`: سطران على الويب (`labelLines`) وسطر واحد مع `adjustsFontSizeToFit` على الأجهزة؛ حشوة الويب أصغر بـ4px حتى تدخل التسميات ذات الكلمتين في صفوف ثلاثة أزرار.
+- الهواتف: `bidiIsolate(ct.ph)` في العنوان، و`isolatePhoneNumbers()` لنص «مثال: +249…»، وإلا انتقلت علامة «+» إلى نهاية السطر في RTL.
+- سطر بيانات بطاقة الدين يستخدم `joinBidi([label, date1, date2])`.
+- لا تشغّل `prettier --write` على مجلد كامل: المستودع غير منسّق بالكامل، و`format:check` يفحص قائمة ملفات محددة، فالتنسيق الشامل يضيف تشويشًا لعشرات الملفات. نسّق ما عدّلته فقط.
+
+## سجل التشخيص — بنية جديدة (2026-12-24)
+
+**الحالة:** منفّذ. `npm run test:all` يمر 54/54، و`test:diagnostics` جديد.
+
+### الملفات
+
+- `src/diagnostics-core.js` — منطق نقي بلا React Native: `redactText`/`sanitizeDeep` (تنقيح الحقول الحساسة والعمق والحلقات)، `describeError`، `createEntry`، `entryLine` (JSONL)، `parseEntries`، `rotateLog`، `migrateStoredLog`، `groupEntries`، `buildDiagnosticReport`.
+- `src/diagnostics.js` — الجسر مع المنصّة: `diagnosticsEnvironment()` (platform/os/arch/model/appVersion/nativeBuild/buildId/channel/dir/fontScale/screen + سياق التطبيق)، و`traceStep`/`traceSnapshot`/`clearTrace`، و`setDiagnosticsContext(provider)`.
+- `src/error-log.js` — المخزن: يكتب **JSONL** في `daftar-error-log.txt` أو `localStorage["daftar-al-duyun.error-log"]`، و`logError` يبني المدخل مع التفاصيل والمسار الزمني، و`errorLogInfo` يعيد تقريرًا بشريًا.
+- حُذف `src/error-log-core.js` و`scripts/test-error-log.mjs`؛ البديل `scripts/test-diagnostics.mjs` و`npm run test:diagnostics`.
+
+### شكل المدخل
+
+`{v,t,level,op,phase,msg,name,code,http,summary,requestId,api,details,trace,stack,cause}` — و`details` يحمل `rev/bytes/revision/ledgerId/deviceId/hasPin/localTs` وغيرها. سجل بيئة واحد لكل جلسة: `{kind:"env",env:{…}}`.
+
+### قواعد لا تُخالَف
+
+- كل خطأ يُسجَّل عبر `logError(error, "عملية")`؛ لا تكتب سجلًا يدويًا بصيغة أخرى.
+- أضف خطوات سياق عبر `noteStep("step", data)` قبل العمليات الطويلة (sync/download/restore)؛ تُرفَق آخر 25 خطوة بالخطأ التالي ثم تُمسح.
+- لا تُدوّر `details` ولا `trace` إلى نص قبل التسجيل؛ استخدم كائنات كي يُنقّحها `sanitizeDeep`.
+- مفاتيح مثل `pin/password/token/secret/authorization/cookie/session` تُستبدل بـ`[redacted]` حتى لو قيمتها قصيرة، والرموز الطويلة (48+ حرفًا) تُنقّح أيضًا.
+- التقرير = رأس البيئة + `Summary` (مجموعات بعدّاد وتاريخ أول/آخر) + `Timeline` + `Raw JSONL`، بحد 200KB.
+- التدوير: 400 سطر أو 256KB؛ يُحفظ سجل `env` الأخير عند القص.
+- `console.error` يمرّر كائن `Error` نفسه (لا نصًا) حتى تُحفظ `phase/http/summary/requestId`.

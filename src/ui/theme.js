@@ -23,6 +23,19 @@ export const rowDirectionOf = (dir) => rowDirectionFor(dir, nativeRTL);
 export const textAlignOf = (dir) => textAlignFor(dir, nativeRTL, Platform.OS);
 export const alignStartOf = (dir) => alignStartFor(dir, nativeRTL);
 export const alignEndOf = (dir) => alignEndFor(dir, nativeRTL);
+// Opposite edge of the reading start, e.g. the amount column inside a name row.
+export const textAlignEndOf = (dir) =>
+  textAlignFor(dir === "rtl" ? "ltr" : "rtl", nativeRTL, Platform.OS);
+export const rowDirectionOfLang = (rtl) =>
+  rowDirectionFor(rtl ? "rtl" : "ltr", nativeRTL);
+export const alignStartOfLang = (rtl) =>
+  alignStartFor(rtl ? "rtl" : "ltr", nativeRTL);
+export const alignEndOfLang = (rtl) =>
+  alignEndFor(rtl ? "rtl" : "ltr", nativeRTL);
+export const textAlignOfLang = (rtl) =>
+  textAlignFor(rtl ? "rtl" : "ltr", nativeRTL, Platform.OS);
+export const textAlignEndOfLang = (rtl) =>
+  textAlignFor(rtl ? "ltr" : "rtl", nativeRTL, Platform.OS);
 
 const parseAlphaColor = (color) => {
   if (typeof color !== "string") return null;

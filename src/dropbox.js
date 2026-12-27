@@ -345,16 +345,20 @@ const content = async (
 ) => {
   try {
     const token = await accessToken();
-    const response = await fetchWithTimeout(`${CONTENT_URL}/${path}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Dropbox-API-Arg": JSON.stringify(arg),
-        ...(body == null ? null : { "Content-Type": contentType }),
-        ...extraHeaders,
+    const response = await fetchWithTimeout(
+      `${CONTENT_URL}/${path}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Dropbox-API-Arg": JSON.stringify(arg),
+          ...(body == null ? null : { "Content-Type": contentType }),
+          ...extraHeaders,
+        },
+        body,
       },
-      body,
-    }, LONG_TIMEOUT_MS);
+      LONG_TIMEOUT_MS,
+    );
     if (response.status === 401 && attempt === 0) {
       await refreshAccessToken();
       return await content(path, arg, body, 1, contentType, extraHeaders);
@@ -367,11 +371,19 @@ const content = async (
       } catch (error) {
         payload = null;
       }
-      throw new Error(
+      const failure = new Error(
         payload?.error_summary ||
           payload?.error_description ||
           `Dropbox HTTP ${response.status} (${path})`,
       );
+      failure.httpStatus = response.status;
+      failure.httpPath = String(path);
+      failure.errorSummary = String(payload?.error_summary || "");
+      failure.requestId = String(
+        response.headers?.get?.("x-dropbox-request-id") || "",
+      );
+      failure.bodyPreview = String(text || "").slice(0, 300);
+      throw failure;
     }
     return response;
   } catch (error) {
@@ -518,10 +530,20 @@ const downloadChunked = async (path, arg, size, onProgress) => {
       onProgress?.({ loaded: bytes.length, total: bytes.length });
       return new TextDecoder().decode(bytes);
     }
-    if (response.status !== 206)
-      throw new Error("تعذّر استئناف تنزيل الحالة من Dropbox.");
+    if (response.status !== 206) {
+      const failure = new Error("تعذّر استئناف تنزيل الحالة من Dropbox.");
+      failure.httpStatus = response.status;
+      failure.httpPath = "files/download";
+      failure.details = { range: `${loaded}-${end}/${total}`, path };
+      throw failure;
+    }
     const bytes = new Uint8Array(await response.arrayBuffer());
-    if (!bytes.length) throw new Error("تعذّر تنزيل الحالة من Dropbox.");
+    if (!bytes.length) {
+      const failure = new Error("تعذّر تنزيل الحالة من Dropbox.");
+      failure.httpPath = "files/download";
+      failure.details = { reason: "empty_chunk", range: `${loaded}/${total}` };
+      throw failure;
+    }
     chunks.push(bytes);
     loaded += bytes.length;
     onProgress?.({ loaded, total });
@@ -687,13 +709,28 @@ const uploadNative = async (arg, json, attempt = 0, onProgress) => {
               });
           }).uploadAsync()
         : await FileSystem.uploadAsync(url, uri, options);
-    if (!result) throw new Error("تعذّر رفع الملف إلى Dropbox.");
+    if (!result) {
+      const failure = new Error("تعذّر رفع الملف إلى Dropbox.");
+      failure.httpPath = "files/upload";
+      failure.details = { reason: "no_response", bytes: String(json).length };
+      throw failure;
+    }
     if (result.status === 401 && attempt === 0) {
       await refreshAccessToken();
       return uploadNative(arg, json, 1, onProgress);
     }
-    if (result.status < 200 || result.status >= 300)
-      throw dropboxError(result.status, result.body);
+    if (result.status < 200 || result.status >= 300) {
+      const failure = dropboxError(result.status, result.body, arg?.path);
+      failure.httpStatus = result.status;
+      failure.httpPath = String(arg?.path || "");
+      failure.requestId = String(
+        result.headers?.["x-dropbox-request-id"] ||
+          result.headers?.["X-Dropbox-Request-Id"] ||
+          "",
+      );
+      failure.bodyPreview = String(result.body || "").slice(0, 300);
+      throw failure;
+    }
     return JSON.parse(result.body || "{}");
   } catch (error) {
     if (attempt < 2 && retryable(error)) {
@@ -853,8 +890,16 @@ export const dropboxTransport = {
       ...(mode === "add" ? { strict_conflict: true } : null),
     };
     if (mode === "update" && rev) arg.rev = rev;
-    if (Platform.OS !== "web" && FileSystem.uploadAsync)
-      return await uploadNative(arg, text, 0, onProgress);
+    if (Platform.OS !== "web" && FileSystem.uploadAsync) {
+      try {
+        return await uploadNative(arg, text, 0, onProgress);
+      } catch (error) {
+        // Some Android HTTP stacks send a body Dropbox rejects as malformed
+        // (400). The fetch path uploads the same bytes correctly.
+        if (Number(error?.httpStatus) !== 400) throw error;
+        return await uploadFetch(arg, text, onProgress);
+      }
+    }
     return await uploadFetch(arg, text, onProgress);
   },
   delete: (path) => api("files/delete_v2", { path }),

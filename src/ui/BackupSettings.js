@@ -133,6 +133,8 @@ export const BackupSettings = ({
   requestLockPin,
   requestLockSecret,
   requestBackupSecret,
+  getBackupPin,
+  rememberBackupPin,
   onSaveCloud,
   onSyncDropboxNow,
   onCreateDropboxBackup,
@@ -280,6 +282,8 @@ export const BackupSettings = ({
           requestLockPin={requestLockPin}
           requestLockSecret={requestLockSecret}
           requestBackupSecret={requestBackupSecret}
+          getBackupPin={getBackupPin}
+          rememberBackupPin={rememberBackupPin}
           t={t}
           lang={lang}
         />

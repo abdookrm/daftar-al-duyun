@@ -1,7 +1,7 @@
 import { ActionButton, ButtonRow } from "../ui/ActionButton";
 import { Btn, Card, M, Row } from "../ui/components";
 import { Icon } from "../ui/Icon";
-import { C, R, Text } from "../ui/theme";
+import { C, R, Text, rowDirectionOf, textAlignOf } from "../ui/theme";
 import { FlatList, TouchableOpacity as T, View } from "react-native";
 import { col } from "../ui/helpers";
 import { dateLabel } from "../format";
@@ -65,13 +65,23 @@ export const DebtScreen = ({ ctx }) => {
           <T onPress={() => setSub({ k: "contact", id: dbt.c })}>
             <View
               style={{
-                flexDirection: "row",
+                flexDirection: rowDirectionOf(dir),
                 alignItems: "center",
                 gap: 4,
                 marginTop: 12,
               }}
             >
-              <Text style={{ fontSize: 20, fontWeight: "700", color: C.tx }}>
+              <Text
+                numberOfLines={2}
+                style={{
+                  flexShrink: 1,
+                  minWidth: 0,
+                  fontSize: 20,
+                  fontWeight: "700",
+                  color: C.tx,
+                  textAlign: textAlignOf(dir),
+                }}
+              >
                 {cn(dbt)}
               </Text>
               <Icon
@@ -88,11 +98,16 @@ export const DebtScreen = ({ ctx }) => {
           <Row>
             <View>
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+                maxFontSizeMultiplier={1.2}
                 style={{
                   fontSize: 26,
                   fontWeight: "700",
                   color: col(sg(dbt)),
                   marginVertical: 6,
+                  fontVariant: ["tabular-nums"],
                 }}
               >
                 {money(sg(dbt))}

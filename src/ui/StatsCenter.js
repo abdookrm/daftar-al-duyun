@@ -1,4 +1,5 @@
 import {
+  rowDirectionOfLang,
   useCallback,
   useContext,
   useEffect,
@@ -8,7 +9,15 @@ import {
 } from "react";
 import { ScrollView, Share, TouchableOpacity as T, View } from "react-native";
 import { Btn, H, M, Panel, Row, Sheet } from "./components";
-import { C, DirContext, G, R, Text } from "./theme";
+import {
+  C,
+  DirContext,
+  G,
+  R,
+  Text,
+  textAlignEndOfLang,
+  textAlignOfLang,
+} from "./theme";
 import { Segmented } from "./Segmented";
 import { addDaysKey, addMonthsKey, buildAnalytics } from "../analytics-core.js";
 import {
@@ -477,9 +486,7 @@ export const StatsCenter = ({
         <View style={{ gap: 6, marginTop: -4, marginBottom: 8 }}>
           <M
             t={t("آخر تحديث: {time}", {
-              time: new Date(lastRefresh).toLocaleTimeString(
-                localeOf(lang),
-              ),
+              time: new Date(lastRefresh).toLocaleTimeString(localeOf(lang)),
             })}
             s={{ fontSize: 10 }}
           />
@@ -526,7 +533,7 @@ export const StatsCenter = ({
           <>
             <View
               style={{
-                flexDirection: rtl ? "row-reverse" : "row",
+                flexDirection: rowDirectionOfLang(rtl),
                 gap: 8,
                 marginBottom: 10,
               }}
@@ -617,7 +624,7 @@ export const StatsCenter = ({
                   overflow: "hidden",
                   backgroundColor: C.soft,
                   marginTop: 8,
-                  flexDirection: rtl ? "row-reverse" : "row",
+                  flexDirection: rowDirectionOfLang(rtl),
                 }}
               >
                 <View style={{ width: `${toShare}%`, backgroundColor: G }} />
@@ -625,7 +632,7 @@ export const StatsCenter = ({
               </View>
               <View
                 style={{
-                  flexDirection: rtl ? "row-reverse" : "row",
+                  flexDirection: rowDirectionOfLang(rtl),
                   alignItems: "flex-start",
                   gap: 8,
                   marginTop: 6,
@@ -637,7 +644,7 @@ export const StatsCenter = ({
                     s={{
                       fontSize: 10,
                       color: G,
-                      textAlign: rtl ? "right" : "left",
+                      textAlign: textAlignOfLang(rtl),
                     }}
                   />
                   {!!parallel?.enabled && (
@@ -647,7 +654,7 @@ export const StatsCenter = ({
                         fontSize: 11,
                         color: C.mut,
                         marginTop: 1,
-                        textAlign: rtl ? "right" : "left",
+                        textAlign: textAlignOfLang(rtl),
                       }}
                     />
                   )}
@@ -658,7 +665,7 @@ export const StatsCenter = ({
                     s={{
                       fontSize: 10,
                       color: R,
-                      textAlign: rtl ? "left" : "right",
+                      textAlign: textAlignEndOfLang(rtl),
                     }}
                   />
                   {!!parallel?.enabled && (
@@ -668,7 +675,7 @@ export const StatsCenter = ({
                         fontSize: 11,
                         color: C.mut,
                         marginTop: 1,
-                        textAlign: rtl ? "left" : "right",
+                        textAlign: textAlignEndOfLang(rtl),
                       }}
                     />
                   )}

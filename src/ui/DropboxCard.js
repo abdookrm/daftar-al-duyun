@@ -6,7 +6,7 @@ import { Icon } from "./Icon";
 import { C, Text } from "./theme";
 import { showAlert } from "./dialogs";
 import { translateError } from "../i18n.js";
-import { logError } from "../error-log.js";
+import { logError, noteStep } from "../error-log.js";
 import {
   beginDropboxAuth,
   completeDropboxAuth,
@@ -55,6 +55,8 @@ export const DropboxCard = ({
   requestLockPin,
   requestLockSecret,
   requestBackupSecret,
+  getBackupPin,
+  rememberBackupPin,
   t,
   lang,
 }) => {
@@ -186,16 +188,21 @@ export const DropboxCard = ({
     setProgress({ value: 0.01, label: t("جارٍ تجهيز النسخة…"), detail: "" });
     try {
       const askPin = requestBackupSecret || requestLockSecret;
-      if (!askPin) throw new Error(t("أدخل رمز PIN لتشفير النسخة الاحتياطية."));
-      const pin = await askPin(
-        t("تشفير النسخة الاحتياطية"),
-        t(
-          "أدخل رمز PIN لتشفير النسخة قبل رفعها إلى Dropbox. لن تتمكن من استعادتها بدون هذا الرمز.",
-        ),
-      );
+      const remembered = String(getBackupPin?.() || "");
+      if (!askPin && !remembered)
+        throw new Error(t("أدخل رمز PIN لتشفير النسخة الاحتياطية."));
+      const pin =
+        remembered ||
+        (await askPin(
+          t("تشفير النسخة الاحتياطية"),
+          t(
+            "أدخل رمز PIN لتشفير النسخة قبل رفعها إلى Dropbox. لن تتمكن من استعادتها بدون هذا الرمز.",
+          ),
+        ));
       if (!pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
       if (onCreateBackup) await onCreateBackup(pin, updateProgress);
       else await uploadDropboxBackup(state, { pin });
+      rememberBackupPin?.(pin);
       updateProgress({ phase: "done", value: 1 });
       await loadBackups();
       setStatus(t("تم رفع النسخة إلى Dropbox."));
@@ -219,14 +226,18 @@ export const DropboxCard = ({
     try {
       if (!onSyncNow) throw new Error(t("المزامنة غير مهيأة بعد."));
       const askPin = requestBackupSecret || requestLockSecret;
-      const pin = askPin
-        ? await askPin(
-            t("مزامنة Dropbox"),
-            t("أدخل رمز PIN لفك تشفير الحالة ومزامنتها."),
-          )
-        : "";
-      if (askPin && !pin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
+      const remembered = String(getBackupPin?.() || "");
+      const pin =
+        remembered ||
+        (askPin
+          ? await askPin(
+              t("مزامنة Dropbox"),
+              t("أدخل رمز PIN لفك تشفير الحالة ومزامنتها."),
+            )
+          : "");
+      if (!pin && askPin) throw new Error(t("تم إلغاء إدخال رمز PIN."));
       const result = await onSyncNow(pin, updateProgress);
+      rememberBackupPin?.(pin);
       updateProgress({ phase: "done", value: 1 });
       await loadBackups();
       setStatus(
@@ -273,10 +284,20 @@ export const DropboxCard = ({
         );
       updateProgress({ phase: "apply", value: 0.78 });
       const encrypted = isEncryptedBackup(raw);
+      noteStep("restore.mode", {
+        entry: entry?.name || "",
+        mode: encrypted ? "encrypted" : "plain",
+        bytes: raw.length,
+        hasPin: Boolean(pin),
+      });
       const payload = encrypted
         ? await decryptBackupState(raw, pin)
         : JSON.parse(raw);
       const fullSync = payload?.format === FULL_SYNC_FORMAT;
+      noteStep("restore.payload", {
+        format: String(payload?.format || ""),
+        revision: Number(payload?.revision) || 0,
+      });
       const incoming = fullSync
         ? validateFullSyncPayload(payload, { allowOtherLedger: true }).state
         : payload?.state && payload?.format

@@ -73,7 +73,8 @@ import {
   setInstalled,
 } from "./src/extensions-core.js";
 import ErrorBoundary from "./src/ErrorBoundary";
-import { installErrorLogging, logError } from "./src/error-log.js";
+import { installErrorLogging, logError, noteStep } from "./src/error-log.js";
+import { setDiagnosticsContext } from "./src/diagnostics.js";
 import { daysUntil } from "./src/charts";
 import {
   notificationPermissionStatus,
@@ -89,7 +90,7 @@ import {
   FontScaleContext,
   Text,
   applyTheme,
-  nativeRTL,
+  rowDirectionOf,
 } from "./src/ui/theme";
 import { applyDeviceWebMetadata } from "./src/web-metadata";
 import { showAlert } from "./src/ui/dialogs";
@@ -284,7 +285,7 @@ function AppContent() {
   const parallelMoney = (value) => formatParallelAmount(value, parallelRate);
   const t = (text, vars) => translate(lang, text, vars);
   const dir = isRtl(lang) ? "rtl" : "ltr";
-  const rowDirection = (dir === "rtl") === nativeRTL ? "row" : "row-reverse";
+  const rowDirection = rowDirectionOf(dir);
   const density = S?.settings?.density || "comfortable";
   const densityScale = Math.max(
     0.5,
@@ -303,6 +304,7 @@ function AppContent() {
   const saveErrorShown = useRef(false);
   const pendingDbUri = useRef(null);
   const backupPinRef = useRef("");
+  const syncPinRef = useRef("");
   const syncRef = useRef(null);
   const syncInitRef = useRef(null);
   const [syncStatus, setSyncStatus] = useState(null);
@@ -340,6 +342,7 @@ function AppContent() {
         persistSafe(next);
       },
       onStatus: setSyncStatus,
+      onTrace: noteStep,
     })
       .then((sync) => {
         syncRef.current = sync;
@@ -780,6 +783,7 @@ function AppContent() {
     if (pin) backupPinRef.current = String(pin);
     if (!next) {
       backupPinRef.current = "";
+      syncPinRef.current = "";
       setLocked(false);
       setUnlockError("");
     }
@@ -1017,13 +1021,16 @@ function AppContent() {
   }, [S?.settings?.auditName]);
   const dropboxSyncNow = async (pinOverride = "", onProgress) => {
     const sync = await ensureDropboxSync();
-    const pin = String(pinOverride || backupPinRef.current || "");
+    const pin = String(pinOverride || syncPinRef.current || "");
     return sync.sync(pin, onProgress);
   };
   const createDropboxBackup = async (pinOverride = "", onProgress) => {
     const sync = await ensureDropboxSync();
-    const pin = String(pinOverride || backupPinRef.current || "");
+    const pin = String(pinOverride || syncPinRef.current || "");
     return sync.backup(pin, onProgress);
+  };
+  const rememberBackupPin = (pin) => {
+    syncPinRef.current = String(pin || "");
   };
   const deleteDropboxBackup = async (path, options = {}) => {
     const sync = await ensureDropboxSync();
@@ -1034,8 +1041,45 @@ function AppContent() {
     return sync.listBackups ? sync.listBackups() : [];
   };
   useEffect(() => {
-    if (locked) backupPinRef.current = "";
+    if (!locked) return;
+    backupPinRef.current = "";
+    syncPinRef.current = "";
   }, [locked]);
+  useEffect(() => {
+    setDiagnosticsContext(() => {
+      const current = ref.current;
+      const sync = current?.settings?.sync || {};
+      return {
+        app: {
+          lang: normalizeLang(current?.settings?.lang),
+          theme: current?.settings?.themeStyle || current?.settings?.theme,
+          tiles: Boolean(current?.settings?.tiles),
+          fontScale: current?.settings?.fontScale,
+          lock: Boolean(lockConfig),
+          lockBiometrics: Boolean(lockConfig?.biometric),
+          notifications: current?.settings?.notificationsEnabled !== false,
+          telegram: Boolean(current?.settings?.cloud?.telegramDeviceToken),
+        },
+        data: {
+          contacts: current?.contacts?.length || 0,
+          debts: current?.debts?.length || 0,
+          pays: current?.pays?.length || 0,
+          ts: Number(current?.ts) || 0,
+        },
+        sync: {
+          ledgerId: String(sync.ledgerId || "").slice(0, 10),
+          deviceId: String(sync.deviceId || "").slice(0, 10),
+          encryption: "pin",
+          pinInSession: /^\d{4,8}$/.test(String(syncPinRef.current || "")),
+          lastRemoteRev: String(sync.lastRemoteRev || ""),
+          lastRemoteRevision: Number(sync.lastRemoteRevision) || 0,
+          lastSyncAt: String(sync.lastSyncAt || ""),
+          lastStateHash: String(sync.lastStateHash || "").slice(0, 12),
+        },
+      };
+    });
+    return () => setDiagnosticsContext(null);
+  }, [lockConfig]);
   const dataSignature = useMemo(
     () =>
       S
@@ -2335,6 +2379,8 @@ function AppContent() {
         requestLockPin,
         requestLockSecret,
         requestBackupSecret,
+        getBackupPin: () => syncPinRef.current,
+        rememberBackupPin,
         saveAuditName,
         saveCloud,
         secondaryCurrency: liveStats.secondaryCurrency,

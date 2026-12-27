@@ -1,8 +1,8 @@
-import { useContext, useEffect, useState } from "react";
+import { rowDirectionOfLang, useContext, useEffect, useState } from "react";
 import { TouchableOpacity as T, View } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 import { M, Row } from "../components";
-import { C, DirContext, G, Text, withAlpha } from "../theme";
+import { C, DirContext, G, Text, textAlignOfLang, withAlpha } from "../theme";
 import { Section, Money } from "../stats/primitives.js";
 import { dateLabel } from "../../format.js";
 import { isRtl, localeOf } from "../../i18n.js";
@@ -86,7 +86,7 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
     >
       <View
         style={{
-          flexDirection: rtl ? "row-reverse" : "row",
+          flexDirection: rowDirectionOfLang(rtl),
           gap: 5,
           marginBottom: 8,
         }}
@@ -122,12 +122,18 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
         <FadeIn trigger={`${filter}-${source?.totalCount}`}>
           <View
             style={{
-              flexDirection: rtl ? "row-reverse" : "row",
+              flexDirection: rowDirectionOfLang(rtl),
               gap: 5,
               alignItems: "flex-start",
             }}
           >
-            <View style={{ width: 26, height: gridHeight, justifyContent: "space-between" }}>
+            <View
+              style={{
+                width: 26,
+                height: gridHeight,
+                justifyContent: "space-between",
+              }}
+            >
               {weekdayLabels.map((label, index) => (
                 <View
                   key={`weekday-${index}`}
@@ -137,7 +143,7 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
                     style={{
                       color: C.mut,
                       fontSize: 6.5,
-                      textAlign: rtl ? "right" : "left",
+                      textAlign: textAlignOfLang(rtl),
                     }}
                   >
                     {label}
@@ -149,7 +155,7 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
               <View
                 style={{
                   width: gridWidth,
-                  flexDirection: rtl ? "row-reverse" : "row",
+                  flexDirection: rowDirectionOfLang(rtl),
                   marginBottom: 4,
                 }}
               >
@@ -210,7 +216,11 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
               t={t("{n} عملية", { n: selectedDay.count })}
               s={{ fontSize: 10 }}
             />
-            <Money value={selectedDay.amount} money={money} style={{ fontSize: 10 }} />
+            <Money
+              value={selectedDay.amount}
+              money={money}
+              style={{ fontSize: 10 }}
+            />
           </Row>
         ) : (
           <M
@@ -224,7 +234,12 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
         {levelColors.map((color, index) => (
           <View
             key={`level-${index}`}
-            style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: color }}
+            style={{
+              width: 9,
+              height: 9,
+              borderRadius: 2,
+              backgroundColor: color,
+            }}
           />
         ))}
         <M t={t("أكثر")} s={{ fontSize: 8 }} />
