@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.4.13",
+  "version": "1.4.14",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -80,6 +80,7 @@
     "test:net": "node scripts/test-net.mjs",
     "test:full-sync": "node scripts/test-full-sync.mjs",
     "test:dropbox-sync": "node scripts/test-full-sync.mjs",
+    "test:dropbox-args": "node scripts/test-dropbox-write-mode.mjs",
     "test:diagnostics": "node scripts/test-diagnostics.mjs",
     "test:fonts": "node scripts/test-fonts.mjs",
     "test:i18n-usage": "node scripts/test-i18n-usage.mjs",

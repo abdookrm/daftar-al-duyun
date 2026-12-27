@@ -46,6 +46,11 @@
   </screenshots>
 
     <releases>
+    <release version="1.4.14" date="2026-12-27">
+      <description>
+        <p>Dropbox sync works again: uploading over an existing state file used the invalid "mode": "update" argument, which Dropbox rejects with HTTP 400, so every sync after the first one failed. The request now sends the tagged union the API expects, a stale revision is re-read and retried once, and plain-text Dropbox errors are kept in the error log.</p>
+      </description>
+    </release>
     <release version="1.4.13" date="2026-12-24">
       <description>
         <p>Radical diagnostics overhaul: the error log now records the failing phase, HTTP status, Dropbox error summary and request id, revision and byte counts, a timed breadcrumb trail, and a sanitized device environment, and exports a grouped report. Dropbox uploads that fail with HTTP 400 on Android are retried through the fetch path, and the sync PIN is remembered for the session instead of prompting on every attempt.</p>

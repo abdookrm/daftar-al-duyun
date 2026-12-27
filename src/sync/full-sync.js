@@ -71,6 +71,10 @@ const transportDetails = (error) => {
   if (error?.errorSummary) details.summary = String(error.errorSummary);
   if (error?.requestId) details.requestId = String(error.requestId);
   if (error?.httpPath) details.call = String(error.httpPath);
+  // Dropbox answers argument errors with a plain-text body, so keep a short
+  // excerpt; without it the report only says "HTTP 400".
+  if (error?.bodyPreview)
+    details.body = String(error.bodyPreview).replace(/\s+/g, " ").slice(0, 200);
   return details;
 };
 

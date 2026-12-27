@@ -9,6 +9,7 @@ import { readSecret, writeSecret, deleteSecret } from "./secret-store.js";
 import { isExperimentalMacFeatureDisabled } from "./experimental";
 import { scopedKey } from "./build-info.js";
 import { fetchWithTimeout, LONG_TIMEOUT_MS } from "./net.js";
+import { uploadCommitArg } from "./sync/dropbox-write-mode.js";
 
 const assertDropboxEnabled = () => {
   if (isExperimentalMacFeatureDisabled("dropbox"))
@@ -371,10 +372,13 @@ const content = async (
       } catch (error) {
         payload = null;
       }
+      const plain = String(text || "")
+        .trim()
+        .slice(0, 180);
       const failure = new Error(
         payload?.error_summary ||
           payload?.error_description ||
-          `Dropbox HTTP ${response.status} (${path})`,
+          `Dropbox HTTP ${response.status} (${path})${plain ? `: ${plain}` : ""}`,
       );
       failure.httpStatus = response.status;
       failure.httpPath = String(path);
@@ -410,14 +414,7 @@ const uploadLargeFile = async (path, text, { mode = "add", rev } = {}) => {
   if (text.length <= MAX_SINGLE_UPLOAD_BYTES / 4) return null;
   const bytes = new TextEncoder().encode(text);
   if (bytes.length <= MAX_SINGLE_UPLOAD_BYTES) return null;
-  const commit = {
-    path,
-    mode,
-    autorename: false,
-    mute: true,
-    ...(mode === "add" ? { strict_conflict: true } : null),
-  };
-  if (mode === "update" && rev) commit.rev = rev;
+  const commit = uploadCommitArg(path, { mode, rev });
   const start = await content(
     "files/upload_session/start",
     { close: false },
@@ -864,6 +861,42 @@ export async function disconnectDropbox() {
   notifySession(null);
 }
 
+const uploadOnce = async (path, text, { mode, rev, onProgress }) => {
+  const large = await uploadLargeFile(path, text, { mode, rev });
+  if (large) {
+    onProgress?.({ loaded: 1, total: 1 });
+    return large;
+  }
+  const arg = uploadCommitArg(path, { mode, rev });
+  if (Platform.OS !== "web" && FileSystem.uploadAsync) {
+    try {
+      return await uploadNative(arg, text, 0, onProgress);
+    } catch (error) {
+      // Some Android HTTP stacks send a body Dropbox rejects as malformed
+      // (400). The fetch path uploads the same bytes correctly.
+      if (Number(error?.httpStatus) !== 400) throw error;
+      return await uploadFetch(arg, text, onProgress);
+    }
+  }
+  return await uploadFetch(arg, text, onProgress);
+};
+
+const metadataOrNull = async (path) => {
+  try {
+    return await api("files/get_metadata", { path });
+  } catch (error) {
+    if (/not_found|not found|409/i.test(String(error?.message || "")))
+      return null;
+    return null;
+  }
+};
+
+const isStaleWrite = (error) =>
+  Number(error?.httpStatus) === 409 ||
+  /conflict|not_found|not found|invalid_request|revision/i.test(
+    String(error?.message || ""),
+  );
+
 export const dropboxTransport = {
   list: (path, { recursive = true } = {}) =>
     api("files/list_folder", {
@@ -877,41 +910,23 @@ export const dropboxTransport = {
   download: async (path, { onProgress, size = 0 } = {}) =>
     contentText("files/download", { path }, 0, onProgress, size),
   upload: async (path, text, { mode = "add", rev, onProgress } = {}) => {
-    const large = await uploadLargeFile(path, text, { mode, rev });
-    if (large) {
-      onProgress?.({ loaded: 1, total: 1 });
-      return large;
+    try {
+      return await uploadOnce(path, text, { mode, rev, onProgress });
+    } catch (error) {
+      if (String(mode) !== "update" || !isStaleWrite(error)) throw error;
+      // The rev the app remembered is older than the file on Dropbox (another
+      // device wrote, or the file was replaced). Re-read the metadata and try
+      // once more with the rev the server reports.
+      const meta = await metadataOrNull(path);
+      return await uploadOnce(path, text, {
+        mode: meta?.rev ? "update" : "add",
+        rev: meta?.rev,
+        onProgress,
+      });
     }
-    const arg = {
-      path,
-      mode,
-      autorename: false,
-      mute: true,
-      ...(mode === "add" ? { strict_conflict: true } : null),
-    };
-    if (mode === "update" && rev) arg.rev = rev;
-    if (Platform.OS !== "web" && FileSystem.uploadAsync) {
-      try {
-        return await uploadNative(arg, text, 0, onProgress);
-      } catch (error) {
-        // Some Android HTTP stacks send a body Dropbox rejects as malformed
-        // (400). The fetch path uploads the same bytes correctly.
-        if (Number(error?.httpStatus) !== 400) throw error;
-        return await uploadFetch(arg, text, onProgress);
-      }
-    }
-    return await uploadFetch(arg, text, onProgress);
   },
   delete: (path) => api("files/delete_v2", { path }),
-  getMetadata: async (path) => {
-    try {
-      return await api("files/get_metadata", { path });
-    } catch (error) {
-      if (/not_found|not found/i.test(String(error?.message || "")))
-        return null;
-      throw error;
-    }
-  },
+  getMetadata: (path) => metadataOrNull(path),
   createFolder: async (path) => {
     try {
       return await api("files/create_folder_v2", {

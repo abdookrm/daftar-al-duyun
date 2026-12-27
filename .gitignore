@@ -40,3 +40,4 @@ coverage/
 
 # Agent working memory
 .openhands/
+.diagnostics-inbox/

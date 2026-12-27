@@ -1,9 +1,9 @@
-%global commit 1.4.13
+%global commit 1.4.14
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.4.13
+Version:        1.4.14
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later
