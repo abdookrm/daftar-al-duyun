@@ -46,6 +46,11 @@
   </screenshots>
 
     <releases>
+    <release version="1.4.16" date="2026-12-28">
+      <description>
+        <p>The Dropbox encryption PIN now defaults to the app lock PIN, so syncing and backing up no longer asks for it on every attempt. Saving the PIN on the device is optional and off by default, changing it re-encrypts the remote state, and the restore flow still asks explicitly because older backups may use an older PIN.</p>
+      </description>
+    </release>
     <release version="1.4.15" date="2026-12-27">
       <description>
         <p>SQLite export keeps the operation reference and per-debt currency, write-offs no longer import as payments, an optional v8-compatible export, duplicate operation numbers name the customer, and Dropbox conflicts keep the losing copy.</p>

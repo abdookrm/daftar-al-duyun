@@ -890,7 +890,8 @@ export const createDropboxFullSync = async ({
         const next = String(newPin || "");
         if (!/^\d{4,8}$/.test(next))
           throw new Error("رمز النسخ الجديد غير صالح. استخدم 4 إلى 8 أرقام.");
-        setPin(oldPin || currentPin);
+        const previousPin = String(oldPin || currentPin);
+        setPin(previousPin);
         try {
           const meta = await readMeta();
           if (!meta) {
@@ -913,6 +914,11 @@ export const createDropboxFullSync = async ({
             setState?.(current);
           }
           return { rotated: true };
+        } catch (error) {
+          // The remote copy still answers to the previous PIN, so keep the
+          // engine in step with it instead of leaving a PIN that cannot open it.
+          setPin(previousPin);
+          throw error;
         } finally {
           onStatus(status());
         }
