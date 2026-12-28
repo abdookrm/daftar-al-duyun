@@ -277,4 +277,59 @@ export default {
   "تعذّر مسح سجل الأخطاء": "No se pudo borrar el registro de errores.",
   "حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).":
     "Los datos de sincronización superan el límite permitido (8 MB).",
+  "أدخل رمز النسخ الحالي المستخدم في نسخك على Dropbox.":
+    "Introduce el PIN actual de tus copias de Dropbox.",
+  "أدخل رمزًا جديدًا من 4 إلى 8 أرقام.":
+    "Introduce un PIN nuevo de 4 a 8 dígitos.",
+  "أعد إدخال رمز النسخ الجديد.": "Vuelve a introducir el PIN nuevo.",
+  "أعد المحاولة وأدخل الرمز نفسه في المرتين.":
+    "Inténtalo de nuevo e introduce el mismo PIN las dos veces.",
+  "أُعيد تشفير نسخة المزامنة على Dropbox بالرمز الجديد.":
+    "La copia de sincronización en Dropbox se volvió a cifrar con el PIN nuevo.",
+  "إيقاف الحفظ": "Dejar de guardar",
+  "استخدام رمز القفل": "Usar el PIN del bloqueo",
+  "استخدم 4 إلى 8 أرقام.": "Usa de 4 a 8 dígitos.",
+  "الرمزان غير متطابقين": "Los PIN no coinciden",
+  "النسخ الاحتياطية القديمة تبقى بالرمز القديم؛ استعادتها تحتاج الرمز القديم. أول مزامنة قد تطلب الرمز القديم لفك التشفير.":
+    "Las copias anteriores siguen con el PIN antiguo y lo necesitan para restaurarse. La primera sincronización puede pedir el PIN antiguo para descifrar.",
+  "تأكيد الرمز الجديد": "Confirmar el PIN nuevo",
+  "تعذّر اعتماد رمز القفل": "No se pudo usar el PIN del bloqueo",
+  "تعذّر تحديث حفظ الرمز": "No se pudo cambiar el guardado del PIN",
+  "تعذّر تغيير رمز النسخ": "No se pudo cambiar el PIN de las copias",
+  "تعذّر حذف الرمز المحفوظ": "No se pudo borrar el PIN guardado",
+  "تغيير الرمز لا يعيد تشفير النسخ الاحتياطية القديمة؛ استعادتها تحتاج الرمز القديم.":
+    "Cambiar el PIN no vuelve a cifrar las copias anteriores; para restaurarlas hace falta el PIN anterior.",
+  "تغيير رمز النسخ": "Cambiar el PIN de las copias",
+  "تغيير رمز النسخ غير متاح على هذا الجهاز.":
+    "Cambiar el PIN de las copias no está disponible en este dispositivo.",
+  "تم إيقاف حفظ رمز النسخ.": "Se desactivó el guardado del PIN.",
+  "تم تغيير رمز النسخ": "PIN de las copias cambiado",
+  "تم حذف الرمز المحفوظ.": "Se borró el PIN guardado.",
+  "تم حفظ رمز النسخ.": "Se guardó el PIN de las copias.",
+  "حذف الرمز المحفوظ": "Borrar el PIN guardado",
+  "حفظ الرمز تلقائيًا": "Guardar el PIN automáticamente",
+  "حفظ الرمز على هذا الجهاز: {state}":
+    "Guardar el PIN en este dispositivo: {state}",
+  "رمز النسخ الجديد": "PIN nuevo de las copias",
+  "رمز النسخ الحالي": "PIN actual de las copias",
+  "رمز النسخ مختلف عن رمز قفل التطبيق.":
+    "El PIN de las copias es distinto del PIN de bloqueo de la app.",
+  "رمز تشفير النسخ": "PIN de cifrado de las copias",
+  "رمز غير صالح": "PIN no válido",
+  "سيُستخدم رمز قفل التطبيق للنسخ.":
+    "Se usará el PIN de bloqueo de la app para las copias.",
+  "قفل التطبيق متوقف؛ رمز النسخ مطلوب في كل مرة.":
+    "El bloqueo de la app está desactivado; se pedirá el PIN de las copias cada vez.",
+  "لا توجد نسخة مزامنة على Dropbox بعد؛ ستُشفَّر النسخة القادمة بالرمز الجديد.":
+    "Aún no hay copia de sincronización en Dropbox; la próxima se cifrará con el PIN nuevo.",
+  متوقف: "Desactivado",
+  "من يعرف رمز فتح التطبيق يستطيع فك تشفير نسخ Dropbox. اختر رمزًا مختلفًا إن أردت فصلًا بينهما.":
+    "Quien conozca el código de desbloqueo puede descifrar tus copias de Dropbox. Elige otro PIN si quieres separarlos.",
+  "يُحفظ الرمز في التخزين الآمن للنظام. من يفتح جهازك ويصل إلى Dropbox يستطيع فك تشفير نسخك دون معرفة الرمز.":
+    "El PIN se guarda en el almacenamiento seguro del sistema. Quien abra tu dispositivo y llegue a Dropbox podrá descifrar tus copias sin conocer el PIN.",
+  "يُستخدم رمز قفل التطبيق نفسه.": "Se usa el PIN de bloqueo de la app.",
+  "تعذّر تغيير رمز النسخ؛ تحقّق من الرمز الحالي واتصال الإنترنت ثم أعد المحاولة.":
+    "No se pudo cambiar el PIN de las copias. Comprueba el PIN actual y la conexión a internet, y vuelve a intentarlo.",
+  "رمز النسخ غير صالح. استخدم 4 إلى 8 أرقام.":
+    "El PIN de las copias no es válido. Usa de 4 a 8 dígitos.",
 };

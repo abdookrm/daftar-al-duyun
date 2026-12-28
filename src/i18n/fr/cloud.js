@@ -280,4 +280,60 @@ export default {
   "تعذّر مسح سجل الأخطاء": "Impossible d’effacer le journal des erreurs.",
   "حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).":
     "Les données de synchronisation dépassent la limite autorisée (8 Mo).",
+  "أدخل رمز النسخ الحالي المستخدم في نسخك على Dropbox.":
+    "Saisissez le code actuel de vos sauvegardes Dropbox.",
+  "أدخل رمزًا جديدًا من 4 إلى 8 أرقام.":
+    "Saisissez un nouveau code de 4 à 8 chiffres.",
+  "أعد إدخال رمز النسخ الجديد.": "Saisissez à nouveau le nouveau code.",
+  "أعد المحاولة وأدخل الرمز نفسه في المرتين.":
+    "Réessayez en saisissant le même code deux fois.",
+  "أُعيد تشفير نسخة المزامنة على Dropbox بالرمز الجديد.":
+    "La copie de synchronisation Dropbox a été chiffrée à nouveau avec le nouveau code.",
+  "إيقاف الحفظ": "Arrêter l'enregistrement",
+  "استخدام رمز القفل": "Utiliser le code de verrouillage",
+  "استخدم 4 إلى 8 أرقام.": "Utilisez 4 à 8 chiffres.",
+  "الرمزان غير متطابقين": "Les codes ne correspondent pas",
+  "النسخ الاحتياطية القديمة تبقى بالرمز القديم؛ استعادتها تحتاج الرمز القديم. أول مزامنة قد تطلب الرمز القديم لفك التشفير.":
+    "Les anciennes sauvegardes restent sous l'ancien code et l'exigent pour être restaurées. La première synchronisation peut demander l'ancien code pour déchiffrer.",
+  "تأكيد الرمز الجديد": "Confirmer le nouveau code",
+  "تعذّر اعتماد رمز القفل": "Impossible d'adopter le code de verrouillage",
+  "تعذّر تحديث حفظ الرمز": "Impossible de modifier l'enregistrement du code",
+  "تعذّر تغيير رمز النسخ": "Impossible de modifier le code des sauvegardes",
+  "تعذّر حذف الرمز المحفوظ": "Impossible de supprimer le code enregistré",
+  "تغيير الرمز لا يعيد تشفير النسخ الاحتياطية القديمة؛ استعادتها تحتاج الرمز القديم.":
+    "Changer le code ne chiffre pas à nouveau les anciennes sauvegardes ; leur restauration exige l'ancien code.",
+  "تغيير رمز النسخ": "Modifier le code des sauvegardes",
+  "تغيير رمز النسخ غير متاح على هذا الجهاز.":
+    "Modifier le code des sauvegardes n'est pas disponible sur cet appareil.",
+  "تم إيقاف حفظ رمز النسخ.": "L'enregistrement du code est désactivé.",
+  "تم تغيير رمز النسخ": "Code des sauvegardes modifié",
+  "تم حذف الرمز المحفوظ.": "Le code enregistré a été supprimé.",
+  "تم حفظ رمز النسخ.": "Le code des sauvegardes est enregistré.",
+  "حذف الرمز المحفوظ": "Supprimer le code enregistré",
+  "حفظ الرمز تلقائيًا": "Enregistrer le code automatiquement",
+  "حفظ الرمز على هذا الجهاز: {state}":
+    "Enregistrer le code sur cet appareil : {state}",
+  "رمز النسخ الجديد": "Nouveau code des sauvegardes",
+  "رمز النسخ الحالي": "Code actuel des sauvegardes",
+  "رمز النسخ مختلف عن رمز قفل التطبيق.":
+    "Le code des sauvegardes diffère du code de verrouillage de l'application.",
+  "رمز تشفير النسخ": "Code de chiffrement des sauvegardes",
+  "رمز غير صالح": "Code non valide",
+  "سيُستخدم رمز قفل التطبيق للنسخ.":
+    "Le code de verrouillage de l'application servira aux sauvegardes.",
+  "قفل التطبيق متوقف؛ رمز النسخ مطلوب في كل مرة.":
+    "Le verrouillage de l'application est désactivé ; le code des sauvegardes est demandé à chaque fois.",
+  "لا توجد نسخة مزامنة على Dropbox بعد؛ ستُشفَّر النسخة القادمة بالرمز الجديد.":
+    "Il n'y a pas encore de copie de synchronisation Dropbox ; la suivante sera chiffrée avec le nouveau code.",
+  متوقف: "Désactivé",
+  "من يعرف رمز فتح التطبيق يستطيع فك تشفير نسخ Dropbox. اختر رمزًا مختلفًا إن أردت فصلًا بينهما.":
+    "Quiconque connaît votre code de déverrouillage peut déchiffrer vos sauvegardes Dropbox. Choisissez un autre code pour les séparer.",
+  "يُحفظ الرمز في التخزين الآمن للنظام. من يفتح جهازك ويصل إلى Dropbox يستطيع فك تشفير نسخك دون معرفة الرمز.":
+    "Le code est stocké dans le stockage sécurisé du système. Quiconque ouvre votre appareil et accède à Dropbox peut déchiffrer vos sauvegardes sans connaître le code.",
+  "يُستخدم رمز قفل التطبيق نفسه.":
+    "Le code de verrouillage de l'application est utilisé.",
+  "تعذّر تغيير رمز النسخ؛ تحقّق من الرمز الحالي واتصال الإنترنت ثم أعد المحاولة.":
+    "Impossible de modifier le code des sauvegardes. Vérifiez le code actuel et la connexion internet, puis réessayez.",
+  "رمز النسخ غير صالح. استخدم 4 إلى 8 أرقام.":
+    "Le code des sauvegardes n'est pas valide. Utilisez 4 à 8 chiffres.",
 };

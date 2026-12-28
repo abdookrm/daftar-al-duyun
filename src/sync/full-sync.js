@@ -885,6 +885,38 @@ export const createDropboxFullSync = async ({
           onStatus(status());
         }
       }),
+    rotatePin: (oldPin, newPin, onProgress) =>
+      exclusive(async () => {
+        const next = String(newPin || "");
+        if (!/^\d{4,8}$/.test(next))
+          throw new Error("رمز النسخ الجديد غير صالح. استخدم 4 إلى 8 أرقام.");
+        setPin(oldPin || currentPin);
+        try {
+          const meta = await readMeta();
+          if (!meta) {
+            setPin(next);
+            return { rotated: false, reason: "missing" };
+          }
+          const { payload } = await readCurrent({ meta, onProgress });
+          setPin(next);
+          const uploaded = await writeCurrent(payload, {
+            remote: { meta },
+            onProgress,
+          });
+          const current = getState?.();
+          if (current) {
+            updateSyncSettings(current, {
+              ledgerId,
+              deviceId,
+              ...remoteMetaPatch(uploaded),
+            });
+            setState?.(current);
+          }
+          return { rotated: true };
+        } finally {
+          onStatus(status());
+        }
+      }),
     listBackups,
     deleteBackup,
     status,

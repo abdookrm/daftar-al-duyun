@@ -273,4 +273,57 @@ export default {
   "تعذّر مسح سجل الأخطاء": "Could not clear the error log.",
   "حجم بيانات المزامنة أكبر من الحد المسموح (8 ميجابايت).":
     "Sync data exceeds the allowed limit (8 MB).",
+  "أدخل رمز النسخ الحالي المستخدم في نسخك على Dropbox.":
+    "Enter the backup PIN currently used for your Dropbox backups.",
+  "أدخل رمزًا جديدًا من 4 إلى 8 أرقام.": "Enter a new 4 to 8 digit PIN.",
+  "أعد إدخال رمز النسخ الجديد.": "Re-enter the new backup PIN.",
+  "أعد المحاولة وأدخل الرمز نفسه في المرتين.":
+    "Try again and enter the same PIN twice.",
+  "أُعيد تشفير نسخة المزامنة على Dropbox بالرمز الجديد.":
+    "The Dropbox sync copy was re-encrypted with the new PIN.",
+  "إيقاف الحفظ": "Stop saving",
+  "استخدام رمز القفل": "Use lock PIN",
+  "استخدم 4 إلى 8 أرقام.": "Use 4 to 8 digits.",
+  "الرمزان غير متطابقين": "The PINs do not match",
+  "النسخ الاحتياطية القديمة تبقى بالرمز القديم؛ استعادتها تحتاج الرمز القديم. أول مزامنة قد تطلب الرمز القديم لفك التشفير.":
+    "Older backups stay under the old PIN and need it to be restored. The first sync may ask for the old PIN to decrypt.",
+  "تأكيد الرمز الجديد": "Confirm the new PIN",
+  "تعذّر اعتماد رمز القفل": "Could not adopt the lock PIN",
+  "تعذّر تحديث حفظ الرمز": "Could not update PIN saving",
+  "تعذّر تغيير رمز النسخ": "Could not change the backup PIN",
+  "تعذّر حذف الرمز المحفوظ": "Could not delete the saved PIN",
+  "تغيير الرمز لا يعيد تشفير النسخ الاحتياطية القديمة؛ استعادتها تحتاج الرمز القديم.":
+    "Changing the PIN does not re-encrypt older backups; restoring them needs the old PIN.",
+  "تغيير رمز النسخ": "Change backup PIN",
+  "تغيير رمز النسخ غير متاح على هذا الجهاز.":
+    "Changing the backup PIN is not available on this device.",
+  "تم إيقاف حفظ رمز النسخ.": "PIN saving is off.",
+  "تم تغيير رمز النسخ": "Backup PIN changed",
+  "تم حذف الرمز المحفوظ.": "The saved PIN was deleted.",
+  "تم حفظ رمز النسخ.": "The backup PIN was saved.",
+  "حذف الرمز المحفوظ": "Delete saved PIN",
+  "حفظ الرمز تلقائيًا": "Save the PIN automatically",
+  "حفظ الرمز على هذا الجهاز: {state}": "Save the PIN on this device: {state}",
+  "رمز النسخ الجديد": "New backup PIN",
+  "رمز النسخ الحالي": "Current backup PIN",
+  "رمز النسخ مختلف عن رمز قفل التطبيق.":
+    "The backup PIN differs from the app lock PIN.",
+  "رمز تشفير النسخ": "Backup encryption PIN",
+  "رمز غير صالح": "Invalid PIN",
+  "سيُستخدم رمز قفل التطبيق للنسخ.":
+    "The app lock PIN will be used for backups.",
+  "قفل التطبيق متوقف؛ رمز النسخ مطلوب في كل مرة.":
+    "The app lock is off; the backup PIN is asked every time.",
+  "لا توجد نسخة مزامنة على Dropbox بعد؛ ستُشفَّر النسخة القادمة بالرمز الجديد.":
+    "There is no Dropbox sync copy yet; the next one will be encrypted with the new PIN.",
+  متوقف: "Off",
+  "من يعرف رمز فتح التطبيق يستطيع فك تشفير نسخ Dropbox. اختر رمزًا مختلفًا إن أردت فصلًا بينهما.":
+    "Anyone who knows your unlock code can decrypt your Dropbox backups. Choose a different PIN if you want them separate.",
+  "يُحفظ الرمز في التخزين الآمن للنظام. من يفتح جهازك ويصل إلى Dropbox يستطيع فك تشفير نسخك دون معرفة الرمز.":
+    "The PIN is stored in the system secure storage. Anyone who opens your device and reaches Dropbox can decrypt your backups without knowing the PIN.",
+  "يُستخدم رمز قفل التطبيق نفسه.": "The app lock PIN is used.",
+  "تعذّر تغيير رمز النسخ؛ تحقّق من الرمز الحالي واتصال الإنترنت ثم أعد المحاولة.":
+    "Could not change the backup PIN. Check the current PIN and the internet connection, then try again.",
+  "رمز النسخ غير صالح. استخدم 4 إلى 8 أرقام.":
+    "The backup PIN is invalid. Use 4 to 8 digits.",
 };

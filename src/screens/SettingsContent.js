@@ -58,6 +58,14 @@ export const SettingsContent = ({ ctx }) => {
     requestLockPin,
     requestLockSecret,
     requestBackupSecret,
+    getBackupPin,
+    rememberBackupPin,
+    backupPinSettings,
+    hasAppLock,
+    setBackupPinRemember,
+    useLockPinForBackup,
+    changeBackupPin,
+    forgetSavedBackupPin,
     saveAuditName,
     saveCloud,
     secondaryCurrency,
@@ -334,6 +342,14 @@ export const SettingsContent = ({ ctx }) => {
       requestLockPin={requestLockPin}
       requestLockSecret={requestLockSecret}
       requestBackupSecret={requestBackupSecret}
+      getBackupPin={getBackupPin}
+      rememberBackupPin={rememberBackupPin}
+      backupPinSettings={backupPinSettings}
+      hasAppLock={hasAppLock}
+      setBackupPinRemember={setBackupPinRemember}
+      useLockPinForBackup={useLockPinForBackup}
+      changeBackupPin={changeBackupPin}
+      forgetSavedBackupPin={forgetSavedBackupPin}
       onSaveCloud={saveCloud}
       onSyncDropboxNow={dropboxSyncNow}
       onCreateDropboxBackup={createDropboxBackup}

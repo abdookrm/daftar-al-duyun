@@ -21,6 +21,7 @@ import {
   uploadDropboxBackup,
 } from "../dropbox";
 import { decryptBackupState, isEncryptedBackup } from "../backup-crypto.js";
+import { backupPinModeLabel, isValidBackupPin } from "../backup-pin-core.js";
 import {
   FULL_SYNC_FORMAT,
   FULL_SYNC_MAX_BACKUPS_WARNING,
@@ -57,6 +58,12 @@ export const DropboxCard = ({
   requestBackupSecret,
   getBackupPin,
   rememberBackupPin,
+  backupPinSettings,
+  hasAppLock,
+  setBackupPinRemember,
+  useLockPinForBackup,
+  changeBackupPin,
+  forgetSavedBackupPin,
   t,
   lang,
 }) => {
@@ -177,6 +184,106 @@ export const DropboxCard = ({
     } catch (error) {
       logError(error, "Dropbox manual connect");
       showAlert(t("تعذّر ربط Dropbox"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const pinState = backupPinModeLabel(backupPinSettings, hasAppLock);
+  const remembersPin = Boolean(backupPinSettings?.remember);
+
+  const toggleRemember = async () => {
+    setBusy("pin");
+    try {
+      await setBackupPinRemember?.(!remembersPin);
+      setStatus(
+        remembersPin ? t("تم إيقاف حفظ رمز النسخ.") : t("تم حفظ رمز النسخ."),
+      );
+    } catch (error) {
+      logError(error, "Dropbox remember pin");
+      showAlert(t("تعذّر تحديث حفظ الرمز"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const forgetPin = async () => {
+    setBusy("pin");
+    try {
+      await forgetSavedBackupPin?.();
+      setStatus(t("تم حذف الرمز المحفوظ."));
+    } catch (error) {
+      logError(error, "Dropbox forget pin");
+      showAlert(t("تعذّر حذف الرمز المحفوظ"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const useLockPin = async () => {
+    setBusy("pin");
+    try {
+      await useLockPinForBackup?.();
+      setStatus(t("سيُستخدم رمز قفل التطبيق للنسخ."));
+    } catch (error) {
+      logError(error, "Dropbox use lock pin");
+      showAlert(t("تعذّر اعتماد رمز القفل"), translateError(lang, error));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const changePin = async () => {
+    setBusy("pin");
+    try {
+      const ask = requestBackupSecret || requestLockSecret;
+      if (!ask) throw new Error(t("تغيير رمز النسخ غير متاح على هذا الجهاز."));
+      let oldPin = String(getBackupPin?.() || "");
+      if (!oldPin) {
+        oldPin = await ask(
+          t("رمز النسخ الحالي"),
+          t("أدخل رمز النسخ الحالي المستخدم في نسخك على Dropbox."),
+        );
+        if (!oldPin) return;
+      }
+      const first = await ask(
+        t("رمز النسخ الجديد"),
+        t("أدخل رمزًا جديدًا من 4 إلى 8 أرقام."),
+      );
+      if (!first) return;
+      if (!isValidBackupPin(first)) {
+        showAlert(t("رمز غير صالح"), t("استخدم 4 إلى 8 أرقام."));
+        return;
+      }
+      const second = await ask(
+        t("تأكيد الرمز الجديد"),
+        t("أعد إدخال رمز النسخ الجديد."),
+      );
+      if (!second) return;
+      if (String(first) !== String(second)) {
+        showAlert(
+          t("الرمزان غير متطابقين"),
+          t("أعد المحاولة وأدخل الرمز نفسه في المرتين."),
+        );
+        return;
+      }
+      const result = await changeBackupPin?.(first, oldPin);
+      rememberBackupPin?.(first);
+      showAlert(
+        t("تم تغيير رمز النسخ"),
+        result?.rotated
+          ? t("أُعيد تشفير نسخة المزامنة على Dropbox بالرمز الجديد.")
+          : result?.reason === "missing"
+            ? t(
+                "لا توجد نسخة مزامنة على Dropbox بعد؛ ستُشفَّر النسخة القادمة بالرمز الجديد.",
+              )
+            : t(
+                "النسخ الاحتياطية القديمة تبقى بالرمز القديم؛ استعادتها تحتاج الرمز القديم. أول مزامنة قد تطلب الرمز القديم لفك التشفير.",
+              ),
+      );
+    } catch (error) {
+      logError(error, "Dropbox change pin");
+      showAlert(t("تعذّر تغيير رمز النسخ"), translateError(lang, error));
     } finally {
       setBusy("");
     }
@@ -512,6 +619,78 @@ export const DropboxCard = ({
                   />
                 </View>
               ) : null}
+              <View style={{ marginTop: 14, gap: 4 }}>
+                <Row>
+                  <M t={t("رمز تشفير النسخ")} s={{ fontWeight: "800" }} />
+                </Row>
+                <M
+                  t={
+                    pinState === "custom"
+                      ? t("رمز النسخ مختلف عن رمز قفل التطبيق.")
+                      : pinState === "lock"
+                        ? t("يُستخدم رمز قفل التطبيق نفسه.")
+                        : t("قفل التطبيق متوقف؛ رمز النسخ مطلوب في كل مرة.")
+                  }
+                />
+                {pinState === "lock" ? (
+                  <M
+                    t={t(
+                      "من يعرف رمز فتح التطبيق يستطيع فك تشفير نسخ Dropbox. اختر رمزًا مختلفًا إن أردت فصلًا بينهما.",
+                    )}
+                    s={{ fontSize: 11 }}
+                  />
+                ) : null}
+                <M
+                  t={t("حفظ الرمز على هذا الجهاز: {state}", {
+                    state: remembersPin ? t("مفعّل") : t("متوقف"),
+                  })}
+                  s={{ marginTop: 6 }}
+                />
+                <M
+                  t={t(
+                    "يُحفظ الرمز في التخزين الآمن للنظام. من يفتح جهازك ويصل إلى Dropbox يستطيع فك تشفير نسخك دون معرفة الرمز.",
+                  )}
+                  s={{ fontSize: 11 }}
+                />
+                <ButtonRow style={{ marginTop: 8 }}>
+                  <ActionButton
+                    label={
+                      remembersPin ? t("إيقاف الحفظ") : t("حفظ الرمز تلقائيًا")
+                    }
+                    variant={remembersPin ? "secondary" : "primary"}
+                    onPress={toggleRemember}
+                    disabled={!!busy}
+                  />
+                  {remembersPin ? (
+                    <ActionButton
+                      label={t("حذف الرمز المحفوظ")}
+                      variant="danger"
+                      onPress={forgetPin}
+                      disabled={!!busy}
+                    />
+                  ) : null}
+                  <ActionButton
+                    label={t("تغيير رمز النسخ")}
+                    variant="secondary"
+                    onPress={changePin}
+                    disabled={!!busy}
+                  />
+                  {hasAppLock && pinState === "custom" ? (
+                    <ActionButton
+                      label={t("استخدام رمز القفل")}
+                      variant="secondary"
+                      onPress={useLockPin}
+                      disabled={!!busy}
+                    />
+                  ) : null}
+                </ButtonRow>
+                <M
+                  t={t(
+                    "تغيير الرمز لا يعيد تشفير النسخ الاحتياطية القديمة؛ استعادتها تحتاج الرمز القديم.",
+                  )}
+                  s={{ fontSize: 11 }}
+                />
+              </View>
               {backups.length > FULL_SYNC_MAX_BACKUPS_WARNING ? (
                 <M
                   t={t(

@@ -146,6 +146,17 @@ import {
   upgradeLockConfig,
   verifyLockPin,
 } from "./src/lock";
+import {
+  clearSavedBackupPin,
+  readBackupPinSettings,
+  readSavedBackupPin,
+  saveBackupPin,
+  saveBackupPinSettings,
+} from "./src/backup-pin";
+import {
+  normalizeBackupPinSettings,
+  resolveBackupPin,
+} from "./src/backup-pin-core";
 
 installErrorLogging();
 
@@ -308,6 +319,10 @@ function AppContent() {
   const syncRef = useRef(null);
   const syncInitRef = useRef(null);
   const [syncStatus, setSyncStatus] = useState(null);
+  const [backupPinSettings, setBackupPinSettings] = useState(() =>
+    normalizeBackupPinSettings(null),
+  );
+  const backupPinSettingsRef = useRef(normalizeBackupPinSettings(null));
   const [dropboxLinked, setDropboxLinked] = useState(false);
   const [notificationPermission, setNotificationPermission] =
     useState("loading");
@@ -434,12 +449,19 @@ function AppContent() {
   }, [telegramDeviceToken]);
   useEffect(() => {
     let alive = true;
-    Promise.all([readLockConfig(), getBiometricStatus()])
-      .then(([config, status]) => {
+    Promise.all([
+      readLockConfig(),
+      getBiometricStatus(),
+      readBackupPinSettings(),
+      readSavedBackupPin(),
+    ])
+      .then(([config, status, pinSettings, savedPin]) => {
         if (!alive) return;
         setLockConfig(config);
         setLocked(Boolean(config));
         setBiometricStatus(status);
+        applyBackupPinSettings(pinSettings);
+        if (savedPin) syncPinRef.current = savedPin;
       })
       .finally(() => {
         if (alive) setLockReady(true);
@@ -698,6 +720,10 @@ function AppContent() {
     });
   const acceptPin = async (pin) => {
     backupPinRef.current = String(pin || "");
+    if (backupPinSettingsRef.current.mode === "lock")
+      syncPinRef.current = String(pin || "");
+    if (backupPinSettingsRef.current.remember)
+      saveBackupPin(pin).catch(() => {});
     try {
       let next = await clearPinFailures(lockConfig);
       await yieldToUi();
@@ -784,8 +810,12 @@ function AppContent() {
     if (!next) {
       backupPinRef.current = "";
       syncPinRef.current = "";
+      clearSavedBackupPin().catch(() => {});
       setLocked(false);
       setUnlockError("");
+    } else if (pin) {
+      if (backupPinSettingsRef.current.remember)
+        saveBackupPin(pin).catch(() => {});
     }
   };
   const requestLockPin = (title, message) => {
@@ -1029,8 +1059,89 @@ function AppContent() {
     const pin = String(pinOverride || syncPinRef.current || "");
     return sync.backup(pin, onProgress);
   };
+  const applyBackupPinSettings = (next) => {
+    const normalized = normalizeBackupPinSettings(next);
+    backupPinSettingsRef.current = normalized;
+    setBackupPinSettings(normalized);
+    return normalized;
+  };
+  const availableBackupPin = () =>
+    resolveBackupPin({
+      settings: backupPinSettingsRef.current,
+      lockPin: backupPinRef.current,
+      savedPin: syncPinRef.current,
+      hasLock: Boolean(lockConfig),
+    });
   const rememberBackupPin = (pin) => {
     syncPinRef.current = String(pin || "");
+    if (backupPinSettingsRef.current.remember && pin)
+      saveBackupPin(pin).catch(() => {});
+  };
+  const setBackupPinRemember = async (remember) => {
+    const next = applyBackupPinSettings({
+      ...backupPinSettingsRef.current,
+      remember: Boolean(remember),
+    });
+    await saveBackupPinSettings(next).catch(() => {});
+    if (!next.remember) {
+      await clearSavedBackupPin();
+      return next;
+    }
+    const pin = availableBackupPin();
+    if (pin) await saveBackupPin(pin).catch(() => {});
+    return next;
+  };
+  const useLockPinForBackup = async () => {
+    const next = applyBackupPinSettings({
+      ...backupPinSettingsRef.current,
+      mode: "lock",
+    });
+    await saveBackupPinSettings(next).catch(() => {});
+    syncPinRef.current = availableBackupPin();
+    if (next.remember && syncPinRef.current)
+      await saveBackupPin(syncPinRef.current).catch(() => {});
+    return next;
+  };
+  const changeBackupPin = async (newPin, oldPin = "") => {
+    const pin = String(newPin || "");
+    if (!/^\d{4,8}$/.test(pin))
+      throw new Error(t("رمز النسخ غير صالح. استخدم 4 إلى 8 أرقام."));
+    const previous = String(oldPin || availableBackupPin() || "");
+    let rotation = { rotated: false, reason: "unlinked" };
+    if (dropboxLinkedRef.current) {
+      try {
+        const sync = await ensureDropboxSync();
+        rotation = await sync.rotatePin(previous, pin);
+      } catch (error) {
+        rotation = { rotated: false, reason: String(error?.message || error) };
+      }
+      // Keeping the old PIN is safer than a local PIN that cannot open the
+      // copy already on Dropbox.
+      if (!rotation.rotated && rotation.reason !== "missing")
+        throw new Error(
+          t(
+            "تعذّر تغيير رمز النسخ؛ تحقّق من الرمز الحالي واتصال الإنترنت ثم أعد المحاولة.",
+          ),
+        );
+    }
+    syncPinRef.current = pin;
+    const next = applyBackupPinSettings({
+      ...backupPinSettingsRef.current,
+      mode: "custom",
+    });
+    await saveBackupPinSettings(next).catch(() => {});
+    if (next.remember) await saveBackupPin(pin).catch(() => {});
+    return rotation;
+  };
+  const forgetSavedBackupPin = async () => {
+    await clearSavedBackupPin();
+    const next = applyBackupPinSettings({
+      ...backupPinSettingsRef.current,
+      remember: false,
+    });
+    await saveBackupPinSettings(next).catch(() => {});
+    syncPinRef.current = availableBackupPin();
+    return next;
   };
   const deleteDropboxBackup = async (path, options = {}) => {
     const sync = await ensureDropboxSync();
@@ -2381,6 +2492,12 @@ function AppContent() {
         requestBackupSecret,
         getBackupPin: () => syncPinRef.current,
         rememberBackupPin,
+        backupPinSettings,
+        hasAppLock: Boolean(lockConfig),
+        setBackupPinRemember,
+        useLockPinForBackup,
+        changeBackupPin,
+        forgetSavedBackupPin,
         saveAuditName,
         saveCloud,
         secondaryCurrency: liveStats.secondaryCurrency,

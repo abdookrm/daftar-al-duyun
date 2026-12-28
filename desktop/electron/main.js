@@ -44,6 +44,8 @@ const DROPBOX_SESSION_KEY = "daftar-al-duyun.dropbox-session";
 const DROPBOX_PKCE_KEY = "daftar-al-duyun.dropbox-pkce";
 const DROPBOX_APP_KEY = "daftar-al-duyun.dropbox-app-key";
 const DEVICE_ID_KEY = "daftar-al-duyun.device-id";
+const BACKUP_PIN_KEY = "daftar-al-duyun.backup-pin";
+const BACKUP_PIN_SETTINGS_KEY = "daftar-al-duyun.backup-pin-settings";
 const SECURE_FILES = {
   [LOCK_KEY]: "app-lock.bin",
   [SYNC_PAIRING_KEY]: "sync-pairing.bin",
@@ -54,6 +56,8 @@ const SECURE_FILES = {
   [INSTALL_ID_KEY]: "install-id.bin",
   [INSTALL_PING_KEY]: "install-ping.bin",
   [DEVICE_ID_KEY]: "device-id.bin",
+  [BACKUP_PIN_KEY]: "backup-pin.bin",
+  [BACKUP_PIN_SETTINGS_KEY]: "backup-pin-settings.bin",
   [DROPBOX_SESSION_KEY]: "dropbox-session.bin",
   [DROPBOX_PKCE_KEY]: "dropbox-pkce.bin",
   [DROPBOX_APP_KEY]: "dropbox-app-key.bin",
