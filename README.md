@@ -40,7 +40,7 @@
 ## لقطات الشاشة
 
 <!-- screenshots:start -->
-<p align="center"><sub>آخر تحديث: <strong>الإصدار 1.4.14</strong> · 2026-12-27 · بيانات تجريبية</sub></p>
+<p align="center"><sub>آخر تحديث: <strong>الإصدار 1.4.15</strong> · 2026-12-28 · بيانات تجريبية</sub></p>
 <p align="center"><sub>تُحدَّث اللقطات تلقائيًا بعد كل إصدار ناجح عبر <code>Sync Screenshots</code>.</sub></p>
 <p align="center"><sub>اللقطات من واجهة سطح المكتب/الويب؛ واجهة Android مطابقة مع اختلاف عناصر النظام.</sub></p>
 
