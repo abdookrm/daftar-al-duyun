@@ -5,6 +5,7 @@ const scripts = [
   "test:format",
   "test:fonts",
   "test:compat",
+  "test:db-export",
   "test:a11y",
   "test:performance",
   "test:state",

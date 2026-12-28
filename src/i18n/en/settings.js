@@ -1,4 +1,17 @@
 export default {
+  "حُفظت نسخة على هذا الجهاز فقط.": "A copy was saved on this device only.",
+  "لم تُحفظ نسخة احتياطية تلقائيًا؛ صدّر نسخة من بياناتك الآن قبل المتابعة.":
+    "No automatic backup was saved; export a copy of your data now before continuing.",
+  "تصدير .db متوافق v8": "Export v8-compatible .db",
+  "ملف v8 يفتح في التطبيق القديم، لكنه لا يحفظ: التصنيف، وبيانات الدين المعدوم، وهاتف الزبون، وحالة الأرشفة، وطريقة الدفع، ورقم العملية.":
+    "The v8 file opens in the old app, but it does not keep: category, write-off details, customer phone, archive state, payment method, or operation number.",
+  "تصدير قاعدة بيانات متوافقة مع الإصدار القديم":
+    "Export a database compatible with the old version",
+  "الرقم {r} مسجل سابقاً للزبون {name} بتاريخ {dt}":
+    "Number {r} was already recorded for {name} on {dt}",
+  "تم اعتماد نسخة أحدث من Dropbox": "A newer Dropbox copy was adopted",
+  "كانت نسختك المحلية تحتوي {total} عنصرًا غير موجود في النسخة المعتمدة ({pays} دفعة، {debts} دين، {contacts} زبون)، فحُفظت في النسخ الاحتياطية باسم {name}. يمكنك استعادتها من «النسخ الاحتياطية» إن كانت هي الصحيحة.":
+    "Your local copy had {total} record(s) missing from the adopted copy ({pays} payment(s), {debts} debt(s), {contacts} customer(s)). They were saved to backups as {name}; restore it from Backups if it is the correct one.",
   // Settings
   الإعدادات: "Settings",
   "اللغة / Language": "Language",

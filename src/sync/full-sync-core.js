@@ -129,6 +129,32 @@ export const newestFullSync = (local, remote) => {
  * time, and an edit made meanwhile makes the local copy newer than the
  * snapshot the sync started with.
  */
+const recordKeys = (rows) =>
+  new Set(
+    (Array.isArray(rows) ? rows : [])
+      .map((row) => String(row?.u || row?.id || "").trim())
+      .filter(Boolean),
+  );
+
+const missingCount = (localRows, remoteRows) => {
+  const remote = recordKeys(remoteRows);
+  let count = 0;
+  for (const key of recordKeys(localRows)) if (!remote.has(key)) count += 1;
+  return count;
+};
+
+/**
+ * Records that exist only on this device and would disappear when the remote
+ * state is adopted. Adopting replaces the whole ledger, so this is what the
+ * user must be told about before the data is gone.
+ */
+export const stateLossReport = (local, remote) => {
+  const contacts = missingCount(local?.contacts, remote?.contacts);
+  const debts = missingCount(local?.debts, remote?.debts);
+  const pays = missingCount(local?.pays, remote?.pays);
+  return { contacts, debts, pays, total: contacts + debts + pays };
+};
+
 export const decideSyncAction = ({ local, remote, hash = stateHash }) => {
   if (!remote?.state) return "push";
   const localAt = stateTimestamp(local);

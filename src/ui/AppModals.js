@@ -84,7 +84,15 @@ export const AppModals = ({
           lang={lang}
           onClose={() => setM(null)}
           onSave={(v) => {
-            const dup = v.r && S.pays.find((q) => q.r === v.r && q.id !== p.id);
+            const reference = String(v.r || "").trim();
+            const dup =
+              reference &&
+              S.pays.find(
+                (q) => q.id !== p.id && String(q.r || "").trim() === reference,
+              );
+            const dupDebt = dup && S.debts.find((d) => d.id === dup.d);
+            const dupName =
+              (dupDebt && S.contacts.find((c) => c.id === dupDebt.c)?.n) || "";
             commit((x) => {
               if (p.id)
                 x.pays = x.pays.map((q) =>
@@ -112,8 +120,9 @@ export const AppModals = ({
             if (dup)
               showAlert(
                 t("⚠️ رقم العملية مكرر"),
-                t("الرقم {r} مسجل سابقاً بتاريخ {dt}", {
-                  r: v.r,
+                t("الرقم {r} مسجل سابقاً للزبون {name} بتاريخ {dt}", {
+                  r: reference,
+                  name: dupName || t("غير معروف"),
                   dt: txStamp(dup),
                 }),
               );
@@ -209,9 +218,7 @@ export const AppModals = ({
             />
             <ActionButton
               label={
-                contactAction.archived
-                  ? t("استعادة الزبون")
-                  : t("أرشفة الزبون")
+                contactAction.archived ? t("استعادة الزبون") : t("أرشفة الزبون")
               }
               variant="secondary"
               onPress={() => {
@@ -225,16 +232,16 @@ export const AppModals = ({
                         ? {
                             ...entry,
                             archived,
-                            archivedAt: archived ? new Date().toISOString() : "",
+                            archivedAt: archived
+                              ? new Date().toISOString()
+                              : "",
                           }
                         : entry,
                     );
                   },
                   {
                     action: "settings",
-                    details: archived
-                      ? t("أرشفة زبون")
-                      : t("استعادة زبون"),
+                    details: archived ? t("أرشفة زبون") : t("استعادة زبون"),
                   },
                 );
                 setContactAction(null);

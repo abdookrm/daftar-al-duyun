@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.4.14",
+  "version": "1.4.15",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -65,6 +65,7 @@
     "format:check": "prettier --check src/format.js src/analytics/dates.js src/ui/Icon.js src/ui/contrast.js src/ui/ActionButton.js scripts/test-compat.mjs scripts/test-format.mjs scripts/test-a11y.mjs scripts/test-performance.mjs eslint.config.mjs scripts/test-ledger-properties.mjs knip.json .size-limit.json .dependency-cruiser.cjs sgconfig.yml tools/ast-grep/rules/no-console-log.yml tools/ast-grep/rules/no-telegram-backup-upload.yml tools/ast-grep/rules/secure-store-boundary.yml",
     "format:write": "prettier --write src/format.js src/analytics/dates.js src/ui/Icon.js src/ui/contrast.js src/ui/ActionButton.js scripts/test-compat.mjs scripts/test-format.mjs scripts/test-a11y.mjs scripts/test-performance.mjs eslint.config.mjs scripts/test-ledger-properties.mjs knip.json .size-limit.json .dependency-cruiser.cjs sgconfig.yml tools/ast-grep/rules/no-console-log.yml tools/ast-grep/rules/no-telegram-backup-upload.yml tools/ast-grep/rules/secure-store-boundary.yml",
     "test:compat": "node scripts/test-compat.mjs",
+    "test:db-export": "node scripts/test-db-export.mjs",
     "test:format": "node scripts/test-format.mjs",
     "test:a11y": "node scripts/test-a11y.mjs",
     "test:performance": "node scripts/test-performance.mjs",

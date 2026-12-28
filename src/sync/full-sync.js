@@ -1,4 +1,5 @@
 import * as Crypto from "expo-crypto";
+import * as FileSystem from "expo-file-system/legacy";
 import { decryptBackupState, encryptBackupState } from "../backup-crypto.js";
 import { dropboxTransport } from "../dropbox.js";
 import { ensureRecordUuids } from "./record-utils.js";
@@ -17,6 +18,7 @@ import {
   fullSyncTimestamp,
   mergeLocalSettings,
   stateHash,
+  stateLossReport,
   stateTimestamp,
   validateFullSyncPayload,
 } from "./full-sync-core.js";
@@ -322,7 +324,63 @@ export const createDropboxFullSync = async ({
     setState?.(current);
   };
 
-  const adoptState = (
+  /**
+   * Adopting replaces the whole ledger, so records that exist only here would
+   * vanish. Keep them as a Dropbox backup (restorable from the UI) and report
+   * what was kept, so nothing disappears silently.
+   */
+  const preserveLocal = async (local, remoteState, revision) => {
+    const report = stateLossReport(local, remoteState);
+    if (!report.total) return null;
+    const at = Date.now();
+    const name = backupFileName({
+      deviceId,
+      at,
+      nonce: Crypto.randomUUID?.() || String(at),
+    });
+    try {
+      const payload = buildFullSyncPayload({
+        state: local,
+        ledgerId,
+        deviceId,
+        revision: Number(revision) || 0,
+        updatedAt: new Date(at).toISOString(),
+      });
+      await ensureFolder(backupsRoot());
+      const uploaded = await dropboxTransport.upload(
+        join(backupsRoot(), name),
+        await seal(payload),
+        { mode: "add" },
+      );
+      traced("conflict.preserved", { ...report, target: "dropbox" });
+      return {
+        ...report,
+        name,
+        path: uploaded?.path_lower || join(backupsRoot(), name),
+        saved: "dropbox",
+      };
+    } catch (error) {
+      traced("conflict.preserve.failed", {
+        message: String(error?.message || error),
+      });
+      const uri = `${FileSystem.documentDirectory || ""}${name}.json`;
+      try {
+        await FileSystem.writeAsStringAsync(
+          uri,
+          JSON.stringify({
+            at: new Date(at).toISOString(),
+            report,
+            state: local,
+          }),
+        );
+        return { ...report, name, uri, saved: "local" };
+      } catch (writeError) {
+        return { ...report, name, saved: "none" };
+      }
+    }
+  };
+
+  const adoptState = async (
     remoteState,
     payload = {},
     { synced = true, meta = null } = {},
@@ -344,6 +402,7 @@ export const createDropboxFullSync = async ({
         rows.some((row) => row && !String(row.u || "").trim()),
     );
     ensureRecordUuids(next);
+    const conflict = await preserveLocal(next, remoteState, payload.revision);
     if (missingUuids) next.ts = Math.max(Number(next.ts) || 0, Date.now());
     updateSyncSettings(next, {
       ledgerId,
@@ -355,7 +414,7 @@ export const createDropboxFullSync = async ({
       ...remoteMetaPatch(meta),
     });
     setState?.(next);
-    return next;
+    return { state: next, conflict };
   };
 
   const findLegacyBase = async () => {
@@ -422,8 +481,8 @@ export const createDropboxFullSync = async ({
     return null;
   };
 
-  const adoptLegacy = (legacy) => {
-    const next = adoptState(
+  const adoptLegacy = async (legacy) => {
+    const { state: next, conflict } = await adoptState(
       legacy.state,
       {
         revision: 0,
@@ -442,7 +501,13 @@ export const createDropboxFullSync = async ({
       );
       setState?.(next);
     }
-    return { adopted: true, pushed: false, migrated: true, state: next };
+    return {
+      adopted: true,
+      pushed: false,
+      migrated: true,
+      state: next,
+      conflict,
+    };
   };
 
   const uploadLocal = async ({
@@ -506,14 +571,17 @@ export const createDropboxFullSync = async ({
         stateTimestamp(latest.payload.state) ||
         fullSyncTimestamp(latest.payload);
       if (remoteAt > localAt) {
-        const next = adoptState(latest.payload.state, latest.payload, {
-          meta: latest.meta,
-        });
+        const { state: next, conflict } = await adoptState(
+          latest.payload.state,
+          latest.payload,
+          { meta: latest.meta },
+        );
         return {
           adopted: true,
           pushed: false,
           state: next,
           revision: latest.payload.revision,
+          conflict,
         };
       }
       return uploadLocal({ remote: latest, onProgress, attempt: 1 });
@@ -647,11 +715,16 @@ export const createDropboxFullSync = async ({
         const remoteAt =
           stateTimestamp(legacy.state) || Number(legacy.updatedAt) || 0;
         if (remoteAt > localAt) {
-          adoptLegacy(legacy);
+          const migrated = await adoptLegacy(legacy);
           const pushed = await uploadLocal({
             onProgress: progress("upload"),
           });
-          return { ...pushed, adopted: true, migrated: true };
+          return {
+            ...pushed,
+            adopted: true,
+            migrated: true,
+            conflict: migrated.conflict,
+          };
         }
       }
       return uploadLocal({
@@ -668,14 +741,17 @@ export const createDropboxFullSync = async ({
       });
     }
     if (action === "adopt") {
-      const next = adoptState(remote.payload.state, remote.payload, {
-        meta: remote.meta,
-      });
+      const { state: next, conflict } = await adoptState(
+        remote.payload.state,
+        remote.payload,
+        { meta: remote.meta },
+      );
       return {
         adopted: true,
         pushed: false,
         state: next,
         revision: remote.payload.revision,
+        conflict,
       };
     }
     markSynced(remote.payload, { meta: remote.meta });

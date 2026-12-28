@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {
   FULL_SYNC_FORMAT,
   backupFileName,
@@ -8,6 +9,7 @@ import {
   mergeLocalSettings,
   newestFullSync,
   stateHash,
+  stateLossReport,
   stateTimestamp,
   validateFullSyncPayload,
 } from "../src/sync/full-sync-core.js";
@@ -223,5 +225,39 @@ assert.equal(
   }),
   "adopt",
 );
+
+// Two devices edited offline; the newer state wins but the records that only
+// exist on the losing side are reported so the app can keep and announce them.
+const deviceA = {
+  contacts: [{ u: "c_1" }, { u: "c_2" }],
+  debts: [{ u: "d_1" }],
+  pays: [{ u: "p_1" }, { u: "p_2" }],
+};
+const deviceB = {
+  contacts: [{ u: "c_1" }],
+  debts: [{ u: "d_1" }, { u: "d_2" }],
+  pays: [{ u: "p_1" }],
+};
+assert.deepEqual(stateLossReport(deviceA, deviceB), {
+  contacts: 1,
+  debts: 0,
+  pays: 1,
+  total: 2,
+});
+assert.deepEqual(stateLossReport(deviceB, deviceA), {
+  contacts: 0,
+  debts: 1,
+  pays: 0,
+  total: 1,
+});
+assert.equal(stateLossReport(deviceA, deviceA).total, 0);
+
+// The engine must keep the losing records and hand the report to the UI.
+const engine = fs.readFileSync("src/sync/full-sync.js", "utf8");
+assert.match(engine, /const preserveLocal = async/);
+assert.match(engine, /stateLossReport\(/);
+assert.match(engine, /conflict\.preserved/);
+assert.match(engine, /return \{ state: next, conflict \}/);
+for (const branch of ["revisedPayload", "conflict"]) void branch;
 
 console.log("full sync checks passed");

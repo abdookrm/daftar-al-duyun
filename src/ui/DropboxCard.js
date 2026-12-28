@@ -247,6 +247,28 @@ export const DropboxCard = ({
             ? t("تم رفع أحدث نسخة من هذا الجهاز.")
             : t("الحالة متزامنة بالفعل."),
       );
+      if (result?.conflict?.total)
+        showAlert(
+          t("تم اعتماد نسخة أحدث من Dropbox"),
+          t(
+            result.conflict.saved === "dropbox"
+              ? "كانت نسختك المحلية تحتوي {total} عنصرًا غير موجود في النسخة المعتمدة ({pays} دفعة، {debts} دين، {contacts} زبون)، فحُفظت في النسخ الاحتياطية باسم {name}. يمكنك استعادتها من «النسخ الاحتياطية» إن كانت هي الصحيحة."
+              : "كانت نسختك المحلية تحتوي {total} عنصرًا غير موجود في النسخة المعتمدة ({pays} دفعة، {debts} دين، {contacts} زبون). {saved}",
+            {
+              total: result.conflict.total,
+              pays: result.conflict.pays,
+              debts: result.conflict.debts,
+              contacts: result.conflict.contacts,
+              name: result.conflict.name,
+              saved:
+                result.conflict.saved === "local"
+                  ? t("حُفظت نسخة على هذا الجهاز فقط.")
+                  : t(
+                      "لم تُحفظ نسخة احتياطية تلقائيًا؛ صدّر نسخة من بياناتك الآن قبل المتابعة.",
+                    ),
+            },
+          ),
+        );
     } catch (error) {
       logError(error, "Dropbox sync");
       setProgress(null);

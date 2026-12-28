@@ -1,17 +1,29 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { normalizeState, mapLegacyRows } from "../src/state.js";
+import { EXPORT_SCHEMAS } from "../src/dbfile-export.js";
 
-const schema = fs.readFileSync("src/dbfile.js", "utf8");
+const schema = EXPORT_SCHEMAS[9];
 assert.match(schema, /PRAGMA user_version=9/);
-for (const column of ["category", "archived", "deleted_at", "method"])
+for (const column of [
+  "category",
+  "archived",
+  "deleted_at",
+  "method",
+  "reference",
+])
   assert.match(schema, new RegExp(column));
 for (const table of ["installments", "attachments", "invoices"])
   assert.match(schema, new RegExp(`CREATE TABLE ${table}`));
 
 const state = normalizeState({
   contacts: [
-    { id: 1, n: "زبون", archived: true, archivedAt: "2026-01-01", deletedAt: "" },
+    {
+      id: 1,
+      n: "زبون",
+      archived: true,
+      archivedAt: "2026-01-01",
+      deletedAt: "",
+    },
   ],
   debts: [{ id: 2, c: 1, ao: 100, cat: "loan" }],
   pays: [{ id: 3, d: 2, a: -10, pm: "bank" }],

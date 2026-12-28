@@ -1,4 +1,5 @@
 import { normalizeAudit, normalizeTrash } from "./trash-core.js";
+import { normalizeCurrencyCode } from "./currencies.js";
 
 export const SCHEMA_VERSION = 9;
 
@@ -185,9 +186,10 @@ export const normalizeState = (input) => {
         ? source.writeOff
         : null;
     const writeOffDate = text(rawWriteOff?.date);
-    const writeOff = rawWriteOff && validDate(writeOffDate)
-      ? { date: writeOffDate, reason: text(rawWriteOff.reason) }
-      : null;
+    const writeOff =
+      rawWriteOff && validDate(writeOffDate)
+        ? { date: writeOffDate, reason: text(rawWriteOff.reason) }
+        : null;
     return {
       ...source,
       id,
@@ -227,7 +229,10 @@ export const normalizeState = (input) => {
 
   return {
     ...base,
-    schemaVersion: Math.max(SCHEMA_VERSION, num(base.schemaVersion, SCHEMA_VERSION)),
+    schemaVersion: Math.max(
+      SCHEMA_VERSION,
+      num(base.schemaVersion, SCHEMA_VERSION),
+    ),
     settings: {
       currency: "SDG",
       ...(base.settings && typeof base.settings === "object"
@@ -274,7 +279,9 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     if (/^\d{8}$/.test(raw)) {
       const formatted = `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
       const date = new Date(formatted);
-      return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+      return Number.isNaN(date.getTime())
+        ? ""
+        : date.toISOString().slice(0, 10);
     }
     const numeric = Number(raw);
     const date =
@@ -335,21 +342,13 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
   const addContact = (row, source = "contacts") => {
     const c = row && typeof row === "object" ? row : {};
     const uuid = clean(
-      c.contact_uuid ??
-        c.customer_uuid ??
-        c.client_uuid ??
-        c.u ??
-        c.uuid,
+      c.contact_uuid ?? c.customer_uuid ?? c.client_uuid ?? c.u ?? c.uuid,
     );
     const rowId =
       c._id != null ? clean(c._id) : c.id != null ? clean(c.id) : "";
     const name =
       clean(
-        c.name ??
-          c.n ??
-          c.full_name ??
-          c.customer_name ??
-          c.contact_name,
+        c.name ?? c.n ?? c.full_name ?? c.customer_name ?? c.contact_name,
       ) || "بدون اسم";
     const phone = clean(c.phone ?? c.ph ?? c.mobile ?? c.phone_number);
     const key = uuid || rowId || (source === "debt" ? nameKey(name) : "");
@@ -365,8 +364,7 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     contactByKey.set(key, id);
     if (rowId) contactByKey.set(rowId, id);
     if (uuid && uuid !== rowId) contactByKey.set(uuid, id);
-    if (!contactByName.has(nameKey(name)))
-      contactByName.set(nameKey(name), id);
+    if (!contactByName.has(nameKey(name))) contactByName.set(nameKey(name), id);
     contactByKey.set(nameKey(name), id);
     outContacts.push({
       id,
@@ -417,9 +415,7 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
 
   (Array.isArray(debts) ? debts : []).forEach((row) => {
     const d = row && typeof row === "object" ? row : {};
-    const uuid = clean(
-      d.uuid ?? d.debt_uuid ?? d.account_uuid ?? d.loan_uuid,
-    );
+    const uuid = clean(d.uuid ?? d.debt_uuid ?? d.account_uuid ?? d.loan_uuid);
     const rowId =
       d._id != null
         ? clean(d._id)
@@ -447,9 +443,7 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     const rawBalance = d.balance ?? d.bal ?? d.remaining;
     const amount =
       rawAmount != null ? numberValue(rawAmount) : numberValue(rawBalance);
-    const amountPaid = numberValue(
-      d.amount_paid ?? d.paid ?? d.paid_amount,
-    );
+    const amountPaid = numberValue(d.amount_paid ?? d.paid ?? d.paid_amount);
     const balanceValue =
       rawBalance != null ? numberValue(rawBalance, Number.NaN) : Number.NaN;
     const writeOffDate = readDate(
@@ -457,6 +451,10 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     );
     const writeOffReason = clean(
       d.write_off_reason ?? d.write_off?.reason ?? d.writeOff?.reason,
+    );
+    const currency = normalizeCurrencyCode(
+      d.currency ?? d.cur ?? d.currency_code,
+      "",
     );
     outDebts.push({
       id,
@@ -473,8 +471,11 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
       ...(writeOffDate || writeOffReason
         ? { writeOff: { date: writeOffDate, reason: writeOffReason } }
         : {}),
+      ...(currency ? { currency } : {}),
     });
     debtMeta.set(id, {
+      writtenOff: Boolean(writeOffDate || writeOffReason),
+      currency,
       amountPaid,
       balanceValue,
       amount,
@@ -509,9 +510,7 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
       warnings.skippedPayments += 1;
       return;
     }
-    const description = clean(
-      p.description ?? p.n ?? p.note ?? p.memo,
-    );
+    const description = clean(p.description ?? p.n ?? p.note ?? p.memo);
     const type = Number(p.type ?? p.ty);
     const paymentDate =
       p.payment_date ?? p.dt ?? p.date ?? p.created_at ?? p.timestamp;
@@ -531,6 +530,10 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
 
   debtMeta.forEach((meta, debtId) => {
     if (paymentCount.get(debtId)) return;
+    // A written-off debt is exported with balance 0 while amount_owed keeps
+    // the original value; turning that difference into a payment invented a
+    // settlement that never happened.
+    if (meta.writtenOff) return;
     const adjustment =
       Math.abs(meta.amountPaid) > 0.005
         ? -Math.abs(meta.amountPaid)
@@ -552,6 +555,18 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
     warnings.syntheticPayments += 1;
   });
 
+  const currencyCounts = new Map();
+  outDebts.forEach((debt) => {
+    if (!debt.currency) return;
+    currencyCounts.set(
+      debt.currency,
+      (currencyCounts.get(debt.currency) || 0) + 1,
+    );
+  });
+  const ledgerCurrency = [...currencyCounts.entries()].sort(
+    (left, right) => right[1] - left[1],
+  )[0]?.[0];
+
   return {
     state: normalizeState({
       contacts: outContacts,
@@ -560,6 +575,7 @@ export const mapLegacyRows = ({ contacts, debts, payments }) => {
       nid,
       ts: Date.now(),
       dirty: true,
+      ...(ledgerCurrency ? { settings: { currency: ledgerCurrency } } : {}),
     }),
     warnings,
   };

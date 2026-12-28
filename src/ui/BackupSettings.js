@@ -343,7 +343,29 @@ export const BackupSettings = ({
             ))}
         </Card>
       );
-    if (service === "transfer")
+    if (service === "transfer") {
+      const runExport = async (compat) => {
+        try {
+          const result = await exportDb(
+            state,
+            t(
+              compat
+                ? "تصدير قاعدة بيانات متوافقة مع الإصدار القديم"
+                : "تصدير قاعدة بيانات دفتر الديون",
+            ),
+            { compat },
+          );
+          showAlert(
+            t("تم تصدير قاعدة البيانات"),
+            t("اسم الملف: {name}\nالموقع: {location}", {
+              name: result.name,
+              location: translateError(lang, result.location),
+            }),
+          );
+        } catch (error) {
+          showAlert(t("فشل التصدير"), translateError(lang, error));
+        }
+      };
       return (
         <Card>
           <M
@@ -373,26 +395,27 @@ export const BackupSettings = ({
               maxWidth: "100%",
               marginTop: 8,
             }}
-            on={async () => {
-              try {
-                const result = await exportDb(
-                  state,
-                  t("تصدير قاعدة بيانات دفتر الديون"),
-                );
-                showAlert(
-                  t("تم تصدير قاعدة البيانات"),
-                  t("اسم الملف: {name}\nالموقع: {location}", {
-                    name: result.name,
-                    location: translateError(lang, result.location),
-                  }),
-                );
-              } catch (error) {
-                showAlert(t("فشل التصدير"), translateError(lang, error));
-              }
-            }}
+            on={() => runExport(false)}
           />
+          {webImport ? null : (
+            <Btn
+              t={t("تصدير .db متوافق v8")}
+              c={C.mut}
+              s={{ alignSelf: "stretch", maxWidth: "100%", marginTop: 8 }}
+              on={() => runExport(true)}
+            />
+          )}
+          {webImport ? null : (
+            <M
+              t={t(
+                "ملف v8 يفتح في التطبيق القديم، لكنه لا يحفظ: التصنيف، وبيانات الدين المعدوم، وهاتف الزبون، وحالة الأرشفة، وطريقة الدفع، ورقم العملية.",
+              )}
+              s={{ marginTop: 6 }}
+            />
+          )}
         </Card>
       );
+    }
     return null;
   };
 

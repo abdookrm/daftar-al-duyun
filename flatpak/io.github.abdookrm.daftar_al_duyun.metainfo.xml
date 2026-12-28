@@ -46,6 +46,11 @@
   </screenshots>
 
     <releases>
+    <release version="1.4.15" date="2026-12-27">
+      <description>
+        <p>SQLite export keeps the operation reference and per-debt currency, write-offs no longer import as payments, an optional v8-compatible export, duplicate operation numbers name the customer, and Dropbox conflicts keep the losing copy.</p>
+      </description>
+    </release>
     <release version="1.4.14" date="2026-12-27">
       <description>
         <p>Dropbox sync works again: uploading over an existing state file used the invalid "mode": "update" argument, which Dropbox rejects with HTTP 400, so every sync after the first one failed. The request now sends the tagged union the API expects, a stale revision is re-read and retried once, and plain-text Dropbox errors are kept in the error log.</p>

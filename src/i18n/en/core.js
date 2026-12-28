@@ -141,7 +141,6 @@ export default {
   "رقم العملية (اختياري)": "Transaction number (optional)",
     "ملاحظة": "Note",
   "⚠️ رقم العملية مكرر": "⚠️ Duplicate transaction number",
-  "الرقم {r} مسجل سابقاً بتاريخ {dt}": "Number {r} was already recorded on {dt}",
 
   // Customer and debt forms
   "اسم الزبون": "Customer name",

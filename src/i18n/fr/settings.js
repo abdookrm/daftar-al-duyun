@@ -1,5 +1,20 @@
 // Machine-assisted translation from English. Review financial terminology before release.
 export default {
+  "حُفظت نسخة على هذا الجهاز فقط.":
+    "Une copie a été enregistrée uniquement sur cet appareil.",
+  "لم تُحفظ نسخة احتياطية تلقائيًا؛ صدّر نسخة من بياناتك الآن قبل المتابعة.":
+    "Aucune sauvegarde automatique n’a été enregistrée ; exportez une copie de vos données maintenant avant de continuer.",
+  "تصدير .db متوافق v8": "Exporter un .db compatible v8",
+  "ملف v8 يفتح في التطبيق القديم، لكنه لا يحفظ: التصنيف، وبيانات الدين المعدوم، وهاتف الزبون، وحالة الأرشفة، وطريقة الدفع، ورقم العملية.":
+    "Le fichier v8 s’ouvre dans l’ancienne application, mais ne conserve pas : catégorie, données de créance irrécouvrable, téléphone du client, état d’archivage, moyen de paiement ni numéro d’opération.",
+  "تصدير قاعدة بيانات متوافقة مع الإصدار القديم":
+    "Exporter une base de données compatible avec l’ancienne version",
+  "الرقم {r} مسجل سابقاً للزبون {name} بتاريخ {dt}":
+    "Le numéro {r} est déjà enregistré pour {name} le {dt}",
+  "تم اعتماد نسخة أحدث من Dropbox":
+    "Une copie Dropbox plus récente a été adoptée",
+  "كانت نسختك المحلية تحتوي {total} عنصرًا غير موجود في النسخة المعتمدة ({pays} دفعة، {debts} دين، {contacts} زبون)، فحُفظت في النسخ الاحتياطية باسم {name}. يمكنك استعادتها من «النسخ الاحتياطية» إن كانت هي الصحيحة.":
+    "Votre copie locale contenait {total} enregistrement(s) absents de la copie adoptée ({pays} paiement(s), {debts} dette(s), {contacts} client(s)) ; ils ont été enregistrés dans les sauvegardes sous {name}. Restaurez-la depuis « Sauvegardes » si c’est la bonne.",
   الإعدادات: "Paramètres",
   "اللغة / Language": "Langue",
   العربية: "arabe",

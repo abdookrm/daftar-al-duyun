@@ -120,7 +120,6 @@ export default {
   "رقم العملية (اختياري)": "Numéro de transaction (facultatif)",
     "ملاحظة": "Note",
   "⚠️ رقم العملية مكرر": "⚠️ Numéro de transaction en double",
-  "الرقم {r} مسجل سابقاً بتاريخ {dt}": "Le numéro {r} était déjà enregistré le {dt}",
   "اسم الزبون": "Nom du client",
   "وصف الدين": "Description de la dette",
   "المبلغ الابتدائي (اختياري)": "Montant initial (facultatif)",
