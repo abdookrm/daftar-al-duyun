@@ -91,7 +91,7 @@ const StockAreaChartBase = ({
       </Animated.View>
       <M
         t={t("اضغط على يوم لعرض قيمه، واسحب المخطط أفقيًا عند الحاجة.")}
-        s={{ fontSize: 9, textAlign: "center", marginTop: 1 }}
+        s={{ fontSize: 12, textAlign: "center", marginTop: 4 }}
       />
     </View>
   );

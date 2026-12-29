@@ -56,31 +56,31 @@ export function LockScreen({
               style={{
                 width: 64,
                 height: 64,
-                borderRadius: 32,
+                borderRadius: 20,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: C.soft,
                 borderWidth: 1,
-                borderColor: C.bd,
-                marginBottom: 14,
+                borderColor: C.divider,
+                marginBottom: 16,
               }}
             >
               <Icon name="lock" size={30} color={C.priText} strokeWidth={1.7} />
             </View>
             <Text
               style={{
-                fontSize: 24,
+                fontSize: 28,
                 fontWeight: "800",
                 textAlign: "center",
                 color: C.tx,
-                marginBottom: 6,
+                marginBottom: 8,
               }}
             >
               {t("التطبيق مقفل")}
             </Text>
             <M
               t={t("أدخل رمز PIN للمتابعة.")}
-              s={{ textAlign: "center", marginBottom: 14, fontSize: 13 }}
+              s={{ textAlign: "center", marginBottom: 16, fontSize: 13 }}
             />
           </View>
           <In
@@ -100,7 +100,7 @@ export function LockScreen({
               fontSize: 20,
               letterSpacing: 5,
               paddingVertical: 12,
-              marginTop: 2,
+              marginTop: 4,
             }}
           />
           {error ? (
@@ -109,8 +109,8 @@ export function LockScreen({
                 color: R,
                 textAlign: "center",
                 marginTop: 4,
-                marginBottom: 2,
-                fontSize: 12,
+                marginBottom: 4,
+                fontSize: 13,
               }}
             >
               {error}
@@ -124,19 +124,17 @@ export function LockScreen({
           {canBiometric ? (
             <Btn
               t={
-                error
-                  ? t("إعادة المحاولة بالبصمة")
-                  : t("فتح بالبصمة أو الوجه")
+                error ? t("إعادة المحاولة بالبصمة") : t("فتح بالبصمة أو الوجه")
               }
               c={C.mut}
               on={busy ? undefined : onBiometric}
-              s={{ marginTop: 10, opacity: busy ? 0.65 : 1 }}
+              s={{ marginTop: 12, opacity: busy ? 0.65 : 1 }}
             />
           ) : null}
           {canBiometric && error ? (
             <M
               t={t("يمكنك إعادة المحاولة بالبصمة أو إدخال رمز PIN.")}
-              s={{ textAlign: "center", fontSize: 10, marginTop: 8 }}
+              s={{ textAlign: "center", fontSize: 12, marginTop: 8 }}
             />
           ) : null}
         </Card>

@@ -535,3 +535,35 @@ npm run test:docs          # تحقق من الشارات والمسارات و�
 - التقرير = رأس البيئة + `Summary` (مجموعات بعدّاد وتاريخ أول/آخر) + `Timeline` + `Raw JSONL`، بحد 200KB.
 - التدوير: 400 سطر أو 256KB؛ يُحفظ سجل `env` الأخير عند القص.
 - `console.error` يمرّر كائن `Error` نفسه (لا نصًا) حتى تُحفظ `phase/http/summary/requestId`.
+
+## ذاكرة 1.4.17 — نظام الثيمات السبع والرموز المشتقة (2026-12-24)
+
+**الحالة:** مكتمل. 7 عائلات بدل 24، وطبقة رموز مشتقة، وسلالم خط/انحناء/مسافة/ظل، وإزالة الزجاجية. `test:all` يمر 57/57، و`check:quality` نظيف، و`release:check` يمر على 1.4.17.
+
+### البنية
+
+- `src/ui/themes/scales.js`: `TYPE` (12/13/15/17/20/22/28، الأساس `body=13`)، `SPACE` (4/8/12/16/24/32/40)، `RADIUS` (8/12/16/22)، `elev` (card/raised/sheet).
+- `src/ui/themes/derive.js`: يبني `divider` و`priText`/`successText`/`warningText`/`dangerText`/`infoText` و`radiusXs` و`elev` من لوحة العائلة، ويضمن التباين عبر `ensureContrast`.
+- `src/ui/themes/resolve.js`: `resolveTheme` + `normalizeThemeStyle` + `normalizeThemeMode` (ترحيل القيم القديمة).
+- `src/ui/themes/registry.js`: 7 عائلات بترتيب `THEME_FAMILIES` نفسه، و`resolveFamilyId` يربط المعرّفات المسحوبة بأقرب عائلة.
+- العائلات: `material, paper, sand, emerald, slate, ink, windows` — لكل منها `light`/`dark`.
+
+### قواعد لا تُخترق
+
+1. **`bd` لعناصر التحكم (≥3:1)، `divider` للفواصل السلبية (≥1.3:1).** لا تستخدم `divider` حول حقل أو شريحة أو صف قابل للاختيار.
+2. **لا زجاج ولا شفافية.** `glass`/`frosted`/`glassBorder`/`GlassSurface.js`/`GlassBackdrop.js`/`BlurBackdrop.js` حُذفت، و`expo-blur` أُزيل من الاعتماديات. لا تُعِدها.
+3. **لا `fontSize` تحت 12، ولا انحناء خارج `RADIUS`، ولا مسافة خارج `SPACE`.** `test-a11y` يفحص الشيفرة نصًا ويفشل عند 11 أو أقل، وعند انحناء خارج السلّم.
+4. **كل `color:` نصي يستخدم `*Text`**، و`G`/`R` يشيران إلى `successText`/`dangerText`.
+5. **عنوان القسم تسمية صغيرة** (`H` = `TYPE.caption` + `letterSpacing`)، والهيكل يحمله حجم الرقم.
+6. **ملخص الديون بطاقة واحدة** بفاصل شعري وعمودين؛ لا تعُد إلى بطاقتين متجاورتين.
+
+### الاختبارات
+
+- `scripts/test-a11y.mjs`: تباين النص (4.5:1)، حدود التحكم (3:1)، فصل الأسطح (1.03)، حد الخط 12، الانحناء على السلّم، والظلال.
+- `scripts/test-themes.mjs`: اكتمال الرموز في كل عائلة/وضع، وتطابق المنتقي والسجل، وغياب `glass`.
+- عند إضافة عائلة: أضف الملف، وسجّلها في `families.js` و`registry.js`، وشغّل `test:themes` و`test:a11y`.
+
+### سير الإصدار
+
+- التغيير البصري الكبير يُجرَّب على قناة بيتا أولًا: ادفع بـ`[skip release]` ثم شغّل `Android GitHub Build` يدويًا بـ`publish=true` و`prerelease=true`.
+- `npm run screenshots:docs` يعيد توليد لقطات `docs/screenshots` وشارات README؛ شغّله مع أي تغيير في النص أو التنسيق الظاهر، ثم `test:docs`.

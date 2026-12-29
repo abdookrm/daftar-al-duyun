@@ -1,5 +1,4 @@
 import { StatusBar, TouchableOpacity as T, View } from "react-native";
-import { BlurBackdrop } from "./BlurBackdrop";
 import { Row } from "./components";
 import { Icon } from "./Icon";
 import { C, Text } from "./theme";
@@ -51,42 +50,37 @@ export const SettingsOverlay = ({
                   ...(dir === "rtl" ? { left: 0 } : { right: 0 }),
                 }
               : { left: 0, right: 0 }),
-            backgroundColor: C.frosted ? C.card : C.bg,
-            borderWidth: C.frosted ? 1 : 0,
-            borderColor: C.glassBorder || C.bd,
+            backgroundColor: C.bg,
+            borderWidth: 0,
+            borderColor: C.divider,
             paddingTop: StatusBar.currentHeight || 44,
             overflow: "hidden",
           },
-          C.frosted && wideSettings
+          wideSettings
             ? {
-                borderTopRightRadius: dir === "rtl" ? 0 : 28,
-                borderBottomRightRadius: dir === "rtl" ? 0 : 28,
-                borderTopLeftRadius: dir === "rtl" ? 28 : 0,
-                borderBottomLeftRadius: dir === "rtl" ? 28 : 0,
-                shadowColor: C.shadow,
-                shadowOpacity: 0.35,
-                shadowRadius: 30,
-                shadowOffset: { width: 0, height: 0 },
-                elevation: 18,
+                borderTopRightRadius: dir === "rtl" ? 0 : C.radiusLg,
+                borderBottomRightRadius: dir === "rtl" ? 0 : C.radiusLg,
+                borderTopLeftRadius: dir === "rtl" ? C.radiusLg : 0,
+                borderBottomLeftRadius: dir === "rtl" ? C.radiusLg : 0,
+                ...C.elev.sheet,
               }
             : null,
         ]}
       >
-        <BlurBackdrop />
         <Row
           s={{
-            paddingHorizontal: 14,
-            paddingVertical: 10,
+            paddingHorizontal: 16,
+            paddingVertical: 12,
             borderBottomWidth: 1,
-            borderColor: C.bd,
-            backgroundColor: C.frosted ? C.cardAlt : C.card,
+            borderColor: C.divider,
+            backgroundColor: C.card,
           }}
         >
           <Text
             style={{
               flex: 1,
               color: C.tx,
-              fontSize: 18,
+              fontSize: 17,
               fontWeight: "800",
             }}
           >
@@ -99,12 +93,12 @@ export const SettingsOverlay = ({
             style={{
               width: 38,
               height: 38,
-              borderRadius: 19,
+              borderRadius: 16,
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: C.soft,
               borderWidth: 1,
-              borderColor: C.bd,
+              borderColor: C.divider,
             }}
           >
             <Icon name="close" size={17} color={C.tx} />

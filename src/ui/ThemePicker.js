@@ -1,16 +1,7 @@
 import { TouchableOpacity, useWindowDimensions, View } from "react-native";
-import { glassBackdropStyle } from "./GlassSurface";
 import { Icon } from "./Icon";
 import { C, Text } from "./theme";
 import { THEME_FAMILIES, resolveTheme } from "./themes.js";
-
-const glassStyle = () =>
-  glassBackdropStyle({
-    blur: 18,
-    saturation: 145,
-    glassBlur: 26,
-    glassSaturation: 170,
-  });
 
 const ThemePreview = ({ preview }) => (
   <View
@@ -21,7 +12,7 @@ const ThemePreview = ({ preview }) => (
       padding: 4,
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: 3,
+      gap: 4,
       backgroundColor: preview.bg,
       borderWidth: 1,
       borderColor: preview.bd,
@@ -81,11 +72,10 @@ export const ThemePicker = ({ value, mode, lang = "ar", onChange }) => {
                 borderWidth: 2,
                 borderColor: selected ? C.pri : C.bd,
                 borderRadius: C.radius,
-                padding: 10,
+                padding: 12,
                 backgroundColor: C.card,
                 justifyContent: "space-between",
               },
-              glassStyle(),
             ]}
           >
             <View
@@ -93,7 +83,7 @@ export const ThemePicker = ({ value, mode, lang = "ar", onChange }) => {
                 flexDirection: "row",
                 alignItems: "flex-start",
                 justifyContent: "space-between",
-                gap: 6,
+                gap: 8,
               }}
             >
               <ThemePreview preview={preview} />
@@ -102,7 +92,7 @@ export const ThemePicker = ({ value, mode, lang = "ar", onChange }) => {
                   style={{
                     width: 22,
                     height: 22,
-                    borderRadius: 11,
+                    borderRadius: 8,
                     backgroundColor: C.pri,
                     alignItems: "center",
                     justifyContent: "center",
@@ -126,10 +116,10 @@ export const ThemePicker = ({ value, mode, lang = "ar", onChange }) => {
               <Text
                 numberOfLines={2}
                 style={{
-                  fontSize: 10,
+                  fontSize: 12,
                   lineHeight: 14,
                   color: C.mut,
-                  marginTop: 2,
+                  marginTop: 4,
                   minHeight: 28,
                 }}
               >

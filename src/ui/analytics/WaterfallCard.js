@@ -31,7 +31,8 @@ const Waterfall = ({ waterfall, money, t, currency }) => {
   const max = Math.max(1, ...values) * 1.08;
   const min = Math.min(0, ...values);
   const y = (value) =>
-    top + ((max - Math.max(min, Math.min(max, value))) / (max - min)) * plotHeight;
+    top +
+    ((max - Math.max(min, Math.min(max, value))) / (max - min)) * plotHeight;
   const zeroY = y(0);
   const labels = {
     opening: t("رصيد البداية"),
@@ -67,7 +68,7 @@ const Waterfall = ({ waterfall, money, t, currency }) => {
     >
       <M
         t={t("حركة الرصيد خلال الفترة المختارة، بالقيم الحقيقية.")}
-        s={{ fontSize: 10, marginTop: -4, marginBottom: 4 }}
+        s={{ fontSize: 12, marginTop: -4, marginBottom: 4 }}
       />
       <View onLayout={onLayout}>
         <FadeIn trigger={`${opening}-${additions}-${deductions}-${closing}`}>
@@ -77,13 +78,14 @@ const Waterfall = ({ waterfall, money, t, currency }) => {
               x2={plotRight}
               y1={zeroY}
               y2={zeroY}
-              stroke={C.bd}
+              stroke={C.divider}
               strokeWidth={1}
             />
             {steps.map((step, index) => {
               const barTop = y(Math.max(step.start, step.end));
               const barBottom = y(Math.min(step.start, step.end));
-              const value = step.id === "deductions" ? -deductions : step.end - step.start;
+              const value =
+                step.id === "deductions" ? -deductions : step.end - step.start;
               return (
                 <Fragment key={step.id}>
                   <Rect
@@ -138,14 +140,17 @@ const Waterfall = ({ waterfall, money, t, currency }) => {
             }}
           >
             {steps.map((step) => (
-              <View key={`waterfall-label-${step.id}`} style={{ flex: 1, minWidth: 0 }}>
+              <View
+                key={`waterfall-label-${step.id}`}
+                style={{ flex: 1, minWidth: 0 }}
+              >
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   style={{
                     textAlign: "center",
                     color: colors[step.id],
-                    fontSize: 8,
+                    fontSize: 12,
                     fontWeight: "700",
                   }}
                 >
@@ -161,10 +166,10 @@ const Waterfall = ({ waterfall, money, t, currency }) => {
           marginTop: 8,
           paddingTop: 8,
           borderTopWidth: 1,
-          borderColor: C.bd,
+          borderColor: C.divider,
         }}
       >
-        <M t={t("تغير الفترة")} s={{ fontSize: 11 }} />
+        <M t={t("تغير الفترة")} s={{ fontSize: 12 }} />
         <Money
           value={closing - opening}
           color={C.tx}
@@ -174,12 +179,17 @@ const Waterfall = ({ waterfall, money, t, currency }) => {
       </Row>
       <M
         t={t("القيم بالـ {currency}", { currency: currency || t("العملة") })}
-        s={{ fontSize: 9, marginTop: 3 }}
+        s={{ fontSize: 12, marginTop: 4 }}
       />
     </Section>
   );
 };
 
 export const WaterfallCard = ({ stats, money, t, currency }) => (
-  <Waterfall waterfall={stats?.waterfall} money={money} t={t} currency={currency} />
+  <Waterfall
+    waterfall={stats?.waterfall}
+    money={money}
+    t={t}
+    currency={currency}
+  />
 );

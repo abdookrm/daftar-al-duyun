@@ -26,7 +26,7 @@ const StatusDot = ({ linked }) => (
       height: 8,
       borderRadius: 4,
       backgroundColor: linked ? G : C.mut,
-      marginEnd: 6,
+      marginEnd: 8,
     }}
   />
 );
@@ -50,7 +50,7 @@ const ServiceRow = ({
       s={{
         alignItems: "stretch",
         borderTopWidth: 1,
-        borderColor: C.bd,
+        borderColor: C.divider,
         gap: 12,
       }}
     >
@@ -70,10 +70,10 @@ const ServiceRow = ({
         {!!description && (
           <M
             t={description}
-            s={{ fontSize: 10, color: C.mut, marginBottom: 3 }}
+            s={{ fontSize: 12, color: C.mut, marginBottom: 4 }}
           />
         )}
-        <Row s={{ justifyContent: "flex-start", gap: 6 }}>
+        <Row s={{ justifyContent: "flex-start", gap: 8 }}>
           {showDot ? <StatusDot linked={linked} /> : null}
           <Text
             style={{
@@ -87,18 +87,23 @@ const ServiceRow = ({
           <Text
             style={{
               color: linked ? G : C.mut,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: "700",
             }}
           >
             {status}
           </Text>
         </Row>
-        <M t={detail} s={{ marginTop: 4, fontSize: 11 }} />
+        <M t={detail} s={{ marginTop: 4, fontSize: 12 }} />
         {!!hint && (
           <M
             t={hint}
-            s={{ marginTop: 2, fontSize: 10, color: C.priText, fontWeight: "700" }}
+            s={{
+              marginTop: 4,
+              fontSize: 12,
+              color: C.priText,
+              fontWeight: "700",
+            }}
           />
         )}
       </T>
@@ -326,7 +331,7 @@ export const BackupSettings = ({
             t={t(
               "تُحفظ نسخة يومية تلقائيًا، ويُحتفظ بآخر 7 نسخ. الاستعادة تستبدل البيانات الحالية بعد أخذ نسخة أمان.",
             )}
-            s={{ marginTop: 4, marginBottom: 10 }}
+            s={{ marginTop: 4, marginBottom: 12 }}
           />
           <Btn
             t={t("عرض النسخ الاحتياطية")}
@@ -390,7 +395,7 @@ export const BackupSettings = ({
                     "يدعم .db و.sqlite و.sqlite3 وأي ملف SQLite صالح من مدير ملفات Android.",
                   )
             }
-            s={{ marginTop: 4, marginBottom: 10 }}
+            s={{ marginTop: 4, marginBottom: 12 }}
           />
           <Btn
             t={
@@ -422,7 +427,7 @@ export const BackupSettings = ({
               t={t(
                 "ملف v8 يفتح في التطبيق القديم، لكنه لا يحفظ: التصنيف، وبيانات الدين المعدوم، وهاتف الزبون، وحالة الأرشفة، وطريقة الدفع، ورقم العملية.",
               )}
-              s={{ marginTop: 6 }}
+              s={{ marginTop: 8 }}
             />
           )}
         </Card>

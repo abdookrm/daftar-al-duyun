@@ -35,7 +35,7 @@ export const SettingsOverview = ({
 
   return (
     <ScrollView
-      contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 14 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 16 }}
     >
       {!hideTitle && <H t={t("الإعدادات")} />}
       <M
@@ -66,12 +66,12 @@ export const SettingsOverview = ({
           t={t("مسح البحث")}
           c={C.mut}
           on={() => onQueryChange("")}
-          s={{ marginTop: 6, alignSelf: alignStartOf(dir), minWidth: 0 }}
+          s={{ marginTop: 8, alignSelf: alignStartOf(dir), minWidth: 0 }}
         />
       )}
 
       {!results.length ? (
-        <Card s={{ marginTop: 14 }}>
+        <Card s={{ marginTop: 16 }}>
           <Text style={{ fontWeight: "700", color: C.tx }}>
             {t("لا توجد إعدادات مطابقة.")}
           </Text>
@@ -87,14 +87,14 @@ export const SettingsOverview = ({
           );
           if (!groupResults.length) return null;
           return (
-            <View key={group.id} style={{ marginTop: 14 }}>
+            <View key={group.id} style={{ marginTop: 16 }}>
               <M
                 t={groupLabel(group, lang)}
                 s={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: "700",
                   color: C.mut,
-                  marginBottom: 6,
+                  marginBottom: 8,
                   textTransform: "uppercase",
                 }}
               />
@@ -113,14 +113,14 @@ export const SettingsOverview = ({
                       style={{
                         flexDirection: rowDirection,
                         alignItems: "flex-start",
-                        gap: 10,
+                        gap: 12,
                       }}
                     >
                       <View
                         style={{
                           width: 36,
                           height: 36,
-                          borderRadius: 10,
+                          borderRadius: 8,
                           backgroundColor: C.soft,
                           alignItems: "center",
                           justifyContent: "center",
@@ -145,7 +145,7 @@ export const SettingsOverview = ({
                         {!!subtitle && (
                           <M
                             t={subtitle}
-                            s={{ fontSize: 11, marginTop: 2 }}
+                            s={{ fontSize: 12, marginTop: 4 }}
                             numberOfLines={2}
                           />
                         )}
@@ -153,7 +153,7 @@ export const SettingsOverview = ({
                           <M
                             t={summary}
                             s={{
-                              fontSize: 11,
+                              fontSize: 12,
                               marginTop: 4,
                               fontWeight: "700",
                               color: C.priText,

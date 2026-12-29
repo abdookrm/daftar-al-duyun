@@ -8,10 +8,10 @@ export const ExperimentalBanner = ({ t }) => {
     <View
       style={{
         marginHorizontal: 12,
-        marginTop: 6,
-        marginBottom: 2,
+        marginTop: 8,
+        marginBottom: 4,
         paddingHorizontal: 12,
-        paddingVertical: 9,
+        paddingVertical: 8,
         borderRadius: 12,
         borderWidth: 1,
         borderColor: C.warning,
@@ -21,7 +21,7 @@ export const ExperimentalBanner = ({ t }) => {
       <Text
         style={{
           color: C.warningText,
-          fontSize: 12,
+          fontSize: 13,
           fontWeight: "800",
         }}
       >
@@ -30,9 +30,9 @@ export const ExperimentalBanner = ({ t }) => {
       <Text
         style={{
           color: C.tx,
-          fontSize: 11,
+          fontSize: 12,
           lineHeight: 17,
-          marginTop: 3,
+          marginTop: 4,
         }}
       >
         {t(

@@ -19,7 +19,7 @@ const Metric = ({ label, value, color, money, rtl }) => (
       alignItems: alignStartOfLang(rtl),
     }}
   >
-    <Text style={{ color: C.mut, fontSize: 9, fontWeight: "700" }}>
+    <Text style={{ color: C.mut, fontSize: 12, fontWeight: "700" }}>
       {label}
     </Text>
     <Text
@@ -27,9 +27,9 @@ const Metric = ({ label, value, color, money, rtl }) => (
       adjustsFontSizeToFit
       style={{
         color,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: "800",
-        marginTop: 1,
+        marginTop: 4,
         fontVariant: ["tabular-nums"],
       }}
     >
@@ -43,16 +43,16 @@ export const ChartSummary = ({ active, t, money, rtl }) => (
     <View
       style={{
         backgroundColor: C.soft,
-        borderRadius: 10,
+        borderRadius: 8,
         paddingHorizontal: 8,
-        paddingVertical: 6,
-        marginBottom: 6,
+        paddingVertical: 8,
+        marginBottom: 8,
       }}
     >
       <Row s={{ marginBottom: 4 }}>
         <Text
           numberOfLines={1}
-          style={{ color: C.tx, fontSize: 11, fontWeight: "800", flex: 1 }}
+          style={{ color: C.tx, fontSize: 12, fontWeight: "800", flex: 1 }}
         >
           {active?.tooltipLabel || active?.label || "-"}
         </Text>
@@ -61,7 +61,7 @@ export const ChartSummary = ({ active, t, money, rtl }) => (
         style={{
           flexDirection: rowDirectionOfLang(rtl),
           flexWrap: "wrap",
-          gap: 6,
+          gap: 8,
         }}
       >
         <Metric
@@ -85,8 +85,8 @@ export const ChartSummary = ({ active, t, money, rtl }) => (
       style={{
         flexDirection: rowDirectionOfLang(rtl),
         justifyContent: "center",
-        gap: 10,
-        marginBottom: 2,
+        gap: 12,
+        marginBottom: 4,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -94,22 +94,22 @@ export const ChartSummary = ({ active, t, money, rtl }) => (
           style={{
             width: 9,
             height: 9,
-            borderRadius: 5,
+            borderRadius: 4,
             backgroundColor: G,
           }}
         />
-        <M t={t("مطلوب من الزبائن")} s={{ fontSize: 10 }} />
+        <M t={t("مطلوب من الزبائن")} s={{ fontSize: 12 }} />
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
         <View
           style={{
             width: 9,
             height: 9,
-            borderRadius: 5,
+            borderRadius: 4,
             backgroundColor: R,
           }}
         />
-        <M t={t("مطلوب مني")} s={{ fontSize: 10 }} />
+        <M t={t("مطلوب مني")} s={{ fontSize: 12 }} />
       </View>
     </View>
   </>

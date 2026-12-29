@@ -345,14 +345,14 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
     <Sheet onClose={onClose} showClose closeLabel={t("إغلاق")}>
       <H t={t("حول التطبيق")} />
       <Card>
-        <Text style={{ fontSize: 18, fontWeight: "700", color: C.tx }}>
+        <Text style={{ fontSize: 17, fontWeight: "700", color: C.tx }}>
           {t("الإصدار الحالي: {tag}", { tag: currentReleaseTag })}
         </Text>
         {aboutDevice ? (
-          <View style={{ marginTop: 8, gap: 5 }}>
+          <View style={{ marginTop: 8, gap: 4 }}>
             <Row>
               <M t={t("النظام")} />
-              <Text style={{ color: C.tx, fontSize: 12, fontWeight: "600" }}>
+              <Text style={{ color: C.tx, fontSize: 13, fontWeight: "600" }}>
                 {[aboutDevice.osName, aboutDevice.osVersion]
                   .filter(Boolean)
                   .join(" ") || t("غير معروف")}
@@ -360,7 +360,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
             </Row>
             <Row>
               <M t={t("المعمارية")} />
-              <Text style={{ color: C.tx, fontSize: 12, fontWeight: "600" }}>
+              <Text style={{ color: C.tx, fontSize: 13, fontWeight: "600" }}>
                 {deviceArch || t("غير معروف")}
               </Text>
             </Row>
@@ -369,7 +369,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
               <Text
                 style={{
                   color: C.tx,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: "600",
                   flexShrink: 1,
                   textAlign: textAlignEndOfLang(isRtl(lang)),
@@ -381,7 +381,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
             </Row>
             <Row>
               <M t={t("رقم البناء")} />
-              <Text style={{ color: C.tx, fontSize: 12, fontWeight: "600" }}>
+              <Text style={{ color: C.tx, fontSize: 13, fontWeight: "600" }}>
                 {aboutDevice.buildVersion || t("غير متاح")}
               </Text>
             </Row>
@@ -394,7 +394,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
             t={t(
               "أنت تشغّل نسخة الويب. سيبدأ تنزيل النسخة المطابقة في المتصفح، ثم افتح الملف لتثبيته.",
             )}
-            s={{ fontSize: 10, marginTop: 8 }}
+            s={{ fontSize: 12, marginTop: 8 }}
           />
         )}
       </Card>
@@ -408,7 +408,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
         c={C.pri}
         on={checkUpdates}
         disabled={!!about.checking}
-        s={{ marginBottom: 10 }}
+        s={{ marginBottom: 12 }}
       />
       {!!about.updateError && (
         <M t={about.updateError} s={{ color: R, marginBottom: 8 }} />
@@ -416,7 +416,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
 
       {updateInfo?.status === "available" && (
         <Card>
-          <Text style={{ fontWeight: "800", color: C.tx, fontSize: 16 }}>
+          <Text style={{ fontWeight: "800", color: C.tx, fontSize: 17 }}>
             {t("يتوفر إصدار جديد: {tag}", { tag: updateInfo.latest })}
           </Text>
           {!!updateDate && (
@@ -429,9 +429,9 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
                 selectable
                 style={{
                   color: C.tx,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: "700",
-                  marginTop: 2,
+                  marginTop: 4,
                 }}
               >
                 {updateInfo.recommended.name}
@@ -443,17 +443,17 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
                 disabled={about.installing}
                 s={{ marginTop: 8, opacity: about.installing ? 0.65 : 1 }}
               />
-              <M t={installHint} s={{ fontSize: 10, marginTop: 6 }} />
+              <M t={installHint} s={{ fontSize: 12, marginTop: 8 }} />
               {!!about.installError && (
                 <M
                   t={about.installError}
-                  s={{ color: R, marginTop: 6, fontSize: 11 }}
+                  s={{ color: R, marginTop: 8, fontSize: 12 }}
                 />
               )}
               {!!about.installNotice && (
                 <M
                   t={about.installNotice}
-                  s={{ color: G, marginTop: 6, fontSize: 11 }}
+                  s={{ color: G, marginTop: 8, fontSize: 12 }}
                 />
               )}
               <Btn
@@ -488,7 +488,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
                   .map((asset) => asset.name)
                   .join(" · "),
               })}
-              s={{ fontSize: 10, marginTop: 8 }}
+              s={{ fontSize: 12, marginTop: 8 }}
             />
           )}
           {!!updateRelease?.notes && (
@@ -518,13 +518,13 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
           t={t("أنت تستخدم أحدث إصدار ({tag}).", {
             tag: updateInfo.latest,
           })}
-          s={{ marginBottom: 10 }}
+          s={{ marginBottom: 12 }}
         />
       )}
       {updateInfo?.status === "error" && (
         <M
           t={t("تعذر البحث عن التحديثات. تحقق من الاتصال ثم حاول مرة أخرى.")}
-          s={{ color: R, marginBottom: 10 }}
+          s={{ color: R, marginBottom: 12 }}
         />
       )}
 
@@ -536,17 +536,17 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
           t={t(
             "يجمع التطبيق آخر الأخطاء محليًا لمساعدة المطور. الإرسال يذهب إلى قناة المطور في تيليجرام، وليس إلى محادثة البوت.",
           )}
-          s={{ marginTop: 6 }}
+          s={{ marginTop: 8 }}
         />
         <M
           t={t("السجلات: {n} · {size}", {
             n: errorLog.count,
             size: formatLogSize(errorLog.bytes),
           })}
-          s={{ marginTop: 6, fontWeight: "700" }}
+          s={{ marginTop: 8, fontWeight: "700" }}
         />
         {!errorLog.loading && !errorLog.count && (
-          <M t={t("لا توجد أخطاء مسجلة بعد.")} s={{ marginTop: 6 }} />
+          <M t={t("لا توجد أخطاء مسجلة بعد.")} s={{ marginTop: 8 }} />
         )}
         <Btn
           t={errorLog.sending ? t("جارٍ إرسال السجل…") : t("إرسال سجل الأخطاء")}
@@ -570,7 +570,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
             errorLog.clearing ||
             !errorLog.count
           }
-          s={{ marginTop: 6 }}
+          s={{ marginTop: 8 }}
         />
         <Btn
           t={t("مسح السجل")}
@@ -582,13 +582,13 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
             errorLog.clearing ||
             !errorLog.count
           }
-          s={{ marginTop: 6 }}
+          s={{ marginTop: 8 }}
         />
         {!!errorLog.status && (
-          <M t={errorLog.status} s={{ color: G, marginTop: 6 }} />
+          <M t={errorLog.status} s={{ color: G, marginTop: 8 }} />
         )}
         {!!errorLog.error && (
-          <M t={errorLog.error} s={{ color: R, marginTop: 6 }} />
+          <M t={errorLog.error} s={{ color: R, marginTop: 8 }} />
         )}
       </Card>
 
@@ -597,13 +597,13 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
           fontWeight: "700",
           color: C.tx,
           marginTop: 4,
-          marginBottom: 6,
+          marginBottom: 8,
         }}
       >
         {t("سجل الإصدارات")}
       </Text>
       {about.loading ? (
-        <M t={t("جارٍ تحميل سجل الإصدارات…")} s={{ marginTop: 10 }} />
+        <M t={t("جارٍ تحميل سجل الإصدارات…")} s={{ marginTop: 12 }} />
       ) : (
         (about.releases || []).map((release) => (
           <Card
@@ -625,7 +625,7 @@ export const AboutSheet = ({ onClose, t, lang, workerUrl = "" }) => {
                 .replace(/^#+\s*/gm, "")
                 .trim()
                 .slice(0, 500)}
-              s={{ marginTop: 6 }}
+              s={{ marginTop: 8 }}
             />
           </Card>
         ))

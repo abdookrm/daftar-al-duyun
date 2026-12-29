@@ -260,7 +260,7 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
             setPh(String(c.ph || ""));
             setPhTouched(false);
           }}
-          style={{ padding: 6 }}
+          style={{ padding: 8 }}
         >
           <Text style={{ color: C.priText }}>{c.n}</Text>
           {!!c.ph && <M t={c.ph} />}

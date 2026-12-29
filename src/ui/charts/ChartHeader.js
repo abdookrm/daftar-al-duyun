@@ -13,7 +13,7 @@ const PeriodButton = ({ disabled, onPress, label, icon }) => (
     style={{
       width: 38,
       height: 34,
-      borderRadius: 10,
+      borderRadius: 8,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: disabled ? "transparent" : C.soft,
@@ -35,7 +35,7 @@ export const ChartHeader = ({
 }) => {
   if (!heading && !onPrev && !onNext) return null;
   return (
-    <Row s={{ marginBottom: 2 }}>
+    <Row s={{ marginBottom: 4 }}>
       <PeriodButton
         disabled={!canPrev}
         onPress={onPrev}

@@ -76,7 +76,7 @@ const toHex = (color) =>
     )
     .join("")}`;
 
-const mix = (from, to, amount) => {
+export const mixColor = (from, to, amount) => {
   const base = parseColor(from);
   const target = parseColor(to);
   if (!base || !target) return from;
@@ -100,7 +100,7 @@ export const ensureContrast = (color, surfaces, min = 4.5, dark = false) => {
   if (worst(color) >= min) return color;
   const target = dark ? LIGHT_TEXT : DARK_TEXT;
   for (let step = 1; step <= 20; step += 1) {
-    const candidate = mix(color, target, step / 20);
+    const candidate = mixColor(color, target, step / 20);
     if (worst(candidate) >= min) return candidate;
   }
   return target;

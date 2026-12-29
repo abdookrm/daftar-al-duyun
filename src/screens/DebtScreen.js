@@ -103,10 +103,10 @@ export const DebtScreen = ({ ctx }) => {
                 minimumFontScale={0.6}
                 maxFontSizeMultiplier={1.2}
                 style={{
-                  fontSize: 26,
+                  fontSize: 28,
                   fontWeight: "700",
                   color: col(sg(dbt)),
-                  marginVertical: 6,
+                  marginVertical: 8,
                   fontVariant: ["tabular-nums"],
                 }}
               >
@@ -148,7 +148,7 @@ export const DebtScreen = ({ ctx }) => {
           renderItem={({ item: p }) => {
             const v = (dbt.debtor ? 1 : -1) * p.a;
             return (
-              <Card on={() => setM({ k: "tx", p })} s={{ padding: 10 }}>
+              <Card on={() => setM({ k: "tx", p })} s={{ padding: 12 }}>
                 <Row>
                   <M t={txMeta(p)} s={{ flex: 1 }} />
                   <Text style={{ color: col(v), fontWeight: "700" }}>
@@ -163,7 +163,7 @@ export const DebtScreen = ({ ctx }) => {
           style={{
             padding: 12,
             borderTopWidth: 1,
-            borderColor: C.bd,
+            borderColor: C.divider,
             backgroundColor: C.card,
           }}
         >

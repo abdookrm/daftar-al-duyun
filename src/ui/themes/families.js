@@ -3,96 +3,56 @@ export const THEME_FAMILIES = [
     id: "material",
     label: { ar: "ماتريال", en: "Material" },
     description: {
-      ar: "واضح ومتوازن، مناسب للاستخدام اليومي.",
-      en: "Clear and balanced for everyday use.",
+      ar: "محايد وأزرق هادئ، الافتراضي للاستخدام اليومي.",
+      en: "Neutral with a calm blue: the everyday default.",
     },
   },
   {
     id: "paper",
     label: { ar: "ورقي", en: "Paper" },
     description: {
-      ar: "ألوان دافئة وإحساس ورقي مريح للقراءة.",
-      en: "Warm, paper-like colors for comfortable reading.",
-    },
-  },
-  {
-    id: "vibrant",
-    label: { ar: "زاهي", en: "Vibrant" },
-    description: {
-      ar: "ألوان مشبعة وتفاصيل أكثر حيوية.",
-      en: "Saturated colors and a lively feel.",
-    },
-  },
-  {
-    id: "transparent",
-    label: { ar: "شفاف", en: "Transparent" },
-    description: {
-      ar: "أسطح شفافة تُظهر خلفية التطبيق.",
-      en: "Translucent surfaces that reveal the background.",
-    },
-  },
-  {
-    id: "glass",
-    label: { ar: "زجاج سائل", en: "Liquid Glass" },
-    description: {
-      ar: "ضبابية وانعكاسات وطبقات ناعمة.",
-      en: "Blur, highlights and soft layered surfaces.",
-    },
-  },
-  {
-    id: "emerald",
-    label: { ar: "زمردي", en: "Emerald" },
-    description: {
-      ar: "أخضر غني وهادئ بمظهر داكن أو فاتح.",
-      en: "A rich, calm green in light or dark.",
-    },
-  },
-  {
-    id: "android",
-    label: { ar: "أندرويد", en: "Android" },
-    description: {
-      ar: "Material You بألوان هادئة وزوايا ناعمة.",
-      en: "Material You with calm tones and soft corners.",
-    },
-  },
-  {
-    id: "ios",
-    label: { ar: "آيفون", en: "iOS" },
-    description: {
-      ar: "واجهة iOS النظيفة بلمسة زرقاء واضحة.",
-      en: "Clean iOS surfaces with a clear blue accent.",
-    },
-  },
-  {
-    id: "windows",
-    label: { ar: "ويندوز 11", en: "Windows 11" },
-    description: {
-      ar: "أسطح Mica وزوايا صغيرة وأزرق ويندوز.",
-      en: "Mica-like surfaces, compact corners and Windows blue.",
-    },
-  },
-  {
-    id: "slate",
-    label: { ar: "أردوازي", en: "Slate" },
-    description: {
-      ar: "رمادي بارد ولمسة فيروزية هادئة.",
-      en: "Cool slate with a calm teal accent.",
+      ar: "دافئ بلون الورق وحبر بنّي، مريح للقراءة الطويلة.",
+      en: "Warm paper surfaces with brown ink for long reading.",
     },
   },
   {
     id: "sand",
     label: { ar: "رملي", en: "Sand" },
     description: {
-      ar: "بيج دافئ ولمسة برونزية مريحة للعين.",
-      en: "Warm sand and soft bronze.",
+      ar: "بيج رملي ونبرة ترابية هادئة.",
+      en: "Sandy beige with an earthy, quiet tone.",
+    },
+  },
+  {
+    id: "emerald",
+    label: { ar: "زمردي", en: "Emerald" },
+    description: {
+      ar: "أخضر مالي واضح، مناسب للأرقام والمجاميع.",
+      en: "A clear financial green for figures and totals.",
+    },
+  },
+  {
+    id: "slate",
+    label: { ar: "أردوازي", en: "Slate" },
+    description: {
+      ar: "بارد وأزرق مخضر، ممتاز للشاشات الكثيفة.",
+      en: "Cool blue-green, good for dense screens.",
     },
   },
   {
     id: "ink",
     label: { ar: "حِبري", en: "Ink" },
     description: {
-      ar: "أسود وورقي بتباين حاد ومظهر تحريري.",
-      en: "Editorial black and paper with crisp contrast.",
+      ar: "أسود وحبر على ورق، أعلى تباين وأقل زخرفة.",
+      en: "Black ink on paper: maximum contrast, minimum ornament.",
+    },
+  },
+  {
+    id: "windows",
+    label: { ar: "ويندوز", en: "Windows" },
+    description: {
+      ar: "زوايا حادة وأزرق النظام، لمن يريد مظهر سطح المكتب.",
+      en: "Tight corners and system blue for a desktop feel.",
     },
   },
 ];

@@ -62,7 +62,9 @@ export const TelegramAccountCard = ({ state, onSaveCloud, t, lang }) => {
         telegramAccountLinkedChat: Boolean(result.linkedChat),
       });
     };
-    getTelegramAccount(workerUrl).then(finish).catch(() => {});
+    getTelegramAccount(workerUrl)
+      .then(finish)
+      .catch(() => {});
     return () => {
       alive = false;
     };
@@ -116,7 +118,7 @@ export const TelegramAccountCard = ({ state, onSaveCloud, t, lang }) => {
             t={t(
               "سجّل الدخول عبر Telegram Login Widget لربط هويتك بدفتر الديون. لا نرى كلمة مرورك.",
             )}
-            s={{ marginTop: 4, fontSize: 11 }}
+            s={{ marginTop: 4, fontSize: 12 }}
           />
         </View>
         <Text style={{ color: account ? G : C.mut, fontWeight: "700" }}>
@@ -142,9 +144,9 @@ export const TelegramAccountCard = ({ state, onSaveCloud, t, lang }) => {
                 ? t("الحساب مرتبط أيضًا بمحادثة تيليجرام للنسخ السحابي.")
                 : t("الحساب مرتبط. اربط محادثة البوت لتفعيل النسخ السحابي.")
             }
-            s={{ marginTop: 8, fontSize: 11, color: linkedChat ? G : C.mut }}
+            s={{ marginTop: 8, fontSize: 12, color: linkedChat ? G : C.mut }}
           />
-          <ButtonRow style={{ marginTop: 10 }}>
+          <ButtonRow style={{ marginTop: 12 }}>
             <ActionButton
               label={busy === "logout" ? t("جارٍ…") : t("تسجيل الخروج")}
               variant="secondary"
@@ -154,7 +156,7 @@ export const TelegramAccountCard = ({ state, onSaveCloud, t, lang }) => {
           </ButtonRow>
         </View>
       ) : (
-        <ButtonRow style={{ marginTop: 10 }}>
+        <ButtonRow style={{ marginTop: 12 }}>
           <ActionButton
             label={busy === "login" ? t("جارٍ…") : t("الدخول بحساب تيليجرام")}
             variant="primary"

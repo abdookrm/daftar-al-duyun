@@ -107,9 +107,9 @@ export const SettingsContent = ({ ctx }) => {
       style={{
         fontWeight: "700",
         color: C.tx,
-        fontSize: 14,
-        marginTop: 14,
-        marginBottom: 6,
+        fontSize: 13,
+        marginTop: 16,
+        marginBottom: 8,
       }}
     >
       {children}
@@ -139,7 +139,7 @@ export const SettingsContent = ({ ctx }) => {
           t={t(
             "يمكنك تغيير اللغة في أي وقت. الترجمات الجديدة آلية وقابلة للمراجعة.",
           )}
-          s={{ marginVertical: 6 }}
+          s={{ marginVertical: 8 }}
         />
         <Dropdown
           label={LANG_LABELS[lang]}
@@ -160,9 +160,9 @@ export const SettingsContent = ({ ctx }) => {
           t={t(
             "اختر الوضع وعائلة الألوان، وكبّر الخط إذا كنت تحتاج قراءة أوضح.",
           )}
-          s={{ marginVertical: 6 }}
+          s={{ marginVertical: 8 }}
         />
-        <Row s={{ gap: 6 }}>
+        <Row s={{ gap: 8 }}>
           {[
             ["light", "فاتح"],
             ["dark", "داكن"],
@@ -177,13 +177,13 @@ export const SettingsContent = ({ ctx }) => {
               iconSize={14}
               c={activeThemeMode === mode ? C.pri : C.mut}
               on={() => setTheme(mode)}
-              s={{ flex: 1, minWidth: 0, paddingHorizontal: 6 }}
+              s={{ flex: 1, minWidth: 0, paddingHorizontal: 8 }}
             />
           ))}
         </Row>
         <M
           t={t("عائلة المظهر")}
-          s={{ marginTop: 10, fontWeight: "700", color: C.tx }}
+          s={{ marginTop: 12, fontWeight: "700", color: C.tx }}
         />
         <ThemePicker
           value={activeThemeStyle}
@@ -193,9 +193,9 @@ export const SettingsContent = ({ ctx }) => {
         />
         <M
           t={t("حجم الخط")}
-          s={{ marginTop: 10, fontWeight: "700", color: C.tx }}
+          s={{ marginTop: 12, fontWeight: "700", color: C.tx }}
         />
-        <Row s={{ gap: 6 }}>
+        <Row s={{ gap: 8 }}>
           {[0.9, 1, 1.15, 1.3].map((value) => (
             <Btn
               key={value}
@@ -206,7 +206,7 @@ export const SettingsContent = ({ ctx }) => {
                   : C.mut
               }
               on={() => setFontScale(value)}
-              s={{ flex: 1, minWidth: 0, paddingHorizontal: 6 }}
+              s={{ flex: 1, minWidth: 0, paddingHorizontal: 8 }}
             />
           ))}
         </Row>
@@ -214,22 +214,22 @@ export const SettingsContent = ({ ctx }) => {
           t={S.settings?.hideAmounts ? t("إظهار المبالغ") : t("إخفاء المبالغ")}
           c={S.settings?.hideAmounts ? C.pri : C.mut}
           on={() => setHideAmounts(!S.settings?.hideAmounts)}
-          s={{ marginTop: 10 }}
+          s={{ marginTop: 12 }}
         />
         <M
           t={t(
             "إخفاء المبالغ يخفي الأرقام في الشاشات فقط، ولا يغيّر البيانات المحفوظة.",
           )}
-          s={{ marginTop: 4, fontSize: 11 }}
+          s={{ marginTop: 4, fontSize: 12 }}
         />
         <M
           t={t("معاينة: هذا النص يتبع حجم الخط المختار.")}
           s={{
             marginTop: 8,
-            fontSize: 14,
+            fontSize: 13,
             color: C.tx,
             backgroundColor: C.soft,
-            padding: 10,
+            padding: 12,
             borderRadius: C.radiusSm,
           }}
         />
@@ -240,9 +240,9 @@ export const SettingsContent = ({ ctx }) => {
           t={t(
             "اضبط حجم صفوف قائمة الديون، واعرضها كبلاطات على الشاشات الكبيرة.",
           )}
-          s={{ marginVertical: 6 }}
+          s={{ marginVertical: 8 }}
         />
-        <Row s={{ gap: 6, alignItems: "center" }}>
+        <Row s={{ gap: 8, alignItems: "center" }}>
           <Btn
             t="−"
             c={C.mut}
@@ -281,13 +281,13 @@ export const SettingsContent = ({ ctx }) => {
           t={t(
             "افتح زر الأدوات العائم في الشاشة الرئيسية للتنقل بين الملخص والإحصائيات والإضافات في نافذة واحدة.",
           )}
-          s={{ marginVertical: 6 }}
+          s={{ marginVertical: 8 }}
         />
         <Btn
           t={t("فتح الأدوات")}
           c={C.mut}
           on={onOpenSummary}
-          s={{ marginTop: 2 }}
+          s={{ marginTop: 4 }}
         />
       </Card>
     </>
@@ -368,7 +368,7 @@ export const SettingsContent = ({ ctx }) => {
           t={t(
             "افحص البيانات دون تعديلها لاكتشاف المراجع المفقودة أو التواريخ غير الصالحة.",
           )}
-          s={{ marginVertical: 6 }}
+          s={{ marginVertical: 8 }}
         />
         <Btn
           t={t("فحص سلامة البيانات")}
@@ -390,13 +390,13 @@ export const SettingsContent = ({ ctx }) => {
       <Card>
         <M
           t={t("يسجل من عدّل أو حذف ومتى. يمكنك تعطيله أو مسحه في أي وقت.")}
-          s={{ marginVertical: 6 }}
+          s={{ marginVertical: 8 }}
         />
         <M
           t={t("يُحتفظ بآخر {n} حدث. لا يسجل التوكنات أو أسرار الاتصال.", {
             n: AUDIT_LIMIT,
           })}
-          s={{ marginBottom: 6, fontSize: 11 }}
+          s={{ marginBottom: 8, fontSize: 12 }}
         />
         <Row s={{ gap: 8 }}>
           <Btn
@@ -407,7 +407,7 @@ export const SettingsContent = ({ ctx }) => {
           />
           <Btn t={t("مسح السجل")} c={C.mut} on={clearAudit} s={{ flex: 1 }} />
         </Row>
-        <M t={t("اسم المستخدم في السجل")} s={{ marginTop: 10 }} />
+        <M t={t("اسم المستخدم في السجل")} s={{ marginTop: 12 }} />
         <In
           value={auditNameDraft}
           onChangeText={setAuditNameDraft}
@@ -431,11 +431,11 @@ export const SettingsContent = ({ ctx }) => {
       <Card>
         <M
           t={t("لا يُحذف العنصر نهائيًا مباشرة؛ يبقى هنا ويمكن استعادته.")}
-          s={{ marginVertical: 6 }}
+          s={{ marginVertical: 8 }}
         />
         <M
           t={t("تُحفظ آخر {n} عنصرًا محذوفًا.", { n: TRASH_LIMIT })}
-          s={{ marginBottom: 6, fontSize: 11 }}
+          s={{ marginBottom: 8, fontSize: 12 }}
         />
         <Btn
           t={t("عرض السلة ({n})", { n: (S.trash || []).length })}
@@ -480,7 +480,7 @@ export const SettingsContent = ({ ctx }) => {
       <Text style={{ fontWeight: "700" }}>{t("حول التطبيق")}</Text>
       <M
         t={t("معلومات الإصدار الحالي والإصدارات السابقة")}
-        s={{ marginVertical: 6 }}
+        s={{ marginVertical: 8 }}
       />
       <Btn
         t={t("عرض معلومات الإصدار")}
@@ -527,21 +527,21 @@ export const SettingsContent = ({ ctx }) => {
                 style={{
                   paddingVertical: 8,
                   borderBottomWidth: 1,
-                  borderColor: C.bd,
+                  borderColor: C.divider,
                 }}
               >
                 <Row s={{ alignItems: "flex-start", gap: 8 }}>
                   <Text style={{ color: C.tx, fontWeight: "700", flex: 1 }}>
                     {entry.details || entry.action}
                   </Text>
-                  <M t={auditStamp(entry.at)} s={{ fontSize: 10 }} />
+                  <M t={auditStamp(entry.at)} s={{ fontSize: 12 }} />
                 </Row>
                 <M
                   t={t("{actor} · {action}", {
                     actor: entry.actor || t("المستخدم"),
                     action: auditActionLabel(entry.action || "update"),
                   })}
-                  s={{ fontSize: 10, marginTop: 2 }}
+                  s={{ fontSize: 12, marginTop: 4 }}
                 />
               </View>
             ))
@@ -564,7 +564,7 @@ export const SettingsContent = ({ ctx }) => {
                   s={{
                     paddingVertical: 8,
                     borderBottomWidth: 1,
-                    borderColor: C.bd,
+                    borderColor: C.divider,
                     gap: 8,
                     alignItems: "flex-start",
                   }}
@@ -586,7 +586,7 @@ export const SettingsContent = ({ ctx }) => {
                               : t("دين"),
                         at: auditStamp(entry.at),
                       })}
-                      s={{ fontSize: 10 }}
+                      s={{ fontSize: 12 }}
                     />
                   </View>
                   <Btn
@@ -601,7 +601,7 @@ export const SettingsContent = ({ ctx }) => {
                 t={t("إفراغ السلة")}
                 c={R}
                 on={emptyTrash}
-                s={{ marginTop: 10 }}
+                s={{ marginTop: 12 }}
               />
             </>
           ) : (
@@ -620,7 +620,7 @@ export const SettingsContent = ({ ctx }) => {
               key={issue.type}
               style={{
                 borderWidth: 1,
-                borderColor: C.bd,
+                borderColor: C.divider,
                 borderRadius: 12,
                 backgroundColor: C.soft,
                 padding: 12,
@@ -628,7 +628,7 @@ export const SettingsContent = ({ ctx }) => {
             >
               <Text
                 selectable
-                style={{ color: C.tx, fontSize: 12, lineHeight: 20 }}
+                style={{ color: C.tx, fontSize: 13, lineHeight: 20 }}
               >
                 {integrityIssueText(issue, currency)}
               </Text>

@@ -14,12 +14,12 @@ export const BucketRows = ({ rows, money, t, lang, showFrequency = false }) => {
       <Row>
         <M
           t={t(row.label?.[lang === "ar" ? "ar" : "en"] || row.label?.ar || "")}
-          s={{ fontSize: 11, color: C.tx, fontWeight: "700" }}
+          s={{ fontSize: 12, color: C.tx, fontWeight: "700" }}
         />
         <Text
           style={{
             color: C.tx,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: "700",
             fontVariant: ["tabular-nums"],
           }}
@@ -41,7 +41,7 @@ export const BucketRows = ({ rows, money, t, lang, showFrequency = false }) => {
             avg: money(row.average),
             pct: pctText(row.share),
           })}
-          s={{ fontSize: 9, marginTop: 2 }}
+          s={{ fontSize: 12, marginTop: 4 }}
         />
       )}
     </View>
@@ -58,9 +58,9 @@ export const AgingRows = ({ aging, money, t, onSelect }) => {
             <Row>
               <M
                 t={t(row.label.ar)}
-                s={{ fontSize: 11, color: C.tx, fontWeight: "700" }}
+                s={{ fontSize: 12, color: C.tx, fontWeight: "700" }}
               />
-              <Text style={{ color: C.tx, fontWeight: "700", fontSize: 11 }}>
+              <Text style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}>
                 {money(row.amount)}
               </Text>
             </Row>
@@ -76,7 +76,7 @@ export const AgingRows = ({ aging, money, t, onSelect }) => {
                 c: row.customers,
                 pct: pctText(row.share),
               })}
-              s={{ fontSize: 9, marginTop: 2 }}
+              s={{ fontSize: 12, marginTop: 4 }}
             />
           </>
         );
@@ -97,14 +97,14 @@ export const AgingRows = ({ aging, money, t, onSelect }) => {
       })}
       <Row
         s={{
-          marginTop: 10,
+          marginTop: 12,
           paddingTop: 8,
           borderTopWidth: 1,
-          borderColor: C.bd,
+          borderColor: C.divider,
         }}
       >
         <M t={t("المتأخرات")} s={{ color: R, fontWeight: "700" }} />
-        <Text style={{ color: R, fontWeight: "800", fontSize: 12 }}>
+        <Text style={{ color: R, fontWeight: "800", fontSize: 13 }}>
           {money(aging.overdueAmount)}
         </Text>
       </Row>
@@ -118,16 +118,16 @@ export const CustomerRows = ({ customers, money, t, showRest = true }) => (
       <Row
         key={String(customer.id)}
         s={{
-          paddingVertical: 7,
+          paddingVertical: 8,
           borderTopWidth: 1,
-          borderColor: C.bd,
+          borderColor: C.divider,
           marginTop: 4,
         }}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             numberOfLines={1}
-            style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+            style={{ color: C.tx, fontWeight: "700", fontSize: 13 }}
           >
             {customer.name || t("زبون محذوف")}
           </Text>
@@ -136,11 +136,11 @@ export const CustomerRows = ({ customers, money, t, showRest = true }) => (
               n: customer.operations,
               balance: money(customer.balance),
             })}
-            s={{ fontSize: 10 }}
+            s={{ fontSize: 12 }}
           />
         </View>
         <View style={{ alignItems: "flex-end", marginStart: 8 }}>
-          <Text style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}>
+          <Text style={{ color: C.tx, fontWeight: "700", fontSize: 13 }}>
             {money(customer.activity)}
           </Text>
           <M
@@ -148,7 +148,7 @@ export const CustomerRows = ({ customers, money, t, showRest = true }) => (
               d: money(customer.newDebts),
               p: money(customer.payments),
             })}
-            s={{ fontSize: 9 }}
+            s={{ fontSize: 12 }}
           />
         </View>
       </Row>
@@ -156,19 +156,19 @@ export const CustomerRows = ({ customers, money, t, showRest = true }) => (
     {showRest && customers.rest.count > 0 && (
       <Row
         s={{
-          paddingVertical: 7,
+          paddingVertical: 8,
           borderTopWidth: 1,
-          borderColor: C.bd,
+          borderColor: C.divider,
           marginTop: 4,
         }}
       >
         <Row s={{ flex: 1, minWidth: 0, gap: 4 }}>
           <M t={t("بقية الزبائن")} />
-          <Text style={{ color: C.mut, fontSize: 12 }}>
+          <Text style={{ color: C.mut, fontSize: 13 }}>
             {`\u200F(${customers.rest.count})\u200F`}
           </Text>
         </Row>
-        <Text style={{ color: C.tx, fontWeight: "700", fontSize: 11 }}>
+        <Text style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}>
           {money(customers.rest.activity)}
         </Text>
       </Row>
@@ -185,26 +185,26 @@ export const TransactionRows = ({ transactions, money, t, lang }) => (
       <Row
         key={`${row.kind}-${row.id}-${index}`}
         s={{
-          paddingVertical: 7,
+          paddingVertical: 8,
           borderTopWidth: 1,
-          borderColor: C.bd,
+          borderColor: C.divider,
           marginTop: 4,
         }}
       >
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             numberOfLines={1}
-            style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+            style={{ color: C.tx, fontWeight: "700", fontSize: 13 }}
           >
             {row.customer || t("زبون محذوف")} ·{" "}
             {row.kind === "debt" ? t("دين") : t("دفعة")}
           </Text>
           <M
             t={`${dateLabel(row.date)}${row.description ? ` · ${row.description}` : ""}`}
-            s={{ fontSize: 9 }}
+            s={{ fontSize: 12 }}
           />
         </View>
-        <Text style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}>
+        <Text style={{ color: C.tx, fontWeight: "700", fontSize: 13 }}>
           {money(row.amount)}
         </Text>
       </Row>
@@ -212,19 +212,19 @@ export const TransactionRows = ({ transactions, money, t, lang }) => (
     {transactions.rest.count > 0 && (
       <Row
         s={{
-          paddingVertical: 7,
+          paddingVertical: 8,
           borderTopWidth: 1,
-          borderColor: C.bd,
+          borderColor: C.divider,
           marginTop: 4,
         }}
       >
         <Row s={{ flex: 1, minWidth: 0, gap: 4 }}>
           <M t={t("بقية العمليات")} />
-          <Text style={{ color: C.mut, fontSize: 12 }}>
+          <Text style={{ color: C.mut, fontSize: 13 }}>
             {`\u200F(${transactions.rest.count})\u200F`}
           </Text>
         </Row>
-        <Text style={{ color: C.tx, fontWeight: "700", fontSize: 11 }}>
+        <Text style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}>
           {money(transactions.rest.amount)}
         </Text>
       </Row>

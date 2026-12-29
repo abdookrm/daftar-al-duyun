@@ -344,9 +344,12 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
       if (!keyRef.current) throw new Error("مفتاح المزامنة غير متاح.");
       const base = localServerUrl(server);
       const query = `code=${encodeURIComponent(server.code)}`;
-      const response = await fetchWithTimeout(`${base}/sync/incoming?${query}`, {
-        cache: "no-store",
-      });
+      const response = await fetchWithTimeout(
+        `${base}/sync/incoming?${query}`,
+        {
+          cache: "no-store",
+        },
+      );
       if (response.status === 404) {
         setStatus(t("لا توجد نسخة جديدة من الجهاز الآخر."));
         return;
@@ -382,20 +385,20 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
         t={t(
           "اربط الجهازين مرة واحدة، ثم يمكن لكل جهاز إرسال نسخته أو استقبال نسخة الجهاز الآخر عبر Wi-Fi. تُنقل لقطة مشفرة، ويُحفظ الاقتران لفك الربط لاحقًا. تعمل على نفس شبكة Wi-Fi فقط، ولا تمر عبر الإنترنت.",
         )}
-        s={{ marginVertical: 6 }}
+        s={{ marginVertical: 8 }}
       />
 
       {savedPairing && (
         <View
           style={{
             backgroundColor: C.soft,
-            borderRadius: 10,
-            padding: 10,
+            borderRadius: 8,
+            padding: 12,
           }}
         >
           <Row s={{ gap: 8 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontWeight: "700", color: C.tx, fontSize: 12 }}>
+              <Text style={{ fontWeight: "700", color: C.tx, fontSize: 13 }}>
                 {t("الاقتران محفوظ")}
               </Text>
               <M
@@ -404,7 +407,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                   port: savedPairing.port,
                   role: hostSaved ? t("جهاز مضيف") : t("جهاز ضيف"),
                 })}
-                s={{ fontSize: 10 }}
+                s={{ fontSize: 12 }}
               />
             </View>
             <ActionButton
@@ -443,14 +446,14 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
             t={t(
               "ولّد كود اقتران وانسخه إلى الجهاز الآخر. يبقى هذا الجهاز متاحًا لاستقبال نسخته أو إرسال نسختك إليه.",
             )}
-            s={{ fontSize: 11 }}
+            s={{ fontSize: 12 }}
           />
           {!canHost ? (
             <M
               t={t(
                 "بدء الاستقبال متاح على Android وتطبيق سطح المكتب. في المتصفح يمكنك استخدام هذا الجهاز كضيف فقط.",
               )}
-              s={{ fontSize: 10, color: C.mut }}
+              s={{ fontSize: 12, color: C.mut }}
             />
           ) : (
             <>
@@ -458,7 +461,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                 t={t(
                   "لا يُنقل ربط تيليجرام داخل حزمة الاقتران؛ اربط المحادثة من كل جهاز على حدة.",
                 )}
-                s={{ fontSize: 10, color: C.mut }}
+                s={{ fontSize: 12, color: C.mut }}
               />
               {!server ? (
                 <ActionButton
@@ -481,7 +484,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                       port: server.port,
                       code: server.code,
                     })}
-                    s={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+                    s={{ color: C.tx, fontWeight: "700", fontSize: 13 }}
                   />
                   <CopyCode
                     value={pairing}
@@ -499,7 +502,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                       "امسح رمز الاقتران من الجهاز الآخر. لا تعرضه لجهاز غير موثوق؛ فهو يحتوي مفتاح التشفير.",
                     )}
                     s={{
-                      fontSize: 10,
+                      fontSize: 12,
                       textAlign: "center",
                       color: C.mut,
                     }}
@@ -526,7 +529,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
                     t={t(
                       "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.",
                     )}
-                    s={{ fontSize: 10, color: C.mut }}
+                    s={{ fontSize: 12, color: C.mut }}
                   />
                 </>
               )}
@@ -542,7 +545,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
             t={t(
               "الصق كود الاقتران من الجهاز الآخر، ثم اختبر الاتصال وأرسل نسختك أو استقبل نسخته.",
             )}
-            s={{ fontSize: 11 }}
+            s={{ fontSize: 12 }}
           />
           <In
             placeholder={t("الصق كود الاقتران هنا")}
@@ -588,7 +591,7 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
           {guestSaved && (
             <M
               t={t("يمكنك الآن إرسال نسختك أو استقبال نسخة الجهاز في أي وقت.")}
-              s={{ fontSize: 10, color: C.mut }}
+              s={{ fontSize: 12, color: C.mut }}
             />
           )}
         </View>
@@ -602,14 +605,14 @@ export const SyncCard = ({ state, onRestore, t, lang }) => {
           t={t(
             "يجب أن يكون الجهازان على نفس شبكة Wi-Fi. إذا كان الراوتر يعزل الأجهزة، استخدم نقطة اتصال من أحد الهاتفين.",
           )}
-          s={{ fontSize: 10, marginTop: 8, color: C.mut }}
+          s={{ fontSize: 12, marginTop: 8, color: C.mut }}
         />
       )}
       <M
         t={t(
           "لا تُنقل إعدادات القفل أو الإضافات أو ربط تيليجرام. اربط المحادثة من كل جهاز على حدة.",
         )}
-        s={{ fontSize: 10, marginTop: 4, color: C.mut }}
+        s={{ fontSize: 12, marginTop: 4, color: C.mut }}
       />
       <QrScanner
         visible={scannerOpen}

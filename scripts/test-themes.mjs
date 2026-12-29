@@ -2,12 +2,22 @@ import assert from "node:assert/strict";
 import {
   THEME_FAMILIES,
   THEMES,
+  THEME_ALIASES,
   resolveTheme,
   themeFamilyLabel,
 } from "../src/ui/themes.js";
+import { RADIUS } from "../src/ui/themes/scales.js";
 
 const required = [
   "bg",
+  "divider",
+  "priText",
+  "successText",
+  "warningText",
+  "dangerText",
+  "infoText",
+  "radiusXs",
+  "elev",
   "card",
   "cardAlt",
   "input",
@@ -23,9 +33,6 @@ const required = [
   "negSoft",
   "overlay",
   "elevated",
-  "glass",
-  "frosted",
-  "glassBorder",
   "shadow",
   "radius",
   "radiusSm",
@@ -90,23 +97,15 @@ const contrast = (left, right, background) => {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 };
 
-assert.equal(THEME_FAMILIES.length, 12);
+assert.equal(THEME_FAMILIES.length, 7);
 assert.deepEqual(
   THEME_FAMILIES.map((family) => family.id),
-  [
-    "material",
-    "paper",
-    "vibrant",
-    "transparent",
-    "glass",
-    "emerald",
-    "android",
-    "ios",
-    "windows",
-    "slate",
-    "sand",
-    "ink",
-  ],
+  ["material", "paper", "sand", "emerald", "slate", "ink", "windows"],
+);
+assert.deepEqual(
+  Object.keys(THEMES),
+  THEME_FAMILIES.map((family) => family.id),
+  "registry and picker must list the same families",
 );
 
 for (const family of THEME_FAMILIES) {
@@ -136,15 +135,39 @@ for (const family of THEME_FAMILIES) {
       contrast(theme.onPri, theme.pri) >= 4.5,
       `${family.id}/${mode}: primary contrast`,
     );
+    // A control boundary is a shape, not decoration (WCAG 1.4.11).
+    assert.ok(
+      contrast(theme.bd, theme.card, theme.bg) >= 3,
+      `${family.id}/${mode}: control edge`,
+    );
+    assert.ok(
+      contrast(theme.mut, theme.soft, theme.bg) >= 4.5,
+      `${family.id}/${mode}: muted text on tint`,
+    );
+    assert.ok(
+      contrast(theme.divider, theme.card, theme.bg) <= 1.7,
+      `${family.id}/${mode}: divider is too loud`,
+    );
+    assert.equal("glass" in theme, false, `${family.id}/${mode}: glass token`);
+    assert.equal(theme.radius, RADIUS.md);
+    assert.equal(theme.radiusSm, RADIUS.sm);
+    assert.equal(theme.radiusLg, RADIUS.lg);
   }
 }
 
+for (const [retired, survivor] of Object.entries(THEME_ALIASES)) {
+  assert.equal(
+    resolveTheme({ themeStyle: retired }).family,
+    survivor,
+    `${retired} must keep resolving after retirement`,
+  );
+}
 assert.equal(
-  resolveTheme({ theme: "auto", themeStyle: "glass" }, "dark").mode,
+  resolveTheme({ theme: "auto", themeStyle: "slate" }, "dark").mode,
   "dark",
 );
 assert.equal(
-  resolveTheme({ theme: "auto", themeStyle: "glass" }, "light").mode,
+  resolveTheme({ theme: "auto", themeStyle: "slate" }, "light").mode,
   "light",
 );
 assert.equal(

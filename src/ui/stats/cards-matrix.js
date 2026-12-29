@@ -71,9 +71,9 @@ export const Matrix = ({ matrix, t, money }) => {
         <View style={{ minWidth: 540 }}>
           <Row
             s={{
-              paddingBottom: 7,
+              paddingBottom: 8,
               borderBottomWidth: 1,
-              borderColor: C.bd,
+              borderColor: C.divider,
             }}
           >
             <M t={t("المؤشر")} s={{ width: 150, fontWeight: "800" }} />
@@ -94,12 +94,12 @@ export const Matrix = ({ matrix, t, money }) => {
             <Row
               key={key}
               s={{
-                paddingVertical: 7,
+                paddingVertical: 8,
                 borderBottomWidth: 1,
-                borderColor: C.bd,
+                borderColor: C.divider,
               }}
             >
-              <M t={label} s={{ width: 150, fontSize: 11 }} />
+              <M t={label} s={{ width: 150, fontSize: 12 }} />
               {columns.map(([period, periodName]) => {
                 const stats = matrix?.[period];
                 if (!stats) {
@@ -111,7 +111,7 @@ export const Matrix = ({ matrix, t, money }) => {
                         minWidth: 86,
                         textAlign: "center",
                         color: C.mut,
-                        fontSize: 11,
+                        fontSize: 12,
                       }}
                     >
                       —
@@ -130,7 +130,7 @@ export const Matrix = ({ matrix, t, money }) => {
                   minWidth: 86,
                   textAlign: "center",
                   color: C.tx,
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: "700",
                   fontVariant: ["tabular-nums"],
                 };
@@ -188,18 +188,18 @@ export const Matrix = ({ matrix, t, money }) => {
             borderRadius: 8,
             backgroundColor: C.soft,
             justifyContent: "flex-start",
-            gap: 6,
+            gap: 8,
             flexWrap: "wrap",
           }}
         >
           <M
             t={t("النسبة الدقيقة")}
-            s={{ fontSize: 10, color: C.tx, fontWeight: "800" }}
+            s={{ fontSize: 12, color: C.tx, fontWeight: "800" }}
           />
           <Text
             style={{
               color: C.tx,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: "800",
               fontVariant: ["tabular-nums"],
             }}
@@ -211,7 +211,7 @@ export const Matrix = ({ matrix, t, money }) => {
               period: tip.period,
               indicator: tip.label,
             })}
-            s={{ fontSize: 9 }}
+            s={{ fontSize: 12 }}
           />
         </Row>
       )}

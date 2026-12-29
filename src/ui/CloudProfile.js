@@ -13,13 +13,16 @@ export const CloudProfile = ({
   useEffect(() => {
     setImageFailed(false);
   }, [avatarUri]);
-  const label = String(initials || name || "?").trim().charAt(0).toUpperCase();
+  const label = String(initials || name || "?")
+    .trim()
+    .charAt(0)
+    .toUpperCase();
   return (
     <View
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
+        gap: 12,
       }}
       accessibilityLabel={name}
     >
@@ -30,7 +33,7 @@ export const CloudProfile = ({
           borderRadius: size / 2,
           backgroundColor: C.soft,
           borderWidth: 1,
-          borderColor: C.glassBorder || C.bd,
+          borderColor: C.divider,
           alignItems: "center",
           justifyContent: "center",
           overflow: "hidden",
@@ -65,7 +68,7 @@ export const CloudProfile = ({
         {!!subtitle && (
           <Text
             numberOfLines={1}
-            style={{ color: C.mut, fontSize: 11, marginTop: 2 }}
+            style={{ color: C.mut, fontSize: 12, marginTop: 4 }}
           >
             {subtitle}
           </Text>

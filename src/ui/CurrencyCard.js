@@ -31,13 +31,13 @@ export const CurrencyCard = ({
         t={t(
           "اختر العملة الرئيسية والعملة الثانوية. تظهر أسماء الدول والأعلام داخل القائمة.",
         )}
-        s={{ marginVertical: 6 }}
+        s={{ marginVertical: 8 }}
       />
       <View style={{ gap: 8 }}>
         <View>
           <M
             t={t("العملة الرئيسية")}
-            s={{ fontWeight: "700", color: C.tx, marginBottom: 3 }}
+            s={{ fontWeight: "700", color: C.tx, marginBottom: 4 }}
           />
           <Dropdown
             label={currencyLabel(currency, lang, { compact: true })}
@@ -53,13 +53,13 @@ export const CurrencyCard = ({
           />
           <M
             t={countryName(currency, lang)}
-            s={{ fontSize: 10, marginTop: 3 }}
+            s={{ fontSize: 12, marginTop: 4 }}
           />
         </View>
         <View>
           <M
             t={t("العملة الثانوية")}
-            s={{ fontWeight: "700", color: C.tx, marginBottom: 3 }}
+            s={{ fontWeight: "700", color: C.tx, marginBottom: 4 }}
           />
           <Dropdown
             label={currencyLabel(secondaryCurrency, lang, { compact: true })}
@@ -75,16 +75,16 @@ export const CurrencyCard = ({
           />
           <M
             t={countryName(secondaryCurrency, lang)}
-            s={{ fontSize: 10, marginTop: 3 }}
+            s={{ fontSize: 12, marginTop: 4 }}
           />
         </View>
       </View>
-      <Row s={{ marginTop: 10, gap: 8, flexWrap: "wrap" }}>
+      <Row s={{ marginTop: 12, gap: 8, flexWrap: "wrap" }}>
         {!!rateText && (
           <M
             t={t("سوق موازي — غير رسمي")}
             s={{
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: "700",
               color: C.dangerText || "#b91c1c",
             }}
@@ -100,7 +100,7 @@ export const CurrencyCard = ({
           s={{
             flex: 1,
             minWidth: 180,
-            fontSize: 10,
+            fontSize: 12,
             color: rateText ? C.tx : C.mut,
           }}
         />
@@ -109,13 +109,13 @@ export const CurrencyCard = ({
             t={t("فتح الإضافات")}
             c={C.mut}
             on={onOpenExtensions}
-            s={{ minWidth: 0, paddingVertical: 7, paddingHorizontal: 10 }}
+            s={{ minWidth: 0, paddingVertical: 8, paddingHorizontal: 12 }}
           />
         )}
       </Row>
       <M
         t={t("يُدار عرض السوق الموازي من إعدادات الإحصائيات الحية.")}
-        s={{ fontSize: 10, marginTop: 6 }}
+        s={{ fontSize: 12, marginTop: 8 }}
       />
     </Card>
   );

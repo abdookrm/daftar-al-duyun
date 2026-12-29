@@ -57,24 +57,26 @@ export const QrScanner = ({ visible, onClose, onScanned, t }) => {
             width: "100%",
             maxWidth: 520,
             backgroundColor: C.card,
-            borderColor: C.bd,
+            borderColor: C.divider,
             borderWidth: 1,
             borderRadius: C.radiusLg,
             padding: 16,
           }}
         >
-          <Text style={{ color: C.tx, fontSize: 16, fontWeight: "800" }}>
+          <Text style={{ color: C.tx, fontSize: 17, fontWeight: "800" }}>
             {t("مسح رمز QR")}
           </Text>
           <M
-            t={t("وجّه الكاميرا نحو رمز QR. لا تشارك رمز QR مع جهاز أو شخص غير موثوق.")}
-            s={{ marginTop: 4, marginBottom: 10, fontSize: 11 }}
+            t={t(
+              "وجّه الكاميرا نحو رمز QR. لا تشارك رمز QR مع جهاز أو شخص غير موثوق.",
+            )}
+            s={{ marginTop: 4, marginBottom: 12, fontSize: 12 }}
           />
           {granted ? (
             <View
               style={{
                 height: 340,
-                borderRadius: 14,
+                borderRadius: 12,
                 overflow: "hidden",
                 backgroundColor: "#000",
               }}
@@ -84,7 +86,9 @@ export const QrScanner = ({ visible, onClose, onScanned, t }) => {
                 facing="back"
                 barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
                 onBarcodeScanned={scan}
-                onMountError={() => setError(t("تعذّر تشغيل الكاميرا على هذا الجهاز."))}
+                onMountError={() =>
+                  setError(t("تعذّر تشغيل الكاميرا على هذا الجهاز."))
+                }
               />
             </View>
           ) : (
@@ -94,17 +98,19 @@ export const QrScanner = ({ visible, onClose, onScanned, t }) => {
                 alignItems: "center",
                 justifyContent: "center",
                 padding: 12,
-                borderRadius: 14,
+                borderRadius: 12,
                 backgroundColor: C.soft,
               }}
             >
               <M
                 t={
                   denied
-                    ? t("تم رفض إذن الكاميرا. فعّل الكاميرا من إعدادات الجهاز ثم أعد المحاولة.")
+                    ? t(
+                        "تم رفض إذن الكاميرا. فعّل الكاميرا من إعدادات الجهاز ثم أعد المحاولة.",
+                      )
                     : t("يحتاج التطبيق إلى إذن الكاميرا لمسح الرمز.")
                 }
-                s={{ textAlign: "center", fontSize: 12 }}
+                s={{ textAlign: "center", fontSize: 13 }}
               />
               {!denied && (
                 <Btn
@@ -117,14 +123,9 @@ export const QrScanner = ({ visible, onClose, onScanned, t }) => {
             </View>
           )}
           {!!error && (
-            <M t={error} s={{ color: R, marginTop: 8, fontSize: 11 }} />
+            <M t={error} s={{ color: R, marginTop: 8, fontSize: 12 }} />
           )}
-          <Btn
-            t={t("إغلاق")}
-            c={C.mut}
-            on={onClose}
-            s={{ marginTop: 12 }}
-          />
+          <Btn t={t("إغلاق")} c={C.mut} on={onClose} s={{ marginTop: 12 }} />
         </View>
       </View>
     </Modal>

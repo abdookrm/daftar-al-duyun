@@ -114,7 +114,7 @@ export const NotificationsCard = ({
           style={{
             color: active ? G : C.mut,
             fontWeight: "800",
-            fontSize: 12,
+            fontSize: 13,
           }}
         >
           {status === "loading"
@@ -132,14 +132,14 @@ export const NotificationsCard = ({
         t={t(
           "إشعارات محلية قبل 3 أيام وقبل يوم ويوم الاستحقاق. تعمل دون إنترنت.",
         )}
-        s={{ marginVertical: 6 }}
+        s={{ marginVertical: 8 }}
       />
       <M
         t={t("حالة الصلاحية: {status}", {
           status: statusLabel(status, t),
         })}
       />
-      <Row s={{ flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+      <Row s={{ flexWrap: "wrap", gap: 8, marginTop: 12 }}>
         <Btn
           t={active ? t("تعطيل") : t("تفعيل")}
           c={active ? R : G}
@@ -166,7 +166,7 @@ export const NotificationsCard = ({
           />
         )}
       </Row>
-      <Row s={{ flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+      <Row s={{ flexWrap: "wrap", gap: 8, marginTop: 12 }}>
         <Btn
           t={details ? t("إخفاء التفاصيل") : t("إظهار التفاصيل")}
           c={details ? R : C.mut}
@@ -178,7 +178,7 @@ export const NotificationsCard = ({
         t={t(
           "افتراضيًا لا تُظهر الإشعارات أسماء الزبائن أو أوصاف الديون على شاشة القفل.",
         )}
-        s={{ marginTop: 6, fontSize: 10 }}
+        s={{ marginTop: 8, fontSize: 12 }}
       />
       {unavailable && (
         <M t={t("الإشعارات غير متاحة على هذا الجهاز.")} s={{ marginTop: 8 }} />

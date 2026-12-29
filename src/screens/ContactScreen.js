@@ -16,7 +16,7 @@ const SummaryLine = ({ dir, label, value, color }) => (
       flexDirection: rowDirectionOf(dir),
       justifyContent: "space-between",
       alignItems: "center",
-      gap: 10,
+      gap: 12,
     }}
   >
     <M t={label} s={{ flexShrink: 0 }} />
@@ -30,7 +30,7 @@ const SummaryLine = ({ dir, label, value, color }) => (
         minWidth: 0,
         color,
         fontWeight: "800",
-        fontSize: 14,
+        fontSize: 13,
         fontVariant: ["tabular-nums"],
       }}
     >
@@ -114,14 +114,16 @@ export const ContactScreen = ({ ctx }) => {
               style={{
                 width: 46,
                 height: 46,
-                borderRadius: 23,
+                borderRadius: 20,
                 backgroundColor: C.soft,
                 alignItems: "center",
                 justifyContent: "center",
-                marginHorizontal: 6,
+                marginHorizontal: 8,
               }}
             >
-              <Text style={{ fontSize: 20, fontWeight: "700", color: C.priText }}>
+              <Text
+                style={{ fontSize: 20, fontWeight: "700", color: C.priText }}
+              >
                 {String(ct.n || "?")
                   .trim()
                   .charAt(0)}
@@ -142,7 +144,7 @@ export const ContactScreen = ({ ctx }) => {
             </View>
           </Row>
           {!!ct.ph && (
-            <Row s={{ marginVertical: 10, gap: 8 }}>
+            <Row s={{ marginVertical: 12, gap: 8 }}>
               <Btn
                 t={t("واتساب")}
                 c="#25D366"
@@ -156,11 +158,11 @@ export const ContactScreen = ({ ctx }) => {
             <View
               style={{
                 backgroundColor: C.soft,
-                borderRadius: 10,
-                paddingVertical: 10,
+                borderRadius: 8,
+                paddingVertical: 12,
                 paddingHorizontal: 12,
-                marginBottom: 10,
-                gap: 6,
+                marginBottom: 12,
+                gap: 8,
               }}
             >
               <SummaryLine
@@ -194,9 +196,9 @@ export const ContactScreen = ({ ctx }) => {
             <Row
               s={{
                 backgroundColor: C.soft,
-                borderRadius: 10,
-                paddingVertical: 10,
-                marginBottom: 10,
+                borderRadius: 8,
+                paddingVertical: 12,
+                marginBottom: 12,
               }}
             >
               <Metric
@@ -204,13 +206,13 @@ export const ContactScreen = ({ ctx }) => {
                 value={money(contactSummary.to)}
                 color={G}
               />
-              <View style={{ width: 1, backgroundColor: C.bd }} />
+              <View style={{ width: 1, backgroundColor: C.divider }} />
               <Metric
                 label={t("عليّ")}
                 value={money(contactSummary.by)}
                 color={R}
               />
-              <View style={{ width: 1, backgroundColor: C.bd }} />
+              <View style={{ width: 1, backgroundColor: C.divider }} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Metric
                   label={t("الفرق")}
@@ -235,15 +237,15 @@ export const ContactScreen = ({ ctx }) => {
                 borderColor: C.success,
                 borderRadius: 12,
                 padding: 12,
-                marginBottom: 10,
+                marginBottom: 12,
               }}
             >
-              <Text style={{ color: C.tx, fontWeight: "800", fontSize: 14 }}>
+              <Text style={{ color: C.tx, fontWeight: "800", fontSize: 13 }}>
                 {t("اكتمل حساب هذا الزبون")}
               </Text>
               <M
                 t={t("الرصيد صفر. أنشئ كشف حساب PDF وشاركه مع الزبون.")}
-                s={{ marginTop: 3 }}
+                s={{ marginTop: 4 }}
               />
               <Btn
                 t={
@@ -254,7 +256,7 @@ export const ContactScreen = ({ ctx }) => {
                 c={C.success}
                 disabled={statementBusy}
                 on={exportPdf}
-                s={{ marginTop: 9 }}
+                s={{ marginTop: 8 }}
               />
             </View>
           )}
@@ -262,9 +264,9 @@ export const ContactScreen = ({ ctx }) => {
             <Row
               s={{
                 backgroundColor: C.soft,
-                borderRadius: 10,
-                paddingVertical: 9,
-                marginBottom: 10,
+                borderRadius: 8,
+                paddingVertical: 8,
+                marginBottom: 12,
                 flexDirection: stacked ? "column" : undefined,
                 alignItems: stacked ? "stretch" : undefined,
                 gap: stacked ? 6 : undefined,
@@ -277,7 +279,7 @@ export const ContactScreen = ({ ctx }) => {
                 compact
               />
               {stacked ? null : (
-                <View style={{ width: 1, backgroundColor: C.bd }} />
+                <View style={{ width: 1, backgroundColor: C.divider }} />
               )}
               <Metric
                 label={t("متوسط الفترة بين الدفعات")}
@@ -292,7 +294,7 @@ export const ContactScreen = ({ ctx }) => {
                 compact
               />
               {stacked ? null : (
-                <View style={{ width: 1, backgroundColor: C.bd }} />
+                <View style={{ width: 1, backgroundColor: C.divider }} />
               )}
               <Metric
                 label={t("إجمالي العمليات")}
@@ -321,11 +323,11 @@ export const ContactScreen = ({ ctx }) => {
         />
         <View
           style={{
-            paddingHorizontal: 10,
+            paddingHorizontal: 12,
             paddingTop: 8,
             paddingBottom: Math.max(10, insets.bottom + 6),
             borderTopWidth: 1,
-            borderColor: C.bd,
+            borderColor: C.divider,
             backgroundColor: C.card,
           }}
         >
@@ -333,41 +335,41 @@ export const ContactScreen = ({ ctx }) => {
             <Btn
               t={t("+ دين")}
               on={() => newDebt(ct.id)}
-              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
+              s={{ flex: 1, marginHorizontal: 4, paddingVertical: 8 }}
             />
             <Btn
               t={t("سداد كلي")}
               c={G}
               on={() => settleContact(ct)}
-              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
+              s={{ flex: 1, marginHorizontal: 4, paddingVertical: 8 }}
             />
             <Btn
               t={statementBusy ? t("جارٍ…") : t("كشف PDF")}
               c={C.pri}
               disabled={statementBusy}
               on={exportPdf}
-              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
+              s={{ flex: 1, marginHorizontal: 4, paddingVertical: 8 }}
             />
           </Row>
-          <Row s={{ marginTop: 6 }}>
+          <Row s={{ marginTop: 8 }}>
             <Btn
               t={t("CSV")}
               c={C.mut}
               disabled={statementBusy}
               on={exportCsv}
-              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
+              s={{ flex: 1, marginHorizontal: 4, paddingVertical: 8 }}
             />
             <Btn
               t={t("تعديل")}
               c={C.mut}
               on={() => setM({ k: "name", c: ct })}
-              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
+              s={{ flex: 1, marginHorizontal: 4, paddingVertical: 8 }}
             />
             <Btn
               t={t("حذف")}
               c={R}
               on={() => removeContact(ct, () => setSub(null))}
-              s={{ flex: 1, marginHorizontal: 2, paddingVertical: 6 }}
+              s={{ flex: 1, marginHorizontal: 4, paddingVertical: 8 }}
             />
           </Row>
         </View>

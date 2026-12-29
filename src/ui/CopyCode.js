@@ -3,7 +3,15 @@ import { Platform, TouchableOpacity as T, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { ActionButton } from "./ActionButton";
 import { Icon } from "./Icon";
-import { C, DirContext, G, Text, rowDirectionOf, textAlignOf } from "./theme";
+import {
+  C,
+  DirContext,
+  G,
+  Text,
+  TYPE,
+  rowDirectionOf,
+  textAlignOf,
+} from "./theme";
 
 const legacyCopy = (text) => {
   if (typeof document === "undefined") return false;
@@ -80,7 +88,7 @@ export const CopyCode = ({
           <Text
             style={{
               color: C.mut,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: "700",
               marginBottom: 4,
             }}
@@ -94,7 +102,7 @@ export const CopyCode = ({
             borderWidth: 1.5,
             borderColor: copied ? G : C.pri,
             backgroundColor: copied ? C.soft : C.bg,
-            borderRadius: 10,
+            borderRadius: 8,
             paddingStart: 12,
             paddingEnd: 4,
             paddingVertical: 4,
@@ -132,7 +140,7 @@ export const CopyCode = ({
           />
         </View>
         {!!hint && (
-          <Text style={{ color: C.mut, fontSize: 10, marginTop: 4 }}>
+          <Text style={{ color: C.mut, fontSize: 12, marginTop: 4 }}>
             {hint}
           </Text>
         )}
@@ -145,7 +153,7 @@ export const CopyCode = ({
         <Text
           style={{
             color: C.mut,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: "700",
             marginBottom: 4,
           }}
@@ -163,7 +171,7 @@ export const CopyCode = ({
           backgroundColor: copied ? C.soft : C.bg,
           borderRadius: C.radiusSm,
           paddingVertical: compact ? 8 : 10,
-          paddingHorizontal: 10,
+          paddingHorizontal: 12,
           flexDirection: "row",
           alignItems: "center",
           gap: 8,
@@ -175,7 +183,7 @@ export const CopyCode = ({
             numberOfLines={compact ? 2 : 4}
             style={{
               color: C.tx,
-              fontSize: compact ? 10 : 11,
+              fontSize: TYPE.caption,
               lineHeight: compact ? 15 : 17,
               fontFamily: Platform.select({
                 ios: "Menlo",
@@ -200,7 +208,7 @@ export const CopyCode = ({
             style={{
               color: copied ? G : C.pri,
               fontWeight: "800",
-              fontSize: 11,
+              fontSize: 12,
             }}
           >
             {copied ? t("تم النسخ") : t("نسخ")}
@@ -213,7 +221,7 @@ export const CopyCode = ({
         </View>
       </T>
       {!!hint && (
-        <Text style={{ color: C.mut, fontSize: 10, marginTop: 4 }}>{hint}</Text>
+        <Text style={{ color: C.mut, fontSize: 12, marginTop: 4 }}>{hint}</Text>
       )}
     </View>
   );

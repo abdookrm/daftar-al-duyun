@@ -483,14 +483,14 @@ export const StatsCenter = ({
     <View style={{ flex: 1 }}>
       <Container {...containerProps}>
         <H t={t("مركز الإحصائيات")} />
-        <View style={{ gap: 6, marginTop: -4, marginBottom: 8 }}>
+        <View style={{ gap: 8, marginTop: -4, marginBottom: 8 }}>
           <M
             t={t("آخر تحديث: {time}", {
               time: new Date(lastRefresh).toLocaleTimeString(localeOf(lang)),
             })}
-            s={{ fontSize: 10 }}
+            s={{ fontSize: 12 }}
           />
-          <Row s={{ gap: 6 }}>
+          <Row s={{ gap: 8 }}>
             <Btn
               t={t("مشاركة الملخص")}
               c={C.pri}
@@ -499,8 +499,8 @@ export const StatsCenter = ({
               s={{
                 minWidth: 0,
                 maxWidth: 160,
-                paddingVertical: 7,
-                paddingHorizontal: 10,
+                paddingVertical: 8,
+                paddingHorizontal: 12,
               }}
             />
             <Btn
@@ -510,15 +510,15 @@ export const StatsCenter = ({
               s={{
                 minWidth: 0,
                 maxWidth: 180,
-                paddingVertical: 7,
-                paddingHorizontal: 10,
+                paddingVertical: 8,
+                paddingHorizontal: 12,
               }}
             />
           </Row>
         </View>
         <M
           t={t("تُحدَّث الإحصائيات تلقائيًا في نهاية كل يوم.")}
-          s={{ fontSize: 10, marginTop: -4, marginBottom: 8 }}
+          s={{ fontSize: 12, marginTop: -4, marginBottom: 8 }}
         />
         <M
           t={t(
@@ -535,7 +535,7 @@ export const StatsCenter = ({
               style={{
                 flexDirection: rowDirectionOfLang(rtl),
                 gap: 8,
-                marginBottom: 10,
+                marginBottom: 12,
               }}
             >
               <SideCard
@@ -576,20 +576,20 @@ export const StatsCenter = ({
             />
             <ClosureCard closure={stats?.closure} t={t} />
 
-            <Panel s={{ padding: 10 }}>
+            <Panel s={{ padding: 12 }}>
               <Row>
                 <M t={t("الفرق بين السجلين")} s={{ fontWeight: "700" }} />
                 <Money
                   value={report.combined.net}
                   color={C.tx}
                   money={money}
-                  style={{ fontSize: 16 }}
+                  style={{ fontSize: 17 }}
                 />
               </Row>
               {!!parallel?.enabled && (
                 <M
                   t={parallel.text(report.combined.net)}
-                  s={{ fontSize: 11, marginTop: 1 }}
+                  s={{ fontSize: 12, marginTop: 4 }}
                 />
               )}
               <M
@@ -598,15 +598,15 @@ export const StatsCenter = ({
                   by: money(report.combined.by),
                   volume: money(report.combined.movement),
                 })}
-                s={{ fontSize: 10, marginTop: 3 }}
+                s={{ fontSize: 12, marginTop: 4 }}
               />
               <M
                 t={t("فرق محاسبي بين السجلين، وليس عجزاً مالياً.")}
-                s={{ fontSize: 9, marginTop: 2 }}
+                s={{ fontSize: 12, marginTop: 4 }}
               />
             </Panel>
 
-            <Panel s={{ padding: 10, marginBottom: 10 }}>
+            <Panel s={{ padding: 12, marginBottom: 12 }}>
               <Row>
                 <M t={t("توزيع الأرصدة")} s={{ fontWeight: "700" }} />
                 <M
@@ -614,13 +614,13 @@ export const StatsCenter = ({
                     to: toShare,
                     by: byShare,
                   })}
-                  s={{ fontSize: 10 }}
+                  s={{ fontSize: 12 }}
                 />
               </Row>
               <View
                 style={{
                   height: 9,
-                  borderRadius: 5,
+                  borderRadius: 4,
                   overflow: "hidden",
                   backgroundColor: C.soft,
                   marginTop: 8,
@@ -635,14 +635,14 @@ export const StatsCenter = ({
                   flexDirection: rowDirectionOfLang(rtl),
                   alignItems: "flex-start",
                   gap: 8,
-                  marginTop: 6,
+                  marginTop: 8,
                 }}
               >
                 <View style={{ flex: 1 }}>
                   <M
                     t={t("لي {value}", { value: money(report.combined.to) })}
                     s={{
-                      fontSize: 10,
+                      fontSize: 12,
                       color: G,
                       textAlign: textAlignOfLang(rtl),
                     }}
@@ -651,9 +651,9 @@ export const StatsCenter = ({
                     <M
                       t={parallel.text(report.combined.to)}
                       s={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: C.mut,
-                        marginTop: 1,
+                        marginTop: 4,
                         textAlign: textAlignOfLang(rtl),
                       }}
                     />
@@ -663,7 +663,7 @@ export const StatsCenter = ({
                   <M
                     t={t("عليّ {value}", { value: money(report.combined.by) })}
                     s={{
-                      fontSize: 10,
+                      fontSize: 12,
                       color: R,
                       textAlign: textAlignEndOfLang(rtl),
                     }}
@@ -672,9 +672,9 @@ export const StatsCenter = ({
                     <M
                       t={parallel.text(report.combined.by)}
                       s={{
-                        fontSize: 11,
+                        fontSize: 12,
                         color: C.mut,
-                        marginTop: 1,
+                        marginTop: 4,
                         textAlign: textAlignEndOfLang(rtl),
                       }}
                     />
@@ -697,27 +697,27 @@ export const StatsCenter = ({
               value={period}
               onChange={setPeriod}
               size="lg"
-              style={{ marginBottom: 10 }}
+              style={{ marginBottom: 12 }}
             />
 
-            <Panel s={{ padding: 10, marginBottom: 10 }}>
+            <Panel s={{ padding: 12, marginBottom: 12 }}>
               <Row>
                 <Btn
                   t={t("السابق")}
                   c={C.mut}
                   on={() => shift(-1)}
-                  s={{ minWidth: 0, maxWidth: 110, paddingVertical: 7 }}
+                  s={{ minWidth: 0, maxWidth: 110, paddingVertical: 8 }}
                 />
                 <View style={{ flex: 1, minWidth: 0, alignItems: "center" }}>
                   <Text
                     numberOfLines={1}
-                    style={{ color: C.tx, fontWeight: "800", fontSize: 14 }}
+                    style={{ color: C.tx, fontWeight: "800", fontSize: 13 }}
                   >
                     {report.range.label}
                   </Text>
                   <M
                     t={`${dateLabel(report.range.start)} — ${dateLabel(report.range.end)}`}
-                    s={{ fontSize: 10 }}
+                    s={{ fontSize: 12 }}
                   />
                 </View>
                 <Btn
@@ -725,7 +725,7 @@ export const StatsCenter = ({
                   c={C.mut}
                   on={() => shift(1)}
                   disabled={!canNext}
-                  s={{ minWidth: 0, maxWidth: 110, paddingVertical: 7 }}
+                  s={{ minWidth: 0, maxWidth: 110, paddingVertical: 8 }}
                 />
               </Row>
             </Panel>
@@ -922,7 +922,7 @@ export const StatsCenter = ({
             }}
             t={t}
           >
-            <Row s={{ flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+            <Row s={{ flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
               {[7, 10, 15, 20, 30].map((value) => (
                 <Chip
                   key={value}
@@ -952,13 +952,13 @@ export const StatsCenter = ({
             }}
             t={t}
           >
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
               <View style={{ flexGrow: 1, flexBasis: 260, minWidth: 220 }}>
                 <M
                   t={t("فئات المبالغ")}
                   s={{ fontWeight: "800", color: C.tx }}
                 />
-                <View style={{ marginTop: 7 }}>
+                <View style={{ marginTop: 8 }}>
                   <BucketRows
                     rows={stats.buckets}
                     money={money}
@@ -972,7 +972,7 @@ export const StatsCenter = ({
                   t={t("فئات التكرار")}
                   s={{ fontWeight: "800", color: C.tx }}
                 />
-                <View style={{ marginTop: 7 }}>
+                <View style={{ marginTop: 8 }}>
                   <BucketRows
                     rows={stats.frequency}
                     money={money}
@@ -983,10 +983,10 @@ export const StatsCenter = ({
                 </View>
               </View>
             </View>
-            <View style={{ marginTop: 6 }}>
+            <View style={{ marginTop: 8 }}>
               <M
                 t={t("أكبر فئة: {value}", { value: money(maxAmount) })}
-                s={{ fontSize: 9 }}
+                s={{ fontSize: 12 }}
               />
             </View>
           </Section>
@@ -1040,7 +1040,7 @@ export const StatsCenter = ({
             t={t("آخر تحديث: {date}", { date: dateLabel(today) })}
             s={{
               textAlign: "center",
-              fontSize: 10,
+              fontSize: 12,
               marginTop: 4,
               marginBottom: 20,
             }}
@@ -1079,7 +1079,7 @@ export const StatsCenter = ({
             t={t("إغلاق")}
             c={C.mut}
             on={() => setDetail(null)}
-            s={{ marginTop: 10 }}
+            s={{ marginTop: 12 }}
           />
         </Sheet>
       )}
@@ -1088,7 +1088,7 @@ export const StatsCenter = ({
           <H t={t("فئات المبالغ والتكرار")} />
           <ScrollView style={{ maxHeight: 420 }}>
             <M t={t("فئات المبالغ")} s={{ fontWeight: "800", color: C.tx }} />
-            <View style={{ marginTop: 7 }}>
+            <View style={{ marginTop: 8 }}>
               <BucketRows
                 rows={stats.buckets}
                 money={money}
@@ -1098,9 +1098,9 @@ export const StatsCenter = ({
             </View>
             <M
               t={t("فئات التكرار")}
-              s={{ fontWeight: "800", color: C.tx, marginTop: 14 }}
+              s={{ fontWeight: "800", color: C.tx, marginTop: 16 }}
             />
-            <View style={{ marginTop: 7 }}>
+            <View style={{ marginTop: 8 }}>
               <BucketRows
                 rows={stats.frequency}
                 money={money}
@@ -1114,7 +1114,7 @@ export const StatsCenter = ({
             t={t("إغلاق")}
             c={C.mut}
             on={() => setDetail(null)}
-            s={{ marginTop: 10 }}
+            s={{ marginTop: 12 }}
           />
         </Sheet>
       )}
@@ -1128,7 +1128,7 @@ export const StatsCenter = ({
             t={t("إغلاق")}
             c={C.mut}
             on={() => setDetail(null)}
-            s={{ marginTop: 10 }}
+            s={{ marginTop: 12 }}
           />
         </Sheet>
       )}
@@ -1160,9 +1160,9 @@ export const StatsCenter = ({
                     accessibilityRole="button"
                     accessibilityLabel={t("فتح بطاقة الزبون")}
                     style={{
-                      paddingVertical: 9,
+                      paddingVertical: 8,
                       borderTopWidth: 1,
-                      borderColor: C.bd,
+                      borderColor: C.divider,
                     }}
                   >
                     <Row>
@@ -1172,7 +1172,7 @@ export const StatsCenter = ({
                           style={{
                             color: C.tx,
                             fontWeight: "700",
-                            fontSize: 12,
+                            fontSize: 13,
                           }}
                         >
                           {item.customer || t("زبون محذوف")}
@@ -1183,14 +1183,14 @@ export const StatsCenter = ({
                               ? item.description
                               : t("حساب بدون وصف")
                           }
-                          s={{ fontSize: 10 }}
+                          s={{ fontSize: 12 }}
                         />
                         {!!item.due && (
                           <M
                             t={t("الاستحقاق: {date}", {
                               date: dateLabel(item.due),
                             })}
-                            s={{ fontSize: 9 }}
+                            s={{ fontSize: 12 }}
                           />
                         )}
                       </View>
@@ -1199,7 +1199,7 @@ export const StatsCenter = ({
                           style={{
                             color: C.tx,
                             fontWeight: "800",
-                            fontSize: 12,
+                            fontSize: 13,
                           }}
                         >
                           {money(item.amount)}
@@ -1207,7 +1207,7 @@ export const StatsCenter = ({
                         {!!onOpenContact && (
                           <M
                             t={t("فتح بطاقة الزبون")}
-                            s={{ fontSize: 9, color: C.priText }}
+                            s={{ fontSize: 12, color: C.priText }}
                           />
                         )}
                       </View>
@@ -1222,7 +1222,7 @@ export const StatsCenter = ({
                 t={t("إغلاق")}
                 c={C.mut}
                 on={() => setAgingBucket(null)}
-                s={{ marginTop: 10 }}
+                s={{ marginTop: 12 }}
               />
             </Sheet>
           );
@@ -1245,7 +1245,7 @@ export const StatsCenter = ({
             t={t("إغلاق")}
             c={C.mut}
             on={() => setDetail(null)}
-            s={{ marginTop: 10 }}
+            s={{ marginTop: 12 }}
           />
         </Sheet>
       )}
@@ -1264,16 +1264,16 @@ export const StatsCenter = ({
               <Row
                 key={`stagnant-${row.id}`}
                 s={{
-                  paddingVertical: 9,
+                  paddingVertical: 8,
                   borderTopWidth: 1,
-                  borderColor: C.bd,
+                  borderColor: C.divider,
                   alignItems: "center",
                 }}
               >
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text
                     numberOfLines={1}
-                    style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}
+                    style={{ color: C.tx, fontWeight: "700", fontSize: 13 }}
                   >
                     {row.name || t("زبون محذوف")}
                   </Text>
@@ -1284,7 +1284,7 @@ export const StatsCenter = ({
                         : t("غير متاح"),
                       balance: money(row.balance),
                     })}
-                    s={{ fontSize: 10 }}
+                    s={{ fontSize: 12 }}
                   />
                 </View>
                 <Btn
@@ -1293,8 +1293,8 @@ export const StatsCenter = ({
                   on={() => openWhatsApp?.(row.phone)}
                   disabled={!row.phone || !openWhatsApp}
                   s={{
-                    paddingVertical: 7,
-                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    paddingHorizontal: 12,
                     minHeight: 34,
                   }}
                 />
@@ -1305,7 +1305,7 @@ export const StatsCenter = ({
             t={t("إغلاق")}
             c={C.mut}
             on={() => setStagnantOpen(false)}
-            s={{ marginTop: 10 }}
+            s={{ marginTop: 12 }}
           />
         </Sheet>
       )}

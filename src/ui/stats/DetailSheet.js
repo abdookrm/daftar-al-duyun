@@ -74,23 +74,19 @@ export const DetailSheet = ({ kind, stats, money, t, onClose }) => {
                 style={{
                   width: 26,
                   height: 26,
-                  borderRadius: 6,
+                  borderRadius: 4,
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor:
-                    intensity > 0.66
-                      ? G
-                      : intensity > 0.2
-                        ? C.posSoft
-                        : C.soft,
+                    intensity > 0.66 ? G : intensity > 0.2 ? C.posSoft : C.soft,
                   borderWidth: 1,
-                  borderColor: C.bd,
+                  borderColor: C.divider,
                 }}
               >
                 <Text
                   style={{
                     color: intensity > 0.66 ? C.onPri : C.tx,
-                    fontSize: 9,
+                    fontSize: 12,
                     fontWeight: "700",
                   }}
                 >
@@ -106,14 +102,14 @@ export const DetailSheet = ({ kind, stats, money, t, onClose }) => {
           <Row
             key={`${point.key}-${index}`}
             s={{
-              paddingVertical: 7,
+              paddingVertical: 8,
               borderTopWidth: 1,
-              borderColor: C.bd,
-              marginTop: 3,
+              borderColor: C.divider,
+              marginTop: 4,
             }}
           >
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ color: C.tx, fontWeight: "700", fontSize: 11 }}>
+              <Text style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}>
                 {kind === "yearly"
                   ? String(point.start).slice(0, 4)
                   : kind === "monthly"
@@ -126,22 +122,22 @@ export const DetailSheet = ({ kind, stats, money, t, onClose }) => {
                   a: money(point.additions),
                   r: money(point.reductions),
                 })}
-                s={{ fontSize: 9 }}
+                s={{ fontSize: 12 }}
               />
             </View>
             <View style={{ alignItems: "flex-end", marginStart: 8 }}>
-              <Text style={{ color: C.tx, fontWeight: "700", fontSize: 11 }}>
+              <Text style={{ color: C.tx, fontWeight: "700", fontSize: 12 }}>
                 {money(point.closing)}
               </Text>
               <M
                 t={t("متوسط متحرك {value}", { value: money(point.average) })}
-                s={{ fontSize: 9 }}
+                s={{ fontSize: 12 }}
               />
             </View>
           </Row>
         ))}
       </ScrollView>
-      <Btn t={t("إغلاق")} c={C.mut} on={onClose} s={{ marginTop: 10 }} />
+      <Btn t={t("إغلاق")} c={C.mut} on={onClose} s={{ marginTop: 12 }} />
     </Sheet>
   );
 };

@@ -96,7 +96,6 @@ import { applyDeviceWebMetadata } from "./src/web-metadata";
 import { showAlert } from "./src/ui/dialogs";
 import { f, today, txStamp, phoneDigits, telNumber } from "./src/ui/helpers";
 import { Segmented } from "./src/ui/Segmented";
-import { GlassBackdrop } from "./src/ui/GlassBackdrop";
 import { useChartPages } from "./src/ui/useChartPages";
 import { ContactDebtCard } from "./src/ui/ContactDebtCard";
 import { UndoBanner } from "./src/ui/UndoBanner";
@@ -2031,7 +2030,7 @@ function AppContent() {
       style={[
         {
           height: 6,
-          borderRadius: 3,
+          borderRadius: 4,
           backgroundColor: C.soft,
           overflow: "hidden",
           flexDirection: rowDirection,
@@ -2044,7 +2043,7 @@ function AppContent() {
           width: `${Math.round(shareOf(ratio) * 100)}%`,
           height: "100%",
           backgroundColor: color,
-          borderRadius: 3,
+          borderRadius: 4,
         }}
       />
     </View>
@@ -2572,16 +2571,15 @@ function AppContent() {
         <View
           style={{
             flex: 1,
-            backgroundColor: C.frosted ? "transparent" : C.bg,
+            backgroundColor: C.bg,
             paddingTop: StatusBar.currentHeight || 44,
           }}
           {...settingsPan.panHandlers}
         >
-          <GlassBackdrop />
           <StatusBar
             barStyle={C.isDark ? "light-content" : "dark-content"}
-            backgroundColor={C.frosted ? "transparent" : C.bg}
-            translucent={C.frosted}
+            backgroundColor={C.bg}
+            translucent={false}
           />
           <View
             style={{

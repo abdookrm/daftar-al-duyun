@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text as RNText,
 } from "react-native";
+import { DENSITY, RADIUS, SPACE, TYPE } from "./themes/scales.js";
 import { resolveTheme } from "./themes.js";
 import {
   alignEndFor,
@@ -86,6 +87,8 @@ export const withAlpha = (color, alpha = 1) => {
 export const C = {
   ...resolveTheme({ theme: "light", themeStyle: "material" }),
 };
+export { DENSITY, RADIUS, SPACE, TYPE };
+
 export let G = C.successText;
 export let R = C.dangerText;
 
@@ -129,7 +132,7 @@ export const Text = ({ style, ...props }) => {
       style={[
         {
           color: C.tx,
-          fontSize: Math.round(14 * fontScale * 10) / 10,
+          fontSize: Math.round(TYPE.body * fontScale * 10) / 10,
           textAlign: textAlignOf(dir),
           writingDirection: dir,
         },

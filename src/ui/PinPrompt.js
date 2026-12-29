@@ -29,20 +29,20 @@ export function PinPrompt({
             t={t("إلغاء")}
             c={C.mut}
             on={busy ? undefined : onCancel}
-            s={{ flex: 1, marginHorizontal: 3, opacity: busy ? 0.65 : 1 }}
+            s={{ flex: 1, marginHorizontal: 4, opacity: busy ? 0.65 : 1 }}
           />
           <Btn
             t={busy ? t("جارٍ التحقق…") : t("تأكيد")}
             on={busy ? undefined : () => pin && onSubmit(pin)}
-            s={{ flex: 1, marginHorizontal: 3, opacity: busy ? 0.65 : 1 }}
+            s={{ flex: 1, marginHorizontal: 4, opacity: busy ? 0.65 : 1 }}
           />
         </Row>
       }
     >
-      <Text style={{ fontSize: 18, fontWeight: "700", color: C.tx }}>
+      <Text style={{ fontSize: 17, fontWeight: "700", color: C.tx }}>
         {title}
       </Text>
-      <M t={message} s={{ marginVertical: 10 }} />
+      <M t={message} s={{ marginVertical: 12 }} />
       <In
         value={pin}
         onChangeText={(value) => setPin(String(value).replace(/\D/g, ""))}
@@ -56,9 +56,7 @@ export function PinPrompt({
         editable={!busy}
         onSubmitEditing={() => pin && onSubmit(pin)}
       />
-      {error ? (
-        <Text style={{ color: R, marginTop: 4 }}>{error}</Text>
-      ) : null}
+      {error ? <Text style={{ color: R, marginTop: 4 }}>{error}</Text> : null}
     </Sheet>
   );
 }

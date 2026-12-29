@@ -35,7 +35,7 @@ export const LiveStatsSettingsCard = ({
           style={{
             color: enabled ? C.success : C.mut,
             fontWeight: "800",
-            fontSize: 12,
+            fontSize: 13,
           }}
         >
           {enabled ? t("مفعّلة") : t("متوقفة")}
@@ -45,7 +45,7 @@ export const LiveStatsSettingsCard = ({
         t={t(
           "تعرض بطاقات الزبائن أشرطة نسب مئوية، وتعرض الحسابات الفرعية نسبة كل حساب من إجمالي الزبون.",
         )}
-        s={{ marginVertical: 6 }}
+        s={{ marginVertical: 8 }}
       />
       <Btn
         t={enabled ? t("إيقاف الإحصائيات الحية") : t("تشغيل الإحصائيات الحية")}
@@ -56,7 +56,7 @@ export const LiveStatsSettingsCard = ({
         t={t(
           "هذه المؤشرات تُحسب من بيانات الديون الحالية ولا تُضاف إلى قاعدة البيانات. زر «مباشر» العائم في شاشة الديون يتحكم بها أيضًا.",
         )}
-        s={{ fontSize: 10, marginTop: 6 }}
+        s={{ fontSize: 12, marginTop: 8 }}
       />
 
       <M
@@ -67,9 +67,9 @@ export const LiveStatsSettingsCard = ({
         t={t(
           "اختر أين يظهر المقابل التقريبي تحت المبلغ: في الرئيسية فقط، أو في كل المبالغ والإحصائيات.",
         )}
-        s={{ fontSize: 10, marginTop: 3 }}
+        s={{ fontSize: 12, marginTop: 4 }}
       />
-      <Row s={{ gap: 6, marginTop: 8 }}>
+      <Row s={{ gap: 8, marginTop: 8 }}>
         {options.map(([scope, label]) => (
           <Btn
             key={scope}
@@ -86,13 +86,13 @@ export const LiveStatsSettingsCard = ({
             ? t("متوسط السوق الموازي: {rate}", { rate: rateText })
             : statusText || t("شغّل الخيار أعلاه لعرض المقابل.")
         }
-        s={{ fontSize: 10, marginTop: 6, color: rateText ? C.tx : C.mut }}
+        s={{ fontSize: 12, marginTop: 8, color: rateText ? C.tx : C.mut }}
       />
       <M
         t={t(
           "حجم سعر السوق الموازي يتناسب مع حجم المبلغ الرئيسي، ويبقى أصغر منه قليلًا.",
         )}
-        s={{ fontSize: 10, marginTop: 3, color: C.mut }}
+        s={{ fontSize: 12, marginTop: 4, color: C.mut }}
       />
     </Card>
   );

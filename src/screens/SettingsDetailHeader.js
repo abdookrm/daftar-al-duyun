@@ -6,15 +6,15 @@ import { labelOf } from "../settings-registry";
 import { isRtl } from "../i18n.js";
 
 export const SettingsDetailHeader = ({ section, dir, lang, onBack }) => (
-  <Row s={{ marginBottom: 10, gap: 8 }}>
+  <Row s={{ marginBottom: 12, gap: 8 }}>
     <T
       onPress={onBack}
       accessibilityRole="button"
       accessibilityLabel={isRtl(lang) ? "رجوع" : "Back"}
       hitSlop={6}
       style={{
-        padding: 6,
-        borderRadius: 10,
+        padding: 8,
+        borderRadius: 8,
         backgroundColor: C.soft,
       }}
     >
@@ -29,7 +29,10 @@ export const SettingsDetailHeader = ({ section, dir, lang, onBack }) => (
       <Text style={{ fontWeight: "700", color: C.tx, fontSize: 20 }}>
         {labelOf(section.title, lang)}
       </Text>
-      <M t={labelOf(section.subtitle, lang)} s={{ fontSize: 11, marginTop: 2 }} />
+      <M
+        t={labelOf(section.subtitle, lang)}
+        s={{ fontSize: 12, marginTop: 4 }}
+      />
     </View>
   </Row>
 );

@@ -17,7 +17,7 @@ export const ExtensionQuoteRows = ({ result, t, lang, showTime = true }) => {
     return (
       <M
         t={t("لم يتم تحديث هذه الإضافة بعد.")}
-        s={{ fontSize: 10, marginTop: 4 }}
+        s={{ fontSize: 12, marginTop: 4 }}
       />
     );
   }
@@ -25,12 +25,12 @@ export const ExtensionQuoteRows = ({ result, t, lang, showTime = true }) => {
     return (
       <M
         t={t("لا توجد بيانات متاحة لهذه الإضافة الآن.")}
-        s={{ fontSize: 10, marginTop: 4 }}
+        s={{ fontSize: 12, marginTop: 4 }}
       />
     );
   }
   return (
-    <View style={{ marginTop: 6 }}>
+    <View style={{ marginTop: 8 }}>
       {result.items.map((quote, index) => {
         const change = Number(quote.change);
         const hasChange =
@@ -41,9 +41,9 @@ export const ExtensionQuoteRows = ({ result, t, lang, showTime = true }) => {
           <Row
             key={`${result.fetchedAt}-${quote.label}-${quote.name || ""}-${index}`}
             s={{
-              paddingVertical: 3,
+              paddingVertical: 4,
               borderTopWidth: 1,
-              borderColor: C.bd,
+              borderColor: C.divider,
             }}
           >
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -51,7 +51,7 @@ export const ExtensionQuoteRows = ({ result, t, lang, showTime = true }) => {
                 {quote.label}
               </Text>
               {!!quote.name && quote.name !== quote.label && (
-                <M t={quote.name} s={{ fontSize: 10 }} />
+                <M t={quote.name} s={{ fontSize: 12 }} />
               )}
             </View>
             <View style={{ alignItems: "flex-end", marginStart: 8 }}>
@@ -61,7 +61,7 @@ export const ExtensionQuoteRows = ({ result, t, lang, showTime = true }) => {
               {hasChange && (
                 <M
                   t={`${change >= 0 ? "+" : ""}${change.toFixed(2)}%`}
-                  s={{ color: change >= 0 ? G : R, fontSize: 10 }}
+                  s={{ color: change >= 0 ? G : R, fontSize: 12 }}
                 />
               )}
             </View>
@@ -76,7 +76,7 @@ export const ExtensionQuoteRows = ({ result, t, lang, showTime = true }) => {
               { hour: "2-digit", minute: "2-digit" },
             ),
           })}
-          s={{ fontSize: 10, marginTop: 4 }}
+          s={{ fontSize: 12, marginTop: 4 }}
         />
       )}
     </View>
@@ -109,14 +109,14 @@ export const ExtensionQuotes = ({
       </Row>
       <M
         t={t("إضافات اخترتها من الإعدادات. اضغط تحديث لجلب أحدث الأسعار.")}
-        s={{ marginTop: 4, marginBottom: 2 }}
+        s={{ marginTop: 4, marginBottom: 4 }}
       />
       {extensions.map((extension) => (
         <View
           key={extension.id}
           style={{
             borderTopWidth: 1,
-            borderColor: C.bd,
+            borderColor: C.divider,
             paddingTop: 8,
             marginTop: 8,
           }}
@@ -127,7 +127,7 @@ export const ExtensionQuotes = ({
             </Text>
             <M
               t={data?.[extension.id]?.source || extension.provider}
-              s={{ fontSize: 10 }}
+              s={{ fontSize: 12 }}
             />
           </Row>
           <ExtensionQuoteRows result={data?.[extension.id]} t={t} lang={lang} />

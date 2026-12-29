@@ -46,6 +46,11 @@
   </screenshots>
 
     <releases>
+    <release version="1.4.17" date="2026-12-24">
+      <description>
+        <p>Seven theme families replace twenty-four, with derived color tokens so borders reach 3:1 contrast and every text pair clears 4.5:1. Text sits on a 12-28px scale with a 13px body, radii and spacing follow fixed scales, and glassmorphism is gone. The ledger summary is now a single flat sheet with a hairline rule and two columns.</p>
+      </description>
+    </release>
     <release version="1.4.16" date="2026-12-28">
       <description>
         <p>The Dropbox encryption PIN now defaults to the app lock PIN, so syncing and backing up no longer asks for it on every attempt. Saving the PIN on the device is optional and off by default, changing it re-encrypts the remote state, and the restore flow still asks explicitly because older backups may use an older PIN.</p>

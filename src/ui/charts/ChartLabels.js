@@ -1,10 +1,6 @@
 import { TouchableOpacity as T, View } from "react-native";
-import { C, Text } from "../theme";
-import {
-  chartLabelLeft,
-  chartLabelSlot,
-  chartPointX,
-} from "../chartLayout";
+import { C, Text, TYPE } from "../theme";
+import { chartLabelLeft, chartLabelSlot, chartPointX } from "../chartLayout";
 
 export const ChartLabels = ({
   data,
@@ -20,7 +16,7 @@ export const ChartLabels = ({
     style={{
       width: contentWidth,
       height: 26,
-      marginTop: 2,
+      marginTop: 4,
       direction: "ltr",
       position: "relative",
     }}
@@ -56,7 +52,7 @@ export const ChartLabels = ({
             minimumFontScale={data.length <= 7 ? 0.84 : 0.6}
             style={{
               textAlign: "center",
-              fontSize: data.length <= 7 ? 12 : data.length <= 12 ? 11 : 8,
+              fontSize: TYPE.caption,
               lineHeight: data.length <= 12 ? 14 : 11,
               color: index === currentIndex ? C.tx : C.mut,
               fontWeight: index === currentIndex ? "800" : "500",

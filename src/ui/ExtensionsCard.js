@@ -84,7 +84,7 @@ const ExtensionConfigControls = ({
   );
   const canSwap = item.type === "currency" && !!config.base && !!config.quote;
   return (
-    <Row s={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+    <Row s={{ gap: 8, flexWrap: "wrap", marginTop: 8 }}>
       {entries.map(([key, option]) => {
         const isCurrency =
           item.type === "currency" && ["base", "quote", "fiat"].includes(key);
@@ -105,7 +105,7 @@ const ExtensionConfigControls = ({
           : selected;
         const field = (
           <View key={key} style={{ flex: 1, minWidth: 130 }}>
-            <M t={t(option.label)} s={{ fontSize: 10, marginBottom: 3 }} />
+            <M t={t(option.label)} s={{ fontSize: 12, marginBottom: 4 }} />
             <Dropdown
               label={isCurrency ? currencyText(selected) : selectedLabel}
               options={choices}
@@ -202,7 +202,7 @@ export const ExtensionsCard = ({
                     total: (catalog || []).length,
                   })
             }
-            s={{ fontSize: 11 }}
+            s={{ fontSize: 12 }}
           />
         </Row>
         <M
@@ -215,7 +215,7 @@ export const ExtensionsCard = ({
                   "اختر الإضافات التي تريد عرضها، ويمكنك تغيير عملتها أو مصدرها في أي وقت. الإضافات بيانات فقط ولا تنفذ كودًا داخل التطبيق.",
                 )
           }
-          s={{ marginVertical: 6 }}
+          s={{ marginVertical: 8 }}
         />
         {showRefreshAll && !!onRefreshAll && !!installed.length && (
           <Btn
@@ -232,7 +232,7 @@ export const ExtensionsCard = ({
             style={{
               flexDirection: chipsDirection,
               flexWrap: "wrap",
-              gap: 6,
+              gap: 8,
               marginVertical: 8,
             }}
           >
@@ -243,8 +243,8 @@ export const ExtensionsCard = ({
                   key={key}
                   onPress={() => setCategory(key)}
                   style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
                     borderRadius: 16,
                     borderWidth: 1,
                     borderColor: active ? C.pri : C.bd,
@@ -254,7 +254,7 @@ export const ExtensionsCard = ({
                   <Text
                     style={{
                       color: active ? "#fff" : C.mut,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: active ? "700" : "400",
                     }}
                   >
@@ -280,11 +280,11 @@ export const ExtensionsCard = ({
           t={t(
             "يُحمّل الكتالوج من GitHub. أسعار الأسهم والسلع والمؤشرات عبر TradingView غير رسمية وقد تتوقف أو تُحجب على الويب، مع Yahoo كبديل احتياطي.",
           )}
-          s={{ fontSize: 10, marginTop: 10 }}
+          s={{ fontSize: 12, marginTop: 12 }}
         />
       </Card>
       {!!filtered.length && (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           {filtered.map((item) => {
             const enabled = installed.includes(item.id);
             const configuredItem = applyExtensionConfig(item, settings);
@@ -315,11 +315,11 @@ export const ExtensionsCard = ({
                   >
                     {lang === "ar" ? item.nameAr : item.name}
                   </Text>
-                  <M t={item.license} s={{ fontSize: 10 }} />
+                  <M t={item.license} s={{ fontSize: 12 }} />
                 </Row>
                 <M
                   t={lang === "ar" ? item.descriptionAr : item.description}
-                  s={{ marginTop: 3 }}
+                  s={{ marginTop: 4 }}
                 />
                 <M
                   t={t("المزود: {provider}", {
@@ -327,14 +327,14 @@ export const ExtensionsCard = ({
                       ? configuredItem.provider
                       : result?.source || configuredItem.provider,
                   })}
-                  s={{ fontSize: 10, marginTop: 2 }}
+                  s={{ fontSize: 12, marginTop: 4 }}
                 />
                 {item.type === "currency" ? (
                   <M
                     t={currencySourceBadge(configuredItem, t)}
                     s={{
-                      fontSize: 10,
-                      marginTop: 2,
+                      fontSize: 12,
+                      marginTop: 4,
                       fontWeight: "700",
                       color: isParallelCurrencySource(configuredItem)
                         ? C.danger || "#b91c1c"
@@ -345,7 +345,7 @@ export const ExtensionsCard = ({
                 {enabled && !!updatedAt && (
                   <M
                     t={t("آخر تحديث: {date}", { date: updatedAt })}
-                    s={{ fontSize: 10, marginTop: 2 }}
+                    s={{ fontSize: 12, marginTop: 4 }}
                   />
                 )}
                 {enabled && item.type === "currency" && (

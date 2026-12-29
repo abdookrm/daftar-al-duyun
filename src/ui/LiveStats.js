@@ -56,7 +56,7 @@ export const LiveShareBar = ({
     );
   }
   return (
-    <View style={[{ marginTop: 5 }, style]}>
+    <View style={[{ marginTop: 4 }, style]}>
       <View
         style={{
           height,
@@ -80,9 +80,9 @@ export const LiveShareBar = ({
           numberOfLines={1}
           style={{
             color: C.mut,
-            fontSize: 9,
+            fontSize: 12,
             fontWeight: "600",
-            marginTop: 2,
+            marginTop: 4,
             textAlign: textAlignOf(dir),
           }}
         >
@@ -103,7 +103,7 @@ export const ParallelAmount = ({ text, style, size = 10 }) =>
           fontSize: size,
           fontWeight: "500",
           fontVariant: ["tabular-nums"],
-          marginTop: 1,
+          marginTop: 4,
         },
         style,
       ]}
@@ -155,14 +155,14 @@ export const LiveStatsFab = ({ enabled, onPress, t, dir, bottom = 190 }) => {
         minWidth: 94,
         height: 44,
         paddingHorizontal: 12,
-        borderRadius: 22,
+        borderRadius: 20,
         borderWidth: 1,
         borderColor: enabled ? C.danger : C.bd,
         backgroundColor: enabled ? C.negSoft : C.card,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: 6,
+        gap: 8,
         shadowColor: "#000",
         shadowOpacity: enabled ? 0.24 : 0.16,
         shadowRadius: 8,
@@ -172,7 +172,7 @@ export const LiveStatsFab = ({ enabled, onPress, t, dir, bottom = 190 }) => {
       }}
     >
       <Icon name="analytics" size={19} color={color} />
-      <Text style={{ color, fontWeight: "800", fontSize: 12 }}>
+      <Text style={{ color, fontWeight: "800", fontSize: 13 }}>
         {enabled ? t("مباشر") : t("لايف")}
       </Text>
       <Animated.View

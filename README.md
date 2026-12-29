@@ -19,7 +19,7 @@
 </div>
 
 <!-- latest-release:start -->
-<p align="center"><strong>أحدث إصدار:</strong> <a href="release-notes/1.4.16.md">1.4.16 — رمز نسخ بمفتاح القفل، وإصلاحات البيتا في نسخة مستقرة</a></p>
+<p align="center"><strong>أحدث إصدار:</strong> <a href="release-notes/1.4.17.md">1.4.17 — إعادة بناء نظام الثيمات والواجهة</a></p>
 <!-- latest-release:end -->
 
 > **1.4.10 — إصلاح مزامنة Android وتجهيز العملات:** إصلاح توقف تنزيل الحالة الكبيرة، وضغط الحالة قبل التشفير، وإعادة محاولة سجل الأخطاء، وتمهيد العملات المتعددة.
@@ -40,7 +40,7 @@
 ## لقطات الشاشة
 
 <!-- screenshots:start -->
-<p align="center"><sub>آخر تحديث: <strong>الإصدار 1.4.16</strong> · 2026-12-28 · بيانات تجريبية</sub></p>
+<p align="center"><sub>آخر تحديث: <strong>الإصدار 1.4.17</strong> · 2026-12-29 · بيانات تجريبية</sub></p>
 <p align="center"><sub>تُحدَّث اللقطات تلقائيًا بعد كل إصدار ناجح عبر <code>Sync Screenshots</code>.</sub></p>
 <p align="center"><sub>اللقطات من واجهة سطح المكتب/الويب؛ واجهة Android مطابقة مع اختلاف عناصر النظام.</sub></p>
 

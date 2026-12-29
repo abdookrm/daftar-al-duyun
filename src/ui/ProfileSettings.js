@@ -104,7 +104,7 @@ const DropboxLinkCard = ({ t, lang }) => {
             t={t(
               "اربط حساب Dropbox مرة واحدة. الربط هنا لا يبدأ المزامنة؛ يمكنك تشغيلها لاحقًا من قسم النسخ والمزامنة.",
             )}
-            s={{ marginTop: 4, fontSize: 11 }}
+            s={{ marginTop: 4, fontSize: 12 }}
           />
         </View>
         <Text style={{ color: linked ? G : C.mut, fontWeight: "700" }}>
@@ -119,7 +119,7 @@ const DropboxLinkCard = ({ t, lang }) => {
           s={{ marginTop: 8 }}
         />
       ) : linked ? (
-        <View style={{ marginTop: 10 }}>
+        <View style={{ marginTop: 12 }}>
           <M
             t={t("متصل: {name}", {
               name: account.name || account.email || "Dropbox",
@@ -137,7 +137,7 @@ const DropboxLinkCard = ({ t, lang }) => {
         </View>
       ) : (
         <>
-          <ButtonRow style={{ marginTop: 10 }}>
+          <ButtonRow style={{ marginTop: 12 }}>
             <ActionButton
               label={busy === "connect" ? t("جارٍ…") : t("ربط Dropbox")}
               variant="primary"
@@ -151,7 +151,7 @@ const DropboxLinkCard = ({ t, lang }) => {
               variant="secondary"
               onPress={() => setManualOpen((value) => !value)}
               disabled={!!busy}
-              style={{ marginTop: 6 }}
+              style={{ marginTop: 8 }}
             />
           )}
           {desktop && manualOpen && (
@@ -168,7 +168,7 @@ const DropboxLinkCard = ({ t, lang }) => {
                 variant="primary"
                 onPress={completeManual}
                 disabled={!!busy || !manualUrl.trim()}
-                style={{ marginTop: 6 }}
+                style={{ marginTop: 8 }}
               />
             </>
           )}
@@ -194,7 +194,7 @@ export const ProfileSettings = ({ state, onSaveCloud, t, lang }) => (
       t={t(
         "هذه الروابط تخص هويتك وحساباتك فقط. ربط الحساب لا يشغّل النسخ أو المزامنة تلقائيًا.",
       )}
-      s={{ marginBottom: 10 }}
+      s={{ marginBottom: 12 }}
     />
     <TelegramAccountCard
       state={state}

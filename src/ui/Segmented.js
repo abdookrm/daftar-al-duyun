@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { Platform, TouchableOpacity as T, View } from "react-native";
-import { C, DirContext, Text, rowDirectionOf, withAlpha } from "./theme";
+import { C, DirContext, Text, TYPE, rowDirectionOf, withAlpha } from "./theme";
 
 export const Segmented = ({
   items,
@@ -18,9 +18,9 @@ export const Segmented = ({
   const dir = useContext(DirContext);
   const rowDirection = rowDirectionOf(dir);
   const large = size === "lg";
-  const paddingY = large ? 10 : compact ? 7 : 9;
-  const paddingX = large ? 14 : dense ? 4 : compact ? 9 : 11;
-  const fontSize = large ? 14 : dense ? 10 : compact ? 11 : 13;
+  const paddingY = large ? 10 : compact ? 8 : 8;
+  const paddingX = large ? 16 : dense ? 4 : compact ? 8 : 12;
+  const fontSize = large ? TYPE.sub : compact ? TYPE.caption : TYPE.body;
   return (
     <View
       style={[
@@ -28,27 +28,11 @@ export const Segmented = ({
           flexDirection: rowDirection,
           padding: 4,
           gap: 4,
-          borderRadius: 999,
+          borderRadius: C.radiusSm,
           borderWidth: 1,
           borderColor: C.bd,
           backgroundColor: C.soft,
         },
-        C.frosted
-          ? {
-              ...(Platform.OS === "web"
-                ? {
-                    backdropFilter: "blur(18px) saturate(140%)",
-                    WebkitBackdropFilter: "blur(18px) saturate(140%)",
-                  }
-                : null),
-              borderColor: C.glassBorder,
-              shadowColor: C.shadow,
-              shadowOpacity: C.isDark ? 0.35 : 0.12,
-              shadowRadius: 14,
-              shadowOffset: { width: 0, height: 6 },
-              elevation: 4,
-            }
-          : null,
         style,
       ]}
     >
@@ -71,7 +55,7 @@ export const Segmented = ({
               minHeight: large ? 40 : 0,
               paddingVertical: paddingY,
               paddingHorizontal: paddingX,
-              borderRadius: 999,
+              borderRadius: C.radiusXs,
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: active
@@ -83,23 +67,8 @@ export const Segmented = ({
               borderColor: active
                 ? accent
                   ? C.pri
-                  : C.glassBorder
+                  : C.divider
                 : "transparent",
-              ...(active && C.frosted
-                ? {
-                    ...(Platform.OS === "web"
-                      ? {
-                          backdropFilter: "blur(14px)",
-                          WebkitBackdropFilter: "blur(14px)",
-                        }
-                      : null),
-                    shadowColor: C.shadow,
-                    shadowOpacity: C.isDark ? 0.4 : 0.14,
-                    shadowRadius: 8,
-                    shadowOffset: { width: 0, height: 3 },
-                    elevation: 3,
-                  }
-                : null),
             }}
           >
             <View
@@ -134,8 +103,8 @@ export const Segmented = ({
                   style={{
                     minWidth: 18,
                     height: 18,
-                    paddingHorizontal: 5,
-                    borderRadius: 9,
+                    paddingHorizontal: 4,
+                    borderRadius: 8,
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor: active

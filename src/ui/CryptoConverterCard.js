@@ -68,10 +68,10 @@ export const CryptoConverterCard = ({ extension, result, lang, t }) => {
   return (
     <View
       style={{
-        marginTop: 10,
-        paddingTop: 10,
+        marginTop: 12,
+        paddingTop: 12,
         borderTopWidth: 1,
-        borderTopColor: C.bd,
+        borderTopColor: C.divider,
       }}
     >
       <Row>
@@ -80,14 +80,14 @@ export const CryptoConverterCard = ({ extension, result, lang, t }) => {
         </Text>
         <M
           t={t("مشفرة")}
-          s={{ fontSize: 10, fontWeight: "700", color: C.mut }}
+          s={{ fontSize: 12, fontWeight: "700", color: C.mut }}
         />
       </Row>
       <View style={{ gap: 8 }}>
         <View>
           <M
             t={t("المبلغ")}
-            s={{ fontWeight: "700", color: C.tx, marginBottom: 3 }}
+            s={{ fontWeight: "700", color: C.tx, marginBottom: 4 }}
           />
           <In
             value={amount}
@@ -97,9 +97,9 @@ export const CryptoConverterCard = ({ extension, result, lang, t }) => {
             placeholder="1"
           />
         </View>
-        <Row s={{ gap: 6, alignItems: "flex-end" }}>
+        <Row s={{ gap: 8, alignItems: "flex-end" }}>
           <View style={{ flex: 1, minWidth: 120 }}>
-            <M t={t("العملة الأساسية")} s={{ fontSize: 10, marginBottom: 3 }} />
+            <M t={t("العملة الأساسية")} s={{ fontSize: 12, marginBottom: 4 }} />
             <Dropdown
               label={pair.from || "—"}
               options={options}
@@ -113,7 +113,7 @@ export const CryptoConverterCard = ({ extension, result, lang, t }) => {
             />
           </View>
           <View style={{ flex: 1, minWidth: 120 }}>
-            <M t={t("العملة المقارنة")} s={{ fontSize: 10, marginBottom: 3 }} />
+            <M t={t("العملة المقارنة")} s={{ fontSize: 12, marginBottom: 4 }} />
             <Dropdown
               label={pair.to || "—"}
               options={options}
@@ -131,13 +131,13 @@ export const CryptoConverterCard = ({ extension, result, lang, t }) => {
           style={{
             borderRadius: C.radiusSm,
             borderWidth: 1,
-            borderColor: C.bd,
+            borderColor: C.divider,
             backgroundColor: C.soft,
             padding: 12,
-            gap: 3,
+            gap: 4,
           }}
         >
-          <M t={t("النتيجة")} s={{ fontSize: 10 }} />
+          <M t={t("النتيجة")} s={{ fontSize: 12 }} />
           <Text style={{ color: C.tx, fontSize: 22, fontWeight: "800" }}>
             {converted === null
               ? "—"
@@ -149,7 +149,7 @@ export const CryptoConverterCard = ({ extension, result, lang, t }) => {
                 rates[pair.to] / rates[pair.from],
                 lang,
               )} ${pair.to}`}
-              s={{ fontSize: 10 }}
+              s={{ fontSize: 12 }}
             />
           ) : (
             <M
@@ -158,13 +158,13 @@ export const CryptoConverterCard = ({ extension, result, lang, t }) => {
                   ? t("جارٍ جلب أسعار المصدر…")
                   : t("المصدر الحالي لا يدعم هذا الزوج.")
               }
-              s={{ fontSize: 10 }}
+              s={{ fontSize: 12 }}
             />
           )}
           {updatedAt ? (
             <M
               t={t("آخر تحديث: {date}", { date: updatedAt })}
-              s={{ fontSize: 10 }}
+              s={{ fontSize: 12 }}
             />
           ) : null}
         </View>
@@ -179,7 +179,7 @@ export const CryptoConverterCard = ({ extension, result, lang, t }) => {
           {!!result?.source ? (
             <M
               t={t("المزود: {provider}", { provider: result.source })}
-              s={{ flex: 1, fontSize: 10 }}
+              s={{ flex: 1, fontSize: 12 }}
             />
           ) : null}
         </Row>

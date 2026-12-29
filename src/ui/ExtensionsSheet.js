@@ -14,11 +14,11 @@ export const ExtensionsSheet = ({ open, onClose, additions, t }) => {
       onClose={onClose}
       closeLabel={t("إغلاق")}
       subheader={
-        <Row s={{ justifyContent: "space-between", gap: 10 }}>
+        <Row s={{ justifyContent: "space-between", gap: 12 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <M
               t={t("إضافات مستقلة عن الإحصائيات والملخص.")}
-              s={{ fontSize: 11 }}
+              s={{ fontSize: 12 }}
             />
           </View>
           {!!additions?.onRefreshAll && !!installed.length ? (

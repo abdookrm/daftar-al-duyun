@@ -33,7 +33,7 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
         subtitle={t("كثافة العمليات اليومية خلال آخر 12 أسبوعاً.")}
         t={t}
       >
-        <M t={t("لا توجد حركة في هذه الفترة.")} s={{ fontSize: 11 }} />
+        <M t={t("لا توجد حركة في هذه الفترة.")} s={{ fontSize: 12 }} />
       </Section>
     );
   }
@@ -95,7 +95,7 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
       <View
         style={{
           flexDirection: rowDirectionOfLang(rtl),
-          gap: 5,
+          gap: 4,
           marginBottom: 8,
         }}
       >
@@ -108,16 +108,16 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
             key={`heat-filter-${key}`}
             onPress={() => setFilter(key)}
             style={{
-              paddingHorizontal: 9,
-              paddingVertical: 5,
-              borderRadius: 999,
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: C.radiusSm,
               backgroundColor: filter === key ? C.pri : C.soft,
             }}
           >
             <Text
               style={{
                 color: filter === key ? C.onPri : C.tx,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: "800",
               }}
             >
@@ -131,7 +131,7 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
           <View
             style={{
               flexDirection: rowDirectionOfLang(rtl),
-              gap: 5,
+              gap: 4,
               alignItems: "flex-start",
             }}
           >
@@ -150,7 +150,7 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
                   <Text
                     style={{
                       color: C.mut,
-                      fontSize: 6.5,
+                      fontSize: 12,
                       textAlign: textAlignOfLang(rtl),
                     }}
                   >
@@ -177,7 +177,7 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
                       flex: 1,
                       minWidth: 0,
                       color: C.mut,
-                      fontSize: 9.5,
+                      fontSize: 12,
                       fontWeight: "700",
                       textAlign: "center",
                     }}
@@ -218,39 +218,39 @@ const Heatmap = ({ heatmap, side, money, t, lang }) => {
           <Row>
             <M
               t={dateLabel(selectedDay.date)}
-              s={{ fontSize: 10, color: C.tx, fontWeight: "800" }}
+              s={{ fontSize: 12, color: C.tx, fontWeight: "800" }}
             />
             <M
               t={t("{n} عملية", { n: selectedDay.count })}
-              s={{ fontSize: 10 }}
+              s={{ fontSize: 12 }}
             />
             <Money
               value={selectedDay.amount}
               money={money}
-              style={{ fontSize: 10 }}
+              style={{ fontSize: 12 }}
             />
           </Row>
         ) : (
           <M
             t={t("اضغط على أي يوم لعرض عدد العمليات وإجمالي المبلغ.")}
-            s={{ fontSize: 10 }}
+            s={{ fontSize: 12 }}
           />
         )}
       </View>
       <Row s={{ marginTop: 8 }}>
-        <M t={t("أقل")} s={{ fontSize: 8 }} />
+        <M t={t("أقل")} s={{ fontSize: 12 }} />
         {levelColors.map((color, index) => (
           <View
             key={`level-${index}`}
             style={{
               width: 9,
               height: 9,
-              borderRadius: 2,
+              borderRadius: 4,
               backgroundColor: color,
             }}
           />
         ))}
-        <M t={t("أكثر")} s={{ fontSize: 8 }} />
+        <M t={t("أكثر")} s={{ fontSize: 12 }} />
       </Row>
     </Section>
   );

@@ -103,14 +103,14 @@ export const DebtsScreen = ({ ctx }) => {
         <Row
           s={{
             alignItems: "center",
-            gap: 6,
+            gap: 8,
             minHeight: 44,
-            marginBottom: 6,
+            marginBottom: 8,
           }}
         >
           <Text
             style={{
-              fontSize: 18,
+              fontSize: 17,
               fontWeight: "800",
               color: C.tx,
               flexShrink: 0,
@@ -135,9 +135,9 @@ export const DebtsScreen = ({ ctx }) => {
                 width: "100%",
                 minHeight: 36,
                 marginVertical: 0,
-                paddingVertical: 7,
-                paddingHorizontal: 30,
-                fontSize: 12,
+                paddingVertical: 8,
+                paddingHorizontal: 32,
+                fontSize: 13,
               }}
             />
             <View
@@ -179,7 +179,7 @@ export const DebtsScreen = ({ ctx }) => {
               height: 34,
               borderRadius: 8,
               borderWidth: 1,
-              borderColor: C.bd,
+              borderColor: C.divider,
               backgroundColor: C.card,
               flexShrink: 0,
               overflow: "hidden",
@@ -212,7 +212,7 @@ export const DebtsScreen = ({ ctx }) => {
                 minWidth: 30,
                 textAlign: "center",
                 color: C.tx,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: "800",
                 fontVariant: ["tabular-nums"],
               }}
@@ -248,16 +248,20 @@ export const DebtsScreen = ({ ctx }) => {
             style={{
               width: 36,
               height: 36,
-              borderRadius: 9,
+              borderRadius: 8,
               borderWidth: 1,
-              borderColor: C.bd,
+              borderColor: C.divider,
               backgroundColor: C.card,
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
             }}
           >
-            <Icon name={C.isDark ? "sun" : "moon"} size={18} color={C.priText} />
+            <Icon
+              name={C.isDark ? "sun" : "moon"}
+              size={18}
+              color={C.priText}
+            />
           </T>
           <T
             onPress={onSettings}
@@ -266,9 +270,9 @@ export const DebtsScreen = ({ ctx }) => {
             style={{
               width: 36,
               height: 36,
-              borderRadius: 9,
+              borderRadius: 8,
               borderWidth: 1,
-              borderColor: C.bd,
+              borderColor: C.divider,
               backgroundColor: C.card,
               alignItems: "center",
               justifyContent: "center",
@@ -280,9 +284,9 @@ export const DebtsScreen = ({ ctx }) => {
         </Row>
         <Row
           s={{
-            gap: 6,
+            gap: 8,
             flexWrap: "nowrap",
-            marginBottom: 6,
+            marginBottom: 8,
             justifyContent: "flex-start",
             alignItems: "center",
           }}
@@ -304,7 +308,7 @@ export const DebtsScreen = ({ ctx }) => {
             fit
             accent
             countFormat="badge"
-            style={{ height: 34, padding: 2, flexShrink: 1, minWidth: 0 }}
+            style={{ height: 34, padding: 4, flexShrink: 1, minWidth: 0 }}
           />
           <Dropdown
             label={filterLabel}
@@ -395,9 +399,9 @@ export const DebtsScreen = ({ ctx }) => {
             style={{
               backgroundColor: C.soft,
               borderRadius: 12,
-              paddingHorizontal: 10,
+              paddingHorizontal: 12,
               paddingVertical: 4,
-              marginBottom: 6,
+              marginBottom: 8,
             }}
           >
             <Row
@@ -417,7 +421,7 @@ export const DebtsScreen = ({ ctx }) => {
                   flexShrink: 1,
                   fontWeight: "700",
                   color: C.tx,
-                  fontSize: 12,
+                  fontSize: 13,
                 }}
               >
                 {t("حجم البطاقات")}
@@ -442,7 +446,7 @@ export const DebtsScreen = ({ ctx }) => {
                     height: 32,
                     borderRadius: 8,
                     borderWidth: 1,
-                    borderColor: C.bd,
+                    borderColor: C.divider,
                     backgroundColor: C.card,
                     alignItems: "center",
                     justifyContent: "center",
@@ -457,7 +461,7 @@ export const DebtsScreen = ({ ctx }) => {
                     minWidth: 52,
                     textAlign: "center",
                     color: C.tx,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: "800",
                     fontVariant: ["tabular-nums"],
                   }}
@@ -475,7 +479,7 @@ export const DebtsScreen = ({ ctx }) => {
                     height: 32,
                     borderRadius: 8,
                     borderWidth: 1,
-                    borderColor: C.bd,
+                    borderColor: C.divider,
                     backgroundColor: C.card,
                     alignItems: "center",
                     justifyContent: "center",
@@ -505,20 +509,24 @@ export const DebtsScreen = ({ ctx }) => {
           <View
             style={{
               backgroundColor: C.soft,
-              borderRadius: 10,
+              borderRadius: 8,
               padding: 8,
-              marginBottom: 6,
+              marginBottom: 8,
             }}
           >
             <Row>
               <Text style={{ fontWeight: "700", color: C.tx }}>
                 {t("تم تحديد {n}", { n: selectedContacts.length })}
               </Text>
-              <Row s={{ gap: 10 }}>
+              <Row s={{ gap: 12 }}>
                 {selectedContacts.length > 0 && (
                   <T onPress={() => setSelectedContacts([])}>
                     <Text
-                      style={{ color: C.priText, fontWeight: "700", fontSize: 12 }}
+                      style={{
+                        color: C.priText,
+                        fontWeight: "700",
+                        fontSize: 13,
+                      }}
                     >
                       {t("إلغاء التحديد")}
                     </Text>
@@ -534,7 +542,7 @@ export const DebtsScreen = ({ ctx }) => {
                 </T>
               </Row>
             </Row>
-            <Row s={{ gap: 6, marginTop: 6 }}>
+            <Row s={{ gap: 8, marginTop: 8 }}>
               <Btn
                 t={t("سداد المحدد")}
                 c={G}
@@ -585,7 +593,9 @@ export const DebtsScreen = ({ ctx }) => {
                 setFilter("all");
               }}
             >
-              <Text style={{ color: C.priText, fontWeight: "700", fontSize: 12 }}>
+              <Text
+                style={{ color: C.priText, fontWeight: "700", fontSize: 13 }}
+              >
                 {t("مسح الفلاتر")}
               </Text>
             </T>
@@ -600,7 +610,7 @@ export const DebtsScreen = ({ ctx }) => {
           initialNumToRender={12}
           maxToRenderPerBatch={10}
           windowSize={7}
-          contentContainerStyle={{ paddingBottom: 250 }}
+          contentContainerStyle={{ paddingBottom: 252 }}
           columnWrapperStyle={debtColumns > 1 ? { gap: 8 } : undefined}
           ListEmptyComponent={
             <M
@@ -658,7 +668,7 @@ export const DebtsScreen = ({ ctx }) => {
                       style={{
                         width: 22,
                         height: 22,
-                        borderRadius: 11,
+                        borderRadius: 8,
                         borderWidth: 2,
                         borderColor: selected ? C.pri : C.bd,
                         backgroundColor: selected ? C.pri : C.card,
@@ -705,7 +715,7 @@ export const DebtsScreen = ({ ctx }) => {
                         flexWrap: "wrap",
                         alignItems: "center",
                         columnGap: densitySpec.gap,
-                        rowGap: 2,
+                        rowGap: 4,
                       }}
                     >
                       <View
@@ -716,7 +726,7 @@ export const DebtsScreen = ({ ctx }) => {
                           minWidth: 0,
                           flexDirection: rowDirection,
                           alignItems: "center",
-                          gap: 6,
+                          gap: 8,
                         }}
                       >
                         <Text
@@ -739,14 +749,14 @@ export const DebtsScreen = ({ ctx }) => {
                             style={{
                               backgroundColor: C.posSoft,
                               borderRadius: 8,
-                              paddingHorizontal: 7,
-                              paddingVertical: 3,
+                              paddingHorizontal: 8,
+                              paddingVertical: 4,
                             }}
                           >
                             <Text
                               style={{
                                 color: G,
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: "700",
                               }}
                             >
@@ -793,7 +803,7 @@ export const DebtsScreen = ({ ctx }) => {
                       <M
                         t={bidiIsolate(x.ph)}
                         s={{
-                          marginTop: 1,
+                          marginTop: 4,
                           fontSize: densitySpec.meta,
                           textAlign: textAlignOf(dir),
                         }}
@@ -807,7 +817,7 @@ export const DebtsScreen = ({ ctx }) => {
                         "{n} حسابات",
                       )}
                       s={{
-                        marginTop: 1,
+                        marginTop: 4,
                         fontSize: densitySpec.meta,
                         textAlign: textAlignOf(dir),
                       }}
@@ -818,7 +828,7 @@ export const DebtsScreen = ({ ctx }) => {
                         justifyContent: "center",
                         alignItems: "center",
                         gap: densitySpec.gap,
-                        marginTop: 2,
+                        marginTop: 4,
                       }}
                     >
                       <Text
@@ -897,9 +907,9 @@ export const DebtsScreen = ({ ctx }) => {
         <Row
           s={{
             backgroundColor: C.card,
-            borderRadius: 10,
-            padding: 10,
-            marginTop: 6,
+            borderRadius: 8,
+            padding: 12,
+            marginTop: 8,
           }}
         >
           <Text style={{ fontWeight: "700" }}>{t("الإجمالي")}</Text>
@@ -931,10 +941,10 @@ export const DebtsScreen = ({ ctx }) => {
           ...(dir === "rtl" ? { left: 18 } : { right: 18 }),
           width: 56,
           height: 56,
-          borderRadius: 28,
+          borderRadius: 20,
           backgroundColor: C.card,
           borderWidth: 1,
-          borderColor: C.glassBorder || C.bd,
+          borderColor: C.divider,
           alignItems: "center",
           justifyContent: "center",
           shadowColor: "#000",
@@ -956,10 +966,10 @@ export const DebtsScreen = ({ ctx }) => {
           ...(dir === "rtl" ? { left: 18 } : { right: 18 }),
           width: 56,
           height: 56,
-          borderRadius: 28,
+          borderRadius: 20,
           backgroundColor: C.card,
           borderWidth: 1,
-          borderColor: C.glassBorder || C.bd,
+          borderColor: C.divider,
           alignItems: "center",
           justifyContent: "center",
           shadowColor: "#000",
@@ -980,7 +990,7 @@ export const DebtsScreen = ({ ctx }) => {
           ...(dir === "rtl" ? { right: 18 } : { left: 18 }),
           width: 56,
           height: 56,
-          borderRadius: 28,
+          borderRadius: 20,
           backgroundColor: C.pri,
           alignItems: "center",
           justifyContent: "center",

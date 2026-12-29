@@ -138,7 +138,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
         t={t(
           "مقياس جذري لأعمدة الحجم يقلل تأثير القيم الشاذة؛ اضغط على الرسم لعرض القيم الحقيقية.",
         )}
-        s={{ fontSize: 10, marginTop: -4, marginBottom: 4 }}
+        s={{ fontSize: 12, marginTop: -4, marginBottom: 4 }}
       />
       <View
         style={{ width: "100%", direction: "ltr" }}
@@ -186,7 +186,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
                       x2={plotRight}
                       y1={y}
                       y2={y}
-                      stroke={C.bd}
+                      stroke={C.divider}
                       strokeWidth={1}
                       strokeDasharray="2 4"
                     />
@@ -209,7 +209,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
                   x2={plotRight}
                   y1={volumeY}
                   y2={volumeY}
-                  stroke={C.bd}
+                  stroke={C.divider}
                   strokeWidth={1}
                 />
                 {data.map((point, index) => {
@@ -290,7 +290,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
                 style={{
                   width: contentWidth,
                   height: 26,
-                  marginTop: 2,
+                  marginTop: 4,
                   direction: "ltr",
                   position: "relative",
                 }}
@@ -320,7 +320,7 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
                         left: labelLeft,
                         width: labelSlot,
                         alignItems: "center",
-                        paddingVertical: 3,
+                        paddingVertical: 4,
                       }}
                     >
                       <Text
@@ -356,12 +356,12 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
                   top: lineY(value) - 6,
                   [rtl ? "right" : "left"]: 0,
                   width: axisWidth,
-                  paddingHorizontal: 2,
+                  paddingHorizontal: 4,
                   alignItems: alignStartOfLang(rtl),
                   backgroundColor: C.card,
                 }}
               >
-                <Text style={{ fontSize: 8, color: C.mut }}>
+                <Text style={{ fontSize: 12, color: C.mut }}>
                   {compactNumber(value)}
                 </Text>
               </View>
@@ -372,51 +372,51 @@ export const SeriesChart = ({ stats, money, t, onDetails }) => {
       {active && (
         <Row
           s={{
-            marginTop: 6,
-            padding: 7,
+            marginTop: 8,
+            padding: 8,
             borderRadius: 8,
             backgroundColor: C.soft,
           }}
         >
           <M
             t={dateLabel(active.start)}
-            s={{ fontSize: 10, color: C.tx, fontWeight: "700" }}
+            s={{ fontSize: 12, color: C.tx, fontWeight: "700" }}
           />
           <M
             t={t("إضافات {a} · خصومات {r}", {
               a: money(active.additions),
               r: money(active.reductions),
             })}
-            s={{ fontSize: 10 }}
+            s={{ fontSize: 12 }}
           />
         </Row>
       )}
       <Row s={{ marginTop: 8 }}>
-        <Row s={{ gap: 5 }}>
+        <Row s={{ gap: 4 }}>
           <View
             style={{
               width: 8,
               height: 8,
-              borderRadius: 2,
+              borderRadius: 4,
               backgroundColor: C.flowAdd,
             }}
           />
-          <M t={t("إضافات")} s={{ fontSize: 10 }} />
+          <M t={t("إضافات")} s={{ fontSize: 12 }} />
         </Row>
-        <Row s={{ gap: 5 }}>
+        <Row s={{ gap: 4 }}>
           <View
             style={{
               width: 8,
               height: 8,
-              borderRadius: 2,
+              borderRadius: 4,
               backgroundColor: C.flowReduce,
             }}
           />
-          <M t={t("خصومات")} s={{ fontSize: 10 }} />
+          <M t={t("خصومات")} s={{ fontSize: 12 }} />
         </Row>
         <M
           t={t("آخر رصيد: {value}", { value: money(stats.balance.closing) })}
-          s={{ fontSize: 10 }}
+          s={{ fontSize: 12 }}
         />
       </Row>
     </Section>

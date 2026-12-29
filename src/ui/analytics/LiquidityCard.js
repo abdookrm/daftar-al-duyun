@@ -23,7 +23,7 @@ export const LiquidityCard = ({
   const coverage = buildCoverage(combined, liquidity);
   const save = () => onChange?.(Math.max(0, Number(draft) || 0));
   return (
-    <Panel s={{ padding: 10, marginBottom: 10 }}>
+    <Panel s={{ padding: 12, marginBottom: 12 }}>
       <T
         onPress={onToggle}
         accessibilityRole="button"
@@ -31,23 +31,23 @@ export const LiquidityCard = ({
       >
         <Row>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ color: C.tx, fontWeight: "800", fontSize: 14 }}>
+            <Text style={{ color: C.tx, fontWeight: "800", fontSize: 13 }}>
               {t("السيولة والتغطية (البنك / النقد)")}
             </Text>
             <M
               t={t("اختياري · تُحفظ محلياً لحساب التغطية")}
-              s={{ fontSize: 10, marginTop: 2 }}
+              s={{ fontSize: 12, marginTop: 4 }}
             />
           </View>
-          <Text style={{ color: C.mut, fontWeight: "800", fontSize: 18 }}>
+          <Text style={{ color: C.mut, fontWeight: "800", fontSize: 17 }}>
             {open ? "−" : "+"}
           </Text>
         </Row>
       </T>
       {open && (
-        <View style={{ marginTop: 10 }}>
+        <View style={{ marginTop: 12 }}>
           <Row>
-            <M t={t("إجمالي الرصيد البنكي والنقدي")} s={{ fontSize: 11 }} />
+            <M t={t("إجمالي الرصيد البنكي والنقدي")} s={{ fontSize: 12 }} />
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -60,11 +60,11 @@ export const LiquidityCard = ({
                 flex: 1,
                 minWidth: 0,
                 marginHorizontal: 8,
-                paddingVertical: 6,
-                paddingHorizontal: 9,
+                paddingVertical: 8,
+                paddingHorizontal: 8,
                 borderRadius: C.radiusSm,
                 borderWidth: 1,
-                borderColor: C.bd,
+                borderColor: C.divider,
                 backgroundColor: C.soft,
                 color: C.tx,
                 textAlign: "center",
@@ -84,29 +84,29 @@ export const LiquidityCard = ({
                 }
                 s={{
                   marginTop: 8,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: "700",
                   color: coverage.covered ? G : C.warning,
                 }}
               />
-              <Row s={{ marginTop: 5 }}>
-                <M t={t("المركز الشامل")} s={{ fontSize: 11 }} />
+              <Row s={{ marginTop: 4 }}>
+                <M t={t("المركز الشامل")} s={{ fontSize: 12 }} />
                 <Money
                   value={coverage.comprehensive}
                   color={C.tx}
                   money={money}
-                  style={{ fontSize: 14 }}
+                  style={{ fontSize: 13 }}
                 />
               </Row>
               <M
                 t={t("السيولة + المتبقي لي − المتبقي عليّ")}
-                s={{ fontSize: 9, marginTop: 2 }}
+                s={{ fontSize: 12, marginTop: 4 }}
               />
             </>
           ) : (
             <M
               t={t("أدخل رصيدك البنكي والنقدي لحساب نسبة التغطية.")}
-              s={{ marginTop: 8, fontSize: 11 }}
+              s={{ marginTop: 8, fontSize: 12 }}
             />
           )}
         </View>

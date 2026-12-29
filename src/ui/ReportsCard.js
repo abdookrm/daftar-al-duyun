@@ -17,19 +17,19 @@ const MetricBox = ({ label, value, color = C.tx, hint, t }) => (
       flexBasis: "48%",
       minWidth: 140,
       backgroundColor: C.soft,
-      borderRadius: 10,
-      padding: 10,
+      borderRadius: 8,
+      padding: 12,
     }}
   >
-    <M t={label} s={{ fontSize: 11 }} />
+    <M t={label} s={{ fontSize: 12 }} />
     <Text
       numberOfLines={1}
       adjustsFontSizeToFit
-      style={{ color, fontWeight: "800", fontSize: 16, marginTop: 3 }}
+      style={{ color, fontWeight: "800", fontSize: 17, marginTop: 4 }}
     >
       {value}
     </Text>
-    {!!hint && <M t={hint} s={{ fontSize: 10, marginTop: 2 }} />}
+    {!!hint && <M t={hint} s={{ fontSize: 12, marginTop: 4 }} />}
   </View>
 );
 
@@ -119,8 +119,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
       } else {
         const result = await shareReportPdf(filteredState, options);
         if (result?.saved === false) setStatus("");
-        else if (result?.saved)
-          setStatus(t("تم حفظ تقرير PDF في الجهاز."));
+        else if (result?.saved) setStatus(t("تم حفظ تقرير PDF في الجهاز."));
         else setStatus(t("تم فتح نافذة الطباعة."));
       }
     } catch (error) {
@@ -145,7 +144,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           </Text>
           <M t={t("ملخص الفترة، أعلى الزبائن، وتصدير CSV أو PDF.")} />
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <ActionButton
             label=""
             icon={dir === "rtl" ? "arrowRight" : "arrowLeft"}
@@ -161,7 +160,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
               minWidth: 120,
               textAlign: "center",
               fontWeight: "800",
-              fontSize: 14,
+              fontSize: 13,
               color: C.tx,
             }}
           >
@@ -200,7 +199,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
         }}
         disabled={!!busy}
         size="lg"
-        style={{ marginTop: 10 }}
+        style={{ marginTop: 12 }}
       />
 
       <Segmented
@@ -240,7 +239,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           flexDirection: "row",
           flexWrap: "wrap",
           gap: 8,
-          marginTop: 10,
+          marginTop: 12,
         }}
       >
         <MetricBox
@@ -275,21 +274,21 @@ export const ReportsCard = ({ state, t, lang, money }) => {
             n: report.newDebts.writtenOffCount,
             value: money(report.newDebts.writtenOffTotal),
           })}
-          s={{ marginTop: 6, fontSize: 10 }}
+          s={{ marginTop: 8, fontSize: 12 }}
         />
       )}
       {!!report.newDebts.zeroDebtCount && (
         <M
           t={t("ديون بمبلغ صفر: {n}", { n: report.newDebts.zeroDebtCount })}
-          s={{ marginTop: 2, fontSize: 10 }}
+          s={{ marginTop: 4, fontSize: 12 }}
         />
       )}
 
-      <Row s={{ marginTop: 10, gap: 6, flexWrap: "wrap" }}>
+      <Row s={{ marginTop: 12, gap: 8, flexWrap: "wrap" }}>
         <Text style={{ fontWeight: "700", color: C.tx }}>
           {t("أعلى الزبائن")}
         </Text>
-        <M t={t("حسب حجم النشاط")} s={{ fontSize: 10 }} />
+        <M t={t("حسب حجم النشاط")} s={{ fontSize: 12 }} />
         <View style={{ flex: 1 }} />
         {LIMITS.map((value) => (
           <ActionButton
@@ -299,7 +298,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
             size="sm"
             onPress={() => setTopLimit(value)}
             disabled={!!busy}
-            style={{ flexGrow: 0, minWidth: 38, paddingHorizontal: 9 }}
+            style={{ flexGrow: 0, minWidth: 38, paddingHorizontal: 8 }}
           />
         ))}
       </Row>
@@ -308,9 +307,9 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           <Row
             key={String(customer.id)}
             s={{
-              paddingVertical: 6,
+              paddingVertical: 8,
               borderTopWidth: 1,
-              borderColor: C.bd,
+              borderColor: C.divider,
               marginTop: 4,
             }}
           >
@@ -321,7 +320,9 @@ export const ReportsCard = ({ state, t, lang, money }) => {
               >
                 {customer.name}
               </Text>
-              {!!customer.phone && <M t={customer.phone} s={{ fontSize: 10 }} />}
+              {!!customer.phone && (
+                <M t={customer.phone} s={{ fontSize: 12 }} />
+              )}
             </View>
             <View style={{ alignItems: "flex-end", marginStart: 8 }}>
               <Text style={{ color: C.tx, fontWeight: "700" }}>
@@ -332,7 +333,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
                   d: money(customer.newDebts),
                   p: money(customer.payments),
                 })}
-                s={{ fontSize: 10 }}
+                s={{ fontSize: 12 }}
               />
             </View>
           </Row>
@@ -340,7 +341,7 @@ export const ReportsCard = ({ state, t, lang, money }) => {
       ) : (
         <M t={t("لا توجد حركة في هذه الفترة.")} s={{ marginTop: 8 }} />
       )}
-      <ButtonRow style={{ marginTop: 10 }}>
+      <ButtonRow style={{ marginTop: 12 }}>
         <ActionButton
           label={busy === "csv" ? t("جارٍ…") : t("تصدير CSV")}
           variant="secondary"
@@ -365,11 +366,11 @@ export const ReportsCard = ({ state, t, lang, money }) => {
           t={t(
             "التقرير السنوي PDF مختصر بإجماليات شهرية، وCSV يحتفظ بالتفاصيل الكاملة.",
           )}
-          s={{ marginTop: 6, fontSize: 10 }}
+          s={{ marginTop: 8, fontSize: 12 }}
         />
       )}
       {!!status && (
-        <M t={status} s={{ marginTop: 6, color: G, fontWeight: "700" }} />
+        <M t={status} s={{ marginTop: 8, color: G, fontWeight: "700" }} />
       )}
     </Panel>
   );

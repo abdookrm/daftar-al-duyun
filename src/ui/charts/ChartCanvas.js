@@ -9,11 +9,7 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from "react-native-svg";
-import {
-  chartIndexAt,
-  chartPlotMetrics,
-  chartPointX,
-} from "../chartLayout";
+import { chartIndexAt, chartPlotMetrics, chartPointX } from "../chartLayout";
 import { areaPath, clamp, compactNumber, smoothPath } from "../chartMath";
 import { C, G, R } from "../theme";
 import { ChartLabels } from "./ChartLabels";
@@ -104,7 +100,7 @@ export const ChartCanvas = ({
                     x2={plotRight}
                     y1={y}
                     y2={y}
-                    stroke={C.bd}
+                    stroke={C.divider}
                     strokeWidth={1}
                     strokeDasharray="2 4"
                   />

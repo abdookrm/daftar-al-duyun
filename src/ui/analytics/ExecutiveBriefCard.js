@@ -80,17 +80,17 @@ export const ExecutiveBriefCard = ({
             style={{
               width: 20,
               height: 20,
-              borderRadius: 10,
+              borderRadius: 8,
               backgroundColor: index === 2 ? C.warning : C.priSoft,
               alignItems: "center",
               justifyContent: "center",
-              marginHorizontal: 2,
+              marginHorizontal: 4,
             }}
           >
             <Text
               style={{
                 color: index === 2 ? C.onPri : C.pri,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: "800",
               }}
             >
@@ -99,7 +99,7 @@ export const ExecutiveBriefCard = ({
           </View>
           <M
             t={line}
-            s={{ flex: 1, fontSize: 11, lineHeight: 18, marginHorizontal: 6 }}
+            s={{ flex: 1, fontSize: 12, lineHeight: 18, marginHorizontal: 8 }}
           />
         </Row>
       ))}
@@ -108,7 +108,7 @@ export const ExecutiveBriefCard = ({
           t={t("عرض الحسابات الراكدة ({n})", { n: brief.stagnantCount })}
           c={C.warning}
           on={onOpenStagnant}
-          s={{ marginTop: 10, paddingVertical: 8 }}
+          s={{ marginTop: 12, paddingVertical: 8 }}
         />
       )}
     </Section>

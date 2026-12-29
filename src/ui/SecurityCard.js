@@ -142,7 +142,7 @@ export function SecurityCard({ config, onChange, t }) {
         t={t(
           "احمِ التطبيق برمز PIN أو بصمة الجهاز عند فتحه فقط. يبقى الرمز في ذاكرة الجلسة للنسخ والمزامنة، ويُطلب مرة أخرى عند استعادة نسخة تستبدل البيانات الحالية.",
         )}
-        s={{ marginVertical: 6 }}
+        s={{ marginVertical: 8 }}
       />
       <M
         t={
@@ -154,128 +154,124 @@ export function SecurityCard({ config, onChange, t }) {
                 : t("البصمة أو الوجه غير مسجلة في الجهاز.")
               : t("البصمة أو الوجه غير متاحة على هذا الجهاز.")
         }
-        s={{ marginBottom: 6 }}
+        s={{ marginBottom: 8 }}
       />
-          {config ? (
-            <>
-              <Row s={{ marginTop: 4 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: "700" }}>
-                    {t("قفل التطبيق مفعّل")}
-                  </Text>
-                  <M
-                    t={t("البصمة أو الوجه: {state}", {
-                      state: config.biometric ? t("مفعّلة") : t("غير مفعّلة"),
-                    })}
-                  />
-                </View>
-                {limitedBiometrics ? null : (
-                  <Switch
-                    value={Boolean(config.biometric)}
-                    onValueChange={(value) =>
-                      busy ? null : toggleBiometric(value)
-                    }
-                    disabled={busy || (!status.available && !config.biometric)}
-                  />
-                )}
-              </Row>
-              {mode === "idle" ? (
-                <Row s={{ marginTop: 8 }}>
-                  <Btn
-                    t={t("تغيير رمز PIN")}
-                    c={C.mut}
-                    on={() => {
-                      reset();
-                      setMode("change");
-                    }}
-                    s={{ flex: 1, marginHorizontal: 3 }}
-                  />
-                  <Btn
-                    t={t("تعطيل القفل")}
-                    c={R}
-                    on={() => {
-                      reset();
-                      setMode("disable");
-                    }}
-                    s={{ flex: 1, marginHorizontal: 3 }}
-                  />
-                </Row>
-              ) : (
-                <>
-                  <In
-                    {...pinInput(currentPin, setCurrentPin, !busy)}
-                    placeholder={t("الرمز الحالي")}
-                  />
-                  {mode === "change" ? (
-                    <>
-                      <In
-                        {...pinInput(pin, setPin, !busy)}
-                        placeholder={t("رمز PIN الجديد (4-8 أرقام)")}
-                      />
-                      <In
-                        {...pinInput(confirmPin, setConfirmPin, !busy)}
-                        placeholder={t("تأكيد رمز PIN الجديد")}
-                      />
-                    </>
-                  ) : null}
-                  <Row s={{ marginTop: 4 }}>
-                    <Btn
-                      t={
-                        busy
-                          ? t("جارٍ الحفظ…")
-                          : mode === "change"
-                            ? t("حفظ الرمز")
-                            : t("تعطيل القفل")
-                      }
-                      c={mode === "change" ? C.pri : R}
-                      on={busy ? undefined : mode === "change" ? change : disable}
-                      s={{ flex: 1, marginHorizontal: 3, opacity: busy ? 0.65 : 1 }}
-                    />
-                    <Btn
-                      t={t("إلغاء")}
-                      c={C.mut}
-                      on={busy ? undefined : reset}
-                      s={{ flex: 1, marginHorizontal: 3, opacity: busy ? 0.65 : 1 }}
-                    />
-                  </Row>
-                </>
-              )}
-            </>
+      {config ? (
+        <>
+          <Row s={{ marginTop: 4 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: "700" }}>{t("قفل التطبيق مفعّل")}</Text>
+              <M
+                t={t("البصمة أو الوجه: {state}", {
+                  state: config.biometric ? t("مفعّلة") : t("غير مفعّلة"),
+                })}
+              />
+            </View>
+            {limitedBiometrics ? null : (
+              <Switch
+                value={Boolean(config.biometric)}
+                onValueChange={(value) =>
+                  busy ? null : toggleBiometric(value)
+                }
+                disabled={busy || (!status.available && !config.biometric)}
+              />
+            )}
+          </Row>
+          {mode === "idle" ? (
+            <Row s={{ marginTop: 8 }}>
+              <Btn
+                t={t("تغيير رمز PIN")}
+                c={C.mut}
+                on={() => {
+                  reset();
+                  setMode("change");
+                }}
+                s={{ flex: 1, marginHorizontal: 4 }}
+              />
+              <Btn
+                t={t("تعطيل القفل")}
+                c={R}
+                on={() => {
+                  reset();
+                  setMode("disable");
+                }}
+                s={{ flex: 1, marginHorizontal: 4 }}
+              />
+            </Row>
           ) : (
             <>
               <In
-                {...pinInput(pin, setPin, !busy)}
-                placeholder={t("رمز PIN (4-8 أرقام)")}
+                {...pinInput(currentPin, setCurrentPin, !busy)}
+                placeholder={t("الرمز الحالي")}
               />
-              <In
-                {...pinInput(confirmPin, setConfirmPin, !busy)}
-                placeholder={t("تأكيد رمز PIN")}
-              />
-              {limitedBiometrics ? null : (
-                <Row s={{ marginTop: 4 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: "700" }}>
-                      {t("استخدام البصمة أو الوجه")}
-                    </Text>
-                    <M t={t("يمكنك استخدامها بدل إدخال الرمز عند فتح التطبيق.")} />
-                  </View>
-                  <Switch
-                    value={biometric}
-                    onValueChange={(value) => setBiometric(value)}
-                    disabled={!status.available || !status.enrolled}
+              {mode === "change" ? (
+                <>
+                  <In
+                    {...pinInput(pin, setPin, !busy)}
+                    placeholder={t("رمز PIN الجديد (4-8 أرقام)")}
                   />
-                </Row>
-              )}
-              <Btn
-                t={busy ? t("جارٍ الحفظ…") : t("تفعيل قفل التطبيق")}
-                on={busy ? undefined : enable}
-                s={{ marginTop: 10, opacity: busy ? 0.65 : 1 }}
-              />
+                  <In
+                    {...pinInput(confirmPin, setConfirmPin, !busy)}
+                    placeholder={t("تأكيد رمز PIN الجديد")}
+                  />
+                </>
+              ) : null}
+              <Row s={{ marginTop: 4 }}>
+                <Btn
+                  t={
+                    busy
+                      ? t("جارٍ الحفظ…")
+                      : mode === "change"
+                        ? t("حفظ الرمز")
+                        : t("تعطيل القفل")
+                  }
+                  c={mode === "change" ? C.pri : R}
+                  on={busy ? undefined : mode === "change" ? change : disable}
+                  s={{ flex: 1, marginHorizontal: 4, opacity: busy ? 0.65 : 1 }}
+                />
+                <Btn
+                  t={t("إلغاء")}
+                  c={C.mut}
+                  on={busy ? undefined : reset}
+                  s={{ flex: 1, marginHorizontal: 4, opacity: busy ? 0.65 : 1 }}
+                />
+              </Row>
             </>
           )}
-      {error ? (
-        <Text style={{ color: R, marginTop: 8 }}>{error}</Text>
-      ) : null}
+        </>
+      ) : (
+        <>
+          <In
+            {...pinInput(pin, setPin, !busy)}
+            placeholder={t("رمز PIN (4-8 أرقام)")}
+          />
+          <In
+            {...pinInput(confirmPin, setConfirmPin, !busy)}
+            placeholder={t("تأكيد رمز PIN")}
+          />
+          {limitedBiometrics ? null : (
+            <Row s={{ marginTop: 4 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: "700" }}>
+                  {t("استخدام البصمة أو الوجه")}
+                </Text>
+                <M t={t("يمكنك استخدامها بدل إدخال الرمز عند فتح التطبيق.")} />
+              </View>
+              <Switch
+                value={biometric}
+                onValueChange={(value) => setBiometric(value)}
+                disabled={!status.available || !status.enrolled}
+              />
+            </Row>
+          )}
+          <Btn
+            t={busy ? t("جارٍ الحفظ…") : t("تفعيل قفل التطبيق")}
+            on={busy ? undefined : enable}
+            s={{ marginTop: 12, opacity: busy ? 0.65 : 1 }}
+          />
+        </>
+      )}
+      {error ? <Text style={{ color: R, marginTop: 8 }}>{error}</Text> : null}
       {notice ? (
         <Text style={{ color: C.priText, marginTop: 8 }}>{notice}</Text>
       ) : null}

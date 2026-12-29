@@ -13,7 +13,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionButton, ButtonRow } from "./ActionButton";
-import { GlassBlur, GlassSheen, glassStyle } from "./GlassSurface";
 import { Icon } from "./Icon";
 import {
   C,
@@ -21,7 +20,9 @@ import {
   FontScaleContext,
   G,
   R,
+  SPACE,
   Text,
+  TYPE,
   rowDirectionOf,
   textAlignOf,
 } from "./theme";
@@ -91,18 +92,15 @@ export const Card = ({
     style={[
       {
         backgroundColor: C.card,
-        borderColor: C.bd,
+        borderColor: C.divider,
         borderWidth: 1,
         borderRadius: C.radius,
-        padding: 14,
-        marginBottom: 10,
+        padding: SPACE.lg,
+        marginBottom: SPACE.md,
       },
-      glassStyle(),
       s,
     ]}
   >
-    <GlassBlur intensity={C.family === "glass" ? 28 : 16} />
-    <GlassSheen />
     {children}
   </T>
 );
@@ -111,18 +109,15 @@ export const Panel = ({ children, s }) => (
     style={[
       {
         backgroundColor: C.card,
-        borderColor: C.bd,
+        borderColor: C.divider,
         borderWidth: 1,
         borderRadius: C.radius,
-        padding: 14,
-        marginBottom: 10,
+        padding: SPACE.lg,
+        marginBottom: SPACE.md,
       },
-      glassStyle(),
       s,
     ]}
   >
-    <GlassBlur intensity={C.family === "glass" ? 28 : 16} />
-    <GlassSheen />
     {children}
   </View>
 );
@@ -157,18 +152,12 @@ export const In = ({ style, ...p }) => {
           borderWidth: 1,
           borderColor: C.bd,
           borderRadius: C.radiusSm,
-          padding: 10,
-          marginVertical: 6,
+          padding: 12,
+          marginVertical: 8,
           textAlign: textAlignOf(dir),
           writingDirection: dir,
           backgroundColor: C.input,
           color: C.tx,
-          ...(C.frosted && Platform.OS === "web"
-            ? {
-                backdropFilter: "blur(14px)",
-                WebkitBackdropFilter: "blur(14px)",
-              }
-            : null),
         },
         style,
         { fontSize: Math.round(size * fontScale * 10) / 10 },
@@ -179,7 +168,14 @@ export const In = ({ style, ...p }) => {
 };
 export const H = ({ t }) => (
   <Text
-    style={{ fontSize: 20, fontWeight: "700", color: C.tx, marginBottom: 12 }}
+    style={{
+      fontSize: TYPE.caption,
+      fontWeight: "800",
+      letterSpacing: 0.6,
+      color: C.mut,
+      marginBottom: SPACE.sm,
+      marginTop: SPACE.xs,
+    }}
   >
     {t}
   </Text>
@@ -200,13 +196,13 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
         flex: 1,
         minWidth: 0,
         backgroundColor: highlight ? C.soft : "transparent",
-        borderRadius: 10,
+        borderRadius: 8,
         paddingVertical: highlight ? (compact ? 4 : 8) : compact ? 2 : 4,
-        paddingHorizontal: 2,
+        paddingHorizontal: 4,
         alignItems: "center",
       }}
     >
-      <M t={label} s={{ textAlign: "center", fontSize: compact ? 9 : 11 }} />
+      <M t={label} s={{ textAlign: "center", fontSize: TYPE.caption }} />
       <View
         style={{
           width: "100%",
@@ -217,7 +213,7 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
           flexWrap: "wrap",
           alignItems: "baseline",
           justifyContent: "center",
-          marginTop: 2,
+          marginTop: 4,
         }}
       >
         <Text
@@ -230,7 +226,7 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
             minWidth: 0,
             color,
             fontWeight: "800",
-            fontSize: compact ? 11 : 13,
+            fontSize: compact ? TYPE.caption : TYPE.body,
             textAlign: "center",
             fontVariant: ["tabular-nums"],
           }}
@@ -243,8 +239,8 @@ export const Metric = ({ label, value, color, highlight, compact, t }) => {
               flexShrink: 0,
               color,
               fontWeight: "700",
-              fontSize: compact ? 8 : 9,
-              marginHorizontal: 2,
+              fontSize: TYPE.caption,
+              marginHorizontal: 4,
             }}
           >
             {currency.join(" ")}
@@ -341,22 +337,12 @@ export const Sheet = ({
               borderTopLeftRadius: C.radiusLg,
               borderTopRightRadius: C.radiusLg,
               borderWidth: wide ? 1 : 0,
-              borderColor: C.bd,
+              borderColor: C.divider,
               overflow: "hidden",
             },
-            glassStyle(),
-            wide
-              ? {
-                  shadowColor: C.shadow,
-                  shadowOpacity: C.isDark ? 0.45 : 0.2,
-                  shadowRadius: 32,
-                  shadowOffset: { width: 0, height: 16 },
-                  elevation: 18,
-                }
-              : null,
+            wide ? C.elev.sheet : null,
           ]}
         >
-          <GlassBlur intensity={24} />
           {title || header ? (
             <View
               style={{
@@ -367,7 +353,7 @@ export const Sheet = ({
                 paddingTop: 20,
                 paddingBottom: 12,
                 borderBottomWidth: 1,
-                borderBottomColor: C.bd,
+                borderBottomColor: C.divider,
               }}
             >
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -378,7 +364,7 @@ export const Sheet = ({
                     minimumFontScale={0.8}
                     style={{
                       color: C.tx,
-                      fontSize: 18,
+                      fontSize: 17,
                       fontWeight: "800",
                       textAlign: textAlignOf(dir),
                     }}
@@ -395,12 +381,12 @@ export const Sheet = ({
                   style={{
                     width: 36,
                     height: 36,
-                    borderRadius: 18,
+                    borderRadius: 16,
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor: C.soft,
                     borderWidth: 1,
-                    borderColor: C.bd,
+                    borderColor: C.divider,
                   }}
                 >
                   <Icon name="close" size={16} color={C.tx} />
@@ -419,12 +405,12 @@ export const Sheet = ({
                 zIndex: 10,
                 width: 36,
                 height: 36,
-                borderRadius: 18,
+                borderRadius: 16,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: C.soft,
                 borderWidth: 1,
-                borderColor: C.bd,
+                borderColor: C.divider,
               }}
             >
               <Icon name="close" size={16} color={C.tx} />
@@ -437,7 +423,7 @@ export const Sheet = ({
                 paddingTop: 12,
                 paddingBottom: 12,
                 borderBottomWidth: 1,
-                borderBottomColor: C.bd,
+                borderBottomColor: C.divider,
               }}
             >
               {subheader}
@@ -461,10 +447,10 @@ export const Sheet = ({
             <View
               style={{
                 paddingHorizontal: 20,
-                paddingTop: 10,
+                paddingTop: 12,
                 paddingBottom: bottomInset,
                 borderTopWidth: 1,
-                borderColor: C.bd,
+                borderColor: C.divider,
                 backgroundColor: C.card,
               }}
             >
@@ -478,7 +464,7 @@ export const Sheet = ({
 };
 
 export const Tog = ({ v, set, o }) => (
-  <Row s={{ gap: 10, marginBottom: 4 }}>
+  <Row s={{ gap: 12, marginBottom: 4 }}>
     {o.map(([k, l]) => (
       <ActionButton
         key={k}
@@ -556,7 +542,7 @@ export const Dropdown = ({
         style={[
           {
             minHeight: 40,
-            paddingVertical: 9,
+            paddingVertical: 8,
             paddingHorizontal: 12,
             borderRadius: C.radiusSm,
             borderWidth: 1,
@@ -565,7 +551,6 @@ export const Dropdown = ({
             alignItems: "center",
             justifyContent: "center",
           },
-          glassStyle(),
           s,
         ]}
       >
@@ -574,7 +559,7 @@ export const Dropdown = ({
             flexDirection: rowDirectionOf(dir),
             alignItems: "center",
             justifyContent: "center",
-            gap: 5,
+            gap: 4,
             minWidth: 0,
           }}
         >
@@ -584,7 +569,7 @@ export const Dropdown = ({
               numberOfLines={1}
               style={{
                 color: C.tx,
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: "700",
                 flexShrink: 1,
                 textAlign: textAlignOf(dir),
@@ -632,15 +617,14 @@ export const Dropdown = ({
                   backgroundColor: C.card,
                   borderRadius: C.radiusSm,
                   borderWidth: 1,
-                  borderColor: C.bd,
-                  paddingVertical: 6,
+                  borderColor: C.divider,
+                  paddingVertical: 8,
                   shadowColor: C.shadow,
                   shadowOpacity: 0.18,
                   shadowRadius: 12,
                   shadowOffset: { width: 0, height: 6 },
                   elevation: 10,
                 },
-                glassStyle(),
               ]}
             >
               {searchable && (
@@ -652,9 +636,9 @@ export const Dropdown = ({
                   autoCorrect={false}
                   style={{
                     marginHorizontal: 8,
-                    marginVertical: 6,
+                    marginVertical: 8,
                     minHeight: 36,
-                    paddingVertical: 6,
+                    paddingVertical: 8,
                   }}
                 />
               )}
@@ -673,8 +657,8 @@ export const Dropdown = ({
                     accessibilityLabel={text}
                     accessibilityState={{ selected: value === key }}
                     style={{
-                      paddingVertical: 10,
-                      paddingHorizontal: 14,
+                      paddingVertical: 12,
+                      paddingHorizontal: 16,
                       backgroundColor: value === key ? C.soft : "transparent",
                     }}
                   >
@@ -705,7 +689,7 @@ export const Dropdown = ({
                 {searchable && !visibleOptions.length && !!emptyLabel && (
                   <M
                     t={emptyLabel}
-                    s={{ paddingHorizontal: 14, paddingVertical: 10 }}
+                    s={{ paddingHorizontal: 16, paddingVertical: 12 }}
                   />
                 )}
               </ScrollView>

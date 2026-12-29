@@ -1,6 +1,6 @@
 {
   "name": "daftar-al-duyun",
-  "version": "1.4.16",
+  "version": "1.4.17",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -110,7 +110,6 @@
     "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.5.0",
     "expo": "~58.1.3",
-    "expo-blur": "~58.0.6",
     "expo-camera": "~58.0.15",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",

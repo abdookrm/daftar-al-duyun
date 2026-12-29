@@ -9,18 +9,15 @@ export const ExperimentalFeatureNotice = ({ t, title, message }) => (
         borderWidth: 1,
         borderColor: C.warning,
         backgroundColor: withAlpha(C.warning, 0.1),
-        borderRadius: 10,
-        padding: 10,
+        borderRadius: 8,
+        padding: 12,
       }}
     >
-      <Text style={{ color: C.warningText, fontSize: 14, fontWeight: "800" }}>
+      <Text style={{ color: C.warningText, fontSize: 13, fontWeight: "800" }}>
         {t(title || "غير متاح في النسخة التجريبية")}
       </Text>
       <M
-        t={t(
-          message ||
-            "تم تعطيل هذه الميزة مؤقتًا في نسخة macOS التجريبية.",
-        )}
+        t={t(message || "تم تعطيل هذه الميزة مؤقتًا في نسخة macOS التجريبية.")}
         s={{ marginTop: 4 }}
       />
     </View>

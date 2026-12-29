@@ -5,14 +5,13 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { GlassBlur, GlassSheen, glassStyle } from "./GlassSurface";
 import { Icon } from "./Icon";
-import { C, DirContext, Text, rowDirectionOf, withAlpha } from "./theme";
+import { C, DirContext, Text, TYPE, rowDirectionOf, withAlpha } from "./theme";
 import { readableTextColor } from "./contrast";
 
 const HEIGHT = { sm: 36, md: 44, lg: 52 };
 const PADDING = { sm: 12, md: 16, lg: 20 };
-const FONT = { sm: 12, md: 14, lg: 15 };
+const FONT = { sm: TYPE.body, md: TYPE.body, lg: TYPE.sub };
 const RADIUS = 10;
 
 const backgroundFor = (variant) => {
@@ -23,8 +22,7 @@ const backgroundFor = (variant) => {
 };
 
 const foregroundFor = (variant) => {
-  if (variant === "primary")
-    return C.frosted ? (C.isDark ? "#f8fbff" : "#04121f") : C.onPri || "#fff";
+  if (variant === "primary") return C.onPri || "#fff";
   return readableTextColor(backgroundFor(variant));
 };
 
@@ -59,12 +57,7 @@ export const ActionButton = ({
       ? Math.max(10, FONT[dimensions] - 2)
       : FONT[dimensions];
   const labelLines = Platform.OS === "web" ? 2 : 1;
-  const surface = C.frosted
-    ? withAlpha(
-        background,
-        tone === "secondary" ? 0.62 : C.isDark ? 0.34 : 0.42,
-      )
-    : background;
+  const surface = background;
 
   return (
     <T
@@ -95,21 +88,18 @@ export const ActionButton = ({
           overflow: "hidden",
           backgroundColor: surface,
         },
-        glassStyle(),
         disabled ? { opacity: 0.55 } : null,
         s,
         style,
       ]}
     >
-      <GlassBlur intensity={C.family === "glass" ? 30 : 16} />
-      <GlassSheen variant="button" />
       {icon ? (
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
-            gap: 6,
+            gap: 8,
             minWidth: 0,
           }}
         >

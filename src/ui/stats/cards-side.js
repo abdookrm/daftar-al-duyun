@@ -48,21 +48,21 @@ export const SideCard = ({
       {!!parallel?.enabled && (
         <M
           t={parallel.text(stats.balance.closing)}
-          s={{ fontSize: 11, color: C.mut, marginTop: 1 }}
+          s={{ fontSize: 12, color: C.mut, marginTop: 4 }}
         />
       )}
       <M
         t={t("التغير {value}", { value: money(change) })}
-        s={{ color: colorOf(change), fontSize: 11, marginTop: 2 }}
+        s={{ color: colorOf(change), fontSize: 12, marginTop: 4 }}
       />
       <Row s={{ marginTop: 8 }}>
         <M
           t={t("{n} عملية", { n: stats.movement.operationCount })}
-          s={{ fontSize: 10 }}
+          s={{ fontSize: 12 }}
         />
         <M
           t={t("نشاط {pct}", { pct: pctText(stats.rates.activityRatio) })}
-          s={{ fontSize: 10 }}
+          s={{ fontSize: 12 }}
         />
       </Row>
     </T>
@@ -107,7 +107,7 @@ export const BalanceCard = ({ stats, money, t, onDetails, parallel }) => {
       {rows.map(([label, value, color, negative], index) => (
         <View key={label} style={{ marginTop: index ? 9 : 0 }}>
           <Row>
-            <M t={label} s={{ fontSize: 11 }} />
+            <M t={label} s={{ fontSize: 12 }} />
             <Money
               value={value}
               color={color}
@@ -128,15 +128,15 @@ export const BalanceCard = ({ stats, money, t, onDetails, parallel }) => {
           t={t("رصيد النهاية بالسوق الموازي: {value}", {
             value: parallel.text(stats.balance.closing),
           })}
-          s={{ fontSize: 11, marginTop: 4 }}
+          s={{ fontSize: 12, marginTop: 4 }}
         />
       )}
       <Row
         s={{
           marginTop: 12,
-          paddingTop: 10,
+          paddingTop: 12,
           borderTopWidth: 1,
-          borderColor: C.bd,
+          borderColor: C.divider,
         }}
       >
         <M t={t("تغير الفترة")} />
@@ -144,11 +144,11 @@ export const BalanceCard = ({ stats, money, t, onDetails, parallel }) => {
           value={stats.balance.change}
           color={C.tx}
           money={money}
-          style={{ fontSize: 14 }}
+          style={{ fontSize: 13 }}
         />
       </Row>
       <Row s={{ marginTop: 4 }}>
-        <M t={t("مقارنة بالفترة السابقة")} s={{ fontSize: 10 }} />
+        <M t={t("مقارنة بالفترة السابقة")} s={{ fontSize: 12 }} />
         <M
           t={t("{value} · {pct}", {
             value: money(stats.compare.volume.delta),
@@ -158,7 +158,7 @@ export const BalanceCard = ({ stats, money, t, onDetails, parallel }) => {
                 : pctText(stats.compare.volume.pct),
           })}
           s={{
-            fontSize: 10,
+            fontSize: 12,
             color: colorOf(stats.compare.volume.delta),
           }}
         />

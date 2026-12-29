@@ -6,6 +6,7 @@ import * as parser from "@babel/parser";
 import traverseModule from "@babel/traverse";
 import { THEMES } from "../src/ui/themes/registry.js";
 import { resolveTheme } from "../src/ui/themes/resolve.js";
+import { RADIUS_VALUES } from "../src/ui/themes/scales.js";
 import {
   blendColor,
   contrastRatio,
@@ -16,50 +17,98 @@ import {
 const traverse = traverseModule.default || traverseModule;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MIN_CONTRAST = 4.5;
+const CONTROL_CONTRAST = 3;
+const TYPE_FLOOR = 12;
+const RADIUS_ALLOWED = new Set([...RADIUS_VALUES, 999]);
 
 let checkedPairs = 0;
+let checkedSurfaces = 0;
 for (const family of Object.keys(THEMES)) {
   for (const mode of ["light", "dark"]) {
     const theme = resolveTheme({ theme: mode, themeStyle: family }, mode);
-    const background = parseColor(theme.bg);
-    const card = blendColor(theme.card, theme.bg);
-    const tint = (key) => blendColor(theme[key], theme.bg);
+    const at = (key) => blendColor(theme[key], theme.bg) || theme[key];
+    const card = at("card");
+    const input = at("input");
     const pairs = [
-      ["body/card", theme.tx, card],
-      ["body/background", theme.tx, background],
-      ["muted/card", theme.mut, card],
-      ["muted/background", theme.mut, background],
-      ["primary button", theme.onPri, theme.pri],
-      ["secondary button", readableTextColor(theme.mutBtn), theme.mutBtn],
-      ["success button", readableTextColor(theme.success), theme.success],
-      ["danger button", readableTextColor(theme.danger), theme.danger],
-      // Text on the tinted surfaces the app actually paints: amount tiles,
-      // status chips, callouts. The fill tokens above are tuned to carry white,
-      // so the readable variants are what a label may use.
-      ["muted/alt", theme.mut, tint("cardAlt")],
-      ["muted/input", theme.mut, tint("input")],
-      ["muted/soft", theme.mut, tint("soft")],
-      ["muted/positive", theme.mut, tint("posSoft")],
-      ["muted/negative", theme.mut, tint("negSoft")],
-      ["muted/accent", theme.mut, tint("priSoft")],
-      ["accent text/card", theme.priText, card],
-      ["accent text/tint", theme.priText, tint("priSoft")],
-      ["success text/card", theme.successText, card],
-      ["success text/tint", theme.successText, tint("posSoft")],
-      ["danger text/card", theme.dangerText, card],
-      ["danger text/tint", theme.dangerText, tint("negSoft")],
-      ["warning text/card", theme.warningText, card],
-      ["warning text/tint", theme.warningText, tint("soft")],
-      ["info text/tint", theme.infoText, tint("priSoft")],
+      ["body/card", theme.tx, card, MIN_CONTRAST],
+      ["body/background", theme.tx, theme.bg, MIN_CONTRAST],
+      ["muted/card", theme.mut, card, MIN_CONTRAST],
+      ["muted/background", theme.mut, theme.bg, MIN_CONTRAST],
+      ["primary button", theme.onPri, theme.pri, MIN_CONTRAST],
+      [
+        "secondary button",
+        readableTextColor(theme.mutBtn),
+        theme.mutBtn,
+        MIN_CONTRAST,
+      ],
+      [
+        "success button",
+        readableTextColor(theme.success),
+        theme.success,
+        MIN_CONTRAST,
+      ],
+      [
+        "danger button",
+        readableTextColor(theme.danger),
+        theme.danger,
+        MIN_CONTRAST,
+      ],
+      // Text on the tinted surfaces the app actually paints. The fill tokens
+      // are tuned to carry white, so labels use the derived text variants.
+      ["muted/alt", theme.mut, at("cardAlt"), MIN_CONTRAST],
+      ["muted/input", theme.mut, input, MIN_CONTRAST],
+      ["muted/soft", theme.mut, at("soft"), MIN_CONTRAST],
+      ["muted/positive", theme.mut, at("posSoft"), MIN_CONTRAST],
+      ["muted/negative", theme.mut, at("negSoft"), MIN_CONTRAST],
+      ["muted/accent", theme.mut, at("priSoft"), MIN_CONTRAST],
+      ["accent text/card", theme.priText, card, MIN_CONTRAST],
+      ["accent text/tint", theme.priText, at("priSoft"), MIN_CONTRAST],
+      ["success text/card", theme.successText, card, MIN_CONTRAST],
+      ["success text/tint", theme.successText, at("posSoft"), MIN_CONTRAST],
+      ["danger text/card", theme.dangerText, card, MIN_CONTRAST],
+      ["danger text/tint", theme.dangerText, at("negSoft"), MIN_CONTRAST],
+      ["warning text/card", theme.warningText, card, MIN_CONTRAST],
+      ["warning text/tint", theme.warningText, at("soft"), MIN_CONTRAST],
+      ["info text/tint", theme.infoText, at("priSoft"), MIN_CONTRAST],
+      // WCAG 1.4.11: a control boundary is not decoration.
+      ["control edge/card", theme.bd, card, CONTROL_CONTRAST],
+      ["control edge/input", theme.bd, input, CONTROL_CONTRAST],
+      ["control edge/background", theme.bd, theme.bg, CONTROL_CONTRAST],
     ];
-    for (const [name, foreground, surface] of pairs) {
+    for (const [name, foreground, surface, min] of pairs) {
       const ratio = contrastRatio(foreground, surface);
       checkedPairs += 1;
       assert.ok(
-        ratio >= MIN_CONTRAST,
-        `${family}/${mode} ${name} contrast ${ratio.toFixed(2)} < ${MIN_CONTRAST}`,
+        ratio >= min,
+        `${family}/${mode} ${name} contrast ${ratio.toFixed(2)} < ${min}`,
       );
     }
+    const separation = [
+      ["card/background", card, theme.bg, 1.03],
+      ["soft/card", at("soft"), card, 1.03],
+      // An input may share the card fill only if its edge carries the shape;
+      // otherwise the surface itself has to.
+      [
+        "input/card",
+        input,
+        card,
+        contrastRatio(theme.bd, card) >= 3 ? 1 : 1.03,
+      ],
+    ];
+    for (const [name, first, second, min] of separation) {
+      checkedSurfaces += 1;
+      const ratio = contrastRatio(first, second);
+      assert.ok(
+        ratio >= min,
+        `${family}/${mode} ${name} separation ${ratio.toFixed(3)} < ${min}`,
+      );
+    }
+    // Separators must stay quiet: a line as strong as a control edge is noise.
+    const divider = contrastRatio(theme.divider, card);
+    assert.ok(
+      divider <= 1.7,
+      `${family}/${mode} divider ${divider.toFixed(2)} is louder than 1.7`,
+    );
   }
 }
 
@@ -75,6 +124,8 @@ collect(path.join(root, "src"));
 files.push(path.join(root, "App.js"));
 
 const unlabeled = [];
+const smallText = [];
+const offScaleRadius = [];
 for (const file of files) {
   const code = fs.readFileSync(file, "utf8");
   const ast = parser.parse(code, {
@@ -90,6 +141,16 @@ for (const file of files) {
     ],
   });
   traverse(ast, {
+    ObjectProperty(nodePath) {
+      const key = nodePath.node.key.name || nodePath.node.key.value;
+      const value = nodePath.node.value;
+      if (value.type !== "NumericLiteral") return;
+      const where = `${path.relative(root, file)}:${nodePath.node.loc.start.line}`;
+      if (key === "fontSize" && value.value < TYPE_FLOOR)
+        smallText.push(`${where} ${value.value}px`);
+      if (key === "borderRadius" && !RADIUS_ALLOWED.has(value.value))
+        offScaleRadius.push(`${where} ${value.value}px`);
+    },
     JSXElement(nodePath) {
       const opening = nodePath.node.openingElement;
       const name =
@@ -121,9 +182,23 @@ for (const file of files) {
   });
 }
 assert.deepEqual(unlabeled, [], "icon-only touchables need accessibilityLabel");
+assert.deepEqual(
+  smallText,
+  [],
+  `text below ${TYPE_FLOOR}px (Arabic needs the floor more than Latin does)`,
+);
+assert.deepEqual(
+  offScaleRadius,
+  [],
+  `radii outside ${[...RADIUS_ALLOWED].join("/")}`,
+);
 
 console.log(
   `ok - ${checkedPairs} contrast pairs pass AA across ${Object.keys(THEMES).length} themes and 2 modes`,
 );
+console.log(`ok - ${checkedSurfaces} surface separations stay perceivable`);
 console.log("ok - every icon-only touchable has an accessibilityLabel");
-console.log("2/2 passed");
+console.log(
+  `ok - no text below ${TYPE_FLOOR}px and every radius is on the scale`,
+);
+console.log("3/3 passed");

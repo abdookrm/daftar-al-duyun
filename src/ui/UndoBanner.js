@@ -11,9 +11,9 @@ export const UndoBanner = ({ undo, insets, t, onUndo, onClose }) => (
       bottom: 76 + (insets.bottom || 0),
       backgroundColor: C.card,
       borderWidth: 1,
-      borderColor: C.bd,
-      borderRadius: 14,
-      padding: 10,
+      borderColor: C.divider,
+      borderRadius: 12,
+      padding: 12,
       shadowColor: "#000",
       shadowOpacity: 0.18,
       shadowRadius: 12,
@@ -25,13 +25,13 @@ export const UndoBanner = ({ undo, insets, t, onUndo, onClose }) => (
     <Row s={{ gap: 8 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ color: C.tx, fontWeight: "700" }}>{undo.label}</Text>
-        <M t={t("يمكنك التراجع خلال 7 ثوانٍ.")} s={{ fontSize: 11 }} />
+        <M t={t("يمكنك التراجع خلال 7 ثوانٍ.")} s={{ fontSize: 12 }} />
       </View>
       <Btn
         t={t("تراجع")}
         c={C.pri}
         on={onUndo}
-        s={{ minWidth: 80, paddingHorizontal: 10 }}
+        s={{ minWidth: 80, paddingHorizontal: 12 }}
       />
       <Btn
         t={t("إغلاق")}

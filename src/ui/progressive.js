@@ -52,7 +52,7 @@ export const useProgressiveReveal = (
 };
 
 export const ProgressivePlaceholder = ({ t }) => (
-  <Panel s={{ padding: 14, marginTop: 12, alignItems: "center" }}>
-    <M t={t("جارٍ تجهيز البطاقة التالية…")} s={{ fontSize: 11 }} />
+  <Panel s={{ padding: 16, marginTop: 12, alignItems: "center" }}>
+    <M t={t("جارٍ تجهيز البطاقة التالية…")} s={{ fontSize: 12 }} />
   </Panel>
 );

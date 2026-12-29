@@ -522,15 +522,20 @@ export const DropboxCard = ({
         t={t(
           "اربط حساب Dropbox لمزامنة الحالة بين أجهزتك ورفع نسخ احتياطية مشفرة. المزامنة تحتفظ بنسخة حالة واحدة، والأحدث يفوز عند التعارض. لا تُحفظ كلمة مرور Dropbox داخل التطبيق.",
         )}
-        s={{ marginVertical: 6 }}
+        s={{ marginVertical: 8 }}
       />
-      <Row s={{ marginTop: 2, gap: 6, alignItems: "flex-start" }}>
-        <Icon name="lock" size={12} color={C.priText} style={{ marginTop: 2 }} />
+      <Row s={{ marginTop: 4, gap: 8, alignItems: "flex-start" }}>
+        <Icon
+          name="lock"
+          size={12}
+          color={C.priText}
+          style={{ marginTop: 4 }}
+        />
         <M
           t={t(
             "الحالة والنسخ تُشفّر بـPIN قبل رفعها إلى Dropbox. احتفظ بالرمز للاستعادة على جهاز آخر.",
           )}
-          s={{ flex: 1, fontSize: 10, color: C.priText }}
+          s={{ flex: 1, fontSize: 12, color: C.priText }}
         />
       </Row>
       {!appKey ? (
@@ -574,13 +579,13 @@ export const DropboxCard = ({
                 />
               </ButtonRow>
               {progress ? (
-                <View style={{ marginTop: 10, gap: 4 }}>
+                <View style={{ marginTop: 12, gap: 4 }}>
                   <M t={progress.label} s={{ fontWeight: "700" }} />
                   <View
                     style={{
                       height: 7,
                       borderRadius: 4,
-                      backgroundColor: C.bd,
+                      backgroundColor: C.divider,
                       overflow: "hidden",
                     }}
                   >
@@ -597,12 +602,12 @@ export const DropboxCard = ({
                       progress.detail ||
                       `${Math.round((progress.value || 0) * 100)}%`
                     }
-                    s={{ fontSize: 10 }}
+                    s={{ fontSize: 12 }}
                   />
                 </View>
               ) : null}
               {syncStatus ? (
-                <View style={{ marginTop: 6, gap: 2 }}>
+                <View style={{ marginTop: 8, gap: 4 }}>
                   <M
                     t={t("آخر مزامنة: {date}", {
                       date: syncStatus.lastSyncAt
@@ -619,7 +624,7 @@ export const DropboxCard = ({
                   />
                 </View>
               ) : null}
-              <View style={{ marginTop: 14, gap: 4 }}>
+              <View style={{ marginTop: 16, gap: 4 }}>
                 <Row>
                   <M t={t("رمز تشفير النسخ")} s={{ fontWeight: "800" }} />
                 </Row>
@@ -637,20 +642,20 @@ export const DropboxCard = ({
                     t={t(
                       "من يعرف رمز فتح التطبيق يستطيع فك تشفير نسخ Dropbox. اختر رمزًا مختلفًا إن أردت فصلًا بينهما.",
                     )}
-                    s={{ fontSize: 11 }}
+                    s={{ fontSize: 12 }}
                   />
                 ) : null}
                 <M
                   t={t("حفظ الرمز على هذا الجهاز: {state}", {
                     state: remembersPin ? t("مفعّل") : t("متوقف"),
                   })}
-                  s={{ marginTop: 6 }}
+                  s={{ marginTop: 8 }}
                 />
                 <M
                   t={t(
                     "يُحفظ الرمز في التخزين الآمن للنظام. من يفتح جهازك ويصل إلى Dropbox يستطيع فك تشفير نسخك دون معرفة الرمز.",
                   )}
-                  s={{ fontSize: 11 }}
+                  s={{ fontSize: 12 }}
                 />
                 <ButtonRow style={{ marginTop: 8 }}>
                   <ActionButton
@@ -688,7 +693,7 @@ export const DropboxCard = ({
                   t={t(
                     "تغيير الرمز لا يعيد تشفير النسخ الاحتياطية القديمة؛ استعادتها تحتاج الرمز القديم.",
                   )}
-                  s={{ fontSize: 11 }}
+                  s={{ fontSize: 12 }}
                 />
               </View>
               {backups.length > FULL_SYNC_MAX_BACKUPS_WARNING ? (
@@ -706,7 +711,7 @@ export const DropboxCard = ({
               ) : null}
               {backups.length ? (
                 backups.map((entry) => (
-                  <Row key={entryPath(entry)} s={{ marginTop: 8, gap: 6 }}>
+                  <Row key={entryPath(entry)} s={{ marginTop: 8, gap: 8 }}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={{ color: C.tx, fontSize: 13 }}>
                         {entry.name}
@@ -768,7 +773,7 @@ export const DropboxCard = ({
                   variant="secondary"
                   onPress={() => setManualOpen((value) => !value)}
                   disabled={!!busy}
-                  style={{ marginTop: 6 }}
+                  style={{ marginTop: 8 }}
                 />
               )}
               {desktop && manualOpen && (
@@ -785,7 +790,7 @@ export const DropboxCard = ({
                     variant="primary"
                     onPress={completeManual}
                     disabled={!!busy || !manualUrl.trim()}
-                    style={{ marginTop: 6 }}
+                    style={{ marginTop: 8 }}
                   />
                 </>
               )}

@@ -288,10 +288,10 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
         t={t(
           "اربط هوية تيليجرام بحسابك. هذا ربط الحساب فقط، وليس مزامنة النسخ.",
         )}
-        s={{ marginVertical: 6 }}
+        s={{ marginVertical: 8 }}
       />
       {linked ? (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <CloudProfile
             name={profileName}
             subtitle={profileSubtitle || t("تيليجرام · متصل")}
@@ -299,11 +299,11 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
             size={46}
           />
           <Row s={{ gap: 8 }}>
-            <Text style={{ color: C.mut, fontSize: 11, flex: 1 }}>
+            <Text style={{ color: C.mut, fontSize: 12, flex: 1 }}>
               {t("الإشعارات")}:{" "}
               {notificationsEnabled ? t("مفعّلة") : t("متوقفة")}
             </Text>
-            <Text style={{ color: C.mut, fontSize: 11 }}>
+            <Text style={{ color: C.mut, fontSize: 12 }}>
               {t("مركز التحكم")}: Telegram
             </Text>
           </Row>
@@ -317,7 +317,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
           </ButtonRow>
         </View>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <ButtonRow>
             <ActionButton
               label={busy === "link" ? t("جارٍ…") : t("ربط الحساب")}
@@ -372,7 +372,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
         </View>
       )}
       {!!status && (
-        <M t={status} s={{ color: C.mut, fontSize: 11, marginTop: 8 }} />
+        <M t={status} s={{ color: C.mut, fontSize: 12, marginTop: 8 }} />
       )}
     </Card>
   );

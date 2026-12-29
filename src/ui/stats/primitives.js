@@ -5,7 +5,8 @@ import { showAlert } from "../dialogs";
 
 export const round = (value) => Math.round((Number(value) || 0) * 10) / 10;
 export const pctText = (value) => `${round(value)}%`;
-export const colorOf = (value) => (value > 0.005 ? G : value < -0.005 ? R : C.mut);
+export const colorOf = (value) =>
+  value > 0.005 ? G : value < -0.005 ? R : C.mut;
 export const ltrText = (value) => `\u202A${value}\u202C`;
 export const rateText = (value) =>
   Number(value) > 999 ? ltrText("+999%") : ltrText(pctText(value));
@@ -26,97 +27,105 @@ const comparisonBadge = (compare, t) => {
   };
 };
 
-export const StatBox = ({ label, value, hint, color = C.tx, info, badge, t }) => {
+export const StatBox = ({
+  label,
+  value,
+  hint,
+  color = C.tx,
+  info,
+  badge,
+  t,
+}) => {
   const badgeInfo = comparisonBadge(badge, t);
   return (
-  <View
-    style={{
-      flexGrow: 1,
-      flexBasis: "47%",
-      minWidth: 132,
-      backgroundColor: C.soft,
-      borderRadius: C.radiusSm,
-      padding: 10,
-    }}
-  >
-    <Row s={{ alignItems: "center", gap: 4 }}>
-      <M t={label} s={{ fontSize: 11 }} />
-      {!!info && (
-        <T
-          onPress={() => showAlert(info.title, info.text)}
-          accessibilityRole="button"
-          accessibilityLabel={info.title}
-          style={{
-            width: 18,
-            height: 18,
-            borderRadius: 9,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: C.card,
-            borderWidth: 1,
-            borderColor: C.bd,
-          }}
-        >
-          <Text
-            style={{
-              color: C.priText,
-              fontSize: 11,
-              fontWeight: "800",
-              lineHeight: 13,
-            }}
-          >
-            ?
-          </Text>
-        </T>
-      )}
-    </Row>
-    <Row
-      s={{
-        justifyContent: "flex-start",
-        gap: 6,
-        marginTop: 3,
-        flexWrap: "wrap",
+    <View
+      style={{
+        flexGrow: 1,
+        flexBasis: "47%",
+        minWidth: 132,
+        backgroundColor: C.soft,
+        borderRadius: C.radiusSm,
+        padding: 12,
       }}
     >
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={{
-          color,
-          fontWeight: "800",
-          fontSize: 16,
-          fontVariant: ["tabular-nums"],
-          flexShrink: 0,
-          maxWidth: "100%",
-        }}
-      >
-        {value}
-      </Text>
-      {!!badgeInfo && (
-        <View
-          style={{
-            paddingHorizontal: 5,
-            paddingVertical: 2,
-            borderRadius: 999,
-            backgroundColor: withAlpha(badgeInfo.color, 0.12),
-            flexShrink: 0,
-          }}
-        >
-          <Text
+      <Row s={{ alignItems: "center", gap: 4 }}>
+        <M t={label} s={{ fontSize: 12 }} />
+        {!!info && (
+          <T
+            onPress={() => showAlert(info.title, info.text)}
+            accessibilityRole="button"
+            accessibilityLabel={info.title}
             style={{
-              color: badgeInfo.color,
-              fontSize: 9,
-              fontWeight: "800",
-              fontVariant: ["tabular-nums"],
+              width: 18,
+              height: 18,
+              borderRadius: 8,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: C.card,
+              borderWidth: 1,
+              borderColor: C.divider,
             }}
           >
-            {badgeInfo.text}
-          </Text>
-        </View>
-      )}
-    </Row>
-    {!!hint && <M t={hint} s={{ fontSize: 10, marginTop: 2 }} />}
-  </View>
+            <Text
+              style={{
+                color: C.priText,
+                fontSize: 12,
+                fontWeight: "800",
+                lineHeight: 13,
+              }}
+            >
+              ?
+            </Text>
+          </T>
+        )}
+      </Row>
+      <Row
+        s={{
+          justifyContent: "flex-start",
+          gap: 8,
+          marginTop: 4,
+          flexWrap: "wrap",
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={{
+            color,
+            fontWeight: "800",
+            fontSize: 17,
+            fontVariant: ["tabular-nums"],
+            flexShrink: 0,
+            maxWidth: "100%",
+          }}
+        >
+          {value}
+        </Text>
+        {!!badgeInfo && (
+          <View
+            style={{
+              paddingHorizontal: 4,
+              paddingVertical: 4,
+              borderRadius: C.radiusSm,
+              backgroundColor: withAlpha(badgeInfo.color, 0.12),
+              flexShrink: 0,
+            }}
+          >
+            <Text
+              style={{
+                color: badgeInfo.color,
+                fontSize: 12,
+                fontWeight: "800",
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {badgeInfo.text}
+            </Text>
+          </View>
+        )}
+      </Row>
+      {!!hint && <M t={hint} s={{ fontSize: 12, marginTop: 4 }} />}
+    </View>
   );
 };
 
@@ -126,9 +135,9 @@ export const Chip = ({ label, active, color = C.priText, on, style }) => (
     style={[
       {
         minHeight: 38,
-        paddingVertical: 9,
-        paddingHorizontal: 13,
-        borderRadius: 999,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: C.radiusSm,
         borderWidth: 1,
         borderColor: active ? color : C.bd,
         backgroundColor: active ? color : C.soft,
@@ -158,7 +167,7 @@ export const Section = ({ title, subtitle, children, action, t }) => (
         <Text style={{ color: C.tx, fontWeight: "800", fontSize: 15 }}>
           {title}
         </Text>
-        {!!subtitle && <M t={subtitle} s={{ marginTop: 2, fontSize: 11 }} />}
+        {!!subtitle && <M t={subtitle} s={{ marginTop: 4, fontSize: 12 }} />}
       </View>
       {!!action && (
         <Btn
@@ -168,13 +177,13 @@ export const Section = ({ title, subtitle, children, action, t }) => (
           s={{
             minWidth: 0,
             maxWidth: 180,
-            paddingVertical: 7,
-            paddingHorizontal: 10,
+            paddingVertical: 8,
+            paddingHorizontal: 12,
           }}
         />
       )}
     </Row>
-    <View style={{ marginTop: 10 }}>{children}</View>
+    <View style={{ marginTop: 12 }}>{children}</View>
   </Panel>
 );
 

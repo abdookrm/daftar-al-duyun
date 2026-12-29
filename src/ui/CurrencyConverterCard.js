@@ -97,10 +97,10 @@ export const CurrencyConverterCard = ({
   return (
     <View
       style={{
-        marginTop: 10,
-        paddingTop: 10,
+        marginTop: 12,
+        paddingTop: 12,
         borderTopWidth: 1,
-        borderTopColor: C.bd,
+        borderTopColor: C.divider,
       }}
     >
       <Row>
@@ -110,7 +110,7 @@ export const CurrencyConverterCard = ({
         <M
           t={currencySourceBadge(source, t)}
           s={{
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: "700",
             color: isParallelCurrencySource(source)
               ? C.danger || "#b91c1c"
@@ -122,7 +122,7 @@ export const CurrencyConverterCard = ({
         <View>
           <M
             t={t("المبلغ")}
-            s={{ fontWeight: "700", color: C.tx, marginBottom: 3 }}
+            s={{ fontWeight: "700", color: C.tx, marginBottom: 4 }}
           />
           <In
             value={amount}
@@ -136,13 +136,13 @@ export const CurrencyConverterCard = ({
           style={{
             borderRadius: C.radiusSm,
             borderWidth: 1,
-            borderColor: C.bd,
+            borderColor: C.divider,
             backgroundColor: C.soft,
             padding: 12,
-            gap: 3,
+            gap: 4,
           }}
         >
-          <M t={t("النتيجة")} s={{ fontSize: 10 }} />
+          <M t={t("النتيجة")} s={{ fontSize: 12 }} />
           <Text style={{ color: C.tx, fontSize: 22, fontWeight: "800" }}>
             {converted === null
               ? "—"
@@ -151,7 +151,7 @@ export const CurrencyConverterCard = ({
           {canConvert && from && to ? (
             <M
               t={`1 ${from} = ${formatValue(toRate / fromRate, lang)} ${to}`}
-              s={{ fontSize: 10 }}
+              s={{ fontSize: 12 }}
             />
           ) : (
             <M
@@ -160,13 +160,13 @@ export const CurrencyConverterCard = ({
                   ? t("جارٍ جلب أسعار المصدر…")
                   : t("المصدر الحالي لا يدعم هذا الزوج.")
               }
-              s={{ fontSize: 10 }}
+              s={{ fontSize: 12 }}
             />
           )}
           {updatedAt ? (
             <M
               t={t("آخر تحديث: {date}", { date: updatedAt })}
-              s={{ fontSize: 10 }}
+              s={{ fontSize: 12 }}
             />
           ) : null}
         </View>
@@ -181,7 +181,7 @@ export const CurrencyConverterCard = ({
           {!!result?.source ? (
             <M
               t={t("المزود: {provider}", { provider: result.source })}
-              s={{ flex: 1, fontSize: 10 }}
+              s={{ flex: 1, fontSize: 12 }}
             />
           ) : null}
         </Row>
@@ -191,7 +191,7 @@ export const CurrencyConverterCard = ({
           t={t(
             "تنبيه: هذا السعر من سوق موازٍ غير رسمي، وليس سعرًا مصرفيًا رسميًا.",
           )}
-          s={{ fontSize: 10, color: C.dangerText || "#b91c1c", marginTop: 8 }}
+          s={{ fontSize: 12, color: C.dangerText || "#b91c1c", marginTop: 8 }}
         />
       ) : null}
     </View>

@@ -19,8 +19,7 @@ const WheelColumn = ({ data, value, onChange, width }) => {
       0,
       Math.min(data.length - 1, Math.round(offset / WHEEL_ITEM_HEIGHT)),
     );
-    if (data[index] && data[index].value !== value)
-      onChange(data[index].value);
+    if (data[index] && data[index].value !== value) onChange(data[index].value);
   };
   useEffect(() => {
     ref.current?.scrollToOffset({
@@ -29,9 +28,7 @@ const WheelColumn = ({ data, value, onChange, width }) => {
     });
   }, [selectedIndex]);
   return (
-    <View
-      style={{ height: WHEEL_ITEM_HEIGHT * 3, width, overflow: "hidden" }}
-    >
+    <View style={{ height: WHEEL_ITEM_HEIGHT * 3, width, overflow: "hidden" }}>
       <FlatList
         ref={ref}
         data={data}
@@ -60,7 +57,7 @@ const WheelColumn = ({ data, value, onChange, width }) => {
             <Text
               style={{
                 textAlign: "center",
-                fontSize: index === selectedIndex ? 18 : 16,
+                fontSize: index === selectedIndex ? 17 : 15,
                 color: index === selectedIndex ? C.tx : C.mut,
                 fontWeight: index === selectedIndex ? "700" : "400",
               }}
@@ -88,9 +85,7 @@ const WheelColumn = ({ data, value, onChange, width }) => {
 };
 
 export const DatePickerModal = ({ value, onSave, onClose, lang, t }) => {
-  const initial = isIsoDate(value)
-    ? new Date(`${value}T12:00:00`)
-    : new Date();
+  const initial = isIsoDate(value) ? new Date(`${value}T12:00:00`) : new Date();
   const [year, setYear] = useState(initial.getFullYear());
   const [month, setMonth] = useState(initial.getMonth());
   const [day, setDay] = useState(initial.getDate());
@@ -142,14 +137,14 @@ export const DatePickerModal = ({ value, onSave, onClose, lang, t }) => {
         <View
           style={{
             backgroundColor: C.card,
-            borderRadius: 18,
-            padding: 18,
+            borderRadius: 16,
+            padding: 20,
           }}
         >
           <Text
             style={{
               textAlign: "center",
-              fontSize: 18,
+              fontSize: 17,
               fontWeight: "700",
               color: C.tx,
               marginBottom: 12,
@@ -185,25 +180,23 @@ export const DatePickerModal = ({ value, onSave, onClose, lang, t }) => {
           </View>
           <M
             t={dateLabel(`${year}-${pad2(month + 1)}-${pad2(day)}`)}
-            s={{ textAlign: "center", marginTop: 10 }}
+            s={{ textAlign: "center", marginTop: 12 }}
           />
           <Row s={{ marginTop: 12 }}>
             <Btn
               t={t("إلغاء")}
               c={C.mut}
               on={onClose}
-              s={{ flex: 1, marginHorizontal: 3 }}
+              s={{ flex: 1, marginHorizontal: 4 }}
             />
             <Btn
               t={t("تم")}
               on={() =>
                 onSave(
-                  `${year}-${pad2(month + 1)}-${pad2(
-                    Math.min(day, maxDay),
-                  )}`,
+                  `${year}-${pad2(month + 1)}-${pad2(Math.min(day, maxDay))}`,
                 )
               }
-              s={{ flex: 1, marginHorizontal: 3 }}
+              s={{ flex: 1, marginHorizontal: 4 }}
             />
           </Row>
         </View>
@@ -220,30 +213,26 @@ export const DateField = ({ value, onChange, lang, t, label, allowClear }) => {
       <M t={label || t("التاريخ")} />
       {manual ? (
         <>
-          <In
-            value={value}
-            onChangeText={onChange}
-            placeholder="YYYY-MM-DD"
-          />
+          <In value={value} onChangeText={onChange} placeholder="YYYY-MM-DD" />
           <M
             t={t("أدخل التاريخ بصيغة YYYY-MM-DD.")}
-            s={{ fontSize: 11, marginBottom: 6 }}
+            s={{ fontSize: 12, marginBottom: 8 }}
           />
         </>
       ) : (
-        <Row s={{ alignItems: "center", marginVertical: 6 }}>
+        <Row s={{ alignItems: "center", marginVertical: 8 }}>
           <Btn
             t={value ? dateLabel(value) : t("بدون تاريخ")}
             c={C.mut}
             on={() => setOpen(true)}
-            s={{ flex: 1, marginHorizontal: 3 }}
+            s={{ flex: 1, marginHorizontal: 4 }}
           />
           {allowClear && !!value && (
             <Btn
               t={t("مسح")}
               c={C.mut}
               on={() => onChange("")}
-              s={{ marginHorizontal: 3 }}
+              s={{ marginHorizontal: 4 }}
             />
           )}
         </Row>
@@ -252,7 +241,7 @@ export const DateField = ({ value, onChange, lang, t, label, allowClear }) => {
         t={manual ? t("اختيار من التقويم") : t("كتابة يدوية")}
         c={C.mut}
         on={() => setManual((current) => !current)}
-        s={{ marginBottom: 6 }}
+        s={{ marginBottom: 8 }}
       />
       {open && (
         <DatePickerModal
@@ -269,4 +258,3 @@ export const DateField = ({ value, onChange, lang, t, label, allowClear }) => {
     </>
   );
 };
-

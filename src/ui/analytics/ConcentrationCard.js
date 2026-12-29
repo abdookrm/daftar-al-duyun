@@ -20,7 +20,7 @@ const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
     style={{
       flexDirection: rowDirectionOfLang(rtl),
       alignItems: "flex-start",
-      gap: 6,
+      gap: 8,
       marginTop: 8,
     }}
   >
@@ -28,9 +28,9 @@ const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
       style={{
         width: 9,
         height: 9,
-        borderRadius: 5,
+        borderRadius: 4,
         backgroundColor: color,
-        marginTop: 3,
+        marginTop: 4,
       }}
     />
     <View style={{ flex: 1, minWidth: 0 }}>
@@ -38,14 +38,14 @@ const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
         style={{
           flexDirection: rowDirectionOfLang(rtl),
           alignItems: "center",
-          gap: 6,
+          gap: 8,
         }}
       >
-        <M t={title} s={{ fontSize: 10, fontWeight: "700", color: C.tx }} />
+        <M t={title} s={{ fontSize: 12, fontWeight: "700", color: C.tx }} />
         <Text
           style={{
             color: C.mut,
-            fontSize: 9,
+            fontSize: 12,
             fontWeight: "700",
             fontVariant: ["tabular-nums"],
           }}
@@ -57,8 +57,8 @@ const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
         style={{
           flexDirection: rowDirectionOfLang(rtl),
           alignItems: "center",
-          gap: 5,
-          marginTop: 2,
+          gap: 4,
+          marginTop: 4,
         }}
       >
         <M
@@ -66,11 +66,11 @@ const LegendRow = ({ color, title, name, share, value, money, rtl }) => (
           numberOfLines={1}
           s={{
             flexShrink: 1,
-            fontSize: 9,
+            fontSize: 12,
             textAlign: textAlignOfLang(rtl),
           }}
         />
-        <Money value={value} money={money} style={{ fontSize: 10 }} />
+        <Money value={value} money={money} style={{ fontSize: 12 }} />
       </View>
     </View>
   </View>
@@ -116,7 +116,7 @@ const Concentration = ({ concentration, money, t }) => {
       t={t}
     >
       {total <= 0 ? (
-        <M t={t("لا توجد أرصدة نشطة لتحليل التركّز.")} s={{ fontSize: 11 }} />
+        <M t={t("لا توجد أرصدة نشطة لتحليل التركّز.")} s={{ fontSize: 12 }} />
       ) : (
         <FadeIn trigger={`${concentration?.topShare}-${total}`}>
           <View onLayout={onLayout}>
@@ -174,7 +174,7 @@ const Concentration = ({ concentration, money, t }) => {
                   <Text
                     style={{
                       color: riskColor,
-                      fontSize: 23,
+                      fontSize: 22,
                       fontWeight: "900",
                       fontVariant: ["tabular-nums"],
                     }}
@@ -183,7 +183,7 @@ const Concentration = ({ concentration, money, t }) => {
                   </Text>
                   <M
                     t={t("أكبر زبون")}
-                    s={{ fontSize: 9, textAlign: "center", color: C.mut }}
+                    s={{ fontSize: 12, textAlign: "center", color: C.mut }}
                   />
                 </View>
               </View>
@@ -223,9 +223,9 @@ const Concentration = ({ concentration, money, t }) => {
             </View>
             <View
               style={{
-                marginTop: 10,
+                marginTop: 12,
                 padding: 8,
-                borderRadius: 10,
+                borderRadius: 8,
                 borderWidth: 1,
                 borderColor: withAlpha(riskColor, 0.35),
                 backgroundColor: withAlpha(riskColor, 0.1),
@@ -235,7 +235,7 @@ const Concentration = ({ concentration, money, t }) => {
                 style={{
                   color: riskColor,
                   fontWeight: "800",
-                  fontSize: 10,
+                  fontSize: 12,
                   lineHeight: 15,
                 }}
               >
