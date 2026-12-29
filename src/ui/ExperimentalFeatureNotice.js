@@ -13,7 +13,7 @@ export const ExperimentalFeatureNotice = ({ t, title, message }) => (
         padding: 10,
       }}
     >
-      <Text style={{ color: C.warning, fontSize: 14, fontWeight: "800" }}>
+      <Text style={{ color: C.warningText, fontSize: 14, fontWeight: "800" }}>
         {t(title || "غير متاح في النسخة التجريبية")}
       </Text>
       <M

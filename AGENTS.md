@@ -60,6 +60,14 @@
 - النصوص المركّبة (أرقام أو لاتينية بين كلمات عربية) تُلفّ بـ`bidiIsolate`/`joinBidi` من `src/ui/direction.js` لمنع اختلاط الترتيب.
 - `src/ui/components.js` و`Row` و`In` و`Text` تمر عبر هذه الدوال؛ أي مكوّن نص جديد يجب أن يستخدم `Text` من `theme` لا `Text` من `react-native`.
 
+## التصميم والألوان (مهم قبل أي تعديل واجهة)
+
+- القواعد الكاملة في `docs/design-rules.md`. الأساس: تباين AA (4.5:1 للنص، 3:1 للأيقونات والحدود)، شبكة 4/8 للفروقات، انحناء 12/14/18، وأرقام جدولية لكل مبلغ.
+- **اللون الذي يُملأ به لا يُكتب به.** `pri`/`success`/`warning`/`danger`/`info` مضبوطة لتُحمل عليها النصوص البيضاء؛ للنص استخدم `priText`/`successText`/`warningText`/`dangerText`/`infoText`، وهي مشتقة في `src/ui/themes/resolve.js` بـ`ensureContrast()` من نفس الصبغة. `G` و`R` يشيران إلى `successText` و`dangerText`.
+- `mut` نفسه مشتق ليمرّ على كل الأسطح (بطاقة، خلفية، `cardAlt`، `input`، `soft`، `posSoft`، `negSoft`، `priSoft`)، فلا تخفّضه يدويًا.
+- لا `#hex` في `src/screens` أو `src/ui` خارج `src/ui/themes/`؛ كل شيء من `C`.
+- `scripts/test-a11y.mjs` يقيس 552 زوجًا (12 عائلة × وضعين × 23 زوجًا) ويفشل عند أي انخفاض؛ أضف الزوج الجديد إليه قبل استخدام لون نص جديد.
+
 ## الترجمة واللغات
 
 - اللغات المدعومة: `ar, en, zh, es, hi, pt, ru, fr, bn`، وتُعرّف في `src/i18n.js` عبر `SUPPORTED_LANGS` و`LANG_LABELS`.

@@ -20,7 +20,7 @@ export const ExperimentalBanner = ({ t }) => {
     >
       <Text
         style={{
-          color: C.warning,
+          color: C.warningText,
           fontSize: 12,
           fontWeight: "800",
         }}

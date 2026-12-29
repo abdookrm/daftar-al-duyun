@@ -50,7 +50,7 @@ export default class ErrorBoundary extends React.Component {
           فاحتفظ بنسخة احتياطية قبل أي تعديل.
         </Text>
         <ScrollView style={{ marginTop: 16 }}>
-          <Text selectable style={{ color: C.danger, fontSize: 12 }}>
+          <Text selectable style={{ color: C.dangerText, fontSize: 12 }}>
             {String(this.state.error?.message || this.state.error)}
           </Text>
         </ScrollView>

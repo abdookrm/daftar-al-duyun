@@ -65,7 +65,7 @@ export function LockScreen({
                 marginBottom: 14,
               }}
             >
-              <Icon name="lock" size={30} color={C.pri} strokeWidth={1.7} />
+              <Icon name="lock" size={30} color={C.priText} strokeWidth={1.7} />
             </View>
             <Text
               style={{

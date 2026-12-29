@@ -191,7 +191,7 @@ export const CurrencyConverterCard = ({
           t={t(
             "تنبيه: هذا السعر من سوق موازٍ غير رسمي، وليس سعرًا مصرفيًا رسميًا.",
           )}
-          s={{ fontSize: 10, color: C.danger || "#b91c1c", marginTop: 8 }}
+          s={{ fontSize: 10, color: C.dangerText || "#b91c1c", marginTop: 8 }}
         />
       ) : null}
     </View>

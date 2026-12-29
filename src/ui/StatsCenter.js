@@ -823,7 +823,7 @@ export const StatsCenter = ({
                 t={t}
                 label={t("نسبة النشاط")}
                 value={pctText(stats.rates.activityRatio)}
-                color={C.pri}
+                color={C.priText}
               />
               <StatBox
                 t={t}
@@ -831,7 +831,7 @@ export const StatsCenter = ({
                 value={pctText(stats.rates.collectionRate)}
                 hint={t("من إجمالي المستحق خلال الفترة.")}
                 badge={stats.compare?.rates?.collectionRate}
-                color={C.info}
+                color={C.infoText}
                 info={{
                   title: t("معدل التحصيل"),
                   text: t(
@@ -929,7 +929,7 @@ export const StatsCenter = ({
                   label={String(value)}
                   active={topLimit === value}
                   on={() => setTopLimit(value)}
-                  color={C.pri}
+                  color={C.priText}
                 />
               ))}
             </Row>
@@ -1207,7 +1207,7 @@ export const StatsCenter = ({
                         {!!onOpenContact && (
                           <M
                             t={t("فتح بطاقة الزبون")}
-                            s={{ fontSize: 9, color: C.pri }}
+                            s={{ fontSize: 9, color: C.priText }}
                           />
                         )}
                       </View>

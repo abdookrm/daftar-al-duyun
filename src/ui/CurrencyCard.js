@@ -86,7 +86,7 @@ export const CurrencyCard = ({
             s={{
               fontSize: 10,
               fontWeight: "700",
-              color: C.danger || "#b91c1c",
+              color: C.dangerText || "#b91c1c",
             }}
           />
         )}

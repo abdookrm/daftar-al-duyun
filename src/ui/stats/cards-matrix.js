@@ -166,7 +166,7 @@ export const Matrix = ({ matrix, t, money }) => {
                         {
                           flex: 0,
                           minWidth: 0,
-                          color: C.pri,
+                          color: C.priText,
                           textDecorationLine: "underline",
                         },
                       ]}

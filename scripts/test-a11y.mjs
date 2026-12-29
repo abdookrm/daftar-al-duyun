@@ -23,6 +23,7 @@ for (const family of Object.keys(THEMES)) {
     const theme = resolveTheme({ theme: mode, themeStyle: family }, mode);
     const background = parseColor(theme.bg);
     const card = blendColor(theme.card, theme.bg);
+    const tint = (key) => blendColor(theme[key], theme.bg);
     const pairs = [
       ["body/card", theme.tx, card],
       ["body/background", theme.tx, background],
@@ -32,6 +33,24 @@ for (const family of Object.keys(THEMES)) {
       ["secondary button", readableTextColor(theme.mutBtn), theme.mutBtn],
       ["success button", readableTextColor(theme.success), theme.success],
       ["danger button", readableTextColor(theme.danger), theme.danger],
+      // Text on the tinted surfaces the app actually paints: amount tiles,
+      // status chips, callouts. The fill tokens above are tuned to carry white,
+      // so the readable variants are what a label may use.
+      ["muted/alt", theme.mut, tint("cardAlt")],
+      ["muted/input", theme.mut, tint("input")],
+      ["muted/soft", theme.mut, tint("soft")],
+      ["muted/positive", theme.mut, tint("posSoft")],
+      ["muted/negative", theme.mut, tint("negSoft")],
+      ["muted/accent", theme.mut, tint("priSoft")],
+      ["accent text/card", theme.priText, card],
+      ["accent text/tint", theme.priText, tint("priSoft")],
+      ["success text/card", theme.successText, card],
+      ["success text/tint", theme.successText, tint("posSoft")],
+      ["danger text/card", theme.dangerText, card],
+      ["danger text/tint", theme.dangerText, tint("negSoft")],
+      ["warning text/card", theme.warningText, card],
+      ["warning text/tint", theme.warningText, tint("soft")],
+      ["info text/tint", theme.infoText, tint("priSoft")],
     ];
     for (const [name, foreground, surface] of pairs) {
       const ratio = contrastRatio(foreground, surface);

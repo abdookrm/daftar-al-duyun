@@ -262,7 +262,7 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
           }}
           style={{ padding: 6 }}
         >
-          <Text style={{ color: C.pri }}>{c.n}</Text>
+          <Text style={{ color: C.priText }}>{c.n}</Text>
           {!!c.ph && <M t={c.ph} />}
         </T>
       ))}

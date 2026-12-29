@@ -14,7 +14,7 @@ const comparisonBadge = (compare, t) => {
   if (!compare) return null;
   if (compare.pct == null) {
     return compare.delta > 0.005
-      ? { text: t("جديد"), color: C.info }
+      ? { text: t("جديد"), color: C.infoText }
       : null;
   }
   const arrow =
@@ -59,7 +59,7 @@ export const StatBox = ({ label, value, hint, color = C.tx, info, badge, t }) =>
         >
           <Text
             style={{
-              color: C.pri,
+              color: C.priText,
               fontSize: 11,
               fontWeight: "800",
               lineHeight: 13,
@@ -120,7 +120,7 @@ export const StatBox = ({ label, value, hint, color = C.tx, info, badge, t }) =>
   );
 };
 
-export const Chip = ({ label, active, color = C.pri, on, style }) => (
+export const Chip = ({ label, active, color = C.priText, on, style }) => (
   <T
     onPress={on}
     style={[

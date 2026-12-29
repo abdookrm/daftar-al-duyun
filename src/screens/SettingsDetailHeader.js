@@ -21,7 +21,7 @@ export const SettingsDetailHeader = ({ section, dir, lang, onBack }) => (
       <Icon
         name={dir === "rtl" ? "arrowRight" : "arrowLeft"}
         size={21}
-        color={C.pri}
+        color={C.priText}
         strokeWidth={2}
       />
     </T>

@@ -257,7 +257,7 @@ export const DebtsScreen = ({ ctx }) => {
               flexShrink: 0,
             }}
           >
-            <Icon name={C.isDark ? "sun" : "moon"} size={18} color={C.pri} />
+            <Icon name={C.isDark ? "sun" : "moon"} size={18} color={C.priText} />
           </T>
           <T
             onPress={onSettings}
@@ -275,7 +275,7 @@ export const DebtsScreen = ({ ctx }) => {
               flexShrink: 0,
             }}
           >
-            <Icon name="settings" size={18} color={C.pri} />
+            <Icon name="settings" size={18} color={C.priText} />
           </T>
         </Row>
         <Row
@@ -518,7 +518,7 @@ export const DebtsScreen = ({ ctx }) => {
                 {selectedContacts.length > 0 && (
                   <T onPress={() => setSelectedContacts([])}>
                     <Text
-                      style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}
+                      style={{ color: C.priText, fontWeight: "700", fontSize: 12 }}
                     >
                       {t("إلغاء التحديد")}
                     </Text>
@@ -585,7 +585,7 @@ export const DebtsScreen = ({ ctx }) => {
                 setFilter("all");
               }}
             >
-              <Text style={{ color: C.pri, fontWeight: "700", fontSize: 12 }}>
+              <Text style={{ color: C.priText, fontWeight: "700", fontSize: 12 }}>
                 {t("مسح الفلاتر")}
               </Text>
             </T>
@@ -684,7 +684,7 @@ export const DebtsScreen = ({ ctx }) => {
                       style={{
                         fontSize: densitySpec.avatarFont,
                         fontWeight: "700",
-                        color: C.pri,
+                        color: C.priText,
                       }}
                     >
                       {String(x.name || "?")
@@ -876,13 +876,13 @@ export const DebtsScreen = ({ ctx }) => {
                             {statementBusyId === x.c ? (
                               <ActivityIndicator
                                 size="small"
-                                color={C.success}
+                                color={C.successText}
                               />
                             ) : (
                               <Icon
                                 name="document"
                                 size={14}
-                                color={C.success}
+                                color={C.successText}
                               />
                             )}
                           </T>
@@ -944,7 +944,7 @@ export const DebtsScreen = ({ ctx }) => {
           elevation: 8,
         }}
       >
-        <Icon name="grid" size={23} color={C.pri} />
+        <Icon name="grid" size={23} color={C.priText} />
       </T>
       <T
         onPress={onTools}
@@ -969,7 +969,7 @@ export const DebtsScreen = ({ ctx }) => {
           elevation: 8,
         }}
       >
-        <Icon name="analytics" size={25} color={C.pri} />
+        <Icon name="analytics" size={25} color={C.priText} />
       </T>
       <T
         onPress={() => newDebt(null)}

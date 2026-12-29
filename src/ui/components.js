@@ -578,7 +578,7 @@ export const Dropdown = ({
             minWidth: 0,
           }}
         >
-          {icon ? <Icon name={icon} size={16} color={C.pri} /> : null}
+          {icon ? <Icon name={icon} size={16} color={C.priText} /> : null}
           {label ? (
             <Text
               numberOfLines={1}
@@ -697,7 +697,7 @@ export const Dropdown = ({
                         {text}
                       </Text>
                       {value === key ? (
-                        <Icon name="check" size={14} color={C.pri} />
+                        <Icon name="check" size={14} color={C.priText} />
                       ) : null}
                     </View>
                   </T>

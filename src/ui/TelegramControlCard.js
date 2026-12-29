@@ -329,7 +329,7 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
             <View style={{ gap: 8 }}>
               <M
                 t={t("كود الربط: {code}", { code: linkCode })}
-                s={{ fontWeight: "800", fontSize: 13, color: C.pri }}
+                s={{ fontWeight: "800", fontSize: 13, color: C.priText }}
               />
               {!!linkUrl && (
                 <ActionButton

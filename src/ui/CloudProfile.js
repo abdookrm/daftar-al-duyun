@@ -46,7 +46,7 @@ export const CloudProfile = ({
         ) : (
           <Text
             style={{
-              color: C.pri,
+              color: C.priText,
               fontWeight: "800",
               fontSize: Math.round(size * 0.4),
             }}

@@ -87,7 +87,7 @@ export const DebtScreen = ({ ctx }) => {
               <Icon
                 name={dir === "rtl" ? "arrowLeft" : "arrowRight"}
                 size={17}
-                color={C.pri}
+                color={C.priText}
                 strokeWidth={2}
               />
             </View>

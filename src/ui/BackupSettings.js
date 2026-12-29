@@ -98,7 +98,7 @@ const ServiceRow = ({
         {!!hint && (
           <M
             t={hint}
-            s={{ marginTop: 2, fontSize: 10, color: C.pri, fontWeight: "700" }}
+            s={{ marginTop: 2, fontSize: 10, color: C.priText, fontWeight: "700" }}
           />
         )}
       </T>

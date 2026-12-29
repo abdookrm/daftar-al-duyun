@@ -121,7 +121,7 @@ export const ContactScreen = ({ ctx }) => {
                 marginHorizontal: 6,
               }}
             >
-              <Text style={{ fontSize: 20, fontWeight: "700", color: C.pri }}>
+              <Text style={{ fontSize: 20, fontWeight: "700", color: C.priText }}>
                 {String(ct.n || "?")
                   .trim()
                   .charAt(0)}

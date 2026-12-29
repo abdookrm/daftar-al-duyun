@@ -277,7 +277,7 @@ export function SecurityCard({ config, onChange, t }) {
         <Text style={{ color: R, marginTop: 8 }}>{error}</Text>
       ) : null}
       {notice ? (
-        <Text style={{ color: C.pri, marginTop: 8 }}>{notice}</Text>
+        <Text style={{ color: C.priText, marginTop: 8 }}>{notice}</Text>
       ) : null}
     </Card>
   );

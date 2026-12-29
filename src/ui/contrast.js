@@ -65,3 +65,43 @@ export const readableTextColor = (background) => {
     ? LIGHT_TEXT
     : DARK_TEXT;
 };
+
+const toHex = (color) =>
+  `#${color
+    .slice(0, 3)
+    .map((part) =>
+      Math.max(0, Math.min(255, Math.round(part)))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+
+const mix = (from, to, amount) => {
+  const base = parseColor(from);
+  const target = parseColor(to);
+  if (!base || !target) return from;
+  return toHex([
+    base[0] + (target[0] - base[0]) * amount,
+    base[1] + (target[1] - base[1]) * amount,
+    base[2] + (target[2] - base[2]) * amount,
+  ]);
+};
+
+/**
+ * Keep a hue but push it away from every surface it is drawn on until it reads
+ * at `min`. Semantic tokens are tuned as fills (a fill carries white); text
+ * needs to carry itself, so text variants are derived from the same hue.
+ */
+export const ensureContrast = (color, surfaces, min = 4.5, dark = false) => {
+  const against = surfaces.filter(Boolean);
+  if (!against.length) return color;
+  const worst = (candidate) =>
+    Math.min(...against.map((surface) => contrastRatio(candidate, surface)));
+  if (worst(color) >= min) return color;
+  const target = dark ? LIGHT_TEXT : DARK_TEXT;
+  for (let step = 1; step <= 20; step += 1) {
+    const candidate = mix(color, target, step / 20);
+    if (worst(candidate) >= min) return candidate;
+  }
+  return target;
+};

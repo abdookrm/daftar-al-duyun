@@ -250,7 +250,7 @@ const shape = (name, color) => {
 export const Icon = ({
   name,
   size = 18,
-  color = C.pri,
+  color = C.priText,
   strokeWidth = 1.8,
   style,
 }) => (

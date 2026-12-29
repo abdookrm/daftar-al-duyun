@@ -129,7 +129,7 @@ export const SettingsOverview = ({
                         <Icon
                           name={section.badge || "info"}
                           size={19}
-                          color={C.pri}
+                          color={C.priText}
                         />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
@@ -156,7 +156,7 @@ export const SettingsOverview = ({
                               fontSize: 11,
                               marginTop: 4,
                               fontWeight: "700",
-                              color: C.pri,
+                              color: C.priText,
                             }}
                             numberOfLines={2}
                           />
@@ -165,7 +165,7 @@ export const SettingsOverview = ({
                       <Icon
                         name={dir === "rtl" ? "chevronLeft" : "chevronRight"}
                         size={20}
-                        color={C.pri}
+                        color={C.priText}
                         style={{ marginTop: 8 }}
                       />
                     </View>

@@ -86,8 +86,8 @@ export const withAlpha = (color, alpha = 1) => {
 export const C = {
   ...resolveTheme({ theme: "light", themeStyle: "material" }),
 };
-export let G = C.success;
-export let R = C.danger;
+export let G = C.successText;
+export let R = C.dangerText;
 
 const DATA_COLOR_ORDER = [0, 5, 1, 3, 2, 4];
 
@@ -101,8 +101,8 @@ export const dataColor = (index = 0) => {
 export const applyTheme = (settings = {}, systemMode = "light") => {
   const next = resolveTheme(settings, systemMode);
   Object.assign(C, next);
-  G = next.success;
-  R = next.danger;
+  G = next.successText;
+  R = next.dangerText;
   return next;
 };
 

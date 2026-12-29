@@ -525,12 +525,12 @@ export const DropboxCard = ({
         s={{ marginVertical: 6 }}
       />
       <Row s={{ marginTop: 2, gap: 6, alignItems: "flex-start" }}>
-        <Icon name="lock" size={12} color={C.pri} style={{ marginTop: 2 }} />
+        <Icon name="lock" size={12} color={C.priText} style={{ marginTop: 2 }} />
         <M
           t={t(
             "الحالة والنسخ تُشفّر بـPIN قبل رفعها إلى Dropbox. احتفظ بالرمز للاستعادة على جهاز آخر.",
           )}
-          s={{ flex: 1, fontSize: 10, color: C.pri }}
+          s={{ flex: 1, fontSize: 10, color: C.priText }}
         />
       </Row>
       {!appKey ? (
@@ -698,7 +698,7 @@ export const DropboxCard = ({
                     { n: backups.length },
                   )}
                   s={{
-                    color: C.danger || "#b91c1c",
+                    color: C.dangerText || "#b91c1c",
                     fontWeight: "700",
                     marginTop: 8,
                   }}
