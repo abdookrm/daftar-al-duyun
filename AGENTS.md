@@ -341,6 +341,25 @@ Mini App (المرحلة الأولى)
 - «استعادة» نسخة محددة ما زالت تطلب الرمز صراحةً، لأن النسخ القديمة قد تكون برمز أقدم.
 - اختبار: `npm run test:backup-pin`، وقائمة الفحص اليدوي في `docs/field-test-checklist.md` قسم «رمز النسخ».
 
+## ذاكرة 1.4.16 — إصدار مستقر مباشر (2026-12-28)
+
+**الحالة:** منشور. الوسم `1.4.16`، `versionCode 1004161`، و`/releases/latest` يعيده.
+
+- الإصدار المستقر يُنشأ بدفع عادي إلى `main` **بلا** `[skip release]`: خطوة النشر تستخدم
+  `--prerelease=false --latest`، و`EXPO_PUBLIC_CHANNEL=stable`. البيتا تحتاج `[skip release]` + dispatch يدوي بـ`prerelease=true`.
+- الملفات التي تحمل الرقم: `package.json`/`package-lock.json`، `app.json` (`version` + `android.versionCode` + `extra.releaseTag`)،
+  `desktop/electron/{package,package-lock}.json` عبر `npm run desktop:sync`، Worker `package.json` + `src/version.js` + صفحتا Mini App عبر `npm run sync:bot`،
+  Flatpak metainfo `<release>`، RPM `Version:` **و**`%global commit`، و`release-notes/<v>.md`. `versionCode = major*1e6 + minor*1e3 + patch*10 + 1`.
+- لا يوجد `android/app/build.gradle` في المستودع؛ يُولَّد في CI بـprebuild، و`release:check` يعود إلى `app.json`.
+- `Sync Screenshots` يدفع بعد كل بناء `docs: sync screenshots for vX` ويغيّر `docs/screenshots/manifest.json`،
+  فإن شغّلت `docs:assets` محليًا قبل وصوله فقد يتعارض `README.md`: `git rebase origin/main` ثم `npm run docs:assets && npm run test:docs`.
+- **درس `rotatePin`:** إذا فشل رفع النسخة المُعاد تشفيرها، أعِد الرمز السابق داخل المحرّك (`setPin(previousPin)` في `catch`)،
+  وإلا بقي في الذاكرة رمز لا يفتح `state.enc` البعيد. `sync`/`backup` يعيدان `setPin` في كل استدعاء، لكن لا تعتمد على ذلك وحدك.
+- فحص الواجهة الآلي المعتمد: بناء `export:web` ثم Playwright على `desktop/electron/web` مع `screenshots/demo-store.json`
+  (ملف مؤقت خارج المستودع، `chromium` في `/usr/bin/chromium`). انقر `[aria-label="الإعدادات"]` بمُحدِّد Playwright،
+  وبقية النقرات بإرسال حدث `click` نصيًّا كما في `scripts/capture-docs-screenshots.mjs`.
+- حالة 1.4.16: `test:all` 57/57، و12 أصلًا في الإصدار (4 APK + AAB + deb/AppImage/rpm + Windows setup/portable + Flatpak + manifest).
+
 ## ذاكرة 1.4.10 — إصلاح مزامنة Android وتمهيد العملات (2026-12-21)
 
 **الحالة:** مكتمل. أُصلح توقف تنزيل `state.enc` على Android بضغط الحالة قبل التشفير، وتخطي التنزيل عند عدم تغيّر `rev`، والتنزيل المجزأ 256KB عند دعم Range، وإلغاء التنزيل المتوقف. أُصلح إرسال سجل الأخطاء بمهلة 30 ثانية وإعادة محاولة. أضيفت `src/currency-model.js` كتمهيد لـ1.5.0 دون تغيير `schemaVersion` أو `stateHash`. **توافق:** الأجهزة القديمة لا تقرأ الحالة المضغوطة؛ يجب تحديث كل الأجهزة إلى 1.4.10 أو أحدث.

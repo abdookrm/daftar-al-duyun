@@ -10,7 +10,7 @@
 cd /workspace/project/daftar-al-duyun
 git log --oneline -3 && git status --short      # أين نحن الآن
 npm install --no-audit --no-fund                # مطلوب في كل ساندبوكس جديد (~700MB)
-node scripts/test-all.mjs                       # 52 فحصًا يجب أن تنجح قبل أي عمل
+node scripts/test-all.mjs                       # 57 فحصًا يجب أن تنجح قبل أي عمل
 ```
 
 ثم اقرأ بهذا الترتيب: هذا الملف ← قسم «الحالة الحالية» ← المهمة المفتوحة في خارطة الطريق.
@@ -18,36 +18,45 @@ node scripts/test-all.mjs                       # 52 فحصًا يجب أن تن
 
 ## 1. الحالة الحالية
 
-| البند | القيمة |
-|---|---|
-| الفرع | `main` |
-| آخر تزامن موثّق | `cf2f84c` — docs: sync screenshots for v1.4.10 (2026-12-21) |
-| الإصدار | `1.4.10` / `versionCode 1004101` |
-| مخطط البيانات | `schemaVersion 9` (`src/state.js`) |
-| إصدار Worker | `1.4.10` (`cloudflare/telegram-worker/src/version.js`) |
-| اللغات | 9 (`ar, en, zh, es, hi, pt, ru, fr, bn`) — 912 مفتاحًا |
-| الاختبارات | 52/52 ناجحة، lint نظيف |
-| آخر إصدار منشور | 1.4.10 (GitHub Release + APK/AAB + Desktop + Flatpak) |
+| البند           | القيمة                                                                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| الفرع           | `main`                                                                                                                           |
+| آخر تزامن موثّق  | `b495fc9` — docs: sync screenshots for v1.4.16 (2026-12-28)                                                                      |
+| الإصدار         | `1.4.16` / `versionCode 1004161`                                                                                                 |
+| مخطط البيانات   | `schemaVersion 9` (`src/state.js`) — بلا تغيير منذ 1.4.10                                                                        |
+| إصدار Worker    | `1.4.16` (`cloudflare/telegram-worker/src/version.js`)                                                                           |
+| اللغات          | 9 (`ar, en, zh, es, hi, pt, ru, fr, bn`) — 953 مفتاحًا مضافًا بكل لغة                                                              |
+| الاختبارات      | 57/57 ناجحة، lint وformat نظيفان                                                                                                 |
+| آخر إصدار منشور | **1.4.16 مستقر** (GitHub `Latest`) — 4 APK + AAB + deb/AppImage/rpm + Windows setup/portable + Flatpak + `release-manifest.json` |
 
-حالة CI عند آخر تحقق: `Quality Gate` و`Android GitHub Build` و`Desktop Release Build` و`Sync Screenshots`
-و`Telegram Worker Sync` ناجحة. `COPR Release Build` كان فاشلًا وأُصلح في 2026-12-24 (انظر M0).
+حالة CI عند آخر تحقق (الالتزام `78e2282`): `Quality Gate` و`Android GitHub Build` و`Desktop Release Build`
+(مع Flatpak) و`COPR Release Build` و`Telegram Worker Sync` و`Sync Screenshots` — كلها ناجحة.
+
+### ما أُضيف بعد 1.4.10 (يجب ألا يُعاد اكتشافه)
+
+- **1.4.11:** المزامنة تقرأ الحالة المحلية بعد التنزيل قبل قرار `decideSyncAction`؛ `fetchWithTimeout` موحّد؛ صفوف إعدادات بعمود واحد.
+- **1.4.12:** `textAlignOf`/`rowDirectionOf`/`bidiIsolate` — اتجاه النص يتبع لغة التطبيق في كل الشاشات.
+- **1.4.13:** سجل أخطاء JSONL (`src/diagnostics-core.js` + `src/diagnostics.js` + `src/error-log.js`) مع `traceStep` وتقرير منظّم.
+- **1.4.14:** `src/sync/dropbox-write-mode.js` — `mode` اتحاد موسوم `{".tag":"update","update":rev}`؛ كان النص `"update"` سبب `HTTP 400` في كل مزامنة بعد الأولى.
+- **1.4.15:** تصدير SQLite: `reference` للعملية، `amount_paid` للدين المعدوم بدل `balance=0`، عملة لكل دين، تصدير متوافق v8، وتعارض Dropbox يحفظ النسخة الخاسرة في `backups/` عبر `stateLossReport`.
+- **1.4.16:** رمز نسخ Dropbox = رمز قفل التطبيق افتراضيًا، حفظ اختياري في التخزين الآمن، تبديل الرمز بإعادة تشفير `state.enc` (`rotatePin`).
 
 ## 2. تهيئة البيئة والتحقق السريع
 
-| الأمر | الغرض |
-|---|---|
-| `node scripts/test-all.mjs` | كل الاختبارات (52) |
-| `npm run test:ci` | lint + format + quality + كل الاختبارات |
-| `npm run release:check` | اتساق الإصدار في كل الملفات |
-| `npm run test:i18n` | اكتمال 9 لغات وعناصر `{placeholder}` |
-| `npm run test:full-sync` | نواة مزامنة Dropbox |
-| `npm run test:telegram-worker` / `test:telegram-bot` / `test:telegram-miniapp` | Worker والبوت وMini App |
-| `npm run check:quality` | knip + dependency-cruiser + ast-grep |
-| `npm run test:docs` | شارات README ولقطات الشاشة والإصدار |
+| الأمر                                                                          | الغرض                                   |
+| ------------------------------------------------------------------------------ | --------------------------------------- |
+| `node scripts/test-all.mjs`                                                    | كل الاختبارات (57)                      |
+| `npm run test:ci`                                                              | lint + format + quality + كل الاختبارات |
+| `npm run release:check`                                                        | اتساق الإصدار في كل الملفات             |
+| `npm run test:i18n`                                                            | اكتمال 9 لغات وعناصر `{placeholder}`    |
+| `npm run test:full-sync`                                                       | نواة مزامنة Dropbox                     |
+| `npm run test:telegram-worker` / `test:telegram-bot` / `test:telegram-miniapp` | Worker والبوت وMini App                 |
+| `npm run check:quality`                                                        | knip + dependency-cruiser + ast-grep    |
+| `npm run test:docs`                                                            | شارات README ولقطات الشاشة والإصدار     |
 
 ملاحظات بيئة: الساندبوكس يأتي بلا `node_modules`، ويطبع npm تحذيرات `install-scripts`
 (غير ضارّة). تحذيرات `MODULE_TYPELESS_PACKAGE_JSON` في مخرجات الاختبار طبيعية.
-`gh` متاح ومصادَق عبر `$GITHUB_TOKEN`، والمستودع عام.
+`gh` متاح ومصادَق عبر `$GITHUB_TOKEN`، والمستودع عام. مهلة التنفيذ في الطرفية ~1080 ثانية، فشغّل المجموعات الطويلة في الخلفية (`npm run test:ci > /tmp/testci.log 2>&1 &`) وراقب السجل.
 
 ## 3. خريطة الكود
 
@@ -98,14 +107,14 @@ flatpak/                    manifest وmetainfo
 
 ## 5. مصفوفة التحقق قبل كل تسليم
 
-| نوع التغيير | الحد الأدنى |
-|---|---|
-| أي تغيير | `npm run lint` + `node scripts/test-all.mjs` |
-| نص واجهة أو ترجمة | + `test:i18n` + `test:i18n-usage` |
+| نوع التغيير        | الحد الأدنى                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| أي تغيير           | `npm run lint` + `node scripts/test-all.mjs`                                        |
+| نص واجهة أو ترجمة  | + `test:i18n` + `test:i18n-usage`                                                   |
 | نص يظهر في اللقطات | + تحديث محددات `scripts/capture-docs-screenshots.mjs` ثم `npm run screenshots:docs` |
-| Worker / Mini App | + `npm run sync:bot` ثم `test:telegram-worker` و`test:telegram-miniapp` |
-| المزامنة/التخزين | + `test:full-sync` و`test:all` كاملًا |
-| الإصدار | + `npm run release:check` و`npm run test:docs` |
+| Worker / Mini App  | + `npm run sync:bot` ثم `test:telegram-worker` و`test:telegram-miniapp`             |
+| المزامنة/التخزين   | + `test:full-sync` و`test:all` كاملًا                                                |
+| الإصدار            | + `npm run release:check` و`npm run test:docs`                                      |
 
 ## 6. إجراء الإصدار (ترتيب إلزامي)
 
@@ -116,9 +125,12 @@ flatpak/                    manifest وmetainfo
 3. `npm run sync:bot` (يولّد `miniapp-page.js` ويزامن إصدار البوت).
 4. `npm run docs:assets` (شارات + README + معرض اللقطات).
 5. `npm run release:check` و`npm run test:docs`.
-6. إن كانت بيتا: ضع `[skip release]` في رسالة الـcommit، ثم شغّل `Android GitHub Build` يدويًا
-   بـ`publish=true` و`prerelease=true`.
-7. بعد النشر: `COPR Release Build` يبدأ تلقائيًا بعد نجاح Android؛ تحقق من نتيجته.
+6. `git push origin main` **بلا** `[skip release]` ← إصدار مستقر مباشر (`--prerelease=false --latest`).
+   إن كانت بيتا: ضع `[skip release]` في الـcommit ثم شغّل `Android GitHub Build` يدويًا بـ`publish=true` و`prerelease=true`.
+7. راقب الستة: Android (ينشئ الوسم والإصدار)، Desktop Release (deb/AppImage/rpm/Windows ثم Flatpak عبر `workflow_call`)،
+   COPR، Telegram Worker Sync، Quality Gate، ثم Sync Screenshots الذي يدفع `docs: sync screenshots for vX` ويغيّر `docs/screenshots/manifest.json`.
+8. تحقق أخيرًا: `gh release view <v>` (`prerelease=false`) و`/releases/latest` يعيدان الوسم، وعدّ الأصول 12.
+9. إن تعارض `docs:assets` المحلي مع commit اللقطات: `git rebase origin/main` ثم `npm run docs:assets && npm run test:docs`.
 
 ## 7. أخطاء قاتلة — لا تفعل
 
@@ -203,16 +215,25 @@ flatpak/                    manifest وmetainfo
   `downloadTelegramStats` في `src/telegram-worker.js` ونظيراتها في `src/cloud-core.js`، ودوال Worker القديمة.
 - **القبول:** `check:unused` يبقى نظيفًا، ولا يعود أي مسار نسخ إلى Worker.
 
+### M10 — رمز نسخ بمفتاح القفل (منجز 1.4.16، S)
+
+- `src/backup-pin-core.js` (منطق نقي) + `src/backup-pin.js` (تخزين آمن) + `rotatePin` في `src/sync/full-sync.js`
+  - بطاقة Dropbox + `npm run test:backup-pin` + قسم «رمز النسخ» في `docs/field-test-checklist.md`.
+- **القبول:** `test:all` 57/57، وفحص واجهة على بناء الويب يفتح الإعدادات ← النسخ والمزامنة ← Dropbox دون خطأ.
+- **درس:** `rotatePin` يعيد الرمز السابق داخل المحرّك عند فشل الرفع، وإلا بقي رمز لا يفتح `state.enc` البعيد.
+
 ### M9 — ما بعد 1.9 (XL، مؤجل)
 
 - اقتران QR وSAS، شبكة محلية mDNS/WebRTC، مزامنة تزايدية، ثم Android أصلي (ويدجت) ودفاتر متعددة.
 
 ## 9. سجل المقاطع
 
-| التاريخ | المقطع | النتيجة |
-|---|---|---|
-| 2026-12-21 | إصدار 1.4.10 | مزامنة Android وتنزيل مجزأ + تمهيد العملات |
-| 2026-12-24 | استعادة بعد انقطاع المزوّد | تحقق مستودع، 52/52 اختبارًا، إصلاح COPR و`source_ref`، ونجاح بناء 1.4.10 |
+| التاريخ    | المقطع                    | النتيجة                                                                  |
+| ---------- | ------------------------- | ------------------------------------------------------------------------ |
+| 2026-12-21 | إصدار 1.4.10              | مزامنة Android وتنزيل مجزأ + تمهيد العملات                               |
+| 2026-12-24 | استعادة بعد انقطاع المزوّد | تحقق مستودع، 52/52 اختبارًا، إصلاح COPR و`source_ref`، ونجاح بناء 1.4.10  |
+| 2026-12-28 | رمز نسخ بمفتاح القفل      | دمج الميزة، 57/57 اختبارًا، إصلاح فشل `rotatePin`، فحص واجهة آلي          |
+| 2026-12-28 | إصدار 1.4.16 مستقر        | دفع مباشر بلا `[skip release]`، 12 أصلًا، `Latest`، الستة workflows ناجحة |
 
 عند إكمال أي مرحلة، أضف سطرًا هنا، وحدّث القسم 1، وسجّل التفاصيل في `.openhands/memory/YYYY-MM-DD.md`.
 
