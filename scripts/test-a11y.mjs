@@ -84,7 +84,7 @@ for (const family of Object.keys(THEMES)) {
       );
     }
     const separation = [
-      ["card/background", card, theme.bg, 1.03],
+      ["card/background", card, theme.bg, 1.06],
       ["soft/card", at("soft"), card, 1.03],
       // An input may share the card fill only if its edge carries the shape;
       // otherwise the surface itself has to.
@@ -103,8 +103,13 @@ for (const family of Object.keys(THEMES)) {
         `${family}/${mode} ${name} separation ${ratio.toFixed(3)} < ${min}`,
       );
     }
-    // Separators must stay quiet: a line as strong as a control edge is noise.
+    // A separator has two failure modes: invisible, or as loud as a control
+    // edge. Both are noise, in opposite directions.
     const divider = contrastRatio(theme.divider, card);
+    assert.ok(
+      divider >= 1.3,
+      `${family}/${mode} divider ${divider.toFixed(2)} is under 1.3`,
+    );
     assert.ok(
       divider <= 1.7,
       `${family}/${mode} divider ${divider.toFixed(2)} is louder than 1.7`,
