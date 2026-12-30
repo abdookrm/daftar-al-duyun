@@ -48,6 +48,7 @@
     "test:settings": "node scripts/test-settings.mjs",
     "test:notifications": "node scripts/test-notifications.mjs",
     "test:themes": "node scripts/test-themes.mjs",
+    "test:scroll-memory": "node scripts/test-scroll-memory.mjs",
     "test:analytics": "node scripts/test-analytics.mjs",
     "test:analytics-cache": "node scripts/test-analytics-cache.mjs",
     "test:daily-stats": "node scripts/test-daily-stats.mjs",

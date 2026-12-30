@@ -96,6 +96,7 @@ import { applyDeviceWebMetadata } from "./src/web-metadata";
 import { showAlert } from "./src/ui/dialogs";
 import { f, today, txStamp, phoneDigits, telNumber } from "./src/ui/helpers";
 import { Segmented } from "./src/ui/Segmented";
+import { DEBT_TYPE_ORDER, cycleTab } from "./src/tab-cycle.js";
 import { useChartPages } from "./src/ui/useChartPages";
 import { ContactDebtCard } from "./src/ui/ContactDebtCard";
 import { UndoBanner } from "./src/ui/UndoBanner";
@@ -2050,23 +2051,25 @@ function AppContent() {
       />
     </View>
   );
+  const cycleType = (step) => setDt(cycleTab(DEBT_TYPE_ORDER, dt, step));
   const Tabs = (
     <Segmented
       items={[
-        { key: "to", label: t("لي") },
-        { key: "by", label: t("عليّ") },
-        { key: "all", label: t("الكل") },
+        { key: "to", label: t("لي"), color: C.successText },
+        { key: "by", label: t("عليّ"), color: C.dangerText },
+        { key: "all", label: t("الكل"), color: C.priText },
       ]}
       value={dt}
       onChange={setDt}
+      onSwipe={cycleType}
       style={{ marginHorizontal: 12, marginTop: 8 }}
     />
   );
   const viewOptions = [
-    ["active", t("النشطة"), accountCounts.active],
-    ["settled", t("المسددة"), accountCounts.settled],
+    ["active", t("النشطة"), accountCounts.active, C.priText],
+    ["settled", t("المسددة"), accountCounts.settled, C.mut],
     ...(accountCounts.archived
-      ? [["archived", t("المؤرشفة"), accountCounts.archived]]
+      ? [["archived", t("المؤرشفة"), accountCounts.archived, C.mut]]
       : []),
   ];
   const filterOptions =
@@ -2191,6 +2194,7 @@ function AppContent() {
         debtColumns,
         densityScale,
         densitySpec,
+        dt,
         dir,
         filter,
         filterLabel,

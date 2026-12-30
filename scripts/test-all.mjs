@@ -13,6 +13,7 @@ const scripts = [
   "test:legacy",
   "test:statement",
   "test:themes",
+  "test:scroll-memory",
   "test:direction",
   "test:settings",
   "test:notifications",

@@ -26,6 +26,7 @@ import { Segmented } from "../ui/Segmented";
 import { col } from "../ui/helpers";
 import { countText, translateError } from "../i18n.js";
 import { customerShare, parallelAllEnabled } from "../live-stats-core.js";
+import { readScroll, writeScroll } from "../scroll-memory.js";
 import { shareContactStatementPdf } from "../statement";
 import { showAlert } from "../ui/dialogs";
 import { LiveShareBar, LiveStatsFab, ParallelAmount } from "../ui/LiveStats";
@@ -37,6 +38,7 @@ export const DebtsScreen = ({ ctx }) => {
     adjustDensity,
     clearContactSelection,
     debtColumns,
+    dt,
     densityScale,
     densitySpec,
     dir,
@@ -86,6 +88,23 @@ export const DebtsScreen = ({ ctx }) => {
   const insets = useSafeAreaInsets();
   const { width: winWidth } = useWindowDimensions();
   const wideHeader = winWidth >= 480;
+  const listRef = React.useRef(null);
+  const restoreRef = React.useRef(readScroll(view, dt));
+  const restoredRef = React.useRef(false);
+  function restoreScroll() {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    listRef.current?.scrollToOffset({
+      offset: restoreRef.current,
+      animated: false,
+    });
+  }
+  React.useEffect(() => {
+    restoreRef.current = readScroll(view, dt);
+    restoredRef.current = false;
+    const timer = setTimeout(restoreScroll, 0);
+    return () => clearTimeout(timer);
+  }, [view, dt]);
   const [controlsOpen, setControlsOpen] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const searchVisible = searchOpen || !!q;
@@ -198,10 +217,11 @@ export const DebtsScreen = ({ ctx }) => {
                 </Text>
               )}
               <Segmented
-                items={viewOptions.map(([key, label, count]) => ({
+                items={viewOptions.map(([key, label, count, color]) => ({
                   key,
                   label,
                   count,
+                  color,
                 }))}
                 value={view}
                 onChange={(key) => {
@@ -683,8 +703,15 @@ export const DebtsScreen = ({ ctx }) => {
           </Row>
         )}
         <FlatList
+          ref={listRef}
           data={rows}
           key={`debts-${debtColumns}`}
+          onContentSizeChange={restoreScroll}
+          onScroll={(e) => {
+            if (restoredRef.current)
+              writeScroll(view, dt, e.nativeEvent.contentOffset.y);
+          }}
+          scrollEventThrottle={64}
           numColumns={debtColumns}
           keyExtractor={(x) => "c" + x.c}
           style={{ flex: 1 }}
@@ -828,7 +855,7 @@ export const DebtsScreen = ({ ctx }) => {
                         {x.closed && (
                           <View
                             style={{
-                              backgroundColor: C.posSoft,
+                              backgroundColor: x.closed ? C.soft : C.posSoft,
                               borderRadius: 8,
                               paddingHorizontal: 8,
                               paddingVertical: 4,
@@ -836,7 +863,7 @@ export const DebtsScreen = ({ ctx }) => {
                           >
                             <Text
                               style={{
-                                color: G,
+                                color: x.closed ? C.mut : G,
                                 fontSize: 12,
                                 fontWeight: "700",
                               }}
@@ -860,7 +887,7 @@ export const DebtsScreen = ({ ctx }) => {
                           minimumFontScale={0.6}
                           maxFontSizeMultiplier={1.2}
                           style={{
-                            color: col(x.val),
+                            color: x.closed ? C.mut : col(x.val),
                             fontSize: densitySpec.net,
                             fontWeight: "900",
                             fontVariant: ["tabular-nums"],

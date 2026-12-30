@@ -1,6 +1,14 @@
-import { useContext } from "react";
-import { Platform, TouchableOpacity as T, View } from "react-native";
+import { useContext, useRef } from "react";
+import {
+  PanResponder,
+  Platform,
+  TouchableOpacity as T,
+  View,
+} from "react-native";
 import { C, DirContext, Text, TYPE, rowDirectionOf, withAlpha } from "./theme";
+
+const horizontalDrag = (_, g) =>
+  Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2;
 
 export const Segmented = ({
   items,
@@ -14,9 +22,25 @@ export const Segmented = ({
   fit = false,
   dense = false,
   accent = false,
+  onSwipe,
 }) => {
   const dir = useContext(DirContext);
   const rowDirection = rowDirectionOf(dir);
+  const swipe = useRef(null);
+  const swipeHandler = useRef(onSwipe);
+  swipeHandler.current = onSwipe;
+  if (onSwipe && !swipe.current) {
+    swipe.current = PanResponder.create({
+      onMoveShouldSetPanResponder: horizontalDrag,
+      onMoveShouldSetPanResponderCapture: horizontalDrag,
+      onPanResponderTerminationRequest: () => true,
+      onPanResponderRelease: (_, g) => {
+        if (Math.abs(g.dx) < 30) return;
+        const forward = dir === "rtl" ? g.dx > 0 : g.dx < 0;
+        swipeHandler.current?.(forward ? 1 : -1);
+      },
+    });
+  }
   const large = size === "lg";
   const paddingY = large ? 10 : compact ? 8 : 8;
   const paddingX = large ? 16 : dense ? 4 : compact ? 8 : 12;
@@ -35,12 +59,16 @@ export const Segmented = ({
         },
         style,
       ]}
+      {...(swipe.current ? swipe.current.panHandlers : null)}
     >
       {items.map((item) => {
         const key = typeof item === "string" ? item : item.key;
         const label = typeof item === "string" ? item : item.label;
         const count = typeof item === "object" ? item.count : undefined;
         const active = key === value;
+        const tint = typeof item === "object" ? item.color : undefined;
+        const labelColor =
+          tint || (active ? (accent ? C.onPri : C.pri) : C.mut);
         return (
           <T
             key={key}
@@ -59,15 +87,19 @@ export const Segmented = ({
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: active
-                ? accent
-                  ? C.pri
-                  : C.elevated
+                ? tint
+                  ? withAlpha(tint, 0.14)
+                  : accent
+                    ? C.pri
+                    : C.elevated
                 : "transparent",
               borderWidth: active ? 1 : 0,
               borderColor: active
-                ? accent
-                  ? C.pri
-                  : C.divider
+                ? tint
+                  ? withAlpha(tint, 0.4)
+                  : accent
+                    ? C.pri
+                    : C.divider
                 : "transparent",
             }}
           >
@@ -84,7 +116,7 @@ export const Segmented = ({
                 adjustsFontSizeToFit
                 minimumFontScale={large ? 0.86 : 0.72}
                 style={{
-                  color: active ? (accent ? C.onPri : C.pri) : C.mut,
+                  color: labelColor,
                   fontWeight: active ? "800" : "600",
                   fontSize,
                   lineHeight: fontSize + 4,
@@ -108,14 +140,14 @@ export const Segmented = ({
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor: active
-                      ? withAlpha(accent ? C.onPri : C.pri, 0.18)
+                      ? withAlpha(tint || (accent ? C.onPri : C.pri), 0.18)
                       : C.soft,
                   }}
                 >
                   <Text
                     numberOfLines={1}
                     style={{
-                      color: active ? (accent ? C.onPri : C.pri) : C.mut,
+                      color: labelColor,
                       fontSize: Math.max(8, fontSize - 2),
                       lineHeight: Math.max(10, fontSize + 2),
                       fontWeight: "800",
