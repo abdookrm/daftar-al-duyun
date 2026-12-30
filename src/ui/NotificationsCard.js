@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { AppState } from "react-native";
-import { Btn, Card, M, Row } from "./components";
+import { AppState, View } from "react-native";
+import { ActionButton } from "./ActionButton";
+import { Card, M, Row } from "./components";
 import { C, G, R, Text } from "./theme";
 import { showAlert } from "./dialogs";
 import {
@@ -139,41 +140,39 @@ export const NotificationsCard = ({
           status: statusLabel(status, t),
         })}
       />
-      <Row s={{ flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-        <Btn
-          t={active ? t("تعطيل") : t("تفعيل")}
-          c={active ? R : G}
-          on={toggle}
+      <View style={{ marginTop: 12, gap: 8 }}>
+        <ActionButton
+          label={active ? t("تعطيل") : t("تفعيل")}
+          variant={active ? "danger" : "success"}
+          onPress={toggle}
           disabled={unavailable || !!busy}
-          s={{ minWidth: 100 }}
+          accessibilityLabel={active ? t("تعطيل") : t("تفعيل")}
         />
         {!unavailable && !granted && (
-          <Btn
-            t={
+          <ActionButton
+            label={
               status === "denied" ? t("فتح إعدادات النظام") : t("طلب الصلاحية")
             }
-            c={C.mut}
-            on={status === "denied" ? openNotificationSettings : request}
+            variant="secondary"
+            onPress={status === "denied" ? openNotificationSettings : request}
             disabled={!!busy}
           />
         )}
         {granted && enabled && (
-          <Btn
-            t={t("إرسال إشعار تجريبي")}
-            c={C.pri}
-            on={test}
+          <ActionButton
+            label={t("إرسال إشعار تجريبي")}
+            variant="secondary"
+            onPress={test}
             disabled={!!busy}
           />
         )}
-      </Row>
-      <Row s={{ flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-        <Btn
-          t={details ? t("إخفاء التفاصيل") : t("إظهار التفاصيل")}
-          c={details ? R : C.mut}
-          on={() => onToggleDetails?.(!details)}
+        <ActionButton
+          label={details ? t("إخفاء التفاصيل") : t("إظهار التفاصيل")}
+          variant="secondary"
+          onPress={() => onToggleDetails?.(!details)}
           disabled={!!busy}
         />
-      </Row>
+      </View>
       <M
         t={t(
           "افتراضيًا لا تُظهر الإشعارات أسماء الزبائن أو أوصاف الديون على شاشة القفل.",

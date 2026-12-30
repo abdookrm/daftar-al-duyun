@@ -1,5 +1,6 @@
 import { restoreTrashEntry } from "./trash-core";
 import { themeFamilyLabel } from "./ui/themes";
+import { normalizeGlassDegree } from "./ui/themes/glass.js";
 import { localeOf, nextLang, normalizeLang } from "./i18n.js";
 import {
   defaultSecondaryCurrency,
@@ -130,6 +131,26 @@ export function createSettingsActions({
         action: "settings",
         details: themeFamilyLabel(themeStyle, lang),
       },
+    );
+  const setThemeMaterial = (themeMaterial) =>
+    commit(
+      (x) => {
+        x.settings = { ...(x.settings || {}), themeMaterial };
+      },
+      {
+        action: "settings",
+        details: themeMaterial === "glass" ? t("زجاجي") : t("عادي"),
+      },
+    );
+  const setThemeGlass = (value) =>
+    commit(
+      (x) => {
+        x.settings = {
+          ...(x.settings || {}),
+          themeGlass: normalizeGlassDegree(value),
+        };
+      },
+      { action: "settings", details: t("درجة الزجاج") },
     );
   const setFontScale = (fontScale) =>
     commit(
@@ -290,6 +311,8 @@ export function createSettingsActions({
     setLiquidity,
     setTheme,
     setThemeStyle,
+    setThemeMaterial,
+    setThemeGlass,
     setFontScale,
     setHideAmounts,
     saveCloud,

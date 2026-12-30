@@ -2,6 +2,7 @@ import React from "react";
 import { ActionButton } from "../ui/ActionButton";
 import { bidiIsolate } from "../ui/direction.js";
 import { Btn, Card, Dropdown, In, M, Row } from "../ui/components";
+import { GlassSurface } from "../ui/GlassSurface";
 import { Icon } from "../ui/Icon";
 import {
   C,
@@ -9,6 +10,7 @@ import {
   R,
   Text,
   alignEndOf,
+  alignStartOf,
   textAlignEndOf,
   textAlignOf,
 } from "../ui/theme";
@@ -610,7 +612,7 @@ export const DebtsScreen = ({ ctx }) => {
           initialNumToRender={12}
           maxToRenderPerBatch={10}
           windowSize={7}
-          contentContainerStyle={{ paddingBottom: 252 }}
+          contentContainerStyle={{ paddingBottom: 252 + insets.bottom }}
           columnWrapperStyle={debtColumns > 1 ? { gap: 8 } : undefined}
           ListEmptyComponent={
             <M
@@ -662,7 +664,7 @@ export const DebtsScreen = ({ ctx }) => {
                     dir={dir}
                   />
                 )}
-                <Row s={{ alignItems: "center", zIndex: 1 }}>
+                <Row s={{ alignItems: "flex-start", zIndex: 1 }}>
                   {selectMode && (
                     <View
                       style={{
@@ -767,8 +769,9 @@ export const DebtsScreen = ({ ctx }) => {
                       </View>
                       <View
                         style={{
-                          flexGrow: 1,
-                          flexShrink: 0,
+                          flexGrow: 0,
+                          flexShrink: 1,
+                          maxWidth: "55%",
                           alignItems: alignEndOf(dir),
                         }}
                       >
@@ -803,7 +806,7 @@ export const DebtsScreen = ({ ctx }) => {
                       <M
                         t={bidiIsolate(x.ph)}
                         s={{
-                          marginTop: 4,
+                          marginTop: 2,
                           fontSize: densitySpec.meta,
                           textAlign: textAlignOf(dir),
                         }}
@@ -817,7 +820,7 @@ export const DebtsScreen = ({ ctx }) => {
                         "{n} حسابات",
                       )}
                       s={{
-                        marginTop: 4,
+                        marginTop: 2,
                         fontSize: densitySpec.meta,
                         textAlign: textAlignOf(dir),
                       }}
@@ -825,10 +828,9 @@ export const DebtsScreen = ({ ctx }) => {
                     <View
                       style={{
                         flexDirection: rowDirection,
-                        justifyContent: "center",
+                        justifyContent: alignStartOf(dir),
                         alignItems: "center",
                         gap: densitySpec.gap,
-                        marginTop: 4,
                       }}
                     >
                       <Text
@@ -929,7 +931,7 @@ export const DebtsScreen = ({ ctx }) => {
         onPress={toggleLiveStats}
         t={t}
         dir={dir}
-        bottom={192}
+        bottom={192 + insets.bottom}
       />
       <T
         onPress={onExtensions}
@@ -937,16 +939,12 @@ export const DebtsScreen = ({ ctx }) => {
         accessibilityLabel={t("الإضافات")}
         style={{
           position: "absolute",
-          bottom: 192,
+          bottom: 192 + insets.bottom,
           ...(dir === "rtl" ? { left: 18 } : { right: 18 }),
           width: 56,
           height: 56,
           borderRadius: 20,
-          backgroundColor: C.card,
-          borderWidth: 1,
-          borderColor: C.divider,
-          alignItems: "center",
-          justifyContent: "center",
+          overflow: "hidden",
           shadowColor: "#000",
           shadowOpacity: 0.2,
           shadowRadius: 8,
@@ -954,7 +952,19 @@ export const DebtsScreen = ({ ctx }) => {
           elevation: 8,
         }}
       >
-        <Icon name="grid" size={23} color={C.priText} />
+        <GlassSurface
+          style={{
+            flex: 1,
+            width: "100%",
+            alignItems: "center",
+            justifyContent: "center",
+            borderWidth: 1,
+            borderColor: C.paneEdge,
+            borderRadius: 20,
+          }}
+        >
+          <Icon name="grid" size={23} color={C.priText} />
+        </GlassSurface>
       </T>
       <T
         onPress={onTools}
@@ -962,16 +972,12 @@ export const DebtsScreen = ({ ctx }) => {
         accessibilityLabel={t("الأدوات والتحليلات")}
         style={{
           position: "absolute",
-          bottom: 128,
+          bottom: 128 + insets.bottom,
           ...(dir === "rtl" ? { left: 18 } : { right: 18 }),
           width: 56,
           height: 56,
           borderRadius: 20,
-          backgroundColor: C.card,
-          borderWidth: 1,
-          borderColor: C.divider,
-          alignItems: "center",
-          justifyContent: "center",
+          overflow: "hidden",
           shadowColor: "#000",
           shadowOpacity: 0.2,
           shadowRadius: 8,
@@ -979,14 +985,26 @@ export const DebtsScreen = ({ ctx }) => {
           elevation: 8,
         }}
       >
-        <Icon name="analytics" size={25} color={C.priText} />
+        <GlassSurface
+          style={{
+            flex: 1,
+            width: "100%",
+            alignItems: "center",
+            justifyContent: "center",
+            borderWidth: 1,
+            borderColor: C.paneEdge,
+            borderRadius: 20,
+          }}
+        >
+          <Icon name="analytics" size={25} color={C.priText} />
+        </GlassSurface>
       </T>
       <T
         onPress={() => newDebt(null)}
         accessibilityLabel={t("دين جديد")}
         style={{
           position: "absolute",
-          bottom: 128,
+          bottom: 128 + insets.bottom,
           ...(dir === "rtl" ? { right: 18 } : { left: 18 }),
           width: 56,
           height: 56,

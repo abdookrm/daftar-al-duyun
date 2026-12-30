@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { TouchableOpacity as T } from "react-native";
 import { showAlert } from "./dialogs";
-import { ActionButton } from "./ActionButton";
-import { Acts, Dropdown, In, M, Sheet, Tog } from "./components";
+import { Acts, Dropdown, In, M, Row, Sheet, Tog } from "./components";
+import { Icon } from "./Icon";
 import { DateField } from "./DatePicker";
 import { C, Text } from "./theme";
 import {
@@ -14,6 +14,34 @@ import {
 } from "./helpers";
 import { isIsoDate } from "../format";
 import { isolatePhoneNumbers } from "./direction.js";
+
+/**
+ * The name field is the one place a phone-book pick sits, so it is an icon
+ * pressed against the field instead of a full-width button below it.
+ */
+function ContactPickButton({ onPress, t }) {
+  return (
+    <T
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t("اختيار من جهات الاتصال")}
+      hitSlop={6}
+      style={{
+        width: 44,
+        height: 44,
+        borderRadius: C.radiusSm,
+        borderWidth: 1,
+        borderColor: C.bd,
+        backgroundColor: C.input,
+        alignItems: "center",
+        justifyContent: "center",
+        marginLeft: 8,
+      }}
+    >
+      <Icon name="phone" size={20} color={C.priText} />
+    </T>
+  );
+}
 
 export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
   const [k, setK] = useState(init.a > 0 ? 1 : -1),
@@ -64,8 +92,8 @@ export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
         v={k}
         set={setK}
         o={[
-          [-1, t("دفعة (تُنقص الدين)")],
-          [1, t("زيادة (تُضاف للدين)")],
+          [-1, t("دفعة (تُنقص الدين)"), "danger"],
+          [1, t("زيادة (تُضاف للدين)"), "success"],
         ]}
       />
       <In
@@ -79,6 +107,7 @@ export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
         value={r}
         onChangeText={setR}
       />
+      <In placeholder={t("ملاحظة")} value={n} onChangeText={setN} />
       <Dropdown
         label={paymentMethods.find(([key]) => key === pm)?.[1] || t("نقدًا")}
         options={paymentMethods}
@@ -100,7 +129,6 @@ export function TxModal({ init, onSave, onDel, onClose, t, lang }) {
         })}
         s={{ marginTop: -2, marginBottom: 8 }}
       />
-      <In placeholder={t("ملاحظة")} value={n} onChangeText={setN} />
     </Sheet>
   );
 }
@@ -133,12 +161,16 @@ export function ContactModal({ init, onSave, onDel, onClose, t, lang }) {
         />
       }
     >
-      <In
-        placeholder={t("اسم الزبون")}
-        value={n}
-        onChangeText={setN}
-        onFocus={() => focusField(false)}
-      />
+      <Row s={{ alignItems: "center" }}>
+        <In
+          placeholder={t("اسم الزبون")}
+          value={n}
+          onChangeText={setN}
+          onFocus={() => focusField(false)}
+          style={{ flex: 1 }}
+        />
+        <ContactPickButton onPress={chooseContact} t={t} />
+      </Row>
       <In
         placeholder={t("رقم الهاتف (اختياري)")}
         keyboardType="phone-pad"
@@ -150,11 +182,6 @@ export function ContactModal({ init, onSave, onDel, onClose, t, lang }) {
         t={isolatePhoneNumbers(
           t("أدخل الرقم مع رمز الدولة، مثال: +249912345678"),
         )}
-      />
-      <ActionButton
-        label={t("اختيار من جهات الاتصال")}
-        variant="secondary"
-        onPress={chooseContact}
       />
     </Sheet>
   );
@@ -172,7 +199,7 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
     [ao, setAo] = useState(init.ao ? String(init.ao) : ""),
     [di, setDi] = useState(String(init.di || today())),
     [due, setDue] = useState(String(init.due || "")),
-    [cat, setCat] = useState(String(init.cat || "goods"));
+    [cat, setCat] = useState(String(init.cat || "service"));
   const categories = [
     ["goods", t("بضاعة")],
     ["loan", t("سلفة")],
@@ -241,16 +268,20 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
           [0, t("عليّ للزبون")],
         ]}
       />
-      <In
-        placeholder={t("اسم الزبون")}
-        value={q}
-        onChangeText={(text) => {
-          setQ(text);
-          setCid(null);
-          setPh("");
-          setPhTouched(false);
-        }}
-      />
+      <Row s={{ alignItems: "center" }}>
+        <In
+          placeholder={t("اسم الزبون")}
+          value={q}
+          onChangeText={(text) => {
+            setQ(text);
+            setCid(null);
+            setPh("");
+            setPhTouched(false);
+          }}
+          style={{ flex: 1 }}
+        />
+        <ContactPickButton onPress={chooseContact} t={t} />
+      </Row>
       {hits.map((c) => (
         <T
           key={c.id}
@@ -280,14 +311,9 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
           t("أدخل الرقم مع رمز الدولة، مثال: +249912345678"),
         )}
       />
-      <ActionButton
-        label={t("اختيار من جهات الاتصال")}
-        variant="secondary"
-        onPress={chooseContact}
-      />
       <In placeholder={t("وصف الدين")} value={desc} onChangeText={setDesc} />
       <Dropdown
-        label={categories.find(([key]) => key === cat)?.[1] || t("بضاعة")}
+        label={categories.find(([key]) => key === cat)?.[1] || t("خدمة")}
         options={categories}
         onSelect={setCat}
         showChevron

@@ -37,6 +37,11 @@ export const settingsSummaryFor = ({
       currency,
       LANG_LABELS[normalizeLang(lang)],
       themeFamilyLabel(S?.settings?.themeStyle, lang),
+      S?.settings?.themeMaterial === "glass" ||
+      S?.settings?.themeStyle === "glass" ||
+      S?.settings?.themeStyle === "transparent"
+        ? t("زجاجي")
+        : t("عادي"),
       modeLabel,
       `${Math.round(fontScale * 100)}%`,
     ]);

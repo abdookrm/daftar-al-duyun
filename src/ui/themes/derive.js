@@ -1,4 +1,6 @@
 import {
+  DARK_TEXT,
+  LIGHT_TEXT,
   blendColor,
   contrastRatio,
   ensureContrast,
@@ -15,6 +17,26 @@ const CONTROL_EDGE = 3;
 const SURFACE_GAP = 1.06;
 const SEPARATOR_GAP = 1.3;
 const SEPARATOR_CEILING = 1.7;
+
+/**
+ * Floors are defaults, not laws. A family may raise them — a high-contrast
+ * palette needs heavier lines and darker muted text than a calm one — but it
+ * cannot lower them, so no family can be born inaccessible.
+ */
+const floorsFor = (intent, dark) => {
+  const asked = intent.floors || {};
+  return {
+    body: Math.max(BODY_TEXT, asked.body ?? 0),
+    muted: Math.max(MUTED_TEXT, asked.muted ?? 0),
+    edge: Math.max(CONTROL_EDGE, asked.edge ?? 0),
+    surfaceGap: Math.max(SURFACE_GAP, asked.surfaceGap ?? 0),
+    separatorGap: Math.max(SEPARATOR_GAP, asked.separatorGap ?? 0),
+    separatorCeiling: Math.max(SEPARATOR_CEILING, asked.separatorCeiling ?? 0),
+    // Families that must stay strictly neutral push toward ink/paper rather
+    // than toward the default slate, which carries a blue cast.
+    textTarget: asked.textTarget || (dark ? LIGHT_TEXT : DARK_TEXT),
+  };
+};
 
 /**
  * A family picks its own surfaces, but a card that matches the page is not a
@@ -51,14 +73,15 @@ const separator = (base, inkColor, against, start, min, ceiling) => {
  */
 export const buildPalette = (intent, mode) => {
   const dark = mode === "dark";
+  const floors = floorsFor(intent, dark);
   const { bg, card, ink, accent } = intent;
   const success = intent.success;
   const warning = intent.warning;
   const danger = intent.danger;
   const info = intent.info;
 
-  const surface = apart(card, bg, dark ? "#ffffff" : ink, SURFACE_GAP);
-  const tx = ensureContrast(ink, [surface, bg], BODY_TEXT, dark);
+  const surface = apart(card, bg, dark ? "#ffffff" : ink, floors.surfaceGap);
+  const tx = ensureContrast(ink, [surface, bg], floors.body, dark, floors.textTarget);
   const cardAlt = at(surface, bg, dark ? 0.5 : 0.55);
   const input = dark ? at(bg, tx, 0.06) : surface;
   const elevated = dark ? at(surface, tx, 0.05) : surface;
@@ -68,20 +91,27 @@ export const buildPalette = (intent, mode) => {
     tx,
     surface,
     dark ? 0.16 : 0.1,
-    SEPARATOR_GAP,
-    SEPARATOR_CEILING,
+    floors.separatorGap,
+    floors.separatorCeiling,
   );
   const bd = ensureContrast(
     at(bg, tx, dark ? 0.5 : 0.4),
     [surface, bg, input],
-    CONTROL_EDGE,
+    floors.edge,
     dark,
+    floors.textTarget,
   );
 
   let pri = accent;
   let onPri = readableTextColor(pri);
   if (contrastRatio(pri, onPri) < 4.5) {
-    pri = ensureContrast(pri, [onPri], 4.5, onPri !== "#ffffff");
+    pri = ensureContrast(
+      pri,
+      [onPri],
+      4.5,
+      onPri !== "#ffffff",
+      floors.textTarget,
+    );
     onPri = readableTextColor(pri);
   }
 
@@ -98,7 +128,13 @@ export const buildPalette = (intent, mode) => {
     posSoft,
     negSoft,
   ];
-  const mut = ensureContrast(at(ink, bg, 0.55), surfaces, MUTED_TEXT, dark);
+  const mut = ensureContrast(
+    at(ink, bg, 0.55),
+    surfaces,
+    floors.muted,
+    dark,
+    floors.textTarget,
+  );
 
   return {
     bg,
@@ -131,11 +167,11 @@ export const buildPalette = (intent, mode) => {
     info,
     chart: intent.chart,
     // Text on tinted surfaces: the tokens above are fills, these carry text.
-    priText: ensureContrast(pri, [card, priSoft], MUTED_TEXT, dark),
-    successText: ensureContrast(success, [card, posSoft], MUTED_TEXT, dark),
-    warningText: ensureContrast(warning, [card, soft], MUTED_TEXT, dark),
-    dangerText: ensureContrast(danger, [card, negSoft], MUTED_TEXT, dark),
-    infoText: ensureContrast(info, [card, priSoft], MUTED_TEXT, dark),
+    priText: ensureContrast(pri, [card, priSoft], floors.muted, dark, floors.textTarget),
+    successText: ensureContrast(success, [card, posSoft], floors.muted, dark, floors.textTarget),
+    warningText: ensureContrast(warning, [card, soft], floors.muted, dark, floors.textTarget),
+    dangerText: ensureContrast(danger, [card, negSoft], floors.muted, dark, floors.textTarget),
+    infoText: ensureContrast(info, [card, priSoft], floors.muted, dark, floors.textTarget),
     elev: {
       raised: {
         shadowColor: dark ? "#000000" : at(ink, "#000000", 0.7),
@@ -154,5 +190,13 @@ export const buildPalette = (intent, mode) => {
     },
     // Kept so older call sites keep a defined value while they move to elev.
     shadowTint: blendColor(at(ink, "#000000", 0.7), bg),
+    // Pane tokens: the solid section answers with opaque card and divider,
+    // the glass section overrides both in `resolve.js`.
+    cardPane: surface,
+    paneEdge: divider,
+    wash: null,
+    // A divider is quiet by contract, not by a global constant: the family
+    // that needs heavier rules declares a higher ceiling and owns it.
+    dividerCeiling: floors.separatorCeiling,
   };
 };

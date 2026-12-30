@@ -43,6 +43,7 @@ const scripts = [
   "test:flatpak",
   "test:update",
   "test:trash",
+  "test:storage-usage",
   "test:analytics-cache",
   "test:daily-stats",
   "test:pin-crypto",

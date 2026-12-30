@@ -10,9 +10,15 @@ import { RADIUS_VALUES } from "../src/ui/themes/scales.js";
 import {
   blendColor,
   contrastRatio,
+  mixColor,
   parseColor,
   readableTextColor,
 } from "../src/ui/contrast.js";
+import {
+  GLASS_DEGREES,
+  glassWorstContrast,
+  normalizeGlassDegree,
+} from "../src/ui/themes/glass.js";
 
 const traverse = traverseModule.default || traverseModule;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -111,11 +117,122 @@ for (const family of Object.keys(THEMES)) {
       `${family}/${mode} divider ${divider.toFixed(2)} is under 1.3`,
     );
     assert.ok(
-      divider <= 1.7,
-      `${family}/${mode} divider ${divider.toFixed(2)} is louder than 1.7`,
+      divider <= theme.dividerCeiling,
+      `${family}/${mode} divider ${divider.toFixed(2)} is louder than ${theme.dividerCeiling}`,
     );
   }
 }
+
+// The glass section cannot compare two fixed colours: its pane sits on a
+// blurred backdrop that can be anything. Both extremes are checked per degree,
+// and the degrees themselves have to stay ordered.
+let checkedGlass = 0;
+for (const family of Object.keys(THEMES)) {
+  for (const mode of ["light", "dark"]) {
+    let previousAlpha = 1;
+    for (const degree of GLASS_DEGREES) {
+      const theme = resolveTheme(
+        {
+          theme: mode,
+          themeStyle: family,
+          themeMaterial: "glass",
+          themeGlass: degree,
+        },
+        mode,
+      );
+      assert.ok(theme.glass, `${family}/${mode} degree ${degree} has no glass`);
+      const { alpha, tint, muted, body } = theme.glass;
+      assert.ok(
+        alpha < previousAlpha,
+        `${family}/${mode} degree ${degree} is not thinner than the degree below`,
+      );
+      previousAlpha = alpha;
+      const pairs = [
+        ["body", body, MIN_CONTRAST],
+        ["muted", muted, MIN_CONTRAST],
+        ["token muted", theme.mut, MIN_CONTRAST],
+      ];
+      for (const [name, color, min] of pairs) {
+        checkedGlass += 1;
+        const worst = glassWorstContrast(tint, alpha, color);
+        assert.ok(
+          worst >= min,
+          `${family}/${mode} glass degree ${degree} ${name} ${worst.toFixed(2)} < ${min} over an unknown backdrop`,
+        );
+      }
+      // Cards inside a pane are translucent: the text still lands on the pane
+      // composite, never on a raw surface.
+      const pane = mixColor("#000000", tint, alpha);
+      const paneCard = mixColor(pane, theme.card, 0.55);
+      checkedGlass += 1;
+      assert.ok(
+        contrastRatio(theme.tx, paneCard) >= MIN_CONTRAST,
+        `${family}/${mode} glass degree ${degree} body on pane card is unreadable`,
+      );
+    }
+  }
+}
+
+// The ambient wash is a bounded gradient, so it can be measured: text must
+// hold over the wash at full strength, over a card sitting on it, and over the
+// pane that covers both.
+let checkedWash = 0;
+for (const family of Object.keys(THEMES)) {
+  for (const mode of ["light", "dark"]) {
+    const theme = resolveTheme(
+      {
+        theme: mode,
+        themeStyle: family,
+        themeMaterial: "glass",
+        themeGlass: 5,
+      },
+      mode,
+    );
+    assert.ok(theme.wash?.a && theme.wash?.b, `${family}/${mode} has no wash`);
+    const peaks = [theme.wash.a, theme.wash.b]
+      .map((tone) => blendColor(tone, theme.bg))
+      .filter(Boolean);
+    for (const peak of peaks) {
+      const plain = `rgb(${peak.slice(0, 3).map(Math.round).join(",")})`;
+      const card = blendColor(theme.cardPane, plain);
+      const cards = `rgb(${card.slice(0, 3).map(Math.round).join(",")})`;
+      const pairs = [
+        ["body/wash", theme.tx, plain],
+        ["muted/wash", theme.mut, plain],
+        ["body/card on wash", theme.tx, cards],
+        ["muted/card on wash", theme.mut, cards],
+      ];
+      for (const [name, text, surface] of pairs) {
+        checkedWash += 1;
+        const ratio = contrastRatio(text, surface);
+        assert.ok(
+          ratio >= MIN_CONTRAST,
+          `${family}/${mode} ${name} ${ratio.toFixed(2)} < ${MIN_CONTRAST}`,
+        );
+      }
+    }
+    // The scrim is lighter in this section, so the pane's own tint has to
+    // carry the separation from the page.
+    assert.notEqual(
+      theme.overlay,
+      resolveTheme({ theme: mode, themeStyle: family }, mode).overlay,
+      `${family}/${mode} keeps the heavy scrim in the glass section`,
+    );
+  }
+}
+
+assert.equal(normalizeGlassDegree(0), 3, "an unknown degree falls back to 3");
+assert.equal(normalizeGlassDegree(99), 3, "an unknown degree falls back to 3");
+assert.equal(
+  resolveTheme({ theme: "light", themeStyle: "glass" }).material,
+  "glass",
+  "the retired glass family resolves into the glass section",
+);
+assert.equal(
+  resolveTheme({ theme: "light", themeStyle: "transparent" }).material,
+  "glass",
+  "the retired transparent family resolves into the glass section",
+);
 
 const files = [];
 const collect = (directory) => {
@@ -202,6 +319,12 @@ console.log(
   `ok - ${checkedPairs} contrast pairs pass AA across ${Object.keys(THEMES).length} themes and 2 modes`,
 );
 console.log(`ok - ${checkedSurfaces} surface separations stay perceivable`);
+console.log(
+  `ok - ${checkedGlass} glass checks hold AA over an unknown backdrop`,
+);
+console.log(
+  `ok - ${checkedWash} wash checks keep text readable on ambient light`,
+);
 console.log("ok - every icon-only touchable has an accessibilityLabel");
 console.log(
   `ok - no text below ${TYPE_FLOOR}px and every radius is on the scale`,

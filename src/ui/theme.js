@@ -10,6 +10,7 @@ import { resolveTheme } from "./themes.js";
 import {
   alignEndFor,
   alignStartFor,
+  inputTextAlignFor,
   rowDirectionFor,
   textAlignFor,
 } from "./direction.js";
@@ -22,6 +23,7 @@ export const FontScaleContext = React.createContext(1);
 
 export const rowDirectionOf = (dir) => rowDirectionFor(dir, nativeRTL);
 export const textAlignOf = (dir) => textAlignFor(dir, nativeRTL, Platform.OS);
+export const inputTextAlign = (dir) => inputTextAlignFor(dir);
 export const alignStartOf = (dir) => alignStartFor(dir, nativeRTL);
 export const alignEndOf = (dir) => alignEndFor(dir, nativeRTL);
 // Opposite edge of the reading start, e.g. the amount column inside a name row.

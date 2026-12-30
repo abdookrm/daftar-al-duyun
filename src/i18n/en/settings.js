@@ -338,4 +338,25 @@ export default {
     "Telegram is for notifications, alerts, and the Mini App summary only, not backups.",
   "عرض السجل ({n})": "View log ({n})",
   "عرض السلة ({n})": "View trash ({n})",
+  "ما يشغله دفترك على هذا الجهاز. الصور والملفات المرفقة لا تُحفظ محليًا، فالحجم كله نصوص ونسخ.":
+    "What your ledger takes on this device. Attachments are not stored locally, so the size is all text and snapshots.",
+  "إجمالي ما يحفظه التطبيق": "Total stored by the app",
+  "البيانات الأساسية": "Main data",
+  "نسخة الأمان السابقة": "Previous safety copy",
+  "النسخ التلقائية ({n})": "Automatic snapshots ({n})",
+  "ملفات تالفة": "Corrupt files",
+  "ملفات مؤقتة": "Temporary files",
+  "يمكن الاستغناء عن {size}.": "{size} can be freed.",
+  "حذف غير الضروري": "Delete unnecessary",
+  "إعادة القياس": "Measure again",
+  "حذف البيانات غير الضرورية": "Delete unnecessary data",
+  "سيُحذف {size} من ملفات لا يحتاجها التطبيق: نسخ مؤقتة وتالفة، ونسخ تلقائية أقدم من {keep}. البيانات الحالية لا تُمس.":
+    "{size} of files the app does not need will be deleted: temporary and corrupt copies, and automatic snapshots older than {keep}. Current data is untouched.",
+  "جارٍ القياس…": "Measuring…",
+  "حجم البيانات على الجهاز": "Data size on device",
+  "تسجيل التدقيق": "Audit logging",
+  "المسح يحذف الأحداث المحفوظة فقط، ولا يمس الزبائن أو الديون.":
+    "Clearing removes saved events only; customers and debts are untouched.",
+  "كل قسم يجمع إعدادات موضوع واحد. افتح القسم لترى شرح كل خيار وتغيّره.":
+    "Each section groups one topic. Open it to read what every option does and change it.",
 };

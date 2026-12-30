@@ -97,10 +97,10 @@ const contrast = (left, right, background) => {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 };
 
-assert.equal(THEME_FAMILIES.length, 7);
+assert.equal(THEME_FAMILIES.length, 8);
 assert.deepEqual(
   THEME_FAMILIES.map((family) => family.id),
-  ["material", "paper", "sand", "emerald", "slate", "ink", "windows"],
+  ["material", "paper", "sand", "emerald", "slate", "ink", "windows", "contrast"],
 );
 assert.deepEqual(
   Object.keys(THEMES),
@@ -145,10 +145,14 @@ for (const family of THEME_FAMILIES) {
       `${family.id}/${mode}: muted text on tint`,
     );
     assert.ok(
-      contrast(theme.divider, theme.card, theme.bg) <= 1.7,
+      contrast(theme.divider, theme.card, theme.bg) <= theme.dividerCeiling,
       `${family.id}/${mode}: divider is too loud`,
     );
-    assert.equal("glass" in theme, false, `${family.id}/${mode}: glass token`);
+    assert.equal(
+      theme.glass,
+      null,
+      `${family.id}/${mode}: the solid section carries no pane`,
+    );
     assert.equal(theme.radius, RADIUS.md);
     assert.equal(theme.radiusSm, RADIUS.sm);
     assert.equal(theme.radiusLg, RADIUS.lg);
@@ -181,4 +185,55 @@ assert.equal(
 assert.equal(themeFamilyLabel("paper", "ar"), "ورقي");
 assert.equal(themeFamilyLabel("paper", "en"), "Paper");
 
+// The section is an axis over the families, not a family of its own: every
+// family has to answer in both sections, and the pane tokens have to move with
+// it.
+let sectionsChecked = 0;
+for (const family of Object.keys(THEMES)) {
+  for (const mode of ["light", "dark"]) {
+    const solid = resolveTheme({ theme: mode, themeStyle: family }, mode);
+    const glass = resolveTheme(
+      {
+        theme: mode,
+        themeStyle: family,
+        themeMaterial: "glass",
+        themeGlass: 3,
+      },
+      mode,
+    );
+    assert.equal(solid.material, "solid");
+    assert.equal(solid.glass, null);
+    assert.equal(
+      solid.cardPane,
+      solid.card,
+      "the solid section keeps opaque cards",
+    );
+    assert.equal(solid.paneEdge, solid.divider);
+    assert.equal(glass.material, "glass");
+    assert.equal(
+      glass.family,
+      solid.family,
+      "the section never changes family",
+    );
+    assert.equal(glass.mode, solid.mode, "the section never changes mode");
+    assert.match(glass.cardPane, /^rgba\(/, "glass cards are translucent");
+    assert.notEqual(glass.paneEdge, glass.divider, "the pane edge is specular");
+    sectionsChecked += 1;
+  }
+}
+assert.equal(
+  resolveTheme({ themeMaterial: "glass" }).glass.degree,
+  3,
+  "an unset degree lands on the middle of the scale",
+);
+assert.equal(
+  resolveTheme({ themeMaterial: "glass", themeGlass: 5 }).glass.alpha <
+    resolveTheme({ themeMaterial: "glass", themeGlass: 1 }).glass.alpha,
+  true,
+  "a higher degree is a thinner pane",
+);
+
 console.log(`ok - ${Object.keys(THEMES).length} theme families and 2 modes`);
+console.log(
+  `ok - ${sectionsChecked} family/mode pairs answer in both sections`,
+);

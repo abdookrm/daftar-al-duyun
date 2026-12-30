@@ -357,4 +357,25 @@ export default {
     "Telegram es solo para notificaciones, alertas y el resumen de Mini App, no para copias de seguridad.",
   "عرض السجل ({n})": "Ver registro ({n})",
   "عرض السلة ({n})": "Ver papelera ({n})",
+  "ما يشغله دفترك على هذا الجهاز. الصور والملفات المرفقة لا تُحفظ محليًا، فالحجم كله نصوص ونسخ.":
+    "Lo que ocupa tu libro en este dispositivo. Los adjuntos no se guardan localmente, así que el tamaño es todo texto y copias.",
+  "إجمالي ما يحفظه التطبيق": "Total guardado por la app",
+  "البيانات الأساسية": "Datos principales",
+  "نسخة الأمان السابقة": "Copia de seguridad anterior",
+  "النسخ التلقائية ({n})": "Copias automáticas ({n})",
+  "ملفات تالفة": "Archivos dañados",
+  "ملفات مؤقتة": "Archivos temporales",
+  "يمكن الاستغناء عن {size}.": "Se pueden liberar {size}.",
+  "حذف غير الضروري": "Borrar lo innecesario",
+  "إعادة القياس": "Medir de nuevo",
+  "حذف البيانات غير الضرورية": "Borrar datos innecesarios",
+  "سيُحذف {size} من ملفات لا يحتاجها التطبيق: نسخ مؤقتة وتالفة، ونسخ تلقائية أقدم من {keep}. البيانات الحالية لا تُمس.":
+    "Se borrarán {size} de archivos que la app no necesita: copias temporales y dañadas, y copias automáticas anteriores a las {keep} más recientes. Los datos actuales no se tocan.",
+  "جارٍ القياس…": "Midiendo…",
+  "حجم البيانات على الجهاز": "Tamaño de los datos en el dispositivo",
+  "تسجيل التدقيق": "Registro de auditoría",
+  "المسح يحذف الأحداث المحفوظة فقط، ولا يمس الزبائن أو الديون.":
+    "Borrar elimina solo los eventos guardados; los clientes y las deudas no se tocan.",
+  "كل قسم يجمع إعدادات موضوع واحد. افتح القسم لترى شرح كل خيار وتغيّره.":
+    "Cada sección agrupa un tema. Ábrela para ver qué hace cada opción y cambiarla.",
 };

@@ -1,7 +1,7 @@
 export default {
   // App lock
   "قفل التطبيق": "App lock",
-      "البصمة أو الوجه": "Biometrics",
+  "البصمة أو الوجه": "Biometrics",
   البصمة: "Fingerprint",
   الوجه: "Face",
   "البصمة أو الوجه متاحة: {label}": "Biometrics available: {label}",
@@ -45,7 +45,7 @@ export default {
   "إعادة المحاولة بالبصمة": "Try biometrics again",
   "يمكنك إعادة المحاولة بالبصمة أو إدخال رمز PIN.":
     "You can try biometrics again or enter your PIN.",
-    "تم إلغاء التحقق. يمكنك إعادة المحاولة بالبصمة.":
+  "تم إلغاء التحقق. يمكنك إعادة المحاولة بالبصمة.":
     "Verification was cancelled. You can try biometrics again.",
   "تم إيقاف التحقق بالبصمة مؤقتًا. استخدم رمز PIN أو حاول لاحقًا.":
     "Biometric verification is temporarily locked. Use your PIN or try again later.",
@@ -54,13 +54,13 @@ export default {
   "تعذّر التحقق من البصمة. يمكنك إعادة المحاولة بالزر أدناه.":
     "Could not verify biometrics. You can try again with the button below.",
   "رمز PIN غير صحيح": "Incorrect PIN",
-    "تعذّر التحقق.": "Verification failed.",
+  "تعذّر التحقق.": "Verification failed.",
   "تعذّر حفظ إعدادات القفل.": "Could not save the app lock settings.",
   "تأكيد رمز قفل التطبيق": "Confirm app lock PIN",
   "أدخل رمز PIN لتأكيد استيراد قاعدة البيانات.":
     "Enter your PIN to confirm importing the database.",
-      بطاقات: "Cards",
-        "تم تحديد {n}": "{n} selected",
+  بطاقات: "Cards",
+  "تم تحديد {n}": "{n} selected",
   "إلغاء التحديد": "Clear selection",
   "سداد المحدد": "Settle selected",
   "حذف المحدد": "Delete selected",
@@ -69,12 +69,12 @@ export default {
   "اختر إجراءً لهذا الزبون.": "Choose an action for this customer.",
   "حذف الزبائن المحددين وكل ديونهم؟":
     "Delete selected customers and all their debts?",
-    "سيتم تصفير كل حسابات الزبائن المحددين وتسجيل عملية سداد لكل حساب. هل تريد المتابعة؟":
+  "سيتم تصفير كل حسابات الزبائن المحددين وتسجيل عملية سداد لكل حساب. هل تريد المتابعة؟":
     "All accounts for the selected customers will be settled and a payment will be recorded for each account. Continue?",
-          "أسعار العملات والعملات المشفرة والأسهم":
+  "أسعار العملات والعملات المشفرة والأسهم":
     "Currency, crypto, and stock quotes",
-    تأكيد: "Confirm",
-    "يدعم .db و.sqlite و.sqlite3 وأي ملف SQLite صالح من مدير ملفات Android.":
+  تأكيد: "Confirm",
+  "يدعم .db و.sqlite و.sqlite3 وأي ملف SQLite صالح من مدير ملفات Android.":
     "Supports .db, .sqlite, .sqlite3, and any valid SQLite file from the Android file manager.",
   "اختيار ملف قاعدة البيانات": "Choose database file",
   "فتح التطبيق": "Unlock app",
@@ -84,14 +84,14 @@ export default {
   ترتيب: "Sort",
   تصفية: "Filter",
   عرض: "Display",
-    تحديد: "Select",
+  تحديد: "Select",
   "إنهاء التحديد": "End selection",
   "حجم البطاقات": "Card size",
-    مفعّل: "On",
-    أصغر: "Smaller",
+  مفعّل: "On",
+  أصغر: "Smaller",
   أكبر: "Larger",
   "الاسم ↑": "Name ↑",
-                "دين جديد": "New debt",
+  "دين جديد": "New debt",
   "الاقتران محفوظ": "Pairing saved",
   "جهاز مضيف": "Host device",
   "جهاز ضيف": "Guest device",
@@ -126,7 +126,7 @@ export default {
     "You can now send your copy or receive the other device copy at any time.",
   "الجهاز الآخر يرسل نسخته بزر «إرسال نسختي»، ثم تستقبلها هنا. ويستطيع الجهاز الآخر سحب نسختك في أي وقت.":
     "The other device sends its copy with “Send my copy”, then you receive it here. It can also pull your copy at any time.",
-    "ألصق رمز الاقتران أولًا.": "Paste the pairing code first.",
+  "ألصق رمز الاقتران أولًا.": "Paste the pairing code first.",
   "مزامنة محلية": "Local sync",
   "استقبال محلي": "Local receive",
   "لم يتم تأكيد حفظ إعدادات القفل.":

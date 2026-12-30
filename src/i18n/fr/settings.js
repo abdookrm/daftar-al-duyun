@@ -357,4 +357,25 @@ export default {
     "Telegram sert uniquement aux notifications, aux alertes et au résumé Mini App, pas aux sauvegardes.",
   "عرض السجل ({n})": "Voir le journal ({n})",
   "عرض السلة ({n})": "Voir la corbeille ({n})",
+  "ما يشغله دفترك على هذا الجهاز. الصور والملفات المرفقة لا تُحفظ محليًا، فالحجم كله نصوص ونسخ.":
+    "Ce que votre registre occupe sur cet appareil. Les pièces jointes ne sont pas stockées localement : la taille est donc uniquement du texte et des instantanés.",
+  "إجمالي ما يحفظه التطبيق": "Total enregistré par l'application",
+  "البيانات الأساسية": "Données principales",
+  "نسخة الأمان السابقة": "Copie de sécurité précédente",
+  "النسخ التلقائية ({n})": "Instantanés automatiques ({n})",
+  "ملفات تالفة": "Fichiers corrompus",
+  "ملفات مؤقتة": "Fichiers temporaires",
+  "يمكن الاستغناء عن {size}.": "{size} peuvent être libérés.",
+  "حذف غير الضروري": "Supprimer l'inutile",
+  "إعادة القياس": "Mesurer à nouveau",
+  "حذف البيانات غير الضرورية": "Supprimer les données inutiles",
+  "سيُحذف {size} من ملفات لا يحتاجها التطبيق: نسخ مؤقتة وتالفة، ونسخ تلقائية أقدم من {keep}. البيانات الحالية لا تُمس.":
+    "{size} de fichiers inutiles à l'application seront supprimés : copies temporaires et corrompues, et instantanés automatiques plus anciens que les {keep} plus récents. Les données actuelles ne sont pas touchées.",
+  "جارٍ القياس…": "Mesure en cours…",
+  "حجم البيانات على الجهاز": "Taille des données sur l'appareil",
+  "تسجيل التدقيق": "Journal d'audit",
+  "المسح يحذف الأحداث المحفوظة فقط، ولا يمس الزبائن أو الديون.":
+    "Effacer supprime uniquement les événements enregistrés ; les clients et les dettes ne sont pas touchés.",
+  "كل قسم يجمع إعدادات موضوع واحد. افتح القسم لترى شرح كل خيار وتغيّره.":
+    "Chaque section regroupe un thème. Ouvrez-la pour voir ce que fait chaque option et la modifier.",
 };

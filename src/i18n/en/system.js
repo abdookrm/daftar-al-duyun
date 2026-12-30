@@ -1,7 +1,7 @@
 export default {
   // Bottom navigation
-  "الملخص": "Summary",
-  "الديون": "Debts",
+  الملخص: "Summary",
+  الديون: "Debts",
 
   // Database layer messages
   "قراءة الملف": "Read file",
@@ -18,7 +18,7 @@ export default {
     "A payment is linked to a missing debt; export was stopped to protect the data.",
   "توجد معرفات مكررة في البيانات؛ لم يتم التصدير لحماية البيانات.":
     "Duplicate IDs were found; export was stopped to protect the data.",
-      "إنشاء قاعدة البيانات": "Create database",
+  "إنشاء قاعدة البيانات": "Create database",
   "إنشاء الجداول": "Create tables",
   "كتابة البيانات": "Write data",
   "تجهيز الملف": "Prepare file",
@@ -31,29 +31,30 @@ export default {
   "تعذّر إنشاء ملف قاعدة البيانات": "Could not create the database file",
   "مشاركة الملفات غير متاحة على هذا الجهاز":
     "File sharing is not available on this device",
-    "تصدير قاعدة بيانات دفتر الديون": "Export debt ledger database",
+  "تصدير قاعدة بيانات دفتر الديون": "Export debt ledger database",
   "المجلد الذي اخترته في الهاتف": "The folder you selected on the phone",
-    "مجلد التنزيلات في المتصفح": "Browser downloads folder",
+  "مجلد التنزيلات في المتصفح": "Browser downloads folder",
   "localStorage غير متاح": "localStorage is not available",
 
   // Summary infographic and interactive chart
-      "حجم الحركة": "Movement volume",
+  "حجم الحركة": "Movement volume",
   "{n} عملية": "{n} transactions",
-    "الداخل": "Incoming",
-  "الخارج": "Outgoing",
+  الداخل: "Incoming",
+  الخارج: "Outgoing",
   "{pct}% من الحركة": "{pct}% of movement",
-    "ديون: {d} · دفعات: {p} · مسددة: {s}":
+  "ديون: {d} · دفعات: {p} · مسددة: {s}":
     "Debts: {d} · Payments: {p} · Settled: {s}",
   "المتبقي لي": "Remaining owed to me",
   "المتبقي عليّ": "Remaining I owe",
-            "مسدّد": "Settled",
+  مسدّد: "Settled",
 
   // Experimental macOS build notices
   "نسخة تجريبية لنظام macOS": "Experimental macOS build",
   "غير متاح في النسخة التجريبية": "Not available in the experimental build",
   "تم تعطيل هذه الميزة مؤقتًا في نسخة macOS التجريبية.":
     "This feature is temporarily disabled in the experimental macOS build.",
-  "Dropbox معطّل في النسخة التجريبية": "Dropbox is disabled in the experimental build",
+  "Dropbox معطّل في النسخة التجريبية":
+    "Dropbox is disabled in the experimental build",
   "تم تعطيل ربط Dropbox مؤقتًا لتجنب مشاكل العودة إلى التطبيق وتسجيل الدخول على macOS.":
     "Dropbox linking is temporarily disabled to avoid return-to-app and sign-in issues on macOS.",
   "مزامنة الأجهزة معطّلة في النسخة التجريبية":

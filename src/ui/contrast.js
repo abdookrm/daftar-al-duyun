@@ -1,5 +1,5 @@
-const DARK_TEXT = "#04121f";
-const LIGHT_TEXT = "#ffffff";
+export const DARK_TEXT = "#04121f";
+export const LIGHT_TEXT = "#ffffff";
 
 export const parseColor = (value) => {
   const text = String(value || "").trim();
@@ -26,6 +26,14 @@ export const parseColor = (value) => {
   if (parts.length < 3 || parts.some((part) => !Number.isFinite(part)))
     return null;
   return [parts[0], parts[1], parts[2], parts.length > 3 ? parts[3] : 1];
+};
+
+export const withAlpha = (color, alpha = 1) => {
+  const parsed = parseColor(color);
+  if (!parsed) return color;
+  const [red, green, blue, base] = parsed;
+  const next = Math.max(0, Math.min(1, alpha * base));
+  return `rgba(${Math.round(red)}, ${Math.round(green)}, ${Math.round(blue)}, ${Number(next.toFixed(3))})`;
 };
 
 export const blendColor = (foreground, background) => {
@@ -92,13 +100,18 @@ export const mixColor = (from, to, amount) => {
  * at `min`. Semantic tokens are tuned as fills (a fill carries white); text
  * needs to carry itself, so text variants are derived from the same hue.
  */
-export const ensureContrast = (color, surfaces, min = 4.5, dark = false) => {
+export const ensureContrast = (
+  color,
+  surfaces,
+  min = 4.5,
+  dark = false,
+  target = dark ? LIGHT_TEXT : DARK_TEXT,
+) => {
   const against = surfaces.filter(Boolean);
   if (!against.length) return color;
   const worst = (candidate) =>
     Math.min(...against.map((surface) => contrastRatio(candidate, surface)));
   if (worst(color) >= min) return color;
-  const target = dark ? LIGHT_TEXT : DARK_TEXT;
   for (let step = 1; step <= 20; step += 1) {
     const candidate = mixColor(color, target, step / 20);
     if (worst(candidate) >= min) return candidate;

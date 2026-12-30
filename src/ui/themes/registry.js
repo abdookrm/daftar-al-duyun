@@ -5,6 +5,7 @@ import emerald from "./emerald.js";
 import slate from "./slate.js";
 import ink from "./ink.js";
 import windows from "./windows.js";
+import highContrast from "./high-contrast.js";
 
 /** Same order as THEME_FAMILIES, so the picker and the resolver cannot drift. */
 export const THEMES = {
@@ -15,6 +16,7 @@ export const THEMES = {
   slate,
   ink,
   windows,
+  contrast: highContrast,
 };
 
 /**

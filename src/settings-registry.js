@@ -460,6 +460,27 @@ export const SETTINGS_SECTIONS = [
         ],
       },
       {
+        id: "storage",
+        order: 15,
+        control: "button",
+        scope: "device",
+        title: text("حجم البيانات على الجهاز", "Data size on device"),
+        description: text(
+          "اعرف ما يشغله دفترك، واحذف النسخ المؤقتة والتالفة والقديمة التي لا يحتاجها التطبيق.",
+          "See what the ledger takes and delete stale, temporary and corrupt copies the app does not need.",
+        ),
+        keywords: [
+          "حجم",
+          "مساحة",
+          "تخزين",
+          "ملفات",
+          "storage",
+          "size",
+          "space",
+          "cleanup",
+        ],
+      },
+      {
         id: "audit",
         order: 20,
         control: "subscreen",

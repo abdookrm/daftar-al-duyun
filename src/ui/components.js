@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionButton, ButtonRow } from "./ActionButton";
+import { GlassSurface } from "./GlassSurface";
 import { Icon } from "./Icon";
 import {
   C,
@@ -23,6 +24,7 @@ import {
   SPACE,
   Text,
   TYPE,
+  inputTextAlign,
   rowDirectionOf,
   textAlignOf,
 } from "./theme";
@@ -91,7 +93,7 @@ export const Card = ({
     accessibilityHint={accessibilityHint}
     style={[
       {
-        backgroundColor: C.card,
+        backgroundColor: C.cardPane,
         borderColor: C.divider,
         borderWidth: 1,
         borderRadius: C.radius,
@@ -154,7 +156,7 @@ export const In = ({ style, ...p }) => {
           borderRadius: C.radiusSm,
           padding: 12,
           marginVertical: 8,
-          textAlign: textAlignOf(dir),
+          textAlign: inputTextAlign(dir),
           writingDirection: dir,
           backgroundColor: C.input,
           color: C.tx,
@@ -325,19 +327,18 @@ export const Sheet = ({
           paddingVertical: wide ? 24 : 0,
         }}
       >
-        <View
+        <GlassSurface
           style={[
             {
               width: cardWidth,
               maxWidth: "100%",
               maxHeight,
               marginBottom: keyboardOffset,
-              backgroundColor: C.card,
               borderRadius: wide ? C.radiusLg : 0,
               borderTopLeftRadius: C.radiusLg,
               borderTopRightRadius: C.radiusLg,
               borderWidth: wide ? 1 : 0,
-              borderColor: C.divider,
+              borderColor: C.paneEdge,
               overflow: "hidden",
             },
             wide ? C.elev.sheet : null,
@@ -451,13 +452,12 @@ export const Sheet = ({
                 paddingBottom: bottomInset,
                 borderTopWidth: 1,
                 borderColor: C.divider,
-                backgroundColor: C.card,
               }}
             >
               {footer}
             </View>
           ) : null}
-        </View>
+        </GlassSurface>
       </View>
     </Modal>
   );
@@ -465,11 +465,11 @@ export const Sheet = ({
 
 export const Tog = ({ v, set, o }) => (
   <Row s={{ gap: 12, marginBottom: 4 }}>
-    {o.map(([k, l]) => (
+    {o.map(([k, l, tone]) => (
       <ActionButton
         key={k}
         label={l}
-        variant={v === k ? "primary" : "secondary"}
+        variant={v === k ? tone || "primary" : "secondary"}
         size="sm"
         onPress={() => set(k)}
         style={{ flex: 1, minWidth: 0 }}

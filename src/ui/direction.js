@@ -17,6 +17,14 @@ export const textAlignFor = (dir, nativeRTL, platform) => {
   return appRtl(dir) ? "right" : "left";
 };
 
+/**
+ * Inputs do not follow the same rule as text. `ReactTextInputManager.setTextAlign`
+ * assigns physical gravity ("left" -> Gravity.LEFT) while `Text` goes through
+ * `TextAttributeProps.getTextAlignment`, which swaps left and right for RTL.
+ * So an input must be told the physical side, whatever the device layout is.
+ */
+export const inputTextAlignFor = (dir) => (appRtl(dir) ? "right" : "left");
+
 export const alignStartFor = (dir, nativeRTL) =>
   appRtl(dir) === nativeRTL ? "flex-start" : "flex-end";
 

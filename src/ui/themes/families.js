@@ -55,6 +55,14 @@ export const THEME_FAMILIES = [
       en: "Tight corners and system blue for a desktop feel.",
     },
   },
+  {
+    id: "contrast",
+    label: { ar: "تباين عالٍ", en: "High contrast" },
+    description: {
+      ar: "أبيض وأسود بحدود ثقيلة، لمن يحتاج أقصى وضوح.",
+      en: "Black and white with heavy rules, for maximum clarity.",
+    },
+  },
 ];
 
 export const THEME_MODES = [

@@ -133,6 +133,8 @@ import {
   unifiedCatalog,
 } from "./src/extensions-unified.js";
 import { sectionById } from "./src/settings-registry";
+import { normalizeGlassDegree } from "./src/ui/themes/glass.js";
+import { AmbientWash } from "./src/ui/AmbientWash";
 import { isExperimentalMacFeatureDisabled } from "./src/experimental";
 import { LockScreen } from "./src/ui/LockScreen";
 import {
@@ -2150,11 +2152,11 @@ function AppContent() {
   const densitySpec = (() => {
     const scale = Math.max(0.5, Math.min(1.5, densityScale));
     return {
-      padding: Math.max(6, Math.round(12 * scale)),
-      margin: Math.max(2, Math.round(8 * scale)),
-      avatar: Math.max(20, Math.round(38 * scale)),
-      avatarFont: Math.max(9, Math.round(16 * scale)),
-      title: Math.max(11, Math.round(19 * scale)),
+      padding: Math.max(6, Math.round(10 * scale)),
+      margin: Math.max(2, Math.round(6 * scale)),
+      avatar: Math.max(20, Math.round(36 * scale)),
+      avatarFont: Math.max(11, Math.round(16 * scale)),
+      title: Math.max(13, Math.round(19 * scale)),
       net: Math.max(14, Math.round(22 * scale)),
       small: Math.max(7, Math.round(10 * scale)),
       meta: Math.max(8, Math.round(12 * scale)),
@@ -2313,6 +2315,8 @@ function AppContent() {
     setLiquidity,
     setTheme,
     setThemeStyle,
+    setThemeMaterial,
+    setThemeGlass,
     setFontScale,
     setHideAmounts,
     saveCloud,
@@ -2430,6 +2434,12 @@ function AppContent() {
       ? S.settings.theme
       : "light";
   const activeThemeStyle = S?.settings?.themeStyle || "material";
+  const activeThemeMaterial =
+    S?.settings?.themeMaterial ||
+    (activeThemeStyle === "glass" || activeThemeStyle === "transparent"
+      ? "glass"
+      : "solid");
+  const activeThemeGlass = normalizeGlassDegree(S?.settings?.themeGlass);
   const settingsSectionInfo = settingsSection
     ? sectionById(settingsSection)
     : null;
@@ -2515,6 +2525,10 @@ function AppContent() {
         setSecondaryCurrency,
         setTheme,
         setThemeStyle,
+        setThemeMaterial,
+        setThemeGlass,
+        activeThemeMaterial,
+        activeThemeGlass,
         setTiles,
         settingsSectionInfo,
         dropboxSyncNow,
@@ -2581,6 +2595,7 @@ function AppContent() {
             backgroundColor={C.bg}
             translucent={false}
           />
+          <AmbientWash />
           <View
             style={{
               flex: 1,

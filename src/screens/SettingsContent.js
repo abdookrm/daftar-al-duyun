@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AUDIT_LIMIT, TRASH_LIMIT } from "../trash-core";
-import { Btn, Card, Dropdown, In, M, Row, Sheet } from "../ui/components";
+import { Btn, Card, Dropdown, In, M, Row, Sheet, Tog } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
 import { BackupSettings } from "../ui/BackupSettings";
 import { CurrencyCard } from "../ui/CurrencyCard";
@@ -10,7 +10,9 @@ import { NotificationsCard } from "../ui/NotificationsCard";
 import { ProfileSettings } from "../ui/ProfileSettings";
 import { ExperimentalFeatureNotice } from "../ui/ExperimentalFeatureNotice";
 import { SecurityCard } from "../ui/SecurityCard";
+import { StorageCard } from "../ui/StorageCard";
 import { ThemePicker } from "../ui/ThemePicker";
+import { GLASS_DEGREES } from "../ui/themes.js";
 import { View } from "react-native";
 import { inspectState } from "../state";
 import { isExperimentalMacFeatureDisabled } from "../experimental";
@@ -20,6 +22,8 @@ import { showAlert } from "../ui/dialogs";
 export const SettingsContent = ({ ctx }) => {
   const {
     S,
+    activeThemeGlass,
+    activeThemeMaterial,
     activeThemeMode,
     activeThemeStyle,
     adjustDensity,
@@ -84,6 +88,8 @@ export const SettingsContent = ({ ctx }) => {
     setSecondaryCurrency,
     setTheme,
     setThemeStyle,
+    setThemeMaterial,
+    setThemeGlass,
     setTiles,
     settingsSectionInfo,
     dropboxSyncNow,
@@ -181,6 +187,51 @@ export const SettingsContent = ({ ctx }) => {
             />
           ))}
         </Row>
+        <M
+          t={t("القسم")}
+          s={{ marginTop: 12, fontWeight: "700", color: C.tx }}
+        />
+        <Row s={{ gap: 8, marginTop: 8 }}>
+          {[
+            ["solid", "عادي", "layers"],
+            ["glass", "زجاجي", "sparkles"],
+          ].map(([material, label, icon]) => (
+            <Btn
+              key={material}
+              t={t(label)}
+              icon={icon}
+              iconSize={14}
+              c={activeThemeMaterial === material ? C.pri : C.mut}
+              on={() => setThemeMaterial(material)}
+              s={{ flex: 1, minWidth: 0, paddingHorizontal: 8 }}
+            />
+          ))}
+        </Row>
+        {activeThemeMaterial === "glass" ? (
+          <>
+            <M
+              t={t("درجة الزجاج")}
+              s={{ marginTop: 12, fontWeight: "700", color: C.tx }}
+            />
+            <M
+              t={t(
+                "الدرجة الأعلى أكثر شفافية وضبابًا. النصوص تبقى مقروءة في كل درجة.",
+              )}
+              s={{ marginTop: 2, marginBottom: 6 }}
+            />
+            <Row s={{ gap: 8 }}>
+              {GLASS_DEGREES.map((degree) => (
+                <Btn
+                  key={degree}
+                  t={String(degree)}
+                  c={activeThemeGlass === degree ? C.pri : C.mut}
+                  on={() => setThemeGlass(degree)}
+                  s={{ flex: 1, minWidth: 0, paddingHorizontal: 0 }}
+                />
+              ))}
+            </Row>
+          </>
+        ) : null}
         <M
           t={t("عائلة المظهر")}
           s={{ marginTop: 12, fontWeight: "700", color: C.tx }}
@@ -362,6 +413,8 @@ export const SettingsContent = ({ ctx }) => {
 
   const renderDataSettings = () => (
     <>
+      <SettingsSubheading>{t("حجم البيانات على الجهاز")}</SettingsSubheading>
+      <StorageCard t={t} />
       <SettingsSubheading>{t("سلامة البيانات")}</SettingsSubheading>
       <Card>
         <M
@@ -398,15 +451,25 @@ export const SettingsContent = ({ ctx }) => {
           })}
           s={{ marginBottom: 8, fontSize: 12 }}
         />
-        <Row s={{ gap: 8 }}>
-          <Btn
-            t={S.settings?.auditEnabled === false ? t("معطّل") : t("مفعّل")}
-            c={S.settings?.auditEnabled === false ? C.mut : C.pri}
-            on={() => setAuditEnabled(S.settings?.auditEnabled === false)}
-            s={{ flex: 1 }}
-          />
-          <Btn t={t("مسح السجل")} c={C.mut} on={clearAudit} s={{ flex: 1 }} />
-        </Row>
+        <M t={t("تسجيل التدقيق")} s={{ marginBottom: 6 }} />
+        <Tog
+          v={S.settings?.auditEnabled === false ? "off" : "on"}
+          set={(next) => setAuditEnabled(next === "on")}
+          o={[
+            ["on", t("مفعّل"), "success"],
+            ["off", t("معطّل"), "secondary"],
+          ]}
+        />
+        <Btn
+          t={t("مسح السجل")}
+          c={C.mut}
+          on={clearAudit}
+          s={{ marginTop: 8 }}
+        />
+        <M
+          t={t("المسح يحذف الأحداث المحفوظة فقط، ولا يمس الزبائن أو الديون.")}
+          s={{ marginTop: 4, fontSize: 12 }}
+        />
         <M t={t("اسم المستخدم في السجل")} s={{ marginTop: 12 }} />
         <In
           value={auditNameDraft}
