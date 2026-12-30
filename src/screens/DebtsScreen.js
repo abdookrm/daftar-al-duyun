@@ -217,11 +217,11 @@ export const DebtsScreen = ({ ctx }) => {
                 </Text>
               )}
               <Segmented
-                items={viewOptions.map(([key, label, count, color]) => ({
+                items={viewOptions.map(([key, label, count, inactive]) => ({
                   key,
                   label,
                   count,
-                  color,
+                  inactive,
                 }))}
                 value={view}
                 onChange={(key) => {

@@ -2066,10 +2066,10 @@ function AppContent() {
     />
   );
   const viewOptions = [
-    ["active", t("النشطة"), accountCounts.active, C.priText],
-    ["settled", t("المسددة"), accountCounts.settled, C.mut],
+    ["active", t("النشطة"), accountCounts.active],
+    ["settled", t("المسددة"), accountCounts.settled, true],
     ...(accountCounts.archived
-      ? [["archived", t("المؤرشفة"), accountCounts.archived, C.mut]]
+      ? [["archived", t("المؤرشفة"), accountCounts.archived, true]]
       : []),
   ];
   const filterOptions =

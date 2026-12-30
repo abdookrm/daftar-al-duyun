@@ -67,8 +67,10 @@ export const Segmented = ({
         const count = typeof item === "object" ? item.count : undefined;
         const active = key === value;
         const tint = typeof item === "object" ? item.color : undefined;
-        const labelColor =
-          tint || (active ? (accent ? C.onPri : C.pri) : C.mut);
+        const inactive = typeof item === "object" && item.inactive === true;
+        const labelColor = inactive
+          ? C.mut
+          : tint || (active ? (accent ? C.onPri : C.pri) : C.mut);
         return (
           <T
             key={key}
@@ -87,19 +89,23 @@ export const Segmented = ({
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: active
-                ? tint
-                  ? withAlpha(tint, 0.14)
-                  : accent
-                    ? C.pri
-                    : C.elevated
+                ? inactive
+                  ? C.card
+                  : tint
+                    ? withAlpha(tint, 0.14)
+                    : accent
+                      ? C.pri
+                      : C.elevated
                 : "transparent",
               borderWidth: active ? 1 : 0,
               borderColor: active
-                ? tint
-                  ? withAlpha(tint, 0.4)
-                  : accent
-                    ? C.pri
-                    : C.divider
+                ? inactive
+                  ? C.divider
+                  : tint
+                    ? withAlpha(tint, 0.4)
+                    : accent
+                      ? C.pri
+                      : C.divider
                 : "transparent",
             }}
           >
@@ -139,9 +145,10 @@ export const Segmented = ({
                     borderRadius: 8,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: active
-                      ? withAlpha(tint || (accent ? C.onPri : C.pri), 0.18)
-                      : C.soft,
+                    backgroundColor:
+                      active && !inactive
+                        ? withAlpha(tint || (accent ? C.onPri : C.pri), 0.18)
+                        : C.soft,
                   }}
                 >
                   <Text
