@@ -173,14 +173,16 @@ export const LiveStatsFab = ({ enabled, onPress, t, dir, bottom = 190 }) => {
     >
       <Icon name="analytics" size={19} color={color} />
       <Text style={{ color, fontWeight: "800", fontSize: 13 }}>
-        {enabled ? t("مباشر") : t("لايف")}
+        {t("مباشر")}
       </Text>
       <Animated.View
         style={{
           width: 8,
           height: 8,
           borderRadius: 4,
-          backgroundColor: color,
+          backgroundColor: enabled ? color : "transparent",
+          borderWidth: enabled ? 0 : 1.5,
+          borderColor: color,
           opacity: enabled ? pulse : 1,
         }}
       />

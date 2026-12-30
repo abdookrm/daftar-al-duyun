@@ -248,7 +248,6 @@ export default {
   "هذه المؤشرات تُحسب من بيانات الديون الحالية ولا تُضاف إلى قاعدة البيانات. زر «مباشر» العائم في شاشة الديون يتحكم بها أيضًا.":
     "These indicators are computed from current debt data and are not added to the database. The floating Live button on the Debts screen controls them too.",
   مباشر: "Live",
-  لايف: "Live stats",
   "{pct}% من إجمالي الزبون": "{pct}% of the customer total",
   "رصيد النهاية بالسوق الموازي: {value}":
     "Closing balance at the parallel rate: {value}",

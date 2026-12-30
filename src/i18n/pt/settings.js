@@ -244,7 +244,6 @@ export default {
   "هذه المؤشرات تُحسب من بيانات الديون الحالية ولا تُضاف إلى قاعدة البيانات. زر «مباشر» العائم في شاشة الديون يتحكم بها أيضًا.":
     "Estes indicadores são calculados a partir de dados actuais da dívida e não são adicionados à base de dados. O botão flutuante Ao vivo na tela Dívidas também as controla.",
   مباشر: "Ao vivo",
-  لايف: "Estatísticas ao vivo",
   "{pct}% من إجمالي الزبون": "{pct}% do total do cliente",
   "رصيد النهاية بالسوق الموازي: {value}":
     "Saldo final à taxa paralela: {value}",

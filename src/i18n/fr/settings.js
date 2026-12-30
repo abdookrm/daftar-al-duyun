@@ -241,7 +241,6 @@ export default {
   "هذه المؤشرات تُحسب من بيانات الديون الحالية ولا تُضاف إلى قاعدة البيانات. زر «مباشر» العائم في شاشة الديون يتحكم بها أيضًا.":
     "Ces indicateurs sont calculés à partir des données actuelles sur la dette et ne sont pas ajoutés à la base de données. Le bouton flottant Live sur l’écran Dettes les contrôle également.",
   مباشر: "En direct",
-  لايف: "Statistiques en direct",
   "{pct}% من إجمالي الزبون": "{pct}% du total client",
   "رصيد النهاية بالسوق الموازي: {value}":
     "Solde de clôture au taux parallèle : {value}",
