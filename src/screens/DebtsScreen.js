@@ -83,6 +83,7 @@ export const DebtsScreen = ({ ctx }) => {
     viewOptions,
   } = ctx;
   const insets = useSafeAreaInsets();
+  const [controlsOpen, setControlsOpen] = React.useState(false);
   const [statementBusyId, setStatementBusyId] = React.useState(null);
   const createStatement = async (contactId) => {
     if (!S || statementBusyId != null) return;
@@ -174,75 +175,6 @@ export const DebtsScreen = ({ ctx }) => {
               </T>
             )}
           </View>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              height: 34,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: C.divider,
-              backgroundColor: C.card,
-              flexShrink: 0,
-              overflow: "hidden",
-            }}
-          >
-            <T
-              onPress={() => adjustDensity(-0.1)}
-              disabled={densityScale <= 0.5}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={t("تصغير حجم العرض")}
-              accessibilityState={{ disabled: densityScale <= 0.5 }}
-              style={{
-                width: 26,
-                height: 34,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: densityScale <= 0.5 ? 0.4 : 1,
-              }}
-            >
-              <Icon
-                name="minus"
-                size={14}
-                color={densityScale <= 0.5 ? C.mut : C.pri}
-              />
-            </T>
-            <Text
-              numberOfLines={1}
-              style={{
-                minWidth: 30,
-                textAlign: "center",
-                color: C.tx,
-                fontSize: 12,
-                fontWeight: "800",
-                fontVariant: ["tabular-nums"],
-              }}
-            >
-              {Math.round(densityScale * 100)}%
-            </Text>
-            <T
-              onPress={() => adjustDensity(0.1)}
-              disabled={densityScale >= 1.5}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={t("تكبير حجم العرض")}
-              accessibilityState={{ disabled: densityScale >= 1.5 }}
-              style={{
-                width: 26,
-                height: 34,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: densityScale >= 1.5 ? 0.4 : 1,
-              }}
-            >
-              <Icon
-                name="plus"
-                size={14}
-                color={densityScale >= 1.5 ? C.mut : C.pri}
-              />
-            </T>
-          </View>
           <T
             onPress={onToggleTheme}
             accessibilityRole="button"
@@ -283,16 +215,36 @@ export const DebtsScreen = ({ ctx }) => {
           >
             <Icon name="settings" size={18} color={C.priText} />
           </T>
+          <T
+            onPress={() => setControlsOpen((value) => !value)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: controlsOpen }}
+            accessibilityLabel={
+              controlsOpen ? t("إخفاء أدوات العرض") : t("إظهار أدوات العرض")
+            }
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: controlsOpen ? C.pri : C.divider,
+              backgroundColor: controlsOpen ? C.priSoft : C.card,
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <Icon
+              name="chevronDown"
+              size={16}
+              color={controlsOpen ? C.priText : C.mut}
+              style={
+                controlsOpen ? { transform: [{ rotate: "180deg" }] } : undefined
+              }
+            />
+          </T>
         </Row>
-        <Row
-          s={{
-            gap: 8,
-            flexWrap: "nowrap",
-            marginBottom: 8,
-            justifyContent: "flex-start",
-            alignItems: "center",
-          }}
-        >
+        <View style={{ alignItems: "center", marginBottom: 8 }}>
           <Segmented
             items={viewOptions.map(([key, label, count]) => ({
               key,
@@ -310,92 +262,177 @@ export const DebtsScreen = ({ ctx }) => {
             fit
             accent
             countFormat="badge"
-            style={{ height: 34, padding: 4, flexShrink: 1, minWidth: 0 }}
+            style={{ height: 34, padding: 4 }}
           />
-          <Dropdown
-            label={filterLabel}
-            icon="filter"
-            showChevron
-            options={filterOptions}
-            value={filter}
-            onSelect={setFilter}
-            accessibilityLabel={`${t("تصفية")}: ${filterLabel}`}
+        </View>
+        {controlsOpen && (
+          <Row
             s={{
-              flexGrow: 1,
-              flexShrink: 1,
-              flexBasis: 0,
-              minWidth: 52,
-              maxWidth: 140,
-              height: 34,
-              minHeight: 34,
-              paddingVertical: 0,
-              paddingHorizontal: 8,
-              borderRadius: 8,
-            }}
-          />
-          <Dropdown
-            label=""
-            icon="sort"
-            options={sortOptions}
-            value={sortKey}
-            onSelect={setSortKey}
-            accessibilityLabel={`${t("ترتيب")}: ${sortLabel}`}
-            s={{
-              width: 34,
-              height: 34,
-              minHeight: 34,
-              paddingVertical: 0,
-              paddingHorizontal: 0,
-              borderRadius: 8,
-              flexShrink: 0,
-            }}
-          />
-          <T
-            onPress={() => setTiles(!tileMode)}
-            onLongPress={() => setShowDisplay((value) => !value)}
-            accessibilityRole="button"
-            accessibilityLabel={tileMode ? t("عرض كقائمة") : t("عرض كبلاطات")}
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: tileMode ? C.pri : C.bd,
-              backgroundColor: tileMode ? C.pri : C.card,
+              gap: 8,
+              flexWrap: "wrap",
+              marginBottom: 8,
+              justifyContent: "flex-start",
               alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
             }}
           >
-            <Icon
-              name={tileMode ? "list" : "grid"}
-              size={17}
-              color={tileMode ? "#fff" : C.mut}
+            <Dropdown
+              label={filterLabel}
+              icon="filter"
+              showChevron
+              options={filterOptions}
+              value={filter}
+              onSelect={setFilter}
+              accessibilityLabel={`${t("تصفية")}: ${filterLabel}`}
+              s={{
+                flexGrow: 1,
+                flexShrink: 1,
+                flexBasis: 0,
+                minWidth: 52,
+                maxWidth: 140,
+                height: 34,
+                minHeight: 34,
+                paddingVertical: 0,
+                paddingHorizontal: 8,
+                borderRadius: 8,
+              }}
             />
-          </T>
-          <T
-            onPress={() => {
-              if (selectMode) clearContactSelection();
-              else setSelectMode(true);
-            }}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: selectMode }}
-            accessibilityLabel={selectMode ? t("إنهاء التحديد") : t("تحديد")}
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: selectMode ? C.pri : C.bd,
-              backgroundColor: selectMode ? C.pri : C.card,
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-            }}
-          >
-            <Icon name="select" size={17} color={selectMode ? "#fff" : C.mut} />
-          </T>
-        </Row>
+            <Dropdown
+              label=""
+              icon="sort"
+              options={sortOptions}
+              value={sortKey}
+              onSelect={setSortKey}
+              accessibilityLabel={`${t("ترتيب")}: ${sortLabel}`}
+              s={{
+                width: 34,
+                height: 34,
+                minHeight: 34,
+                paddingVertical: 0,
+                paddingHorizontal: 0,
+                borderRadius: 8,
+                flexShrink: 0,
+              }}
+            />
+            <T
+              onPress={() => setTiles(!tileMode)}
+              onLongPress={() => setShowDisplay((value) => !value)}
+              accessibilityRole="button"
+              accessibilityLabel={tileMode ? t("عرض كقائمة") : t("عرض كبلاطات")}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: tileMode ? C.pri : C.bd,
+                backgroundColor: tileMode ? C.pri : C.card,
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <Icon
+                name={tileMode ? "list" : "grid"}
+                size={17}
+                color={tileMode ? "#fff" : C.mut}
+              />
+            </T>
+            <T
+              onPress={() => {
+                if (selectMode) clearContactSelection();
+                else setSelectMode(true);
+              }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: selectMode }}
+              accessibilityLabel={selectMode ? t("إنهاء التحديد") : t("تحديد")}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: selectMode ? C.pri : C.bd,
+                backgroundColor: selectMode ? C.pri : C.card,
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <Icon
+                name="select"
+                size={17}
+                color={selectMode ? "#fff" : C.mut}
+              />
+            </T>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                height: 34,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: C.divider,
+                backgroundColor: C.card,
+                flexShrink: 0,
+                overflow: "hidden",
+              }}
+            >
+              <T
+                onPress={() => adjustDensity(-0.1)}
+                disabled={densityScale <= 0.5}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={t("تصغير حجم العرض")}
+                accessibilityState={{ disabled: densityScale <= 0.5 }}
+                style={{
+                  width: 26,
+                  height: 34,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: densityScale <= 0.5 ? 0.4 : 1,
+                }}
+              >
+                <Icon
+                  name="minus"
+                  size={14}
+                  color={densityScale <= 0.5 ? C.mut : C.pri}
+                />
+              </T>
+              <Text
+                numberOfLines={1}
+                style={{
+                  minWidth: 30,
+                  textAlign: "center",
+                  color: C.tx,
+                  fontSize: 12,
+                  fontWeight: "800",
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {Math.round(densityScale * 100)}%
+              </Text>
+              <T
+                onPress={() => adjustDensity(0.1)}
+                disabled={densityScale >= 1.5}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={t("تكبير حجم العرض")}
+                accessibilityState={{ disabled: densityScale >= 1.5 }}
+                style={{
+                  width: 26,
+                  height: 34,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: densityScale >= 1.5 ? 0.4 : 1,
+                }}
+              >
+                <Icon
+                  name="plus"
+                  size={14}
+                  color={densityScale >= 1.5 ? C.mut : C.pri}
+                />
+              </T>
+            </View>
+          </Row>
+        )}
         {showDisplay && (
           <View
             style={{
