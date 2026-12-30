@@ -6,7 +6,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Icon } from "./Icon";
-import { C, DirContext, Text, TYPE, rowDirectionOf, withAlpha } from "./theme";
+import { C, DirContext, Text, TYPE, rowDirectionOf } from "./theme";
 import { readableTextColor } from "./contrast";
 
 const HEIGHT = { sm: 36, md: 44, lg: 52 };

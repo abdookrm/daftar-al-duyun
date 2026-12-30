@@ -678,3 +678,14 @@ npm run test:docs          # تحقق من الشارات والمسارات و�
 ### فخ يجب تذكّره
 
 - `release:check` يفرض تساوي نسخة Worker مع نسخة التطبيق. أي تعديل بوت يرفع النسخة = إصدار كامل (Flatpak وRPM وAndroid وElectron)، فلا تعدّل البوت منفردًا إلا بقرار واعٍ.
+
+## ذاكرة جودة الكود — إصلاح ثغرة ESLint (2026-12-24)
+
+**الحالة:** منفذ بعد تدقيق خارجي (desloppify). الخلل الحقيقي: `no-unused-vars` كان **بلا إشارة** لأن `react/jsx-uses-vars` لم يكن مفعّلًا، فكل مكوّن يُستخدم في JSX يُبلَّغ عنه غير مستخدم: 582 تحذيرًا، 575 منها كاذبة، و`lint` يستخدم `--quiet` فيخفيها كلها.
+
+- `eslint.config.mjs` يستخدم الآن `plugins: { react }` و`settings.react.version: "detect"` و`react/jsx-uses-vars: error`، و`no-unused-vars` صار `error` لا `warn`.
+- `npm run lint` يغطي الآن `cloudflare/telegram-worker/src` و`desktop/electron/{main,preload,sync-server}.js` أيضًا؛ قبل ذلك لم تكن تُفحص أبدًا.
+- لا تعِد `no-unused-vars` إلى `warn` ولا تحذف `eslint-plugin-react`: بدونه يعود 575 ضجيجًا ويصبح الفحص أعمى.
+- `allowEmptyCatch: true` **مقصود**: كثير من `catch (error) {}` في Worker مسارات أفضل جهد (heartbeat، حذف رسالة، تنظيف). لا تحوّلها إلى `no-empty` صارم.
+- حُذف بـESLint: 9 استيرادات/متغيرات ميتة، و**423 سطرًا** من معالجات تيليجرام القديمة في Worker (`uploadCloudSnapshot`, `cloudSnapshotList`, `cloudSnapshotLatest`, `listBackups`, `downloadBackup`, `deleteBackup` وتوابعها `recordCloudSnapshot`/`listCloudSnapshots`/`deleteCloudSnapshot`/`snapshotPayload`/`sha256HexBytes`/`snapshotFromEntry`). المسارات المعطّلة (`410 backup_disabled`) لا تصل إليها، فحذفها لا يغيّر السلوك. `uploadBackup` بقي لأنه ما زال موصولًا بمسار `/api/backup`.
+- **درس:** أداة «درجة جودة» خارجية لا تضيف الكثير لمشروع JavaScript (عمق JavaScript عند desloppify 5/8 = ESLint فقط)، لكن تشغيل ESLint على تحذيراته بدل `--quiet` كشف ثغرة حقيقية. قبل تبنّي أي بوابة جودة جديدة، تحقق من أن بواباتك الحالية لا تُخفي إشاراتها.

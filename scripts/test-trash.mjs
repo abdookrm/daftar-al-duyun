@@ -4,7 +4,6 @@ import {
   addTrashEntry,
   appendAudit,
   normalizeAudit,
-  normalizeTrash,
   restoreTrashEntry,
 } from "../src/trash-core.js";
 

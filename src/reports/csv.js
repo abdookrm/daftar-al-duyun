@@ -1,6 +1,5 @@
 import { formatAmount } from "../format.js";
 import { reportTitle } from "./build.js";
-import { isRtl } from "../i18n.js";
 import { reportLabels } from "../report-labels.js";
 
 const csvCell = (value) => {
@@ -18,7 +17,6 @@ const csvCell = (value) => {
 const csvRow = (values) => values.map(csvCell).join(",");
 
 export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
-  const ar = isRtl(lang);
   const labels = reportLabels(lang);
   const money = (value) => formatAmount(value, report.currency);
   const lines = [];
@@ -78,11 +76,7 @@ export function buildMonthlyReportCsv(report, { lang = "ar" } = {}) {
   }
   if (report.newDebts.zeroDebtCount) {
     lines.push(
-      csvRow([
-        labels.zeroDebts,
-        labels.count,
-        report.newDebts.zeroDebtCount,
-      ]),
+      csvRow([labels.zeroDebts, labels.count, report.newDebts.zeroDebtCount]),
     );
   }
   lines.push(csvRow([labels.netChange, money(report.netChange)]));

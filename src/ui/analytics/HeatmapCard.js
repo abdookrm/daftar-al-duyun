@@ -13,7 +13,6 @@ import {
 } from "../theme";
 import { Section, Money } from "../stats/primitives.js";
 import { dateLabel } from "../../format.js";
-import { isRtl, localeOf } from "../../i18n.js";
 import { FadeIn, useMeasuredWidth } from "./shared.js";
 
 const Heatmap = ({ heatmap, side, money, t, lang }) => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { ActionButton } from "./ActionButton";
 import { Card, M, Row } from "./components";
-import { C, G, R, Text } from "./theme";
+import { C, G, Text } from "./theme";
 import { showAlert } from "./dialogs";
 import {
   notificationPermissionStatus,

@@ -1,14 +1,6 @@
 import { View } from "react-native";
 import { M, Row } from "../components";
-import {
-  C,
-  G,
-  R,
-  Text,
-  alignStartOfLang,
-  rowDirectionOf,
-  rowDirectionOfLang,
-} from "../theme";
+import { C, G, R, Text, alignStartOfLang, rowDirectionOfLang } from "../theme";
 
 const Metric = ({ label, value, color, money, rtl }) => (
   <View

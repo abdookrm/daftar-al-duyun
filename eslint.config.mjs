@@ -1,3 +1,4 @@
+import react from "eslint-plugin-react";
 import globals from "globals";
 
 const sharedGlobals = {
@@ -34,6 +35,8 @@ export default [
         ecmaFeatures: { jsx: true },
       },
     },
+    plugins: { react },
+    settings: { react: { version: "detect" } },
     rules: {
       "no-undef": "error",
       "no-dupe-args": "error",
@@ -47,8 +50,9 @@ export default [
       "no-cond-assign": ["error", "except-parens"],
       "valid-typeof": "error",
       "no-empty": ["error", { allowEmptyCatch: true }],
+      "react/jsx-uses-vars": "error",
       "no-unused-vars": [
-        "warn",
+        "error",
         {
           args: "none",
           caughtErrors: "none",

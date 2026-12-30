@@ -11,7 +11,6 @@ import {
   blendColor,
   contrastRatio,
   mixColor,
-  parseColor,
   readableTextColor,
 } from "../src/ui/contrast.js";
 import {

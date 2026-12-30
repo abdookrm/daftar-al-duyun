@@ -125,7 +125,6 @@ export const appendLoginParams = (returnTo, { code, state }) => {
 
 export const loginPageHtml = ({ botUsername, state, returnTo, error = "" }) => {
   const bot = String(botUsername || "").replace(/^@+/, "");
-  const safeState = escapeHtml(state);
   const safeError = escapeHtml(error);
   return `<!doctype html>
 <html lang="ar" dir="rtl">

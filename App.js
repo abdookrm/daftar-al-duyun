@@ -104,7 +104,6 @@ import { ExperimentalBanner } from "./src/ui/ExperimentalBanner";
 import { DragOverlay } from "./src/ui/DragOverlay";
 import { SettingsOverlay } from "./src/ui/SettingsOverlay";
 import { AppModals } from "./src/ui/AppModals";
-import { StatsCenter } from "./src/ui/StatsCenter";
 import { addTrashEntry, appendAudit } from "./src/trash-core";
 import { createLedgerActions } from "./src/ledger-actions.js";
 import { createDropboxFullSync } from "./src/sync/full-sync.js";
