@@ -105,6 +105,8 @@ export default {
   "✔ مسدّد": "✔ Installé",
   "لي عند الزبون": "Le client me doit",
   "عليّ للزبون": "Je dois au client",
+  "اختر «لي» أو «عليّ» أولًا ليُحفظ الدين.":
+    "Choisissez « en ma faveur » ou « à ma charge » avant d’enregistrer la dette.",
   "حساب بدون وصف": "Compte sans description",
   "+ عملية": "+ Transaction",
   "رقم {r}": "N° {r}",

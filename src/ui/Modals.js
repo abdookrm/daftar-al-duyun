@@ -194,7 +194,7 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
     [cid, setCid] = useState(init.c || null),
     [ph, setPh] = useState(initialPh),
     [phTouched, setPhTouched] = useState(false),
-    [deb, setDeb] = useState(init.debtor ?? 1),
+    [deb, setDeb] = useState(init.debtor ?? null),
     [desc, setDesc] = useState(String(init.desc || "")),
     [ao, setAo] = useState(init.ao ? String(init.ao) : ""),
     [di, setDi] = useState(String(init.di || today())),
@@ -227,8 +227,9 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
       title={init.id ? t("تعديل الدين") : t("دين جديد")}
       footer={
         <Acts
+          okDisabled={deb === null}
           ok={() => {
-            if (!q.trim()) return;
+            if (!q.trim() || deb === null) return;
             if (!isIsoDate(di)) {
               showAlert(
                 t("تاريخ غير صالح"),
@@ -264,10 +265,16 @@ export function DebtModal({ init, contacts, onSave, onClose, t, lang }) {
         v={deb}
         set={setDeb}
         o={[
-          [1, t("لي عند الزبون")],
-          [0, t("عليّ للزبون")],
+          [1, t("لي عند الزبون"), "success"],
+          [0, t("عليّ للزبون"), "danger"],
         ]}
       />
+      {deb === null && (
+        <M
+          t={t("اختر «لي» أو «عليّ» أولًا ليُحفظ الدين.")}
+          s={{ marginBottom: 8 }}
+        />
+      )}
       <Row s={{ alignItems: "center" }}>
         <In
           placeholder={t("اسم الزبون")}

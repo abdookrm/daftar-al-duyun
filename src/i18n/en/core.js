@@ -111,6 +111,8 @@ export default {
   "✔ مسدّد": "✔ Settled",
   "لي عند الزبون": "Customer owes me",
   "عليّ للزبون": "I owe the customer",
+  "اختر «لي» أو «عليّ» أولًا ليُحفظ الدين.":
+    "Choose “for me” or “on me” first to save the debt.",
   "حساب بدون وصف": "Account without description",
   "+ عملية": "+ Transaction",
   "رقم {r}": "No. {r}",

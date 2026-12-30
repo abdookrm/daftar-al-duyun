@@ -469,7 +469,7 @@ export const Tog = ({ v, set, o }) => (
       <ActionButton
         key={k}
         label={l}
-        variant={v === k ? tone || "primary" : "secondary"}
+        variant={v === k ? tone || "primary" : "muted"}
         size="sm"
         onPress={() => set(k)}
         style={{ flex: 1, minWidth: 0 }}
@@ -478,9 +478,14 @@ export const Tog = ({ v, set, o }) => (
   </Row>
 );
 
-export const Acts = ({ ok, del, close, t }) => (
+export const Acts = ({ ok, del, close, t, okDisabled = false }) => (
   <ButtonRow>
-    <ActionButton label={t("حفظ")} onPress={ok} variant="primary" />
+    <ActionButton
+      label={t("حفظ")}
+      onPress={ok}
+      variant={okDisabled ? "muted" : "primary"}
+      disabled={okDisabled}
+    />
     {del && <ActionButton label={t("حذف")} onPress={del} variant="danger" />}
     <ActionButton label={t("إلغاء")} onPress={close} variant="secondary" />
   </ButtonRow>

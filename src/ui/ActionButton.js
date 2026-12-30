@@ -15,6 +15,7 @@ const FONT = { sm: TYPE.body, md: TYPE.body, lg: TYPE.sub };
 const RADIUS = 10;
 
 const backgroundFor = (variant) => {
+  if (variant === "muted") return C.cardAlt;
   if (variant === "secondary") return C.mutBtn;
   if (variant === "success") return C.success;
   if (variant === "danger") return C.danger;
@@ -22,6 +23,7 @@ const backgroundFor = (variant) => {
 };
 
 const foregroundFor = (variant) => {
+  if (variant === "muted") return C.mut;
   if (variant === "primary") return C.onPri || "#fff";
   return readableTextColor(backgroundFor(variant));
 };
@@ -45,7 +47,9 @@ export const ActionButton = ({
   iconSize,
 }) => {
   const content = label ?? t ?? children;
-  const tone = ["primary", "secondary", "success", "danger"].includes(variant)
+  const tone = ["primary", "secondary", "muted", "success", "danger"].includes(
+    variant,
+  )
     ? variant
     : "primary";
   const dimensions = HEIGHT[size] ? size : "md";
@@ -87,6 +91,7 @@ export const ActionButton = ({
           minWidth: 0,
           overflow: "hidden",
           backgroundColor: surface,
+          ...(tone === "muted" ? { borderWidth: 1, borderColor: C.bd } : null),
         },
         disabled ? { opacity: 0.55 } : null,
         s,

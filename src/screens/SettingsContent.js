@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AUDIT_LIMIT, TRASH_LIMIT } from "../trash-core";
-import { Btn, Card, Dropdown, In, M, Row, Sheet, Tog } from "../ui/components";
+import { Btn, Card, Dropdown, In, M, Row, Sheet } from "../ui/components";
 import { C, G, R, Text } from "../ui/theme";
 import { BackupSettings } from "../ui/BackupSettings";
 import { CurrencyCard } from "../ui/CurrencyCard";
@@ -13,7 +13,7 @@ import { SecurityCard } from "../ui/SecurityCard";
 import { StorageCard } from "../ui/StorageCard";
 import { ThemePicker } from "../ui/ThemePicker";
 import { GLASS_DEGREES } from "../ui/themes.js";
-import { View } from "react-native";
+import { Switch, View } from "react-native";
 import { inspectState } from "../state";
 import { isExperimentalMacFeatureDisabled } from "../experimental";
 import { LANG_LABELS, SUPPORTED_LANGS } from "../i18n.js";
@@ -451,15 +451,17 @@ export const SettingsContent = ({ ctx }) => {
           })}
           s={{ marginBottom: 8, fontSize: 12 }}
         />
-        <M t={t("تسجيل التدقيق")} s={{ marginBottom: 6 }} />
-        <Tog
-          v={S.settings?.auditEnabled === false ? "off" : "on"}
-          set={(next) => setAuditEnabled(next === "on")}
-          o={[
-            ["on", t("مفعّل"), "success"],
-            ["off", t("معطّل"), "secondary"],
-          ]}
-        />
+        <Row s={{ alignItems: "center", marginVertical: 4 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: "700" }}>{t("تسجيل التدقيق")}</Text>
+            <M t={S.settings?.auditEnabled === false ? t("معطّل") : t("مفعّل")} />
+          </View>
+          <Switch
+            value={S.settings?.auditEnabled !== false}
+            onValueChange={setAuditEnabled}
+            accessibilityLabel={t("تسجيل التدقيق")}
+          />
+        </Row>
         <Btn
           t={t("مسح السجل")}
           c={C.mut}
