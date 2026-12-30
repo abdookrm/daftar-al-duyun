@@ -21,6 +21,7 @@ export default {
   "تسجيل عملية": "Registrar transação",
   إغلاق: "Fechar",
   بحث: "Procurar",
+  "إغلاق البحث": "Fechar busca",
   "إظهار أدوات العرض": "Mostrar ferramentas",
   "إخفاء أدوات العرض": "Ocultar ferramentas",
   "عرض كبلاطات": "Visualização lado a lado",

@@ -21,6 +21,7 @@ export default {
   "تسجيل عملية": "Record transaction",
   إغلاق: "Close",
   بحث: "Search",
+  "إغلاق البحث": "Close search",
   "إظهار أدوات العرض": "Show display tools",
   "إخفاء أدوات العرض": "Hide display tools",
   "عرض كبلاطات": "Tile view",

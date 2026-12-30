@@ -19,6 +19,7 @@ import {
   FlatList,
   TouchableOpacity as T,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Segmented } from "../ui/Segmented";
@@ -83,7 +84,15 @@ export const DebtsScreen = ({ ctx }) => {
     viewOptions,
   } = ctx;
   const insets = useSafeAreaInsets();
+  const { width: winWidth } = useWindowDimensions();
+  const wideHeader = winWidth >= 480;
   const [controlsOpen, setControlsOpen] = React.useState(false);
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const searchVisible = searchOpen || !!q;
+  const closeSearch = () => {
+    setQ("");
+    setSearchOpen(false);
+  };
   const [statementBusyId, setStatementBusyId] = React.useState(null);
   const createStatement = async (contactId) => {
     if (!S || statementBusyId != null) return;
@@ -106,75 +115,129 @@ export const DebtsScreen = ({ ctx }) => {
         <Row
           s={{
             alignItems: "center",
-            gap: 8,
-            minHeight: 44,
+            gap: 6,
+            minHeight: 40,
             marginBottom: 8,
           }}
         >
-          <Text
-            style={{
-              fontSize: 17,
-              fontWeight: "800",
-              color: C.tx,
-              flexShrink: 0,
-            }}
-          >
-            {t("الديون")}
-          </Text>
-          <View
-            style={{
-              flex: 1,
-              minWidth: 0,
-              position: "relative",
-              justifyContent: "center",
-            }}
-          >
-            <In
-              placeholder={t("بحث…")}
-              value={q}
-              onChangeText={setQ}
-              accessibilityLabel={t("بحث")}
-              style={{
-                width: "100%",
-                minHeight: 36,
-                marginVertical: 0,
-                paddingVertical: 8,
-                paddingHorizontal: 32,
-                fontSize: 13,
-              }}
-            />
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                top: 0,
-                bottom: 0,
-                ...(dir === "rtl" ? { right: 9 } : { left: 9 }),
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="search" size={15} color={C.mut} />
-            </View>
-            {!!q && (
-              <T
-                onPress={() => setQ("")}
-                accessibilityRole="button"
-                accessibilityLabel={t("مسح البحث")}
+          {searchVisible ? (
+            <>
+              <View
                 style={{
-                  position: "absolute",
-                  top: 0,
-                  bottom: 0,
-                  ...(dir === "rtl" ? { left: 4 } : { right: 4 }),
-                  width: 26,
-                  alignItems: "center",
+                  flex: 1,
+                  minWidth: 0,
+                  position: "relative",
                   justifyContent: "center",
                 }}
               >
-                <Icon name="close" size={14} color={C.mut} />
+                <In
+                  autoFocus
+                  placeholder={t("بحث…")}
+                  value={q}
+                  onChangeText={setQ}
+                  accessibilityLabel={t("بحث")}
+                  style={{
+                    width: "100%",
+                    minHeight: 36,
+                    marginVertical: 0,
+                    paddingVertical: 8,
+                    paddingHorizontal: 12,
+                    ...(dir === "rtl"
+                      ? { paddingRight: 32 }
+                      : { paddingLeft: 32 }),
+                    fontSize: 13,
+                    borderColor: C.pri,
+                    outlineStyle: "none",
+                  }}
+                />
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    ...(dir === "rtl" ? { right: 9 } : { left: 9 }),
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Icon name="search" size={15} color={C.mut} />
+                </View>
+              </View>
+              <T
+                onPress={closeSearch}
+                accessibilityRole="button"
+                accessibilityLabel={t("إغلاق البحث")}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: C.divider,
+                  backgroundColor: C.card,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name="close" size={17} color={C.mut} />
               </T>
-            )}
-          </View>
+            </>
+          ) : (
+            <>
+              {wideHeader && (
+                <Text
+                  style={{
+                    fontSize: 17,
+                    fontWeight: "800",
+                    color: C.tx,
+                    flexShrink: 0,
+                  }}
+                >
+                  {t("الديون")}
+                </Text>
+              )}
+              <Segmented
+                items={viewOptions.map(([key, label, count]) => ({
+                  key,
+                  label,
+                  count,
+                }))}
+                value={view}
+                onChange={(key) => {
+                  setView(key);
+                  setFilter("all");
+                  setQ("");
+                }}
+                compact
+                dense
+                fit
+                accent
+                countFormat="badge"
+                style={{ height: 34, padding: 3, flexShrink: 0 }}
+              />
+
+              <View style={{ flex: 1, minWidth: 0 }} />
+              <T
+                onPress={() => setSearchOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t("بحث")}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: C.divider,
+                  backgroundColor: C.card,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name="search" size={17} color={C.priText} />
+              </T>
+            </>
+          )}
           <T
             onPress={onToggleTheme}
             accessibilityRole="button"
@@ -244,27 +307,6 @@ export const DebtsScreen = ({ ctx }) => {
             />
           </T>
         </Row>
-        <View style={{ alignItems: "center", marginBottom: 8 }}>
-          <Segmented
-            items={viewOptions.map(([key, label, count]) => ({
-              key,
-              label,
-              count,
-            }))}
-            value={view}
-            onChange={(key) => {
-              setView(key);
-              setFilter("all");
-              setQ("");
-            }}
-            compact
-            dense
-            fit
-            accent
-            countFormat="badge"
-            style={{ height: 34, padding: 4 }}
-          />
-        </View>
         {controlsOpen && (
           <Row
             s={{

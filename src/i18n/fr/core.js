@@ -21,6 +21,7 @@ export default {
   "تسجيل عملية": "Enregistrer la transaction",
   إغلاق: "Fermer",
   بحث: "Recherche",
+  "إغلاق البحث": "Fermer la recherche",
   "إظهار أدوات العرض": "Afficher les outils",
   "إخفاء أدوات العرض": "Masquer les outils",
   "عرض كبلاطات": "Vue en mosaïque",
