@@ -326,4 +326,12 @@ export default {
     "Could not change the backup PIN. Check the current PIN and the internet connection, then try again.",
   "رمز النسخ غير صالح. استخدم 4 إلى 8 أرقام.":
     "The backup PIN is invalid. Use 4 to 8 digits.",
+  "الأجهزة المرتبطة": "Linked devices",
+  "هذا الجهاز": "This device",
+  "جهاز غير معروف": "Unknown device",
+  "إلغاء الجهاز": "Remove device",
+  "سيُفصل هذا الجهاز عن تيليجرام، ويتوقف عن استقبال الإشعارات. لن تتأثر بياناتك.":
+    "This device will be disconnected from Telegram and will stop receiving notifications. Your data is not affected.",
+  "تم إلغاء الجهاز.": "Device removed.",
+  "تعذّر إلغاء الجهاز": "Could not remove the device",
 };

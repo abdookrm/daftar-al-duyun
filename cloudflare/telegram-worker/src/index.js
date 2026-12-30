@@ -368,22 +368,91 @@ const mapLimit = async (items, limit, mapper) => {
   return results;
 };
 
-const tg = async (env, method, payload) => {
-  const response = await fetch(
-    `https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,
-    {
-      method: payload ? "POST" : "GET",
-      headers: payload ? { "content-type": "application/json" } : undefined,
-      body: payload ? JSON.stringify(payload) : undefined,
-    },
-  );
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.ok)
-    throw new HttpError(
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const tg = async (env, method, payload = null) => {
+  let failure = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let response;
+    try {
+      response = await fetch(
+        `https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,
+        {
+          method: payload ? "POST" : "GET",
+          headers: payload ? { "content-type": "application/json" } : undefined,
+          body: payload ? JSON.stringify(payload) : undefined,
+          signal: AbortSignal.timeout(10000),
+        },
+      );
+    } catch (error) {
+      failure = new HttpError(
+        `تعذّر الوصول إلى تيليجرام: ${error?.message || "مهلة"}`,
+        504,
+        "telegram_unreachable",
+      );
+      break;
+    }
+    const data = await response.json().catch(() => null);
+    if (response.ok && data?.ok) return data.result;
+    failure = new HttpError(
       data?.description || `Telegram HTTP ${response.status}`,
-      502,
+      response.ok ? 502 : response.status,
+      response.status === 429 ? "rate_limited" : "",
     );
-  return data.result;
+    failure.description = String(data?.description || "");
+    if (response.status === 429 && attempt === 0) {
+      await sleep(
+        Math.min(Number(data?.parameters?.retry_after) || 1, 5) * 1000,
+      );
+      continue;
+    }
+    break;
+  }
+  throw failure;
+};
+
+const BLOCKED_PREFIX = "blocked:";
+const blockedKey = (chatId) => `${BLOCKED_PREFIX}${String(chatId)}`;
+const BLOCKED_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+const deliveryFailed = (error) => {
+  const text = `${error?.message || ""} ${error?.description || ""}`;
+  return (
+    Number(error?.status) === 403 ||
+    /blocked by the user|user is deactivated|chat not found|bot was blocked/i.test(
+      text,
+    )
+  );
+};
+
+const markChatUnreachable = async (env, chatId) => {
+  try {
+    await env.KV.put(blockedKey(chatId), String(Date.now()), {
+      expirationTtl: BLOCKED_TTL_SECONDS,
+    });
+  } catch (error) {}
+};
+
+const chatUnreachable = async (env, chatId) => {
+  try {
+    return Boolean(await env.KV.get(blockedKey(chatId)));
+  } catch (error) {
+    return false;
+  }
+};
+
+const THROTTLE_WINDOWS = new Map();
+const chatThrottled = (chatId, scope, limit, windowMs) => {
+  const key = `${scope}:${String(chatId)}`;
+  const now = Date.now();
+  if (THROTTLE_WINDOWS.size > 500) THROTTLE_WINDOWS.clear();
+  const entry = THROTTLE_WINDOWS.get(key);
+  if (!entry || now - entry.start >= windowMs) {
+    THROTTLE_WINDOWS.set(key, { start: now, count: 1 });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > limit;
 };
 
 const reply = async (env, chatId, text, options = {}) => {
@@ -394,8 +463,11 @@ const reply = async (env, chatId, text, options = {}) => {
       disable_web_page_preview: true,
       ...options,
     });
-  } catch {
+    return true;
+  } catch (error) {
+    if (deliveryFailed(error)) await markChatUnreachable(env, chatId);
     // Linking must not fail just because Telegram could not deliver a notice.
+    return false;
   }
 };
 
@@ -566,14 +638,47 @@ const messageKind = (message) => {
   return "";
 };
 
+const LATIN_AR_LOCALE = "ar-EG-u-nu-latn";
+
+const timeOf = (value) => {
+  const time =
+    typeof value === "number" ? value : Date.parse(String(value || ""));
+  return Number.isFinite(time) && time > 0 ? time : 0;
+};
+
+const dateText = (value) => {
+  const time = timeOf(value);
+  return time
+    ? new Date(time).toLocaleString(LATIN_AR_LOCALE, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "";
+};
+
+const ageText = (value) => {
+  const time = timeOf(value);
+  if (!time) return "";
+  const days = Math.max(0, Math.floor((Date.now() - time) / 86400000));
+  if (days === 0) return "اليوم";
+  if (days === 1) return "منذ يوم";
+  if (days < 30) return `منذ ${days} يومًا`;
+  const months = Math.floor(days / 30);
+  return months === 1 ? "منذ شهر" : `منذ ${months} أشهر`;
+};
+
+const numberText = (value, currency = "") =>
+  `${Number(value || 0).toLocaleString("en-US", {
+    maximumFractionDigits: 2,
+  })}${currency ? ` ${currency}` : ""}`;
+
 const statsText = (stats) => {
   const totals = stats?.totals || {};
   const counts = stats?.counts || {};
   const currency = String(stats?.currency || "");
-  const amount = (value) =>
-    `${Number(value || 0).toLocaleString("en-US", {
-      maximumFractionDigits: 2,
-    })}${currency ? ` ${currency}` : ""}`;
+  const amount = (value) => numberText(value, currency);
+  const settled = Number(counts.settledDebts || 0);
+  const dueSoon = Number(counts.dueSoonDebts || 0);
   return [
     "📊 إحصائيات دفتر الديون",
     "",
@@ -584,12 +689,61 @@ const statsText = (stats) => {
     `الزبائن: ${Number(counts.contacts || 0)}`,
     `الديون: ${Number(counts.debts || 0)} · الدفعات: ${Number(counts.payments || 0)}`,
     `ديون مفتوحة: ${Number(counts.openDebts || 0)} · متأخرة: ${Number(counts.overdueDebts || 0)}`,
+    settled || dueSoon ? `مسددة: ${settled} · قريبة الاستحقاق: ${dueSoon}` : "",
     stats?.generatedAt
-      ? `آخر تحديث: ${new Date(stats.generatedAt).toLocaleString("ar-EG")}`
+      ? `آخر تحديث من التطبيق: ${dateText(stats.generatedAt)}`
       : "",
   ]
     .filter(Boolean)
     .join("\n");
+};
+
+const readSummary = async (env, chatId) => {
+  try {
+    const raw = await env.KV.get(`miniapp-summary:${String(chatId)}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : null;
+  } catch (error) {
+    return null;
+  }
+};
+
+const backupStatusText = (backup) => {
+  const status = String(backup?.status || "");
+  const at = dateText(backup?.lastBackupAt);
+  if (status === "linked")
+    return at
+      ? `✅ مرتبطة · آخر نسخة ${at} (${ageText(backup?.lastBackupAt)})`
+      : "✅ مرتبطة · لا توجد نسخة بعد";
+  if (status === "not_linked") return "غير مرتبطة — اربط Dropbox من التطبيق";
+  if (status === "error") return "⚠️ خطأ في آخر مزامنة — راجع التطبيق";
+  return "غير معروفة — افتح التطبيق لتحديث الحالة";
+};
+
+const helpText = (env, chatId) => {
+  const lines = ["الأوامر المتاحة:", ""];
+  for (const [command, description] of Object.entries(COMMANDS)) {
+    lines.push(
+      command === "start"
+        ? `/start CODE — ${description}`
+        : `/${command} — ${description}`,
+    );
+  }
+  if (betaAllowed(env, chatId)) lines.push("/beta — لوحة الإحصائيات (بيتا)");
+  return lines.join("\n");
+};
+
+const requireLinked = async (env, chatId) => {
+  if (await linkedChat(env, chatId)) return true;
+  await reply(
+    env,
+    chatId,
+    "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
+  );
+  return false;
 };
 
 const linkedChat = async (env, chatId) => {
@@ -637,6 +791,32 @@ const linkedChat = async (env, chatId) => {
     return true;
   }
   return false;
+};
+
+const chatDevices = async (env, chatId) => {
+  const id = String(chatId);
+  const prefix = `chat:${id}:`;
+  const page = await env.KV.list({ prefix, limit: 1000 });
+  const devices = [];
+  for (const key of page.keys) {
+    const token = key.name.slice(prefix.length);
+    if (!token) continue;
+    const raw = await env.KV.get(`device:${token}`);
+    if (!raw) continue;
+    let device;
+    try {
+      device = JSON.parse(raw);
+    } catch (error) {
+      continue;
+    }
+    if (String(device.chatId) !== id) continue;
+    if (device.expiresAt && Number(device.expiresAt) < Date.now()) continue;
+    devices.push({ token, device });
+  }
+  return devices.sort(
+    (left, right) =>
+      Number(right.device?.linkedAt || 0) - Number(left.device?.linkedAt || 0),
+  );
 };
 
 const BETA_PREFIX = "beta:";
@@ -928,63 +1108,51 @@ const answerCallbackQuery = async (env, id, text) => {
 };
 
 const sendStats = async (env, chatId) => {
-  const sidecarRaw = await env.KV.get(`stats:${chatId}`);
-  let sidecar = null;
-  if (sidecarRaw) {
-    try {
-      const parsed = JSON.parse(sidecarRaw);
-      if (parsed && typeof parsed === "object") sidecar = parsed;
-    } catch (error) {}
-  }
-  const latest = await latestEntry(env, chatId, "stats");
-  const sidecarTime = Date.parse(sidecar?.generatedAt) || 0;
-  const latestTime = latest ? entryTimestamp(latest) : 0;
-  if (sidecar && (!latest || sidecarTime >= latestTime)) {
-    await reply(env, chatId, statsText(sidecar));
+  const summary = await readSummary(env, chatId);
+  if (summary) {
+    await reply(env, chatId, statsText(summary));
     return;
   }
-  if (latest) {
+  // Legacy sidecar/message entries from the removed Telegram upload path.
+  const sidecarRaw = await env.KV.get(`stats:${chatId}`);
+  if (sidecarRaw) {
     try {
-      const file = await tg(env, "getFile", { file_id: latest.fileId });
+      const sidecar = JSON.parse(sidecarRaw);
+      if (sidecar && typeof sidecar === "object") {
+        await reply(env, chatId, statsText(sidecar));
+        return;
+      }
+    } catch (error) {}
+  }
+  const legacy = await latestEntry(env, chatId, "stats");
+  if (legacy) {
+    try {
+      const file = await tg(env, "getFile", { file_id: legacy.fileId });
       const response = await fetch(
         `https://api.telegram.org/file/bot${env.BOT_TOKEN}/${file.file_path}`,
       );
       if (!response.ok) throw new HttpError("تعذّر تنزيل ملف الإحصائيات.", 502);
-      const stats = await response.json();
-      await reply(env, chatId, statsText(stats));
+      await reply(env, chatId, statsText(await response.json()));
       return;
-    } catch (error) {
-      if (!sidecar) throw error;
-    }
-  }
-  if (sidecar) {
-    await reply(env, chatId, statsText(sidecar));
-    return;
+    } catch (error) {}
   }
   await reply(
     env,
     chatId,
-    "لا توجد إحصائيات مرفوعة بعد. من التطبيق اضغط «نسخ الإحصائيات» ثم أرسل /stats مرة أخرى.",
+    "لم يصل ملخص من التطبيق بعد.\nافتح التطبيق مرة واحدة ليُرسل الملخص تلقائيًا، ثم أعد /stats.",
   );
 };
 
 const handleStatsCommand = async (env, message) => {
   const chatId = String(message.chat.id);
-  if (!(await linkedChat(env, chatId))) {
-    await reply(
-      env,
-      chatId,
-      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
-    );
-    return;
-  }
+  if (!(await requireLinked(env, chatId))) return;
   try {
     await sendStats(env, chatId);
   } catch (error) {
     await reply(
       env,
       chatId,
-      "تعذّر عرض الإحصائيات الآن. تأكد من رفع الإحصائيات من التطبيق ثم أعد المحاولة.",
+      "تعذّر عرض الإحصائيات الآن. أعد المحاولة بعد قليل.",
     );
   }
 };
@@ -1016,20 +1184,13 @@ const sendMiniAppButton = async (
 
 const handleAppCommand = async (env, message, origin) => {
   const chatId = String(message.chat.id);
-  if (!(await linkedChat(env, chatId))) {
-    await reply(
-      env,
-      chatId,
-      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
-    );
-    return;
-  }
+  if (!(await requireLinked(env, chatId))) return;
   try {
     await sendMiniAppButton(
       env,
       chatId,
       origin,
-      "📊 لوحة الإحصائيات التفصيلية\n\nتظهر هنا بيانات دفتر الديون المرتبط بهذه المحادثة فقط، للقراءة.",
+      "📊 لوحة الإحصائيات التفصيلية\n\nملخص مجمّع لدفتر الديون المرتبط بهذه المحادثة، للقراءة فقط.",
     );
   } catch (error) {
     await reply(env, chatId, "تعذّر فتح اللوحة الآن. أعد المحاولة بعد قليل.");
@@ -1042,14 +1203,7 @@ const handleBetaCommand = async (env, message, origin) => {
     await reply(env, chatId, "لوحة بيتا غير متاحة لهذا الحساب.");
     return;
   }
-  if (!(await linkedChat(env, chatId))) {
-    await reply(
-      env,
-      chatId,
-      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
-    );
-    return;
-  }
+  if (!(await requireLinked(env, chatId))) return;
   try {
     await sendMiniAppButton(
       env,
@@ -1064,56 +1218,71 @@ const handleBetaCommand = async (env, message, origin) => {
   }
 };
 
-const latestDatabaseBackup = (env, chatId, beta = false) =>
-  latestEntry(env, chatId, "database", beta);
-
 const handleStatusCommand = async (env, message) => {
   const chatId = String(message.chat.id);
-  if (!(await linkedChat(env, chatId))) {
-    await reply(
-      env,
-      chatId,
-      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
+  if (!(await requireLinked(env, chatId))) return;
+  const summary = await readSummary(env, chatId);
+  const lines = ["📋 حالة دفتر الديون", "", "الربط: ✅ هذه المحادثة مرتبطة"];
+  if (!summary) {
+    lines.push(
+      "الملخص: لم يصل بعد — افتح التطبيق مرة واحدة ليُرسل الملخص تلقائيًا.",
     );
-    return;
+  } else {
+    const generatedAt = dateText(summary.generatedAt);
+    lines.push(
+      generatedAt
+        ? `آخر تحديث من التطبيق: ${generatedAt} (${ageText(summary.generatedAt)})`
+        : "آخر تحديث من التطبيق: غير معروف",
+      `نسخة التطبيق: ${summary.appVersion || "غير معروفة"}`,
+      `نسخة Dropbox: ${backupStatusText(summary.backup)}`,
+      `الإشعارات: ${summary.notifications?.enabled ? "مفعّلة" : "متوقفة"}`,
+    );
+    const overdue = Number(summary.counts?.overdueDebts || 0);
+    const dueSoon = Number(summary.counts?.dueSoonDebts || 0);
+    if (overdue || dueSoon)
+      lines.push(`المتأخرات: ${overdue} · قريبة الاستحقاق: ${dueSoon}`);
+    const days = generatedAt
+      ? Math.floor((Date.now() - timeOf(summary.generatedAt)) / 86400000)
+      : 0;
+    if (days >= 7) lines.push("", "⚠️ الملخص قديم. افتح التطبيق لتحديثه.");
   }
-  const database = await latestDatabaseBackup(env, chatId);
-  const stats = await latestEntry(env, chatId, "stats");
-  const age = database ? entryAgeDays(database) : null;
-  const lines = [
-    "📋 حالة دفتر الديون",
-    "",
-    "الربط: ✅ هذه المحادثة مرتبطة",
-    database
-      ? `آخر قاعدة بيانات: ${database.fileName || "نسخة"} · ${entryDateText(database)}${age == null ? "" : ` (منذ ${age} يوم)`}`
-      : "آخر قاعدة بيانات: لا توجد نسخة مرفوعة",
-    stats
-      ? `آخر إحصائيات: ${stats.fileName || "ملف"} · ${entryDateText(stats)}`
-      : "آخر إحصائيات: لا توجد نسخة مرفوعة",
-    "",
-    !database
-      ? "⚠️ لا توجد نسخة قاعدة بيانات مرفوعة. ارفع نسخة من التطبيق."
-      : age != null && age > 7
-        ? "⚠️ النسخة أقدم من 7 أيام. ارفع نسخة جديدة من التطبيق."
-        : "✅ النسخة حديثة.",
-    "",
-    "الأوامر: /app /stats /help",
-  ];
+  lines.push("", "الأوامر: /app /stats /link /help");
+  await reply(env, chatId, lines.join("\n"));
+};
+
+const handleLinkCommand = async (env, message) => {
+  const chatId = String(message.chat.id);
+  if (!(await requireLinked(env, chatId))) return;
+  const devices = await chatDevices(env, chatId);
+  const profile = chatPayload(devices[0]?.device || {});
+  const lines = ["🔗 ربط هذه المحادثة", ""];
+  if (profile.name) lines.push(`الحساب: ${profile.name}`);
+  lines.push(`الأجهزة المرتبطة: ${devices.length || "—"}`);
+  for (const item of devices.slice(0, 5)) {
+    const device = item.device || {};
+    const label =
+      [device.platform, device.app_version || device.appVersion]
+        .filter(Boolean)
+        .join(" · ") || "جهاز";
+    const linked = dateText(device.linkedAt);
+    lines.push(
+      `• ${label}${linked ? ` — ${linked}` : ""}${ageText(device.linkedAt) ? ` (${ageText(device.linkedAt)})` : ""}`,
+    );
+  }
+  const chats = await chatUnreachable(env, chatId);
+  if (chats)
+    lines.push(
+      "",
+      "⚠️ سبق أن أوقفت البوت — أرسل أي رسالة لتستقبل الإشعارات مجددًا.",
+    );
+  lines.push("", "لفك الربط: /unlink", "للحالة: /status");
   await reply(env, chatId, lines.join("\n"));
 };
 
 const handleSettingsCommand = async (env, message) => {
   const chatId = String(message.chat.id);
-  if (!(await linkedChat(env, chatId))) {
-    await reply(
-      env,
-      chatId,
-      "هذه المحادثة غير مرتبطة بتطبيق دفتر الديون. اربطها أولًا بكود الربط من التطبيق.",
-    );
-    return;
-  }
-  const database = await latestDatabaseBackup(env, chatId);
-  const stats = await latestEntry(env, chatId, "stats");
+  if (!(await requireLinked(env, chatId))) return;
+  const summary = await readSummary(env, chatId);
   await reply(
     env,
     chatId,
@@ -1121,17 +1290,15 @@ const handleSettingsCommand = async (env, message) => {
       "⚙️ إعدادات الربط",
       "",
       "الحالة: ✅ مرتبطة بهذه المحادثة الخاصة",
-      `لوحة الإحصائيات: /app`,
-      `حالة النسخة: /status`,
+      `لوحة الإحصائيات: /app${betaAllowed(env, chatId) ? " (وبيتا: /beta)" : ""}`,
+      `حالة الربط: /link`,
       `الخصوصية: /privacy`,
       `فك الربط: /unlink`,
       "",
-      database
-        ? `آخر قاعدة بيانات: ${database.fileName || "نسخة"}`
-        : "آخر قاعدة بيانات: لا توجد نسخة مرفوعة",
-      stats
-        ? `آخر إحصائيات: ${stats.fileName || "ملف"}`
-        : "آخر إحصائيات: لا توجد نسخة مرفوعة",
+      summary
+        ? `نسخة Dropbox: ${backupStatusText(summary.backup)}`
+        : "نسخة Dropbox: غير معروفة — افتح التطبيق لتحديث الحالة",
+      `الإشعارات: ${summary ? (summary.notifications?.enabled ? "مفعّلة" : "متوقفة") : "غير معروفة"}`,
     ].join("\n"),
   );
 };
@@ -2192,7 +2359,12 @@ const sendNotifyBroadcast = async (env, chatId, target, rawText) => {
   }
   let sent = 0;
   let failed = 0;
+  let skipped = 0;
   await mapLimit(ids.slice(0, 500), 4, async (id) => {
+    if (await chatUnreachable(env, id)) {
+      skipped += 1;
+      return;
+    }
     try {
       await tg(env, "sendMessage", {
         chat_id: id,
@@ -2217,7 +2389,9 @@ const sendNotifyBroadcast = async (env, chatId, target, rawText) => {
   await reply(
     env,
     chatId,
-    `تم إرسال الإشعار إلى ${sent} محادثة من ${notifyTargetLabel(target)}${failed ? `، وفشل ${failed}` : ""}.`,
+    `تم إرسال الإشعار إلى ${sent} محادثة من ${notifyTargetLabel(target)}${
+      failed ? `، وفشل ${failed}` : ""
+    }${skipped ? `، وتُخطّي ${skipped} لم يعد يستقبل البوت` : ""}.`,
   );
   return { sent, failed, announcement };
 };
@@ -2712,7 +2886,7 @@ const handleUnlinkCommand = async (env, message) => {
   await reply(
     env,
     chatId,
-    "⚠️ فك الربط سيوقف التنبيهات ولوحة الإحصائيات لهذه المحادثة، لكنه لن يحذف الملفات الموجودة في تيليجرام.\n\nهل تريد المتابعة؟",
+    "⚠️ فك الربط سيوقف التنبيهات ولوحة الإحصائيات، ويحذف الملخص المخزّن لهذه المحادثة. لن يُحذف أي شيء من دفترك داخل التطبيق.\n\nهل تريد المتابعة؟",
     {
       reply_markup: {
         inline_keyboard: [
@@ -3104,6 +3278,13 @@ const handleWebhook = async (request, env) => {
   )
     return new Response("forbidden", { status: 403 });
   const update = await request.json().catch(() => null);
+  const updateId = String(update?.update_id ?? "");
+  if (updateId) {
+    const dedupeKey = `seen:update:${updateId}`;
+    if (await env.KV.get(dedupeKey).catch(() => null))
+      return new Response("ok");
+    await env.KV.put(dedupeKey, "1", { expirationTtl: 120 }).catch(() => {});
+  }
   const callback = update?.callback_query;
   if (callback?.from?.id) {
     await handleCallbackQuery(env, callback);
@@ -3112,12 +3293,23 @@ const handleWebhook = async (request, env) => {
   const message = update?.message || update?.channel_post;
   if (!message?.chat || message.chat.type !== "private")
     return new Response("ok");
+  // Any inbound message means the user can receive messages again.
+  if (await chatUnreachable(env, message.chat.id))
+    await env.KV.delete(blockedKey(message.chat.id)).catch(() => {});
   const text = String(message.text || "");
   const start = text.match(
     /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+([A-Za-z0-9]+))?\s*$/i,
   );
   if (start) {
     const code = String(start[1] || "").toUpperCase();
+    if (code && chatThrottled(message.chat.id, "start-code", 5, 60000)) {
+      await reply(
+        env,
+        message.chat.id,
+        "محاولات ربط كثيرة. انتظر دقيقة ثم أعد المحاولة.",
+      );
+      return new Response("ok");
+    }
     if (!code) {
       await reply(
         env,
@@ -3181,6 +3373,7 @@ const handleWebhook = async (request, env) => {
               "",
               `الكود: ${code}`,
               `الحساب: ${account}`,
+              `الجهاز: ${[link.platform, link.appVersion].filter(Boolean).join(" · ") || "غير معروف"}`,
               "",
               "هل توافق على ربط هذه المحادثة الخاصة بتطبيق دفتر الديون؟",
               "لن يكتمل الربط قبل ضغط «موافقة».",
@@ -3224,14 +3417,26 @@ const handleWebhook = async (request, env) => {
   }
   const command = text
     .match(
-      /^\/(stats|help|app|status|settings|privacy|unlink|dev|beta|notify)(?:@[A-Za-z0-9_]+)?(?:\s+[\s\S]*)?$/i,
+      /^\/(stats|help|app|status|settings|privacy|unlink|dev|beta|notify|link|start)(?:@[A-Za-z0-9_]+)?(?:\s+[\s\S]*)?$/i,
     )?.[1]
     ?.toLowerCase();
+  const chatId = String(message.chat.id);
+  if (command && command !== "start" && command !== "notify") {
+    if (chatThrottled(chatId, "command", 20, 60000)) {
+      await reply(env, chatId, "طلبات كثيرة. انتظر دقيقة ثم أعد المحاولة.");
+      return new Response("ok");
+    }
+  }
+  if (!command && text.startsWith("/")) {
+    await reply(env, chatId, "الأمر غير معروف. اكتب /help لعرض الأوامر.");
+    return new Response("ok");
+  }
   if (command === "stats") await handleStatsCommand(env, message);
   if (command === "app")
     await handleAppCommand(env, message, new URL(request.url).origin);
   if (command === "status") await handleStatusCommand(env, message);
   if (command === "settings") await handleSettingsCommand(env, message);
+  if (command === "link") await handleLinkCommand(env, message);
   if (command === "privacy") await handlePrivacyCommand(env, message);
   if (command === "unlink") await handleUnlinkCommand(env, message);
   if (command === "dev") await handleDevCommand(env, message);
@@ -3243,21 +3448,20 @@ const handleWebhook = async (request, env) => {
     );
   if (command === "beta")
     await handleBetaCommand(env, message, new URL(request.url).origin);
-  if (command === "help")
+  if (command === "help") await reply(env, chatId, helpText(env, chatId));
+  const kind = messageKind(message);
+  if (kind) {
+    const size = Number(message.document?.file_size || 0);
     await reply(
       env,
       message.chat.id,
-      "الأوامر المتاحة:\n/start CODE — ربط المحادثة\n/app — لوحة الإحصائيات التفصيلية\n/stats — ملخص سريع للإحصائيات\n/status — حالة الربط وآخر نسخة\n/settings — إعدادات الربط الحالية\n/privacy — سياسة الخصوصية\n/unlink — فك ربط المحادثة\n/help — هذه القائمة",
+      kind === "database"
+        ? "لا ترسل قاعدة البيانات إلى تيليجرام. النسخ والمزامنة تتم عبر Dropbox من داخل التطبيق، واستقبل الإشعارات هنا."
+        : size > 256 * 1024
+          ? "ملف الإحصائيات أكبر من الحد المسموح. صغّره أو استخدم /stats لملخص التطبيق."
+          : "لم يعد رفع الإحصائيات عبر تيليجرام مطلوبًا. أرسل /stats لعرض ملخص التطبيق.",
     );
-  const kind = messageKind(message);
-  if (kind === "stats")
-    await storeMessage(
-      env,
-      String(message.chat.id),
-      message,
-      kind,
-      message.caption || "",
-    );
+  }
   return new Response("ok");
 };
 
@@ -3679,6 +3883,8 @@ const linkStatus = async (request, env) => {
     lastName: link.lastName || "",
     username: link.username || "",
     avatar: link.avatar || "",
+    platform: String(link.platform || "").slice(0, 32),
+    appVersion: String(link.appVersion || "").slice(0, 40),
     linkedAt: Date.now(),
     expiresAt,
   };
@@ -3729,6 +3935,57 @@ const chatPayload = (device) => ({
   username: device.username || "",
   avatar: device.avatar || "",
 });
+
+const devicePublicId = async (token) =>
+  (await sha256Hex(String(token || ""))).slice(0, 12);
+
+const devicesPayload = async (env, device) => {
+  const currentId = await devicePublicId(device.token);
+  const devices = await chatDevices(env, device.chatId);
+  return Promise.all(
+    devices.map(async (item) => {
+      const id = await devicePublicId(item.token);
+      const record = item.device || {};
+      return {
+        id,
+        platform: String(record.platform || ""),
+        appVersion: String(record.appVersion || ""),
+        linkedAt: Number(record.linkedAt) || 0,
+        current: id === currentId,
+      };
+    }),
+  );
+};
+
+const listDevices = async (request, env) => {
+  const device = await deviceFromRequest(request, env);
+  return ok({ devices: await devicesPayload(env, device) }, env);
+};
+
+const revokeDevice = async (request, env) => {
+  const device = await deviceFromRequest(request, env);
+  const body = await request.json().catch(() => null);
+  const id = String(body?.id || "")
+    .trim()
+    .toLowerCase();
+  if (!/^[a-f0-9]{6,32}$/.test(id))
+    throw new HttpError("معرّف الجهاز غير صالح.", 400, "invalid_device_id");
+  const currentId = await devicePublicId(device.token);
+  if (id === currentId)
+    throw new HttpError(
+      "لا يمكن إلغاء الجهاز الحالي من داخله. استخدم إلغاء الربط.",
+      400,
+      "cannot_revoke_current",
+    );
+  const devices = await chatDevices(env, device.chatId);
+  for (const item of devices) {
+    if ((await devicePublicId(item.token)) !== id) continue;
+    await env.KV.delete(`device:${item.token}`);
+    await env.KV.delete(`chat:${device.chatId}:${item.token}`);
+    return ok({ revoked: true, id }, env);
+  }
+  throw new HttpError("الجهاز غير موجود.", 404, "device_not_found");
+};
 
 const me = async (request, env) => {
   const device = await deviceFromRequest(request, env);
@@ -4531,6 +4788,10 @@ const handleRequest = async (request, env) => {
         "backup_disabled",
       );
     }
+    if (url.pathname === "/api/devices" && request.method === "GET")
+      return await listDevices(request, env);
+    if (url.pathname === "/api/devices/revoke" && request.method === "POST")
+      return await revokeDevice(request, env);
     if (url.pathname === "/api/unlink" && request.method === "POST")
       return await unlink(request, env);
     return fail("المسار غير موجود.", 404, env);

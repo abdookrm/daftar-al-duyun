@@ -624,6 +624,33 @@ export async function unlinkTelegramWorker({ workerUrl, deviceToken } = {}) {
   return true;
 }
 
+export async function listTelegramDevices({ workerUrl, deviceToken } = {}) {
+  if (!String(deviceToken || "").trim()) return [];
+  const payload = await request(workerUrl, apiPath("/api/devices"), {
+    deviceToken,
+  });
+  const devices = Array.isArray(payload?.devices) ? payload.devices : [];
+  return devices.map((item) => ({
+    id: String(item?.id || ""),
+    platform: String(item?.platform || ""),
+    appVersion: String(item?.appVersion || ""),
+    linkedAt: Number(item?.linkedAt) || 0,
+    current: item?.current === true,
+  }));
+}
+
+export async function revokeTelegramDevice({ workerUrl, deviceToken, id } = {}) {
+  if (!String(deviceToken || "").trim())
+    throw new Error("اربط محادثة تيليجرام أولًا.");
+  if (!String(id || "").trim()) throw new Error("معرّف الجهاز غير صالح.");
+  await request(workerUrl, apiPath("/api/devices/revoke"), {
+    deviceToken,
+    method: "POST",
+    body: JSON.stringify({ id }),
+  });
+  return true;
+}
+
 export async function resolveTelegramChatPhoto() {
   return "";
 }

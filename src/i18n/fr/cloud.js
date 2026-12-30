@@ -336,4 +336,12 @@ export default {
     "Impossible de modifier le code des sauvegardes. Vérifiez le code actuel et la connexion internet, puis réessayez.",
   "رمز النسخ غير صالح. استخدم 4 إلى 8 أرقام.":
     "Le code des sauvegardes n'est pas valide. Utilisez 4 à 8 chiffres.",
+  "الأجهزة المرتبطة": "Appareils liés",
+  "هذا الجهاز": "Cet appareil",
+  "جهاز غير معروف": "Appareil inconnu",
+  "إلغاء الجهاز": "Retirer l'appareil",
+  "سيُفصل هذا الجهاز عن تيليجرام، ويتوقف عن استقبال الإشعارات. لن تتأثر بياناتك.":
+    "Cet appareil sera déconnecté de Telegram et ne recevra plus de notifications. Vos données ne sont pas affectées.",
+  "تم إلغاء الجهاز.": "Appareil supprimé.",
+  "تعذّر إلغاء الجهاز": "Impossible de retirer l'appareil",
 };

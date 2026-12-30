@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import worker from "../cloudflare/telegram-worker/src/index.js";
 import { APP_VERSION } from "../cloudflare/telegram-worker/src/version.js";
@@ -235,7 +236,7 @@ assert.equal((await response.json()).code, "backup_disabled");
 const webhook = (
   text,
   chatId = 77,
-  { fromId = chatId, chatType = "private" } = {},
+  { fromId = chatId, chatType = "private", updateId = 0 } = {},
 ) =>
   new Request("https://worker.test/telegram/webhook", {
     method: "POST",
@@ -244,6 +245,7 @@ const webhook = (
       "x-telegram-bot-api-secret-token": "hook-secret",
     },
     body: JSON.stringify({
+      ...(updateId ? { update_id: updateId } : null),
       message: {
         message_id: 1,
         date: 1765200000,
@@ -303,15 +305,18 @@ assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
 assert.match(sent[0].text, /\/stats/);
 assert.match(sent[0].text, /\/status/);
+assert.match(sent[0].text, /\/link/);
 assert.match(sent[0].text, /\/privacy/);
 assert.doesNotMatch(sent[0].text, /\/dev/);
+assert.doesNotMatch(sent[0].text, /\/backup/);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/status"), env);
 assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
 assert.match(sent[0].text, /حالة دفتر الديون/);
-assert.match(sent[0].text, /لا توجد نسخة مرفوعة/);
+assert.match(sent[0].text, /لم يصل بعد/);
+assert.doesNotMatch(sent[0].text, /قاعدة بيانات/);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/settings"), env);
@@ -319,6 +324,104 @@ assert.equal(response.status, 200);
 assert.equal(sent.length, 1);
 assert.match(sent[0].text, /إعدادات الربط/);
 assert.match(sent[0].text, /\/app/);
+
+await env.KV.put(
+  "miniapp-summary:77",
+  JSON.stringify({
+    format: "daftar-miniapp-summary",
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    appVersion,
+    currency: "SDG",
+    counts: {
+      contacts: 9,
+      debts: 12,
+      openDebts: 7,
+      settledDebts: 5,
+      overdueDebts: 2,
+      dueSoonDebts: 1,
+      payments: 6,
+    },
+    totals: {
+      owedToMe: 5000,
+      owedByMe: 1500,
+      net: 3500,
+      paymentsIn: 800,
+      paymentsOut: 200,
+      volume: 1000,
+    },
+    activity: { lastDebtAt: "", lastPaymentAt: "" },
+    backup: {
+      provider: "dropbox",
+      status: "linked",
+      lastBackupAt: new Date().toISOString(),
+    },
+    notifications: { enabled: true },
+  }),
+);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/stats"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /3,500/);
+assert.match(sent[0].text, /الزبائن: 9/);
+assert.match(sent[0].text, /مسددة: 5/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/status"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /نسخة Dropbox: ✅/);
+assert.match(sent[0].text, /الإشعارات: مفعّلة/);
+assert.match(sent[0].text, /المتأخرات: 2/);
+assert.doesNotMatch(sent[0].text, /لم يصل بعد/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/link"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /الأجهزة المرتبطة: 1/);
+assert.match(sent[0].text, /Test/);
+
+const documentUpdate = (fileName, fileSize = 1024) =>
+  new Request("https://worker.test/telegram/webhook", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-telegram-bot-api-secret-token": "hook-secret",
+    },
+    body: JSON.stringify({
+      message: {
+        message_id: 3,
+        date: 1765200000,
+        chat: { id: 77, type: "private" },
+        from: { id: 77, first_name: "Test" },
+        document: { file_id: "doc-1", file_name: fileName, file_size: fileSize },
+      },
+    }),
+  });
+
+sent.length = 0;
+response = await worker.fetch(
+  documentUpdate("daftar-al-duyun-2026-12-07.json"),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /Dropbox/);
+
+sent.length = 0;
+response = await worker.fetch(
+  documentUpdate("daftar-al-duyun-stats-2026-12-07.json"),
+  env,
+);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /\/stats/);
+const storedDocuments = [...env.KV.map.keys()].filter((key) =>
+  key.startsWith("msg:77:"),
+);
+assert.equal(storedDocuments.length, 1);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/dev"), env);
@@ -669,6 +772,22 @@ assert.match(sent[0].text, /الأمر غير متاح/);
 
 sent.length = 0;
 response = await worker.fetch(webhook("/backup"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /الأمر غير معروف/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/anything-else"), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+assert.match(sent[0].text, /\/help/);
+
+sent.length = 0;
+response = await worker.fetch(webhook("/stats", 77, { updateId: 501 }), env);
+assert.equal(response.status, 200);
+assert.equal(sent.length, 1);
+sent.length = 0;
+response = await worker.fetch(webhook("/stats", 77, { updateId: 501 }), env);
 assert.equal(response.status, 200);
 assert.equal(sent.length, 0);
 
@@ -1040,6 +1159,79 @@ for (const token of [apiTokenA, apiTokenB]) {
   );
   await env.KV.put(`chat:77:${token}`, "1");
 }
+const deviceIdOf = (token) =>
+  createHash("sha256").update(token).digest("hex").slice(0, 12);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/devices", {
+    headers: { authorization: `Bearer ${apiTokenA}` },
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+const deviceList = await response.json();
+const listedIds = deviceList.devices.map((item) => item.id);
+assert.ok(listedIds.includes(deviceIdOf(apiTokenA)));
+assert.ok(listedIds.includes(deviceIdOf(apiTokenB)));
+assert.equal(
+  deviceList.devices.find((item) => item.id === deviceIdOf(apiTokenA)).current,
+  true,
+);
+assert.equal(
+  deviceList.devices.find((item) => item.id === deviceIdOf(apiTokenB)).current,
+  false,
+);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/devices/revoke", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiTokenA}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ id: deviceIdOf(apiTokenA) }),
+  }),
+  env,
+);
+assert.equal(response.status, 400);
+assert.equal((await response.json()).code, "cannot_revoke_current");
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/devices/revoke", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiTokenA}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ id: deviceIdOf(apiTokenB) }),
+  }),
+  env,
+);
+assert.equal(response.status, 200);
+assert.equal((await response.json()).revoked, true);
+assert.equal(env.KV.map.has(`device:${apiTokenB}`), false);
+assert.equal(env.KV.map.has(`chat:77:${apiTokenB}`), false);
+
+response = await worker.fetch(
+  new Request("https://worker.test/api/devices/revoke", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiTokenA}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ id: "deadbeefcafe" }),
+  }),
+  env,
+);
+assert.equal(response.status, 404);
+assert.equal((await response.json()).code, "device_not_found");
+
+await env.KV.put(
+  `device:${apiTokenB}`,
+  JSON.stringify({ chatId: "77", userId: "77", expiresAt: Date.now() + 60000 }),
+);
+await env.KV.put(`chat:77:${apiTokenB}`, "1");
+
 response = await worker.fetch(
   new Request("https://worker.test/api/unlink", {
     method: "POST",
@@ -1055,6 +1247,16 @@ for (const token of [apiTokenA, apiTokenB]) {
   assert.equal(env.KV.map.has(`device:${token}`), false);
   assert.equal(env.KV.map.has(`chat:77:${token}`), false);
 }
+
+await env.KV.put("blocked:77", "1");
+sent.length = 0;
+response = await worker.fetch(webhook("/notify all إشعار لمستخدم محظور"), env);
+assert.equal(response.status, 200);
+assert.equal(
+  sent.some((entry) => /إشعار من مطوّر/.test(entry.text)),
+  false,
+);
+await env.KV.delete("blocked:77");
 
 console.log(
   "ok - Telegram bot stats are restricted to the linked private chat",

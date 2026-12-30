@@ -328,4 +328,12 @@ export default {
     "Não foi possível alterar o PIN das cópias. Verifique o PIN atual e a ligação à internet e tente novamente.",
   "رمز النسخ غير صالح. استخدم 4 إلى 8 أرقام.":
     "O PIN das cópias é inválido. Use de 4 a 8 dígitos.",
+  "الأجهزة المرتبطة": "Dispositivos vinculados",
+  "هذا الجهاز": "Este dispositivo",
+  "جهاز غير معروف": "Dispositivo desconhecido",
+  "إلغاء الجهاز": "Remover dispositivo",
+  "سيُفصل هذا الجهاز عن تيليجرام، ويتوقف عن استقبال الإشعارات. لن تتأثر بياناتك.":
+    "Este dispositivo será desconectado do Telegram e deixará de receber notificações. Seus dados não serão afetados.",
+  "تم إلغاء الجهاز.": "Dispositivo removido.",
+  "تعذّر إلغاء الجهاز": "Não foi possível remover o dispositivo",
 };

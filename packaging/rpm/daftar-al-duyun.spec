@@ -1,9 +1,9 @@
-%global commit 1.4.18
+%global commit 1.4.19
 %global srcname daftar-al-duyun-%{commit}
 %global debug_package %{nil}
 
 Name:           daftar-al-duyun
-Version:        1.4.18
+Version:        1.4.19
 Release:        1%{?dist}
 Summary:        Arabic debt ledger and client management
 License:        GPL-3.0-or-later
@@ -121,6 +121,9 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor &>/dev/null || :
 %license %{_licensedir}/%{name}/LICENSES.chromium.html
 
 %changelog
+* Thu Dec 24 2026 <secret-hidden> <<secret-hidden>@users.noreply.github.com> - 1.4.19-1
+- Bot reports real summary state, lists linked devices, and rejects uploaded ledger files.
+
 * Sun Dec 20 2026 <secret-hidden> <<secret-hidden>@users.noreply.github.com> - 1.4.9-1
 - Fix desktop Dropbox sync initialization and retry on demand.
 

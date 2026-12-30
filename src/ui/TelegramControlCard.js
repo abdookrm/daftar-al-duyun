@@ -7,11 +7,13 @@ import { Card, M, Row } from "./components";
 import { CloudProfile } from "./CloudProfile";
 import { showAlert } from "./dialogs";
 import { C, Text } from "./theme";
-import { translateError } from "../i18n.js";
+import { localeOf, translateError } from "../i18n.js";
 import { logError } from "../error-log.js";
 import {
   cancelTelegramLink,
+  listTelegramDevices,
   pollTelegramLink,
+  revokeTelegramDevice,
   startTelegramLink,
   telegramWorkerUrl,
   unlinkTelegramWorker,
@@ -72,7 +74,26 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
   const [linkWaiting, setLinkWaiting] = useState(false);
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
+  const [devices, setDevices] = useState([]);
+  const [devicesBusy, setDevicesBusy] = useState("");
   const pollRef = useRef(null);
+
+  const loadDevices = async (token) => {
+    if (!String(token || "").trim()) {
+      setDevices([]);
+      return;
+    }
+    try {
+      setDevices(await listTelegramDevices({ workerUrl, deviceToken: token }));
+    } catch (error) {
+      setDevices([]);
+      logError(error, "Telegram devices");
+    }
+  };
+
+  useEffect(() => {
+    loadDevices(deviceToken);
+  }, [deviceToken, workerUrl]);
 
   const stopPoll = () => {
     if (pollRef.current?.timer) clearInterval(pollRef.current.timer);
@@ -271,6 +292,34 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
     );
   };
 
+  const removeDevice = (item) => {
+    showAlert(t("إلغاء الجهاز"), t("سيُفصل هذا الجهاز عن تيليجرام، ويتوقف عن استقبال الإشعارات. لن تتأثر بياناتك."), [
+      { text: t("إلغاء"), style: "cancel" },
+      {
+        text: t("إلغاء الجهاز"),
+        style: "destructive",
+        onPress: async () => {
+          setDevicesBusy(item.id);
+          try {
+            await revokeTelegramDevice({ workerUrl, deviceToken, id: item.id });
+            setStatus(t("تم إلغاء الجهاز."));
+            await loadDevices(deviceToken);
+          } catch (error) {
+            logError(error, "Telegram device revoke");
+            showAlert(t("تعذّر إلغاء الجهاز"), translateError(lang, error));
+          } finally {
+            setDevicesBusy("");
+          }
+        },
+      },
+    ]);
+  };
+
+  const deviceLabel = (item) =>
+    [item.platform || t("جهاز غير معروف"), item.appVersion]
+      .filter(Boolean)
+      .join(" · ");
+
   const linked = Boolean(deviceToken);
   const profileName =
     chatTitle || (telegram ? `@${telegram}` : "") || t("حساب تيليجرام");
@@ -307,6 +356,38 @@ export const TelegramControlCard = ({ state, settings, onSave, t, lang }) => {
               {t("مركز التحكم")}: Telegram
             </Text>
           </Row>
+          {devices.length > 0 && (
+            <View style={{ gap: 6 }}>
+              <M
+                t={t("الأجهزة المرتبطة")}
+                s={{ fontWeight: "800", fontSize: 12, color: C.mut }}
+              />
+              {devices.map((item) => (
+                <Row key={item.id} s={{ gap: 8, alignItems: "center" }}>
+                  <Text style={{ color: C.mut, fontSize: 12, flex: 1 }}>
+                    {deviceLabel(item)}
+                    {item.linkedAt
+                      ? ` — ${new Date(item.linkedAt).toLocaleDateString(localeOf(lang))}`
+                      : ""}
+                  </Text>
+                  {item.current ? (
+                    <Text style={{ color: C.mut, fontSize: 12 }}>
+                      {t("هذا الجهاز")}
+                    </Text>
+                  ) : (
+                    <ActionButton
+                      label={
+                        devicesBusy === item.id ? t("جارٍ…") : t("إلغاء الجهاز")
+                      }
+                      variant="secondary"
+                      onPress={() => removeDevice(item)}
+                      disabled={!!devicesBusy}
+                    />
+                  )}
+                </Row>
+              ))}
+            </View>
+          )}
           <ButtonRow>
             <ActionButton
               label={busy === "unlink" ? t("جارٍ…") : t("إلغاء الربط")}
