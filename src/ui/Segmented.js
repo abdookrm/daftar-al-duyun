@@ -1,10 +1,5 @@
 import { useContext, useRef } from "react";
-import {
-  PanResponder,
-  Platform,
-  TouchableOpacity as T,
-  View,
-} from "react-native";
+import { PanResponder, TouchableOpacity as T, View } from "react-native";
 import { C, DirContext, Text, TYPE, rowDirectionOf, withAlpha } from "./theme";
 
 const horizontalDrag = (_, g) =>
@@ -68,9 +63,26 @@ export const Segmented = ({
         const active = key === value;
         const tint = typeof item === "object" ? item.color : undefined;
         const inactive = typeof item === "object" && item.inactive === true;
-        const labelColor = inactive
-          ? C.mut
-          : tint || (active ? (accent ? C.onPri : C.pri) : C.mut);
+        const mark = tint || (accent ? C.onPri : C.pri);
+        const labelColor = inactive ? C.mut : tint || (active ? mark : C.mut);
+        const surface = !active
+          ? "transparent"
+          : inactive
+            ? C.card
+            : tint
+              ? withAlpha(tint, 0.14)
+              : accent
+                ? C.pri
+                : C.elevated;
+        const outline = !active
+          ? "transparent"
+          : inactive
+            ? C.divider
+            : tint
+              ? withAlpha(tint, 0.4)
+              : accent
+                ? C.pri
+                : C.divider;
         return (
           <T
             key={key}
@@ -88,25 +100,9 @@ export const Segmented = ({
               borderRadius: C.radiusXs,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: active
-                ? inactive
-                  ? C.card
-                  : tint
-                    ? withAlpha(tint, 0.14)
-                    : accent
-                      ? C.pri
-                      : C.elevated
-                : "transparent",
+              backgroundColor: surface,
               borderWidth: active ? 1 : 0,
-              borderColor: active
-                ? inactive
-                  ? C.divider
-                  : tint
-                    ? withAlpha(tint, 0.4)
-                    : accent
-                      ? C.pri
-                      : C.divider
-                : "transparent",
+              borderColor: outline,
             }}
           >
             <View
@@ -146,9 +142,7 @@ export const Segmented = ({
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor:
-                      active && !inactive
-                        ? withAlpha(tint || (accent ? C.onPri : C.pri), 0.18)
-                        : C.soft,
+                      active && !inactive ? withAlpha(mark, 0.18) : C.soft,
                   }}
                 >
                   <Text

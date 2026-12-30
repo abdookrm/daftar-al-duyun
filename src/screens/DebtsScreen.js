@@ -89,20 +89,18 @@ export const DebtsScreen = ({ ctx }) => {
   const { width: winWidth } = useWindowDimensions();
   const wideHeader = winWidth >= 480;
   const listRef = React.useRef(null);
-  const restoreRef = React.useRef(readScroll(view, dt));
-  const restoredRef = React.useRef(false);
-  function restoreScroll() {
-    if (restoredRef.current) return;
-    restoredRef.current = true;
-    listRef.current?.scrollToOffset({
-      offset: restoreRef.current,
-      animated: false,
-    });
+  // null while the list sits where the user left it; the offset to apply after
+  // a remount or a view/type switch.
+  const pendingScrollRef = React.useRef(readScroll(view, dt));
+  function applyPendingScroll() {
+    const offset = pendingScrollRef.current;
+    if (offset === null) return;
+    pendingScrollRef.current = null;
+    listRef.current?.scrollToOffset({ offset, animated: false });
   }
   React.useEffect(() => {
-    restoreRef.current = readScroll(view, dt);
-    restoredRef.current = false;
-    const timer = setTimeout(restoreScroll, 0);
+    pendingScrollRef.current = readScroll(view, dt);
+    const timer = setTimeout(applyPendingScroll, 0);
     return () => clearTimeout(timer);
   }, [view, dt]);
   const [controlsOpen, setControlsOpen] = React.useState(false);
@@ -706,9 +704,9 @@ export const DebtsScreen = ({ ctx }) => {
           ref={listRef}
           data={rows}
           key={`debts-${debtColumns}`}
-          onContentSizeChange={restoreScroll}
+          onContentSizeChange={applyPendingScroll}
           onScroll={(e) => {
-            if (restoredRef.current)
+            if (pendingScrollRef.current === null)
               writeScroll(view, dt, e.nativeEvent.contentOffset.y);
           }}
           scrollEventThrottle={64}

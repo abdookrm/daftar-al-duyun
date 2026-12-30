@@ -46,6 +46,11 @@
   </screenshots>
 
     <releases>
+    <release version="1.4.18" date="2026-12-30">
+      <description>
+        <p>The debts list keeps its position when a customer is opened or a tab is switched, and the type tabs can be swiped left and right with wrap-around. Each type tab keeps its money colour, while settled and archived categories read as inactive buttons.</p>
+      </description>
+    </release>
     <release version="1.4.17" date="2026-12-24">
       <description>
         <p>Seven theme families replace twenty-four, with derived color tokens so borders reach 3:1 contrast and every text pair clears 4.5:1. Text sits on a 12-28px scale with a 13px body, radii and spacing follow fixed scales, and glassmorphism is gone. The ledger summary is now a single flat sheet with a hairline rule and two columns.</p>

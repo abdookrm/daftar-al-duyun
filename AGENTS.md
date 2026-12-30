@@ -619,6 +619,25 @@ npm run test:docs          # تحقق من الشارات والمسارات و�
 - التغيير البصري الكبير يُجرَّب على قناة بيتا أولًا: ادفع بـ`[skip release]` ثم شغّل `Android GitHub Build` يدويًا بـ`publish=true` و`prerelease=true`.
 - `npm run screenshots:docs` يعيد توليد لقطات `docs/screenshots` وشارات README؛ شغّله مع أي تغيير في النص أو التنسيق الظاهر، ثم `test:docs`.
 
+## ذاكرة 1.4.18 — ترويسة الديون، تبويبات ملوّنة، وذاكرة تمرير (2026-12-30)
+
+**الحالة:** مكتمل ومستقر. `test:all` يمر، و`release:check` يمر على 1.4.18 (`versionCode 1004181`).
+
+### البنية
+
+- `src/scroll-memory.js`: `readScroll(view, dt)` / `writeScroll(view, dt, offset)` / `clearScroll()` — خريطة على مستوى الوحدة بمفتاح `view:dt`، لأن `App.js` يستخدم `const body = Debt || Contact || Debts` فيُفكّ `DebtsScreen` عند فتح حساب.
+- `DebtsScreen` يحتفظ بـ`pendingScrollRef`: `null` تعني «القائمة حيث تركها المستخدم»، وغير `null` تعني «offset يجب تطبيقه بعد التركيب أو تبديل العرض/النوع». `onScroll` لا يكتب في الذاكرة قبل انتهاء الاستعادة، وإلا كُتب offset التبويب السابق تحت مفتاح التبويب الجديد.
+- `src/tab-cycle.js`: `DEBT_TYPE_ORDER` و`cycleTab(order, value, step)` — لف دائري في الاتجاهين، مستقل عن الواجهة ليكون قابلًا للاختبار.
+- `Segmented` يقبل لكل عنصر `{key,label,count,color,inactive}` و`onSwipe`؛ `color` صبغة دلالية (لي أخضر، عليّ أحمر، الكل أزرق)، و`inactive` يجعل العنصر يقرأ كزر غير نشط.
+
+### قواعد لا تُخترق
+
+1. **التبويب غير النشط لا يأخذ لون الواجهة.** عند التحديد: `C.card` + حد `C.divider` + نص `C.mut` — نفس لغة أزرار الترويسة (نشط = `C.priSoft` + `C.pri`، غير نشط = `C.card` + `C.divider`).
+2. **لا تكتب offset القائمة أثناء الاستعادة.** اربط الكتابة بـ`pendingScrollRef.current === null`.
+3. **`onSwipe` يستخدم `ref` للدالة** (`swipeHandler.current`) لتجنّب closure قديم، و`onMoveShouldSetPanResponderCapture` مع عتبة 12/30 حتى لا يسرق السحب العمودي.
+4. **لا تعتمد على اختبار الإيماءات في متصفح الاختبار:** RN-web لا يسلّم سحب الفأرة ولا أحداث اللمس المُولّدة إلى `PanResponder`، حتى سحب الحافة القديم لا يستجيب. تحقق من الإيماءات على جهاز، واللقطات من Playwright.
+5. **`npm run check:quality` يعدّ `.agent_tmp/*.mjs` ملفات غير مستخدمة.** احذف سكربتات المعاينة قبل تشغيله.
+
 ## ذاكرة أزرار الاختيار (2026-12-24)
 
 - القاعدة: في أي اختيار ثنائي (دفعة/زيادة، لي/عليّ) **المختار وحده ملوّن** (`success`/`danger`) وغير المختار رمادي. لا تستخدم `secondary` للطرف غير المختار؛ فهو صبغة أولية تُقرأ كزر مفعّل.
