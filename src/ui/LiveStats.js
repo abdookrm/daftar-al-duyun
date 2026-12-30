@@ -139,7 +139,7 @@ export const LiveStatsFab = ({ enabled, onPress, t, dir, bottom = 190 }) => {
     loop.start();
     return () => loop.stop();
   }, [enabled, pulse]);
-  const color = enabled ? C.danger : C.mut;
+  const color = enabled ? C.priText : C.mut;
   return (
     <T
       onPress={onPress}
@@ -157,8 +157,8 @@ export const LiveStatsFab = ({ enabled, onPress, t, dir, bottom = 190 }) => {
         paddingHorizontal: 12,
         borderRadius: 20,
         borderWidth: 1,
-        borderColor: enabled ? C.danger : C.bd,
-        backgroundColor: enabled ? C.negSoft : C.card,
+        borderColor: enabled ? C.pri : C.bd,
+        backgroundColor: enabled ? C.priSoft : C.card,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
